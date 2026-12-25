@@ -1,0 +1,427 @@
+Title: SeamPrune: One Visual-Token Pruner for Any Driving VLA
+
+URL Source: https://arxiv.org/pdf/2612.25979v1
+
+Published Time: Sun, 20 Dec 2026 16:35:16 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# SeamPrune: One Visual-Token Pruner for Any Driving VLA 
+
+Jiayan Deng 1, Zhengnan Deng 1, Peng Xu 1, Pei Long 1, Shaohua Wan 11University of Electronic Science and Technology of China, China 
+
+Figure 1. One pruner, trained once, read at the seam. Left: at the vision–language seam each projected token is described by 14 width-free statistics (layout, redundancy, distinctiveness) and scored by an 18 ,561 -parameter MLP distilled once from layer-12 attention (dashed, discarded at deployment); the decoder only ever sees kept tokens. Right: the same 90 KB checkpoint with zero retraining across scale (8B →2B), family (Qwen2.5-VL), and task (FPS game; single-frame CARLA takes the masked 11-d variant); scoring before layer 1 keeps p95 at 439 ms where shallow-forward pruning reaches 1043 ms. 
+
+Abstract 
+
+Driving vision-language-action models spend their inference on thousands of visual tokens. Most existing pruning meth-ods read attention to decide which tokens to drop, which means those language-model layers are already paid; while a fixed rule at the vision–language interface avoids that cost, it does not travel as a trained scorer. SeamPrune learns the score at that interface. An 18 ,561 -parameter MLP reads 14 
+
+width-free statistics ( 11 on single-frame layouts), trained once by distilling a fixed layer-12 attention row; at test time no language-model layer runs before the cut. On all 11,576 NAVSIM scenarios, keeping half and 30% of the visual to-kens costs only 0.06 and 0.05 points of Predictive Driver Model Score (PDMS) — both intervals contain zero, statis-tically tied with attention-reading SOTA — while random and uniform pruning at the same budgets lose 5.08 and 4.21 points. The method runs at 1.27 × and 1.45 × end-to-end ( +27%/+45% speedup), the lowest latency of any arm. The same 14-d weights transfer across scale (8B →2B In-ternVL, 0.09 points) and family (AutoVLA-3B/Qwen2.5-VL, 0.62 points); on single-frame layouts, where three statistics degenerate, a dimension-aligned 11-d variant runs closed-loop CARLA, where route completion rises by 39 points with driving score unchanged. On three first-person games, with no game data, the same checkpoint posts the highest firing rate of any arm ( 88.1% , against 39.3% for FastV), and in real-time play the agent it drives moves more smoothly, re-sponds more promptly, and its per-round kills essentially always beat the no-pruning baseline. Project page: https://yanyeoo.github.io/ 
+
+1. Introduction 
+
+Vision-language-action (VLA) models have become a domi-nant design for end-to-end driving: surround-view images are encoded into visual tokens, concatenated with a text prompt, and fed to a language model that emits a trajectory or an action distribution. The visual side dominates the bill. A single ReCogDrive-8B [12] forward pass on NAVSIM con-sumes 2,304 visual tokens against a few dozen text tokens, so prefill compute and KV-cache memory are set almost entirely by how many visual tokens survive. Pruning them is the cheapest available lever. Almost all existing pruners pull their importance signal from inside the backbone. FastV [6] ranks tokens by atten-tion received in an early decoder layer; SparseVLM [23] votes with text-to-vision attention; TransPrune [11] tracks how token representations shift across middle layers. This is arXiv:2612.25979v1 [cs.CV] 16 Dec 2026 a natural choice, but it carries two structural costs that are rarely stated together. 
+
+Cost 1: pruning cannot start until the language model has run. Reading attention at layer L requires pushing the full token sequence through L layers first, and the two-stage forward makes latency bimodal: FastV@L2, in its official implementation, at a 70% budget runs slower than no pruning at all (Tab. 2) — the wrong failure mode for a driving stack bounded by tail latency rather than the mean. 
+
+Cost 2: a learned scorer is often welded to one backbone. 
+
+A rule that re-reads each backbone’s own attention runs on any new model but pays Cost 1 everywhere. A learned scorer is a different object: if its input is a hidden state of width 
+
+d, or a reconstruction target tied to one vision encoder, the checkpoint does not load when d or the encoder changes — FastDriveVLA [5] trains its selector per vision encoder for this reason, a recurring tax in a field where backbones swap every few months. The portability we claim is for a 
+
+learned scorer: one set of weights, read from scalars that do not contain d.We argue that neither cost is necessary, and that the rea-son is architectural. Every VLA, regardless of family or scale, contains one place where the representation is already standardized: the seam between the vision encoder and the language model, where projected visual tokens are lined up for the first decoder layer. At that point a token can still be described by quantities that do not depend on the hidden width at all — where it sits in the camera grid, how redun-dant it is against its spatial and temporal neighbours, how typical it is of the scene, how it projects onto the scene’s own principal axes. These are interface statistics , and they are available before any language-model layer executes. SeamPrune makes this concrete. We compute 14 scale-free statistics per token in three groups — layout, redun-dancy, distinctiveness — and map them to an importance score with an 18 ,561 -parameter MLP, trained once on a sin-gle 8B backbone: the teacher is a fixed layer-12 attention row that we compute once ourselves during training and never read again. At inference the scorer never touches the language model: scoring costs no transformer layer, is compatible with FlashAttention (no attention matrix is ever materialized), and the stored checkpoint, including an un-used budget head, is 90 KB. Our evaluation is deliberately paired and full-set. On all 11,576 NAVSIM navtest scenarios, with the diffusion planner’s noise held identical between arms, removing 50% / 70% of visual tokens costs 0.06 / 0.05 points of PDMS — essentially lossless, and statistically tied with official FastV@L2 ( +0 .07 /−0.11 ) and a 12-layer attention oracle (+0 .21 /+0 .06 ), both of which must run the language model first — whereas random, uniform, and PruMerge lose 4–30 
+
+points and SparseVLM 2.15 /4.41 with a second pass. The budget is not what carries the value; the selection is. The portability claim is then tested where it actually bites.The same checkpoint, with no retraining, loads onto ReCogDrive-2B across a 3584 →1536 hidden-width change at 0.09 points (interval contains zero) and across LLM families onto AutoVLA-3B (Qwen2.5-VL) at 0.62 points, with real-time latency state of the art: scoring before layer 1 gives the lowest latency of any arm ( 1.27 ×/1.45 ×
+
+end-to-end). Beyond driving, the same checkpoint runs the offline first-person-shooter (FPS) benchmark spanning three games — DOOM, Call of Duty, and Counter-Strike 2 (CS2) — ( 88 .1% firing against 39 .3% for FastV) and real-time CS2 play, where the pruned agent moves more smoothly and lands more kills per round; single-frame layouts, where three statistics degenerate, take a dimension-aligned 11-d variant that runs closed-loop CARLA (completion +39 
+
+points with driving score unchanged). 
+
+Contributions. 
+
+• Distil attention, then do not read it. An 18 ,561 -parameter MLP is trained once on a fixed layer-12 at-tention row and, at deployment, scores tokens from 14 interface statistics before any decoder layer runs (Sec. 3). The stored module (22,534 parameters) is faster than every attention-reading pruner ( +27%/+45% end-to-end , 1.27 ×/1.45 ×) and essentially lossless on NAVSIM (−0.06 points, interval containing zero) (Sec. 4.2). • Once trained, plug-and-play. With no retraining, the same 14-d checkpoint runs open-loop NAVSIM and three first-person games ( 88 .1% firing vs. 67 .4% random, 
+
+39 .3% FastV@L2); single-frame layouts, where three of the fourteen statistics are constant by construction, take a dimension-aligned 11-d variant of the same recipe (Sec. 3.5) — closed-loop CARLA, completion +39 with driving score unchanged. Three backbones, three tasks, one recipe, two 90 KB checkpoints (Secs. 4.3 and 4.4). 
+
+2. Related Work 
+
+Driving VLAs [4, 12] encode surround views into a long visual-token sequence that dominates prefill cost. Effi-cient variants mostly target manipulation (phase schedul-ing [13, 15], split prefill/action attention [14], closed-loop pruning [7]); driving evaluations of token pruning remain open-loop, and weight pruning [10] or layer-depth analy-sis [3] address different questions. We give a driving-trained pruner that then runs closed-loop in CARLA and on a first-person shooter. Token reduction splits into pruning and merging [9]. Im-portance pruning reads a score inside the language model — FastV [6] (early-layer attention), SparseVLM [23] (text-to-vision votes), TransPrune [11] (representation shift), VisPruner [22] (visual-cue attention, still read inside the LM’s early layers), with TopV [19] keeping the family FlashAttention-compatible — or at the visual interface — DivPrune [2], Prune2Drive [21]. These are rules that recom-pute on a new backbone; nothing learned transfers, and an in-backbone attention score is paid for on every backbone. 
+
+Similarity merging (PruMerge [16], PACT [9]) folds tokens into averages the decoder was not trained on; on driving the centroid rule inverts, preferring road and sky (Tab. 2). 
+
+Learned scorers appear when attention and similarity are weak: FastDriveVLA [5] ties a reconstruction head to one vision encoder, TokenButler [1] ties a head to one hidden width and layer, DORA [18] learns a schedule. A scorer on the raw hidden vector cannot load across widths (Tab. 2); ours reads 14 width-free scalars. Tab. 1 isolates the axes that affect deployment — where the score is read, whether a test-time attention map is re-quired, how many decoder layers must run before the cut, and whether anything is tied to one backbone. Only Seam-Prune combines a learned ranking with zero pre-cut decoder layers and no width-tied fitting; the training-free seam rules recompute a hand-designed criterion on every scene. 
+
+3. Pruning at the Seam 
+
+3.1. Problem formulation and the seam 
+
+Write a VLA forward pass (Fig. 2) as H(0) =Proj(ViT( I)) ∈ RN ×d, the projected visual tokens that enter decoder layer 1, followed by H(ℓ) = Dec ℓ(H(ℓ−1) ).We require the score to depend only on H(0) and the token layout. The pruning target is an index set: keep ⌈kN ⌉ of the N visual tokens and pass those original rows of H(0) 
+
+to the decoder unchanged. We call this position the seam .Writing ϕ for the interface statistics of Sec. 3.2, L for the token layout, and fθ for the scoring MLP, 
+
+Z = ϕ(H(0) , L) ∈ RN ×14 ,
+
+s = fθ (( Z − μ)/σ ) ∈ RN ,
+
+Ik = TopK( s, ⌈kN ⌉),
+
+H(0)  
+
+> k
+
+= H(0) [Ik].
+
+(1) The last line is an index selection — no pooling, no merging. A fixed heuristic on H(0) lacks the task priority that emerges inside the language model; a scorer trained directly on H(0) 
+
+ties its weights to the hidden width d. We therefore distil a deep token ranking into fθ while restricting its input to the interface statistics ϕ(H(0) , L), so that the learned scorer transfers across backbones. 
+
+Three invariants behind Eq. (1). The formulation iso-lates exactly three quantities a deployment could change, and every supplementary ablation perturbs one of them. (i) Width-free input. ϕ produces scalar functionals of ˆhi and 
+
+L, never a d-dimensional projection, so one (θ, μ, σ ) ranks tokens for any hidden width d. (ii) No pre-cut decoder. 
+
+si depends on H(0) alone; no H(ℓ≥1) or A(ℓ) enters, so the 
+
+L-layer forward is never paid to decide the cut. (iii) Position-preserving strip. Let P = [( ti, h i, w i)] Ni=1 be the original mRoPE coordinates and M the attention mask; selection is the simultaneous row deletion 
+
+(H(0) , P, M) ↦ → (H(0) [Ik], P[Ik], M[Ik]) , (2) not padding and not a re-indexing to contiguous positions. The supplementary Formalism and ablation algebra section writes each ablation as a controlled perturbation of ϕ (leave-one-out / greedy subsets), fθ (capacity), the teacher label y
+
+(label controls), or P (strip versus rebuilt coordinates). Two properties make one score valid across backbones. 
+
+(i) The seam is architecturally universal : every VLA ma-terializes projected visual tokens before decoder layer 1. 
+
+(ii) It admits hidden-width-free descriptions : although 
+
+H(0) is d-dimensional, useful functionals of it — token cosines, camera-standardized norms, scene principal axes — are scalars whose dimension is set by our design, not the backbone. 
+
+3.2. Hidden-width-invariant interface statistics 
+
+For a scene with N tokens laid out as ncam cameras × T
+
+frames × H × W patches, we compute 14 statistics per token. Let ˆhi be the ℓ2-normalized token embedding. The fourteen numbers fall in three groups; three of them — trel ,
+
+cam , temporal cos — carry camera or temporal context and are constant on a single camera and a single frame. Multi-camera or multi-frame inputs use the full 14-d scorer; the single-frame layout takes the masked 11-d variant (Sec. 3.5). 
+
+Layout (6). Normalized grid coordinates grid x, grid y ;relative frame index trel ; camera index cam ; relative se-quence position seq rel ; and distance from the image centre 
+
+center dist . These are free and encode the strong geometric priors of driving imagery (horizon band, ego-lane region). 
+
+Redundancy (3). Let ˆhi be the normalized embedding and 
+
+N4(i) the existing up, down, left, and right neighbours of i in the same camera and frame, so a border token has fewer than four. Local redundancy rlocal  
+
+> i
+
+= |N 4(i)|−1∑︁ j∈N 4(i) ˆh⊤ 
+
+> i
+
+ˆhj
+
+is the mean cosine to those neighbours. Temporal redun-dancy rtemp  
+
+> i
+
+= ˆh⊤ 
+
+> i
+
+ˆhTi compares i with the normalized mean of tokens at the same camera and cell in other frames ( Ti), and is zero when there is one frame. Feature-space redun-dancy rknn  
+
+> i
+
+= 18∑︁ j∈K 8(i) ˆh⊤ 
+
+> i
+
+ˆhj is the mean cosine to the eight nearest other tokens (self excluded by setting its simi-larity to −1 before the top-k). Selector Score read at Attention at test time Decoder layers before cut Fitting / transfer FastV, SparseVLM [6, 23] inside decoder required 2 / two passes none; rule per scene DivPrune [2] seam none 0 none; rule per scene OTPrune † seam none 0 none; rule per scene VLM-Pruner, ST-Prune ⋆ seam (adapted) none 0 none; rule per scene Width-tied heads [1, 5, 18] hidden state varies ≥ 1 tied to one encoder / width / layer 
+
+SeamPrune seam none 0 one 90 KB scorer, width-free 
+
+Table 1. Deployment-relevant differences only. Positions and costs describe the versions evaluated in this paper, not an exhaustive taxonomy. ⋆VLM-Pruner (arXiv:2512.02700) and ST-Prune (arXiv:2604.19145) are seam-adapted reproductions: the published methods act inside the decoder and use layer-2 keys, whereas here their selection criteria are applied to the projected seam tokens with no decoder pass. †OTPrune (arXiv:2602.20205) is likewise evaluated at the seam. The teacher attention behind SeamPrune is read once during training and never at deployment. 
+
+Figure 2. Overview of SeamPrune. Every VLA projects visual tokens H(0) to the seam before decoder layer 1; we map each token to 14 width-free statistics Z = ϕ(H(0) , L) (layout, redundancy, distinctiveness) and score them with an 18 ,561 -parameter MLP distilled once 
+
+from layer-12 text-to-vision attention (red, discarded at deployment). TopK then keeps original rows with zero pre-cut decoder layers, transferring with zero retraining across widths ( 3584 → 1536 ), families (Qwen2.5-VL 2048 ), and 3D-mRoPE gameplay. 
+
+Distinctiveness (5). norm z i standardizes ∥hi∥ within its camera (so exposure differences across cameras do not leak in); typicality i = ⟨ˆhi, h⟩ with h the camera-mean direc-tion; and pca 1.. 3 are coordinates on the scene’s own top-3 principal axes obtained from a rank-3 PCA of the centred token matrix Xc = H(0) − 1μ⊤, Xc ≈ U3Σ3V⊤ 
+
+> 3
+
+with four subspace iterations. Coordinates XcV3 are divided by their per-axis standard deviation; the sign of axis m is the sign of its coordinate’s third moment (zero left positive). A near-degenerate singular value can still swap pca 1 and pca 2;this is immaterial to the deployed score — permuting the three axes in a frozen checkpoint changes the ranking by Spearman 0.989 and the top-half keep set by 0.958 (300 scenes), because the three coordinates carry largely redun-dant information. Every one of the 14 is a scalar whose definition is inde-pendent of d. The PCA is recomputed per scene and never stored, so no basis is inherited from the training backbone. Before the MLP, each coordinate is standardized by a single 
+
+(μ, σ ) ∈ R14 ×2 — 112 bytes of normalization metadata, not the scorer weights — estimated once on the training back-bone and reused verbatim everywhere else. The dominant cost is the N ×N similarity matrix needed for knn red ; at 
+
+N =2304 this is a single fused matmul. In FLOPs the whole scorer (feature extraction, PCA, MLP and the Gram ma-trix) is ≈ 3.9 × 10 10 , about 30 × below one decoder layer’s ≈ 1.2 × 10 12 — over one order of magnitude — and this cost is paid inside the wall-clock numbers of Sec. 4.1. 
+
+3.3. Attention-guided scorer distillation 
+
+A 3-layer MLP 14 → 128 → 128 → 1, with a bias in each layer, has 18 ,561 parameters and occupies 74 .2 KB in fp32. The stored checkpoint also contains an inert budget head, 
+
+56 → 64 → 5, which brings the file to 22,534 parameters and 90 KB. Inference does not use that head. The keep ratio is the evaluation budget, and the head remains clamped to its constant initialization (Sec. 5). We train the scoring MLP by distilling one attention ranking, recorded before any test-set comparison. 
+
+Teacher attention. The teacher is the prefill text-to-vision attention at decoder layer 12. The layer index is fixed in the dump; it is not chosen by comparing depths on navtest, and the navtest numbers for that ranking are an evaluation (Tab. 2), not a selection protocol. Let Qtxt be the prompt text positions strictly following the visual token block, H the set of attention heads, and A(12 ,h ) 
+
+> q,i
+
+the post-softmax causal attention weight from text query q ∈ Q txt to visual key i in head h. Because every q ∈ Q txt lies after all visual tokens, every pair (q, i ) is unmasked under causal attention. The recorded teacher score averages over heads and text queries: 
+
+ai = 1
+
+|H| |Q txt |∑︂ h∈H ∑︂ q∈Q txt 
+
+A(12 ,h ) 
+
+> q,i
+
+. (3) The training target standardizes ai in log space, yi =(log ai − mean log a)/std(log a), with ai clamped away from zero before the log. On the game model a separate dump contains a single full-attention map (layer 7, the index nearest 12), used only to fit an optional game-domain head — not the driving checkpoint’s teacher, and not the zero-shot transfer of Sec. 3.4. The student is si = MLP(( zi − μ)/σ )
+
+with zi ∈ R14 from Sec. 3.2. Per scene we minimize 
+
+L = −∑︂ 
+
+> i
+
+softmax( y/τ )i log softmax( s)i
+
++ λ BCE (︁ s − median( s), 1[i ∈ top -half( y)] )︁ ,
+
+(4) with τ =1 and λ=0 .5. The ListNet term matches the teacher’s full order; the binary term matches the set a top-k
+
+rule will keep (the teacher’s top half), with the median sub-tracted so it depends on order, not scale. Deployed budgets also keep 30% of the tokens; we have no sweep separating that term from ListNet at the 70% deletion rate, so we do not attribute that operating point to the binary term. On 7,238 navtrain scenes the fit takes under 20 minutes on CPU. On held-out driving scenes the student recovers the teacher’s ranking over all tokens at Spearman ρ = 0 .842 : deep atten-tion supplies the ranking signal once during training, and at deployment the twelve decoder layers are replaced by fθ on the projected interface. 
+
+Scorer capacity. The head’s nonlinearity, not its size, is what carries the signal: a capacity ablation on the 720-token/3B SFT cache (8,000 scenes, seeds 0/1/2; full table in the supplementary) shows a linear 14 →1 head falls 0.111 below the 14 →128 →128 →1 scorer (paired CI 
+
+[−0.118 , −0.104] , far beyond the 0.019 noise band); a 513-parameter 14 →32 →1 MLP already recovers 77% of that gain. Nonlinearity is necessary; a large head is not. (This cache is not the 2,304-token/8B main setting.) 
+
+3.4. Zero-retraining token selection and transfer 
+
+Inference keeps the ⌈kN ⌉ tokens of largest s. Nothing in 
+
+s refers to a decoder activation, so no attention matrix is formed and the score is FlashAttention-compatible. The selection is an index set into H(0) : every surviving token is an unmodified row — never a centroid or merge average the decoder was not trained on. The index set is what transfers, in two modes we do not mix. Zero-shot transfer loads the same MLP and (μ, σ )
+
+with no gradient step and no attention read on the target backbone (the 2B and 3B rows); domain refinement refits the same architecture on the target domain’s own attention — the game distillation of Sec. 4.4 — and its firing rate is not evidence for the zero-shot load. Reading attention at layer L
+
+cannot move the same way: the full sequence must pass L
+
+decoder layers first, and the quadratic is paid at hidden width 
+
+d; in Eq. (4), y is a constant of training, and the only test-time quadratic is the Gram matrix behind knn red (Sec. 3.2). FastV pays the decoder cost on every scene for a shallow map only, and at a 70% budget that schedule is slower than not pruning (Tab. 2). 
+
+3.5. Single-frame layout degeneracy and repair 
+
+The fourteen-dimensional head is the scorer wherever the layout has more than one camera or more than one frame. On one camera and one frame, trel , cam , and temporal cos are constant — three dead inputs. nuScenes is that input: there the 14-d head collapsed to a vertical mask, indistinguishable from random deletion. Retraining on the same layer-12 la-bels with those three inputs masked (and no nuScenes image in the training set) yields the eleven-dimensional mask, used only for this layout; it restores content-based selection. At inference no attention is computed and no language-model forward precedes the score. 
+
+4. Experiments 
+
+4.1. Setup 
+
+Backbones and baselines. Three driving VLAs spanning two LLM families and a 2.3× range of hidden widths: 
+
+ReCogDrive-8B (InternVL encoder + diffusion planner, hid-den 3584) as the single training backbone; ReCogDrive-2B 
+
+(1536); and AutoVLA-3B (Qwen2.5-VL, 2048). A fourth crosswalk / agents / sky       
+
+> (a) Input (2,304 tok)
+> 12 LLM layers
+> (b) L12 Teacher (50%)
+> 0 LLM · 86% top-½
+> (c) SeamPrune (50%, ρ=0.88)
+> 400 600 800 1000
+> End-to-end H20 latency per scene (ms, n=48/arm)
+> No-prune 598 ms
+> (d) Latency Predictability vs. Two-Stage Tail
+> Median p95 tail
+> SeamPrune 70% SeamPrune 50% Oracle 70% (12L) Oracle 50% (12L) No pruning FastV@L2 50% FastV@L2 70% M layers
+> acher (50%)
+> 0 LLM · 86% top-½
+> (c) SeamPrune (50%, ρ=0.88)
+> 400 600 800 1000
+> End-to-end H20 latency per scene (ms, n=48/arm)
+> No-prune 598 ms
+> (d) Latency Predictability vs. Two-Stage Tail
+> Median p95 tail
+> SeamPrune 70% SeamPrune 50% Oracle 70% (12L) Oracle 50% (12L) No pruning FastV@L2 50% FastV@L2 70%
+
+Figure 3. Foreground retention and latency on NAVSIM. (a–c) 
+
+At 50%, SeamPrune recovers the layer-12 teacher’s foreground selection ( ρ=0 .88 over foreground tokens, 86% top-half over-lap; the all-token ρ is 0.842 ) with zero decoder layers. (d) H20 latency ( n=48 /arm): SeamPrune stays tightly clustered (std =25 .0/16 .2 ms); FastV@L2 spikes (p95 916 /1043 ms) and at 70% is slower than no pruning ( 758 .2 vs. 597 .9 ms). 
+
+backbone, a 4B game-playing VLA (Qwen3-VL, mRoPE) fine-tuned on open Pixel2Play first-person data [20], appears only in Sec. 4.4; none of its data or weights touches the pruner’s training. 
+
+Benchmarks and metrics. Primary benchmark: NAVSIM [8] navtest, PDMS, all 11,576 scenarios. Base-lines are grouped by how much language model they must run , the axis our method changes: zero forward — random, uniform (checkerboard), PruMerge [16], and ours; shallow 
+
+— FastV@L2 [6] (official implementation, two full-sequence layers); deep — a 12-layer attention oracle (the signal we distil) and SparseVLM [23] (two passes). Every comparison is paired — same scenario, identical diffusion noise — so differences isolate pruning; a 95% CI containing zero is reported as statistically indistinguishable, never as an improvement (paired protocol, seed discipline, and latency measurement details are in the supplementary). All pruned sequences are compacted ( strip ): the official pad path costs 12–15 points on 2B, large enough to invert conclusions. Beyond NAVSIM, the same checkpoint family runs with no retraining on a firing benchmark spanning three first-person games (DOOM, Call of Duty, CS2) with no game data (Sec. 4.4, 14-d head) and on open-loop nuScenes planning (Sec. 3.5, 11-d variant); closed-loop CARLA (Sec. 4.3) uses the 11-d single-frame mask, as the Bench2Drive agent consumes a single frame. 
+
+4.2. One table: score, scale, and speed 
+
+Tab. 2 and Fig. 3 put the three claims together: selection matters on a driving planner, one distilled scorer transfers where hidden-state heads cannot load, and cutting before layer 1 removes the two-stage latency tail. 
+
+Score: selection, not budget, carries the value. Over all 11,576 NAVSIM scenarios, SeamPrune at 50%/70% costs 0.06 ([−0.33 , +0 .21] ) / 0.05 ([−0.36 , +0 .25] ) PDMS points, versus random 5.08 /10 .34 and uniform 4.21 .Unlike the general-VQA finding of UniPruneBench [17] (random competitive), driving planning is sensitive to foreground geometry: the spread here exceeds five points. PruMerge [16]’s centroid rule inverts on driving (prefers road and sky, −29 .80 ); SparseVLM [23] loses 2.15 /4.41 
+
+with a second pass. SeamPrune keeps quality intact and is the fastest arm. FastV@L2 ( +0 .07 /−0.11 ) and the 12-layer teacher ( +0 .21 /+0 .06 ) sit in the same near-zero band but run the language model first; SeamPrune matches it with zero decoder layers and lower latency. 
+
+Scale and family: one checkpoint across backbones. 
+
+The 8B-trained 14-d checkpoint loaded onto ReCogDrive-2B ( d: 3584 → 1536 , InternVL) with the same (μ, σ ),no adapter and zero target forwards costs 0.09 points ([−0.35 , +0 .16] ), matching that backbone’s own 12-layer oracle ( −0.29 ) against random 4.49 . At 70% on 2B, SeamPrune and the oracle lose 0.70 and 0.71 — oracle parity, not losslessness. Moving across LLM families to AutoVLA-3B (Qwen2.5-VL, d=2048 ) costs 0.62 ± 0.26 
+
+points ( n=11 ,574 , interval excluding zero). We read this as a combined transfer test — family, decoding style, and a 6-to-3 camera grid move at once, without re-estimating (μ, σ )
+
+— and attribute the 0.62 points to none of them individually: the claim is only that the checkpoint still runs and stays close to its own baseline. The 3-camera grid keeps the full 14-d head. The 11-d mask of Sec. 3.5 is not a fallback but a prediction: single-view, single-frame layouts void exactly three of the 14 statistics, and masking precisely those three restores content-based selection in measurement. A learned scorer on H(0) cannot be loaded onto either 2B or 3B at all, whereas porting SeamPrune copies a 90 KB checkpoint and 
+
+112 bytes of normalization statistics (vs. 241K annotated masks per vision encoder in FastDriveVLA [5]). 
+
+Speed: pruning before layer 1 buys tail predictabil-ity. All seven arms come from one serial H20 round (n=48 /arm); bootstrap CIs of the median are tight for SeamPrune ( [467 .8, 472 .4] / [409 .2, 416 .0] ms) but wide for FastV@L2 at 50% ( [473 .2, 603 .4] ms) — its two-stage for-ward is the tail source. SeamPrune matches the oracle’s 50% median ( 469 .4 vs. 473 .1 ms, 1.27 ×) and leads by 29 .2 ms at Table 2. Score, zero-retraining transfer, and H20 latency in one view. Paired PDMS ∆ vs. each backbone’s unpruned baseline over all 11,576 NAVSIM scenarios ( 3B: n=11 ,574 ), identical diffusion noise. SeamPrune is the only row filling every column without a pre-cut decoder layer: on 8B its CIs straddle zero ( [−0.33 , +0 .21] / [−0.36 , +0 .25] ) against −5.08 for random, and the same 90 KB checkpoint loads onto 2B ( [−0.35 , +0 .16] ) where a width-tied scorer cannot load at all. ‡Crosses LLM family and camera grid ( 6→3), reusing InternVL 
+
+(μ, σ ) unchanged. §2B’s own 12-layer oracle, re-computed on 2B (at 70%, SeamPrune and it lose 0.70 /0.71 ). Latency: median / p95 (speedup) , one serial H20 round ( n=48 /arm). 
+
+NAVSIM-8B ( d=3584 ) Zero-Retrain (@50%) 8B Latency (ms) 
+
+LLM fwd Method ∆@50% ∆@70% 2B ( 1536 ) 3B ‡ (2048 ) @ 50% drop @ 70% drop — Vanilla (no pruning) (90.5) (90.5) (90.9) (89.1) 597 .9/630 .8 (1 .00 ×) 597 .9/630 .8 (1 .00 ×)
+
+none SeamPrune (ours, 14-d) −0.06 −0.05 −0.09 −0.62 469 .4/483 .9 ( 1.27 ×) 411 .1/439 .3 (1.45 ×)
+
+none Random −5.08 −10 .34 −4.49 — — —2 layers FastV@L2 [6] +0 .07 −0.11 — — 481 .2/916 .2 (1 .24 ×) 758 .2/1043 .4 (0 .79 ×)
+
+12 layers Attention oracle +0 .21 +0 .06 −0.29 § — 473 .1/483 .4 (1 .26 ×) 440 .3/458 .8 (1 .36 ×)
+
+width-tied Hidden-state head ( d=3584 ) — — cannot load cannot load — —
+
+Table 3. Bench2Drive closed-loop (official evaluator; paired means over 40 pre-registered routes, 95% CIs under each ∆). The NAVSIM-trained agent runs with no CARLA adaptation (no-prune mean 12 .7) under pinned traffic and diffusion seeds; this experi-ment loads the single-frame mask of Sec. 3.5. SeamPrune is the only arm whose completion gain comes without a penalty drop. 
+
+Arm (keep 50%) Driving ∆ Completion ∆ Penalty ∆
+
+SeamPrune +8 .5 +39 .4 −0.05 [−10 .2, +27 .1] [+4 .3, +74 .6] [−0.23 , +0 .12] 
+
+Random +1 .0 +33 .9 −0.17 
+
+[−7.4, +9 .4] [+4 .0, +63 .8] [−0.26 , −0.07] 
+
+FastV@L2 +1 .2 +7 .2 +0 .02 [−4.2, +6 .6] [−25 .2, +39 .7] [−0.22 , +0 .25] 
+
+70% ( 1.45 ×); FastV@L2’s 50% median is close, but its p95 reaches 916 /1043 ms with ∼ 10 × our standard deviation, and at 70% it is slower than no pruning . Prefill FLOPs fall to 0.59 ×/0.42 × and KV cache to 0.50 ×/0.30 ×; the scorer’s 
+
+≈ 3.9 × 10 10 FLOPs are about 30 × below one decoder layer and are inside every reported millisecond (Sec. 4.1). 
+
+Key deltas. Three paired gains carry the argument: 
+
++31.1 pp from keeping the original (t, h, w ) coordinates in-stead of rebuilding contiguous positions (Sec. 4.4), +39.4 
+
+closed-loop completion points ( [+4 .3, +74 .6] , 40 paired routes; Tab. 3), and +27%/+45% end-to-end speedup (1.27 ×/1.45 × at 50%/30% keep; Tab. 2). These are not three views of one number: the first is a position-handling control with the selector held fixed, the second a driving-quality delta, the third a ratio from one serial latency round. 
+
+4.3. Closed-loop driving 
+
+Everything so far scores trajectories offline or pseudo-closed-loop. We close the loop with the official Bench2Drive evalu-ator on CARLA (Tab. 3 and Fig. 4). The agent is the same NAVSIM-trained ReCogDrive-8B with no CARLA-specific t₁: Departure (f=35) t₂: Curve Entry (f=100)       
+
+> Score 42.0 · Pen 1.00 · 194 s
+> t₃: Route Outcome
+> Score 42.0 · Pen 1.00 · 127 s
+> Score 35.3 · Pen 0.93 (o ff -lane)
+> Score 26.4 · Pen 0.63 (crash/stuck)
+> No Pruning SeamPrune @50% Random @50% FastV@L2 @50% 50 100 150 200
+> Closed-loop simulation frame
+> 020 40
+> Speed (m/s)
+> (a) Ego speed, RouteScenario_2403
+> SeamPrune (ours) Random @50% FastV@L2 @50% −25 025 50 75
+> Completion delta (pts)
+> Random penalty delta = -0.17 (CI excludes 0)
+> (b) Paired delta, 40 routes (95% CI)
+> −0.2 0.0 0.2
+> Penalty delta
+> No Pruning SeamPrune @50% Random @50% FastV@L2 @50% Completion delta Penalty delta
+
+Figure 4. Closed-loop CARLA: replay and control telemetry. 
+
+Top: four arms frame-by-frame on RouteScenario 2403 under pinned seeds — SeamPrune at 50% traces the unpruned trajectory at identical route score ( 42 .0 vs. 42 .0) in 127 vs. 194 s; random drifts off-lane ( 35 .3), FastV@L2 collides ( 26 .4). (a) Ego speed on the same run. (b) 40-route paired ∆ (Tab. 3): SeamPrune gains 
+
++39 .4 completion ( [+4 .3, +74 .6] ) with penalty unchanged; ran-dom’s +33 .9 costs a significant penalty increase. 
+
+adaptation, run through the unmodified leaderboard proto-col; no-prune itself fails (deviates from the route) on several probe routes, which is expected for a zero-transfer agent and 3D mRoPE: +31.1 pp                         
+
+> Aim / target band (y=5..9)
+> Static weapon / HUD (y=12..14)
+> (a) O ffl ine FPS Frame
+> 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9
+> Row keep prob.
+> 047 aim 10 14
+> (b) Row Pro fi le
+> Aim band Driving 14-d (88.1%) L7 Teacher (29.6%) Game-Dist. (8.1%) 0cx 25
+> 88.1% fi re (0 game data)
+> 0 top 7 aim 14 HUD
+> (c) Driving 14-d
+> 0cx 25
+> 29.6% fi re
+> (d) L7 Attn Teacher
+> 0cx 25
+> 8.1% fi re (HUD sink)
+> (e) Game-Distilled
+> 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9
+> Token keep probability @ 50% budget across 135 fi re-onset scenes
+
+Figure 5. Firing benchmark (three games): frame, retention maps, and row profiles. (a) A representative frame ( 7,800 to-kens) with the aim band ( y=5 .. 9) vs. static weapon/HUD rows (y=12 .. 14 ); keeping 3D mRoPE (t, h, w ) coordinates upon dele-tion recovers +31 .1 pp. (b) Row profiles of the three selectors. 
+
+(c–e) Token-keep maps at 50% budget over 135 should-fire onsets: the driving 14-d head retains the aim band ( 50 –57% , firing 88 .1% ), while the game’s own L7 attention ( 29 .6% ) and the game-distilled student ( 8.1% , ρ=0 .53 ) sink tokens into border/HUD rows and carve a 27% hole over the crosshair. Table 4. Firing benchmark across three first-person games 
+
+(DOOM, Call of Duty, CS2; keep 50%; 135 should-fire onsets, 170 quiet conditions). Driving rows load the NAVSIM checkpoint with zero game data; game-distilled rows fit the game model’s layer-7 attention ( 29 .6% used directly). Latency is single-GPU p50, warm-up excluded. 
+
+Arm (keep 50%) Fire rate (95% CI) False GPU p50 No pruning 83 .0% [75 .7, 88 .4] 0/170 965 ms 
+
+Driving, 14-d (ours) 88 .1% [81 .6, 92 .6] 1/170 —Driving, 11-d 88 .1% [81 .6, 92 .6] 0/170 831 ms Random (coord. kept) 67 .4% [59 .1, 74 .7] 0/170 824 ms FastV@L2 (coord. kept) 39 .3% [31 .4, 47 .7] 0/170 1710 ms Game L7 attn. teacher 29 .6% (40 /135) 0/170 812 ms Distilled on game, 14-d 8.1% (11 /135) 0/170 789 ms Distilled on game, 11-d 9.6% (13 /135) 0/170 —
+
+is precisely why every number is a paired difference under identical traffic and per-frame diffusion seeds. The reading is clean. Pruning half the visual tokens leaves the paired driving score and infraction penalty sta-tistically unchanged while route completion rises by 39.4 points (CI [+4 .3, +74 .6] ): the pruned agent simply gets fur-ther along the same routes. Random selection also raises completion, but buys it with a significantly heavier infraction penalty ( −0.17 , [−0.26 , −0.07] ); FastV@L2 is neutral on every metric. Fig. 4 shows all four arms frame-by-frame on 
+
+RouteScenario 2403 .
+
+4.4. Beyond driving: zero-retraining transfer to an FPS game 
+
+The seam claims backbone-agnosticism, not domain-agnosticism — how far does the one trained checkpoint travel? We take a 4B game-playing VLA (Qwen3-VL fine-tuned on P2P first-person data [20], mRoPE positions) and run a firing benchmark spanning three first-person games — DOOM, Call of Duty, and CS2 — (135 should-fire moments where an enemy enters the crosshair, 170 hold-fire); both driving checkpoints are loaded unchanged, with no game data (Tab. 4). 
+
+Position handling dominates. On the game backbone’s 3-D mRoPE, rebuilding contiguous positions after deletion drops the driving head to 57 .0% , and a keep-all control that only rebuilds positions drops to 52 .6% (p=8 .2 × 10 −10 ): the loss is an integration artifact, not selection. Keeping each token’s original (t, h, w ) — computing positions on the full sequence and dropping pruned tokens from embeddings, position ids and attention mask together — recovers 31 .1
+
+points, an unreported requirement presumably because most VLM pruning targets 1-D-RoPE LLaVA models. 
+
+With positions kept, selection transfers. At 50% the 14-d driving head fires on 88 .1% of onsets ( 119 /135 ) with one false fire in 170; the 11-d head fires on the same 119 /135 
+
+with none. No pruning is 83 .0% (intervals overlap — we claim no degradation , not superiority). Random ( 67 .4% )and FastV@L2 ( 39 .3% ) are separated at 95%; FastV also loses on latency ( 1710 ms). The kept-coordinate integration runs at 831 vs. 965 ms (encoding vision twice, so 14% is a lower bound); at 70% the driving head holds 85 .9% vs. random 77 .0% .
+
+Per-domain distillation fails; the teacher is why. Agame-domain head distilled from the game model’s own attention fires on 11 /135 onsets ( 8.1% , 14-d) and 13 /135 
+
+(9.6% , 11-d); held-out ρ=0 .530 ± 0.012 (14-d), 0.509 
+
+masked. The control locates the cause: keeping the top half by the recorded layer-7 attention itself fires on only 
+
+29 .6% — 37 .8 points below random — and the student’s top-50 overlaps the teacher’s by only 0.68 . In this domain the backbone’s attention ranking is not an importance signal for the action path, while the statistics distilled from it on driving transfer zero-shot (Tab. 4 and Fig. 5). 
+
+Real-time play. Against the no-pruning agent, five 5-minute real-time Counter-Strike 2 workshop-range rounds average 23 vs. 18 kills per round, with smoother movement and turning (videos in the supplementary). 5. Limitations 
+
+Quality. On the training backbone SeamPrune loses 0.06 
+
+PDMS points with an interval containing zero (Tab. 2), while competing pruners lose 2–30 . At 70% on 2B both we and the backbone’s own oracle lose about 0.70 points — oracle parity, not losslessness. 
+
+What “any VLA” means, and the layout boundary. The title’s any driving VLA is a structural claim: every VLA has the seam, and the 14 statistics never reference hidden width, so one checkpoint loads onto any backbone at a fixed token layout. We verify this across two LLM families and widths 
+
+1536 –3584 ; we do not claim any token layout. The boundary was found from the inside: a single-view single-frame layout voids exactly three of the 14 statistics, and masking precisely those three restores content-based selection (Sec. 3.5). Long history was tested only on the twenty-frame game (a firing task); several statistics encode surround-view priors that may not carry to manipulation or navigation VLAs. 
+
+Fixed budgets. The pruning ratio is a fixed hyperparameter (k=0 .5 throughout). The budget head ships inert (clamped to 50%) because a learned per-scene ratio predictor collapsed to the majority class, though a perfect-budget upper bound reaches +2 .7 points at ∼31% compute; on the game, the scorer runs once over the stacked history with a single global top-k. The seam supplies per-token scores essentially for free, and a more dynamic and adaptive budget controller on top of them — per scene, per frame, per budget — is a natural next step that we hope future work will make flexible and elegant. 
+
+Closed-loop scope. Sec. 4.3 reports paired averages over 40 pre-registered routes under pinned seeds; absolute scores are low for every arm because the NAVSIM agent is not simulator-adapted, and the driving-score interval contains zero. Simulator-adapted agents and real deployment remain open. 
+
+6. Conclusion 
+
+Visual-token pruning for driving VLAs has been framed as finding a better importance signal inside the language model; we argue the consequential choice is where it is read. At the vision–language seam, 14 hidden-width-free statistics and an 18 ,561 -parameter MLP, distilled once from layer-12 attention, are essentially lossless on NAVSIM ( 0.06 PDMS points, interval containing zero, versus 2–30 for competing pruners), run at the lowest latency in the table (p95 cut by up to 604 ms), and — because the description carries no hidden width — one 90 KB checkpoint moves from 8B to 2B with no retraining or adapter, where hidden-state scorers cannot be instantiated. The same checkpoint runs, with no game data, on three first-person games (DOOM, Call of Duty, CS2), and its dimension-aligned 11-d variant runs closed-loop in CARLA (completion +39 , penalty unchanged). The one boundary is design, not failure: statistics tied to the token layout are meant not to transfer, and the derived 11-d mask is the correct head for single-view layouts. To fit a pruning head to your own backbone, record a teacher forward once and fit on CPUs alone. 
+
+LLM Usage Statement 
+
+Large language models were used in the preparation of this submission in the following ways. (i) Writing assistance :chat assistants (GLM 3.5, Kimi K3, and Gemini 4) were used to copy-edit prose, tighten phrasing, and check LaTeX formatting; all technical claims, numbers, and their inter-pretation were written and verified by the authors against the logged experimental records. (ii) Engineering assis-tance : agentic coding tools (Claude Code, running Claude Opus 5.5) were used to help write and debug evaluation, aggregation, and plotting scripts, and to help diagnose infras-tructure failures (GPU scheduling, checkpoint loading, mea-surement protocol bugs). (iii) Figure preparation : all figures were produced by deterministic Python scripts (matplotlib) that read directly from the logged experimental records; LLM assistants (GLM 3.5, Hunyuan 4, Kimi K3, Gemini 4, and Claude Opus 5.5) were used only as auxiliary aids in this process—drafting and iterating on plotting code, sug-gesting figure layouts, color schemes, and axis annotations, and translating hand-drawn sketches into plotting commands. No figure content (data points, curves, error bars, or axis values) was authored, generated, or interpolated by an LLM; every plotted quantity is read verbatim from the logs by the released scripts, and the authors visually checked each final figure against the source logs before inclusion. (iv) Litera-ture search : an LLM-assisted search tool was used to locate related work; all cited papers were read by the authors in their original form, and no citation was included on the basis of an LLM summary alone. LLMs were not used to generate experimental results, to fabricate or impute any data point, or to make research decisions. The authors take full responsibility for the content of this paper, including any error introduced during LLM-assisted editing. We additionally note that the method itself contains no LLM-generated component: the pruning scorer is a conventional MLP trained on logged attention targets. 
+
+References  
+
+> [1] Yash Akhauri, Ahmed F. AbouElhamayed, Jordan Dotzel, Zhiru Zhang, Alexander M. Rush, Safeen Huda, and Mo-hamed S. Abdelfattah. TokenButler: Token importance is predictable. arXiv preprint arXiv:2503.07518 , 2025. 3, 4
+
+[2] Saeed Ranjbar Alvar, Gursimran Singh, Mohammad Akbari, and Yong Zhang. DivPrune: Diversity-based visual token pruning for large multimodal models. In Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR) , 2025. 3, 4 [3] Harisankar Babu, Benjamin Coors, Christopher Lang, Hen-drik Berkemeyer, Tamim Asfour, and Simon Foell. Depth-wise probing and pruning of the planning token in a driving vision-language-action model. In Proc. Eur. Conf. Comput. Vis. (ECCV) Workshops , 2026. 2 [4] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2.5-VL technical report. arXiv preprint arXiv:2502.13923 , 2025. 2 [5] Jiajun Cao, Qizhe Zhang, Peidong Jia, Xuhui Zhao, Bo Lan, Xiaoan Zhang, Zhuo Li, Xiaobao Wei, Sixiang Chen, Liyun Li, Xianming Liu, Ming Lu, Yang Wang, and Shanghang Zhang. FastDriveVLA: Efficient end-to-end driving via plug-and-play reconstruction-based token pruning. In Proc. AAAI Conf. Artif. Intell. (AAAI) , 2026. 2, 3, 4, 6 [6] Liang Chen, Haozhe Zhao, Tianyu Liu, Shuai Bai, Junyang Lin, Chang Zhou, and Baobao Chang. An image is worth 1/2 tokens after layer 2: Plug-and-play inference acceleration for large vision-language models. In Proc. Eur. Conf. Comput. Vis. (ECCV) , 2024. 1, 2, 4, 6, 7 [7] Jintao Cheng, Weibin Li, Haozhe Wang, Gang Wang, Yipu Zhang, Xiaoyu Tang, Jin Wu, Xieyuanli Chen, Yunhui Liu, and Wei Zhang. Training-free interaction-aligned visual token pruning for efficient embodied manipulation. arXiv preprint arXiv:2603.22991 , 2026. 2 [8] Daniel Dauner, Marcel Hallgarten, Tianyu Li, Xinshuo Weng, Zhiyu Huang, Zetong Yang, Hongyang Li, Igor Gilitschenski, Boris Ivanovic, Marco Pavone, Andreas Geiger, and Kashyap Chitta. NAVSIM: Data-driven non-reactive autonomous vehi-cle simulation and benchmarking. In Adv. Neural Inf. Process. Syst. (NeurIPS) , 2024. 6 [9] Mohamed Dhouib, Davide Buscaldi, Sonia Vanier, and Ay-men Shabou. PACT: Pruning and clustering-based token re-duction for faster visual language models. In Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR) , 2025. 2, 3 [10] Minseok Kang, Hyunwoo Kim, Chanyoung Kim, Minwoo Kim, Jaekoo Lee, and Dahuin Jung. Prune once: Retraining-free task-agnostic pruning for vision-language models. In 
+
+Proc. Eur. Conf. Comput. Vis. (ECCV) , 2026. 2 [11] Ao Li, Yuxiang Duan, Jinghui Liu, Huchuan Lu, and Lihe Wang. TransPrune: Token transition pruning for efficient large vision-language model. In Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR) , 2026. 1, 2 [12] Yongkang Li, Kaixin Jia, Hao Qin, Dongxu Wang, Hao Gao, and Zhaoxiang Li. ReCogDrive: A reinforced cognitive framework for end-to-end autonomous driving. In Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR) ,2026. 1, 2 [13] Ye Li, Yuan Wang, Zhipeng Chen, Li Shen, and Dacheng Tao. SP-VLA: A joint model scheduling and token pruning approach for vision-language-action model acceleration. In 
+
+Proc. Int. Conf. Learn. Represent. (ICLR) , 2026. 2 [14] Ziyan Liu, Yeqiu Chen, Hongyi Cai, Tao Lin, Shuo Yang, Zheng Liu, and Bo Zhao. Bridging the semantic-action gap in visual token pruning for efficient VLA inference. arXiv preprint arXiv:2511.16449 , 2025. 2 [15] Xiaohuan Pei, Yuxing Chen, Siyu Xu, Yunke Wang, Yuheng Shi, and Chang Xu. Action-aware dynamic pruning for effi-cient vision-language-action manipulation. In Proc. Int. Conf. Learn. Represent. (ICLR) , 2026. 2 [16] Yuzhang Shang, Mu Cai, Bingxin Xu, Yong Jae Lee, and Yan Yan. LLaVA-PruMerge: Adaptive token reduction for efficient large multimodal models. In Proc. IEEE/CVF Int. Conf. Comput. Vis. (ICCV) , 2025. 3, 6 [17] Tianfan Tian, Hanrui Zhao, Yifan Wang, Qi Liu, and Kai Zhang. Can visual input be compressed? a visual token compression benchmark for large multimodal models. arXiv preprint arXiv:2511.02650 , 2026. 6 [18] Yifei Wu, Han Zhang, Lin Chen, and Ming Yang. DORA: Dynamic online reinforcement agent for token pruning in vision transformers. arXiv preprint arXiv:2604.08812 , 2026. 3, 4 [19] Cheng Yang, Yang Zhang, Zhuo Xu, Kai Chen, and Dahua Lin. TopV: Compatible token pruning with inference time optimization for fast and low-memory multimodal vision lan-guage model. In Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR) , 2025. 3 [20] Yuguang Yue, Irakli Salia, Samuel Hunt, Chris Green, Wen-zhe Shi, and Jonathan J. Hunt. Scaling behavior cloning improves causal reasoning: An open model for real-time video game playing, 2026. 6, 8 [21] Minhao Zhang, Zheng Wang, Yifan Li, and Linfeng Zhang. Prune2Drive: A plug-and-play framework for accelerating vision-language models in autonomous driving. In Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR) ,2026. 3 [22] Qizhe Zhang, Aosong Cheng, Ming Lu, Renrui Zhang, Zhiy-ong Zhuo, Jiajun Cao, Shaobo Guo, Qi She, and Shanghang Zhang. Beyond text-visual attention: Exploiting visual cues for effective token pruning in vlms. In Proc. IEEE/CVF Int. Conf. Comput. Vis. (ICCV) , 2025. 3 [23] Yuan Zhang, Chun-Kai Fan, Junpeng Ma, Wenzhao Zheng, Tao Huang, Kuan Cheng, Denis Gudovskiy, Tomoyuki Okuno, Yohei Nakata, Kurt Keutzer, and Shanghang Zhang. Sparse-VLM: Visual token sparsification for efficient vision-language model inference. In Proc. Int. Conf. Mach. Learn. (ICML) ,2025. 1, 2, 4, 6

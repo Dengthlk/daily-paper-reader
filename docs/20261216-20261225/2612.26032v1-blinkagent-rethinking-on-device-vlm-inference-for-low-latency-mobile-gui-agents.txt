@@ -1,0 +1,793 @@
+Title: BlinkAgent: Rethinking On-Device VLM Inference for Low-Latency Mobile GUI Agents
+
+URL Source: https://arxiv.org/pdf/2612.26032v1
+
+Published Time: Sun, 20 Dec 2026 16:35:22 GMT
+
+Number of Pages: 15
+
+Markdown Content:
+# BlinkAgent: Rethinking On-Device VLM Inference for Low-Latency Mobile GUI Agents 
+
+# Chihun Choi †, Jungyoon Shin †, Hyosu Kim ‡, Sunjae Lee §, Sangeun Oh †
+
+> †
+
+Korea University, S. Korea ‡Chung-Ang University, S. Korea §Sungkyunkwan University, S. Korea sangeunoh@korea.ac.kr 
+
+## Abstract 
+
+On-device mobile GUI agents promise to operate smartphone apps for users without the privacy, cost, and availability con-cerns of cloud-hosted models. Yet today’s agents, built on small vision-language models (VLMs), remain slow: with NPU acceleration on a flagship smartphone, we measure 26.1–32.5 seconds for two-step tasks and up to 95.2 seconds for more complex ones, at least 79.6% of which is model in-ference. The bottleneck lies in the VLM inference pipeline: at every step, prefill processes over a thousand visual tokens and decoding runs the language model tens to hundreds of times. We present BlinkAgent , a fully on-device agent that restructures the pipeline to cut inference latency without ac-curacy loss. BlinkAgent first applies UI-aware token reduction: it groups visual tokens by UI element using the accessibil-ity tree and keeps only a few representatives per group. It then predicts actions directly from a single prefill pass while decoding only when text is needed. To sustain these sav-ings across steps, it carries each past step as a few dozen learned tokens rather than a screenshot. On a Galaxy S26 Ultra, averaged across three benchmarks, BlinkAgent takes 2.05 seconds of inference per step, 2.2 × faster than the fastest baseline, and improves the task success rate by 10.7 percent-age points over the most accurate baseline; it also completes ten everyday tasks up to 3.46 × faster. 
+
+## 1 Introduction 
+
+Mobile GUI agents—systems that operate smartphone apps for users by perceiving the screen and issuing a touch or keyboard action at each step—have attracted significant at-tention [41, 51]. Because they interact through the same graphical user interface (GUI) as humans, they can automate multi-step tasks in diverse apps without app-specific APIs, of-fering convenience in everyday use and accessibility for users with motor or visual impairments [2, 37]. Rapid progress in vision-language models (VLMs) has made this increasingly feasible, and major smartphone vendors have begun integrat-ing agentic capabilities into their platforms [3, 15, 27, 33]. However, many existing mobile GUI agents rely on large foundation models hosted in the cloud [18, 32, 35, 38, 43, 52], uploading the user’s screen content to a remote server at every step. This reliance exposes sensitive on-screen infor-mation, such as private messages and authentication codes, to a third party, incurs API fees that grow with every step, and leaves the agent unusable without reliable connectiv-ity. These privacy, cost, and availability concerns motivate running the agent entirely on the device. A mainstream approach to on-device agents is to special-ize an existing small VLM for GUI grounding and naviga-tion [22, 23, 26, 30]. These efforts typically train models with 4B parameters or fewer on GUI interaction data, through su-pervised fine-tuning or reinforcement learning, to interpret screens and select actions. Quantization then lets such mod-els fit within smartphone memory. However, inference can still dominate task execution. In our measurements on a Sam-sung Galaxy S26 Ultra with NPU acceleration, even models with only 2–3B parameters—UI-TARS-2B [30], ScaleCUA-3B [23], and InfiGUI-R1-3B [22]—take 26.1–32.5 seconds to complete two-step tasks and up to 95.2 seconds for more complex ones. Across these models, inference accounts for at least 79.6% of total task time, highlighting the need to address inference cost beyond model size alone. To pinpoint these costs, we analyze the VLM inference pipeline of on-device agents (Figure 1, top). At each step, the model encodes the screenshot into visual tokens, processes them with the text prompt in a single forward pass through all language-model layers ( prefill ), and generates the action as text, one token at a time ( decoding ). Here, we identify two major bottlenecks. First, prefill must process many visual tokens. Agents feed the model the current screenshot and, to track earlier steps, often several past ones; in our measure-ments at a typical 1080 ×2400 resolution, these contribute 5,646 visual tokens per step on average, 88.5% of the input. Agents therefore often use a lower resolution [21], such as 540 ×1200, yet about 1,375 visual tokens remain, still 65.2% of the input. Second, decoding requires a separate forward pass for every output token. Agents that output only the action (e.g., a click with its coordinates) generate a median of 35 tokens per step, and those that output it together with their reasoning generate 98, so a single action can require tens to hundreds of sequential passes. To address these problems, we present BlinkAgent , a fully on-device mobile GUI agent that lowers per-step latency           
+
+> 1arXiv:2612.26032v1 [cs.AI] 16 Dec 2026 Chihun Choi †, Jungyoon Shin †, Hyosu Kim ‡, Sunjae Lee §, Sangeun Oh †Direct action prediction
+> Alarms
+> 07:00
+> 08:30
+> Screen
+> Conventional VLM
+> All patches
+> ViT Prefill click (x: 12.34 ,y: 56.78 )
+> Decoding
+> Execute
+> BlinkAgent
+> Token
+> reduction
+> ViT
+> Prefill
+> Execute
+> Click
+> Scroll
+> Type
+> Finish
+> Action
+> Location
+> ×N
+
+Figure 1: Conventional VLM pipeline vs. BlinkAgent .
+
+on smartphones without sacrificing task accuracy. As illus-trated in Figure 1, the key idea of BlinkAgent is to restructure the VLM inference pipeline itself: it adds a token reduction 
+
+stage before prefill and removes the decoding stage from its common execution path. This design rests on two intuitions about mobile GUI tasks. First, not every visual token needs to be prefilled: much of a GUI screen, such as backgrounds and the interiors of UI elements, is visually redundant. The 
+
+token reduction stage therefore removes such tokens before prefill, cutting its cost. Second, action selection does not in-herently require text generation. A GUI action is a small, structured output—an action type and a target location—that can be encoded in one or two embeddings rather than spelled out as text tokens. BlinkAgent therefore predicts actions non-autoregressively, which we call direct action prediction : it infers the action in a single prefill pass. Realizing this design raises three challenges: C1) Which visual tokens to keep? Information on a GUI screen is spa-tially uneven, so no uniform reduction fits the whole screen.  
+
+> BlinkAgent
+
+therefore reduces tokens adaptively: it uses the accessibility tree to group nearby tokens of the same UI ele-ment or of the background and keeps a few representatives per group, covering uniform regions with few tokens while preserving small icons and text. C2) How to predict an action in a single pass while supporting text arguments? Direct ac-tion prediction must output an action without decoding, yet some actions, such as typing, still need an open-ended text argument. A standard VLM outputs only through its next-token head, so it can neither emit an action without spelling it out as text nor reserve text generation for the actions that need it. BlinkAgent instead predicts the action type and target location with dedicated heads from two learnable tokens in a single prefill pass, and generates text with an activated LoRA (aLoRA) adapter [14] only when needed. C3) How to sustain these savings across steps? Even when each step is made cheap, the history that multi-step navigation relies on [30] can erode them: retaining past screenshots adds vi-sual tokens to prefill, and generating text summaries adds decoding. BlinkAgent therefore condenses each step’s screen into a few dozen learnable history tokens, written in the same prefill that predicts the action and read by later steps. We implement BlinkAgent on Qwen2.5-VL-3B [4] and de-ploy it on the NPU of a Samsung Galaxy S26 Ultra with 8-bit weights and 16-bit activations. We evaluate it on three public benchmarks—MobileAgentBench [40], AndroidWorld [32], and AndroidLab [48]—against baselines deployed on the same phone. On average, BlinkAgent takes 2.05 s of inference per step, 2.2 × faster than the fastest baseline, and improves the task success rate by 10.7 percentage points over the most accurate baseline. It also completes everyday tasks up to 3.46 × faster. The latency gain follows from prefilling fewer tokens and skipping decoding in the common case. An ab-lation suggests that the accuracy gain comes mainly from direct action prediction rather than from the training data. In summary, this paper makes the following contributions: 
+
+• We characterize the latency of on-device GUI agents on a commodity smartphone and show that shrinking the model alone is insufficient: many visual tokens and au-toregressive decoding remain major latency sources. 
+
+• We present BlinkAgent , which restructures the VLM pipeline with UI-aware token reduction, direct action prediction with on-demand text decoding, and compact history. 
+
+• We implement BlinkAgent on a Samsung Galaxy S26 Ultra and show on three public benchmarks that it is both faster and more accurate than on-device baselines. 
+
+## 2 Background and Motivation 2.1 VLM-Based GUI Agents 
+
+A VLM-based GUI agent fulfills a user request through obser-vation–action steps. At each step, it captures the current screen and builds a prompt from the task instruction, a sys-tem description, and the interaction history. VLM inference then proceeds in three stages (Figure 1, top). First, vision encoding converts the screenshot into visual tokens, which join the tokenized prompt. Second, prefill processes the in-put tokens in parallel using a single forward pass through all language-model layers, building the KV cache and producing the first output token. Third, decoding reuses this cache to generate the remaining tokens autoregressively, one forward pass per token, until an end-of-sequence token is emitted. The agent parses the text into an action, executes it, and waits for the GUI to update (e.g., 2 seconds [32]) before the next step, until the task completes. On recent smartphones, the NPU increasingly accelerates VLM inference [24, 25]. 
+
+## 2.2 On-Device Latency Analysis 
+
+End-to-End Task Latency. We deploy three GUI-specialized VLMs—UI-TARS-2B, ScaleCUA-3B, and InfiGUI-R1-3B—with reasoning enabled, on a Samsung Galaxy S26 Ultra using 8-bit quantization and screenshots downscaled to 540 ×1200 (details in Section 5). Each agent performs ten everyday tasks     
+
+> 2BlinkAgent: Rethinking On-Device VLM Inference for Low-Latency Mobile GUI Agents 28.3 32.5 26.1 78.7 95.2 68.8
+> 025 50 75 100 UI-TARS ScaleCUA InfiGUI-R1 UI-TARS ScaleCUA InfiGUI-R1
+> End-to-end task latency (s)
+> Vision encoding Prefill Decoding
+> Non-VLM
+> Easy Medium & Hard
+
+Figure 2: End-to-end task latency of existing agents. 734 735 730 727 5646 1375 754 354       
+
+> 3.91s 2.06s 1.46s 1.07s 62.50% 62.56% 60.24% 51.90% 0
+> 20
+> 40 60 02000 4000 6000
+> 8000
+> 1080×2400 540×1200 405×900 270×600
+> Step Accuracy (%)
+> Input tokens per step Screenshot Resolution (Server GPU)
+> Step accuracy
+> Text tokens
+> Visual tokens
+> (including history image)
+
+Figure 3: Effect of screenshot resolution. Numbers above the bars are per-step prefill latency. 
+
+from MobileAgentBench (MAB) [40] that all agents com-plete (Appendix A), so latency covers complete executions. By MAB’s difficulty labels, five are easy (2 steps) and five medium or hard (3–9 steps). We run each task three times on the NPU and report the mean. Figure 2 breaks down average end-to-end latency by task difficulty; the non-VLM time covers screen capture, prompt construction, action execution, and the 2-second wait after each action. Even with NPU acceleration, two-step easy tasks take 26.1–32.5 s, and medium or hard tasks up to 95.2 s. We make two observations. First, model compression and NPU acceleration alone are insufficient for practical latency: in ev-ery model, inference accounts for at least 79.6% of task time in both groups, far exceeding the non-VLM time. Second, all three models show similar breakdowns despite differences in size and training, with decoding taking the largest share: on medium or hard tasks, vision encoding, prefill, and de-coding average 12.1%, 10.5%, and 59.7% of task time, with similar shares on easy tasks. We therefore examine prefill and decoding next, the two stages run by the language model. Vision-encoder optimization is outside our scope: for a given encoder, its cost depends primarily on the screenshot resolu-tion, and reducing it calls for orthogonal techniques such as more efficient encoders [5, 36], which we discuss in Section 6. 
+
+Prefill Cost Analysis. Prefill latency grows with the num-ber of input tokens, most of which are visual tokens from screenshots. Figure 3 shows the input token composition, per-step prefill latency, and step accuracy at different screenshot (b) Cumulative attention by 
+
+target UI size       
+
+> 025 50 75 100 020 40 60 80
+> 100
+> Top-ranked tokens (%)
+> Cumulative attention (%)  Target UI size (pixels)
+> <3.5k 3.5 –12.5k 12.5 –50k ≥50k
+
+(a) Shares of visual tokens 
+
+and attention by region    
+
+> 29.6 15.9 70.4 84.1 025 50 75 100 Visual tokens Attention
+> Share (%)
+> Background UI
+
+Figure 4: Attention of ScaleCUA-3B over visual tokens. 
+
+resolutions, averaged over the same three models. We mea-sure them on 560 steps from AndroidControl [19], an offline dataset whose per-step ground-truth actions let us compare resolutions on identical inputs. Step accuracy is the fraction of steps whose predicted action matches the ground truth under the benchmark’s standard criteria. The visual-token counts cover the current screenshot and any past screen-shots in the prompt, all resized to the given resolution. Past screenshots, which agents keep as history, account for 40.6% of these tokens on average. At 1080 ×2400, a typical screen resolution, all screenshots together contribute 5,646 visual tokens on average, 88.5% of the input tokens. 1 Downscaling to 540 ×1200 reduces this count to about 1,375 while leaving step accuracy nearly unchanged; prefill then takes 2.06 s per step. Below it, step accuracy declines, likely because small UI elements become hard to recognize, so 540 ×1200 marks a practical limit for uniform downscaling in our experiments. Even there, however, visual tokens still account for 65.2% of the input tokens, leaving substantial prefill overhead. Cutting this overhead further requires reducing tokens non-uniformly, which is worthwhile only if some screen regions need fewer tokens than others. To examine this, we analyze where a model attends when selecting an action. We run ScaleCUA-3B on 3,778 click steps from AndroidControl at 540 ×1200 and record how much attention each visual token of the current screenshot receives when the model generates the click coordinates, averaged over all heads of layer 28 (of 36). 2 We normalize these values to sum to one, so that each is the token’s share of the attention paid to the screenshot. We label a visual token as UI if it lies within a leaf or interactive (e.g., clickable) node of the accessibility tree recorded with the screenshot, and as background otherwise. As Figure 4(a) shows, background tokens make up 29.6% of the visual tokens but receive only 15.9% of the attention, about half their share, suggesting that part of the background can be represented more sparsely.       
+
+> 1The results at this resolution are from an RTX PRO 6000 GPU with the same quantization, for reference, as inference exceeds the phone’s memory.
+> 2To capture where the model looks, we select layer 28, whose attention aligns best with the ground-truth click location, following prior work [16, 17]. 3Chihun Choi †, Jungyoon Shin †, Hyosu Kim ‡, Sunjae Lee §, Sangeun Oh †0
+> 510
+> 15
+> 20 25
+> 30
+> Decoding latency (s)
+> Reasoning ON Reasoning OFF
+> 0100 200 300
+> Decoded tokens per step
+> 8.88 1.51 39.02 1.14
+> 010 20
+> 30
+> 40 Prefill Decoding
+> Speedup (x)
+> GPU NPU
+> (a) Decoding latency and token
+> length distribution (b) Speedup over CPU
+> Reasoning ON
+> Reasoning OFF
+
+Figure 5: Decoding cost analysis of six agents. 
+
+Attention is uneven within UI elements as well. For each step, we take the target element, the one containing the ground-truth click, and rank its visual tokens by the atten-tion they receive. Figure 4(b) plots the cumulative share of a target’s attention that its top 𝑥 % of tokens receive, av-eraged over targets of each size. If attention were spread evenly within an element, the curve would follow the di-agonal marked Uniform ; the higher it rises above this line, the more the attention is concentrated on a few tokens. The curves rise higher as targets grow: for example, 80% of the attention falls on the top 61.4% of the tokens in the small-est targets (under 3,500 pixels in area), but on only the top 11.1% in the largest (at least 50,000 pixels). Together, Fig-ure 4(a) and (b) indicate that token demand varies across the screen: the background and large UI elements leave room for sparser representation, whereas small elements leave much less. Exploiting this requires knowing, at runtime, whether each token belongs to the background or to a particular UI element, which we address in Section 3.2. 
+
+Decoding Cost Analysis. Decoding latency is the product of the number of output tokens and the latency per token, since each token requires its own pass. Figure 5(a) plots de-coding latency against output length for each step as six agents perform all 100 MAB tasks on the NPU, with the dis-tribution of output lengths below. Three agents reason before acting and three emit only the action; 3 we group the points accordingly, as agents within a group nearly overlap. Each token costs about 97.8 ms, and the reasoning agents generate a median of 98 tokens per step, taking 9.50 s. Dropping the reasoning shortens the output but does not remove the cost: writing out the action alone takes a median of 35 tokens, or 3.48 s per step. This is still the largest share of the per-step inference time (57.0%). The other factor, per-token latency, remains high even on the NPU, because accelerators help decoding far less than prefill. Figure 5(b) shows each stage’s GPU and NPU speedup over the CPU, averaged over the six agents: prefill        
+
+> 3With reasoning: GUI-R1-3B, ScaleCUA-3B, and InfiGUI-R1-3B. Without reasoning: Qwen2.5-VL-3B, ScaleCUA-3B, and InfiGUI-R1-3B; the latter two are run both with and without reasoning. Input tokens
+> Screen
+> UI tree
+> UI -aware
+> token reduction
+> ViT
+> 30 tokens
+> Compact history Text argument
+> decoding
+> Execute
+> Action head
+> Location head
+> History head
+> Click
+> Scroll
+> Type
+> Finish
+> Action
+> Location
+> step 1 step 2 step t−1
+> 30
+> Loc. Act. History User task
+> LM backbone
+> Direct action prediction
+> +
+> abc
+> if action == type
+
+Figure 6: Design overview of BlinkAgent .
+
+gains 8.88 × and 39.02 ×, but decoding only 1.51 × and 1.14 ×.This gap is consistent with prior analyses [7, 47]: prefill processes many tokens in a single pass, which accelerators compute in parallel, whereas a decoding pass processes only one, offering far less to parallelize. In summary, dropping reasoning still leaves tens of passes, and hardware cannot make each pass much faster; BlinkAgent therefore selects actions without decoding (Section 3.3). 
+
+## 3 System Design of BlinkAgent 
+
+## 3.1 Design Overview 
+
+Building on the latency analysis in Section 2, we present 
+
+BlinkAgent , a fully on-device mobile GUI agent designed to reduce per-step inference latency without accuracy loss. As shown in Figure 6, its key idea is to restructure the VLM inference pipeline itself, rather than to shrink the model further. Before vision encoding, BlinkAgent selects which parts of the screenshot to keep as visual tokens, so that fewer tokens enter prefill. It then predicts the next action in a single prefill pass, bypassing autoregressive decoding on the common path. Realizing this design raises three challenges. 
+
+C1. Which visual tokens to keep? Section 2.2 suggests that the background and large UI elements can spare tokens, but choosing them requires knowing which UI element, if any, each token belongs to, and pixel values alone do not reliably indicate this. BlinkAgent therefore uses the accessibility tree, which the platform provides at low cost, to group nearby visual tokens of the same UI element or the background. Within each group, it solves a facility-location problem [29] to select the tokens that best represent the rest, without training. This keeps every group represented and lets a few tokens cover uniform regions, such as backgrounds and but-ton interiors, while preserving distinct details such as small icons and text (Section 3.2). 
+
+C2. How to predict an action in a single pass while supporting text arguments? BlinkAgent must predict an action in a single prefill pass, yet some actions, such as typing, still need an open-ended text argument. A standard VLM outputs only through its next-token head, so it can neither emit an action     
+
+> 4BlinkAgent: Rethinking On-Device VLM Inference for Low-Latency Mobile GUI Agents Alarms
+> 07:00
+> 08:30
+> Alarm Clock
+> Alarms
+> 07:00
+> 08:30
+> Alarm Clock
+> Alarms
+> 07:00
+> 08:30
+> Alarm Clock
+> Alarms
+> 07:00
+> 08:30
+> Alarm Clock
+> i) Patch -to -Element
+> Assignment
+> ii) Local
+> Grouping
+> One group per owner
+> in each window
+> iii) Representative
+> Selection
+> One owner per patch
+> (gray: background)
+> Representatives kept
+> (hatched: removed)
+> Screenshot with
+> UI element boxes
+> Window
+
+Figure 7: UI-aware token reduction procedure. 
+
+without spelling it out as text nor reserve text generation for the actions that need it. BlinkAgent instead appends two learnable tokens to the input, and a location head and an 
+
+action head map their hidden states to the target location and action type. When the predicted action takes a text argument, 
+
+BlinkAgent generates it with an aLoRA adapter [14], which reuses the KV cache from that prefill (Section 3.3). 
+
+C3. How to sustain these savings across steps? BlinkAgent must sustain its savings in prefill tokens and decoding passes at every step, but the history that later steps rely on can erode them. Retaining past screenshots adds visual tokens to every prefill, while generating a text summary after each step adds decoding to the common path. BlinkAgent therefore appends a few dozen learnable history tokens to the input, and a 
+
+history head condenses each step’s screen into them in the same prefill that predicts the action, for later steps to read. This keeps history compact, without past screenshots or additional decoding (Section 3.4). 
+
+## 3.2 UI-Aware Token Reduction 
+
+Effective visual token reduction must remove redundancy while preserving the UI elements and visual context needed for action selection. Existing GUI-specific methods decide what to remove from pixel-level cues, such as color similar-ity and edge density [20, 21, 49]. These cues, however, do not reliably indicate whether tokens belong to the same UI element. A single token can then represent distinct elements, such as a control and its same-colored surrounding panel, obscuring their boundary. Conversely, an element with edges or text appears visually complex, so even its nearly identical tokens can be retained. BlinkAgent instead uses the accessibil-ity tree to determine which UI element each token belongs to, and selects representatives from nearby tokens of the same element. This keeps a token from representing another element while covering similar regions within each element with a few tokens. The selection also requires no training, as it relies only on the accessibility tree and pixel values. 
+
+BlinkAgent selects patches from the screenshot before vi-sion encoding. For our Qwen2.5-VL-3B backbone, each visual token corresponds to a 28 ×28-pixel patch of the preprocessed screenshot, so selecting patches determines which visual to-kens are retained after encoding and passed to the language model. Figure 7 outlines the procedure, in three parts. 
+
+i) Patch-to-Element Assignment. BlinkAgent first deter-mines which UI element each patch belongs to. UI elements are the leaf nodes of the accessibility tree and their interac-tive ancestors, such as clickable or editable ones; layout-only containers are excluded. Since elements are often nested or adjacent, a patch may overlap several. BlinkAgent therefore computes, for each patch 𝑖 and element 𝑢 , the fraction of the element that the patch covers, and assigns the patch to the element with the highest fraction, its owner :frac (𝑖, 𝑢 ) = area (𝑃 𝑖 ∩ 𝐵 𝑢 )
+
+area (𝐵 𝑢 ) , owner (𝑖 ) = arg max   
+
+> 𝑢 ∈ U
+
+frac (𝑖, 𝑢 ), (1) where U is the set of UI elements, 𝑃 𝑖 the screen region of patch 𝑖 , 𝐵 𝑢 the bounding box of element 𝑢 , and area (·) the area of a region in pixels. Normalizing by element area favors elements more fully covered by the patch, helping preserve small elements nested within larger ones. Ties among over-lapping elements are broken arbitrarily, and patches that overlap no element are assigned to the background. 
+
+ii) Local Grouping. BlinkAgent then forms the groups from which representatives are selected. It divides the screenshot’s patch grid into non-overlapping windows of 4 ×4 patches and, within each window, groups the patches that share an owner, treating the background as one more owner. An element spanning several windows is thus split into one group per window, and a window covering several elements holds one group for each. Selecting representatives per group distributes them across an element’s extent, each standing in only for nearby patches. The windows also bound each group to 16 patches, keeping selection inexpensive even when an element or the background spans hundreds. 
+
+iii) Representative Selection. Within each group 𝐺 , Blink-Agent keeps the patches that best stand in for the others. It first measures how well patch 𝑗 can substitute for patch 𝑖 by their similarity in color and proximity on the patch grid: sim (𝑖, 𝑗 ) = exp (︃ − MSE (𝑥 𝑖 , 𝑥 𝑗 )
+
+𝜎 2 − ∥𝑐 𝑖 − 𝑐 𝑗 ∥2
+
+𝐿 2)︃ , (2) where 𝑥 𝑖 is the vector of RGB pixel values in 𝑃 𝑖 , each in 
+
+[0, 255 ], MSE the mean squared error, and 𝑐 𝑖 the coordinate of 𝑃 𝑖 on the patch grid; 𝜎 and 𝐿 , empirically set to 2 and 4, control how quickly the similarity decays with color differ-ence and grid distance. The similarity is thus high only for patches nearly identical in color and close on the grid. For each group 𝐺 , let 𝑆 𝐺 ⊆ 𝐺 denote the set of patches kept as its representatives. We formulate the choice of represen-tatives 𝑆 𝐺 as a facility-location problem [29] that maximizes 
+
+𝐹 (𝑆 𝐺 ) =∑︁  
+
+> 𝑖 ∈𝐺
+
+max  
+
+> 𝑗 ∈𝑆 𝐺
+
+sim (𝑖, 𝑗 ) − 𝜆 |𝑆 𝐺 |, (3)            
+
+> 5Chihun Choi †, Jungyoon Shin †, Hyosu Kim ‡, Sunjae Lee §, Sangeun Oh †···
+> LM backbone (Qwen2.5-VL-3B) / Single prefill pass aLoRA
+> ···
+> ···
+> ···
+> ··· ···
+> ···
+> ···
+> Action history read
+> (cross-attention)
+> History head
+> Text argument decoding
+> if action == type
+> step 1 step t−1
+> ···
+> ···
+> ···
+> ··· ··· K, V Q
+> Task Instruction Visual tokens History tokens
+> 𝒉act 𝒉 loc
+> 𝒉act
+> Location token Action token
+> 𝒉 loc KQ··· Action gate
+> 𝑀 𝑙𝑜𝑐
+> Decoding prompt
+> Action type
+> ···
+> ···
+> ···
+> ···
+> 𝑀 𝑓𝑟𝑒𝑒
+> Location head Action head
+> Past history tokens + action
+> ···
+> Location history read
+> (cross-attention)
+> Target location
+> Used at the next step
+
+Figure 8: Model architecture of BlinkAgent . The history components (green) are described in Section 3.4. 
+
+where the maximum is zero when 𝑆 𝐺 is empty, so that 𝐹 (∅) =
+
+0. The first term rewards sets in which every patch has a close representative, and the second charges a cost 𝜆 , empirically set to 0.25, for each representative. BlinkAgent maximizes 
+
+𝐹 greedily: starting from an empty set, it repeatedly adds the patch 𝑗 ∈ 𝐺 with the largest gain 𝐹 (𝑆 𝐺 ∪ { 𝑗 }) − 𝐹 (𝑆 𝐺 )
+
+and stops when no gain is positive. The patches kept for the whole screenshot are the union of 𝑆 𝐺 over all groups. This selection adapts token reduction to each group’s re-dundancy: patches that differ in color are each kept, whereas a uniform group is covered by a few. Every group also retains at least one representative, since sim ( 𝑗, 𝑗 ) = 1 gives the first selected patch a gain of at least 1 − 𝜆 > 0. A group of 𝑛 
+
+patches thus retains at least 1 /𝑛 of them. Small elements typ-ically form small groups, so this lower bound is high (1/2 for a group of two), whereas large elements and the background can form groups of up to 16, which can be reduced further. This matches Section 2.2, which suggested more room for sparser representation in the background and large elements than in small ones. 
+
+Applying the Selection. BlinkAgent applies the selection without changing the vision encoder’s input shape, which must stay fixed on the NPU (Section 4). The vision encoder still receives the full screenshot, but BlinkAgent masks the unselected patches in its self-attention by adding a large negative bias to the scores with which other patches attend to them. The selected patches are thus encoded without attending to them. BlinkAgent then discards the tokens of the unselected patches and passes the rest, each keeping its original position on the patch grid, to the language model. The result is as if the unselected patches had been removed before encoding, though vision encoding itself costs the same as before; the savings come in prefill. Although the language model’s context length is also fixed, at 4,096 tokens (Section 4), fewer visual tokens still shorten prefill. The model processes its input in 128-token chunks rather than all at once, as is common for LLM inference on mobile NPUs [47], and computes only the chunks that contain input tokens: a 1,000-token input takes eight chunks (1,024 tokens) rather than the full 4,096. 
+
+## 3.3 Direct Action Prediction 
+
+Bypassing decoding requires a VLM to directly predict the action type and, where needed, the target location without generating them as text. In this spirit, GUI-Actor [45] shows that a target location need not be spelled out as coordinates: it emits a special token whose hidden state selects the target among the visual tokens. As a grounding method, however, it replaces only the coordinates within the generated response, and the rest, such as the action type and any reasoning, is still decoded as text. BlinkAgent instead removes text generation from action selection altogether. It appends two learnable to-kens to the input, and dedicated heads predict the action type and target location from a single prefill, leaving decoding only for actions that take a text argument. Figure 8 shows the architecture of BlinkAgent , built on a Qwen2.5-VL-3B backbone. The two learnable tokens follow the visual tokens in the input: a location token , used to decide where to act, and an action token , used to decide what to do. Prefill processes them with the rest of the input, and at the end of this pass, the location head and the action head predict the action from their final-layer hidden states through a sequence of decisions. BlinkAgent first decides whether the action requires a target location (e.g., clicking) or not (e.g., navigating back). If so, it selects the target location and then chooses the action type based on it; otherwise, it chooses the type directly. Most steps end here, but when the typing action is chosen, BlinkAgent proceeds to decoding, since it requires a text argument. The same prefill also compresses the current step into a few dozen history tokens for later steps (Section 3.4). 
+
+Action Category Selection. BlinkAgent ’s action gate first decides the action category, which determines how the rest of the action is predicted: location-based , requiring a target lo-cation, or location-free . Among the 11 actions BlinkAgent sup-ports, five are location-based: click and scroll in each of four directions. The other six are location-free: type ,4 back ,
+
+home , enter , finish , and impossible , the last two ending the task as completed or infeasible. The gate decides from  
+
+> 4type enters text into the focused input field and needs no target location. 6BlinkAgent: Rethinking On-Device VLM Inference for Low-Latency Mobile GUI Agents
+
+˜ℎact , the action token’s final-layer hidden state, augmented with the history of past steps (Section 3.4). A multilayer per-ceptron (MLP), 𝑀 gate , followed by a sigmoid maps ˜ℎact to the probability of the location-based category. If it is below 0.5,  
+
+> BlinkAgent
+
+skips target selection, and a second MLP, 𝑀 free ,classifies ˜ℎact into one of the six location-free actions. Oth-erwise, BlinkAgent selects the target location, on which the choice among the five location-based actions depends. 
+
+Target Location Selection. For a location-based action, the location head selects the target location among the retained patches. The idea is to treat the location token as a query asking where to act and to score each patch by how well its visual token answers that query; the best-matching patch becomes the target. Let ˜ℎloc denote the final-layer hidden state of the location token, augmented with history as with ˜ℎact , and 𝑣 𝑗 that of the visual token of retained patch 𝑗 . Con-cretely, two MLPs map them to a query 𝑞 = 𝑀 query ( ˜ℎloc ) and keys 𝑘 𝑗 = 𝑀 key (𝑣 𝑗 ), each split into 𝐻 heads of dimension 
+
+𝑑 , and BlinkAgent scores each patch by the attention score averaged over the heads, score ( 𝑗 ) = 1
+
+> 𝐻
+
+∑︁ 𝐻 𝑟 =1 𝑞 (𝑟 )⊤ 𝑘 (𝑟 ) 
+
+> 𝑗
+
+/√𝑑 ,where 𝐻 = 8 and 𝑑 = 256 are set empirically. BlinkAgent 
+
+then selects the patch 𝑗 ∗ with the highest score and uses the screen coordinates of its center as the target location. Be-yond avoiding decoding, selecting among patches can help accuracy: the model need not translate a location into digit tokens, where a single wrong digit moves the click. For a target element to be selectable, it must contain the center of at least one retained patch. We assess this cover-age across all clickable UI elements in MAB, AndroidWorld, AndroidLab, and AndroidControl. In the first three, every element contains at least one patch center both before and after token reduction; in AndroidControl, 98.3% do so before and 98.2% after. Patch centers thus cover nearly all clickable elements, and token reduction barely changes this. 
+
+Action-Type Prediction. With the target location selected, the action head determines the specific location-based action from both the action token, which has attended to the whole screen, and what lies at the target. We choose this order so that the classifier can focus on the content at the target when deciding the action. BlinkAgent therefore concatenates ˜ℎact with the hidden states of the selected patch 𝑗 ∗ and its neighbors in the surrounding 3 ×3 region, and classifies the result with an MLP, 𝑀 loc , into one of the five location-based actions. Neighbors that are missing, either removed by token reduction or outside the patch grid, are filled with zeros. All of these decisions use hidden states from the same prefill, so selecting an action requires no additional pass of the lan-guage model. The heads are also lightweight, built from small MLPs over these hidden states; we report their overhead in Section 5.2. 
+
+On-Demand Text Decoding. BlinkAgent decodes text only when the chosen action is type , the one action that takes a text argument. Since this text is open-ended, BlinkAgent gen-erates it with the language model, using an aLoRA adapter [14] trained for this purpose. We choose aLoRA because, unlike a standard LoRA adapter, its weights take effect only from a designated prompt onward, so the KV cache of the preceding tokens remains valid. BlinkAgent thus appends a 19-token prompt asking for the text to type, activates the adapter from that prompt, prefills only this prompt on top of the existing KV cache, and decodes until an end-of-sequence token. 
+
+## 3.4 Compact History Representation 
+
+Token reduction and direct action prediction make each step cheap, but the history that later steps rely on can erode these savings. Existing agents carry this history as past screen-shots or text summaries; for example, UI-TARS-2B [30] feeds back the previous four screenshots with its earlier thoughts and actions, and V-Droid [11] updates a text summary (i.e., 
+
+working memory ) after each step. Past screenshots, however, can add more visual tokens to prefill than the current screen itself, and text summaries can require additional decoding.  
+
+> BlinkAgent
+
+instead keeps each past step as a few dozen his-tory tokens that summarize its screen. It writes these tokens in the same prefill that predicts the action, requiring no addi-tional language-model pass. Moreover, since each step adds little to the input, BlinkAgent accumulates past steps rather than keeping only the most recent ones. 
+
+Writing History. To write a step’s history within the same prefill, BlinkAgent appends 30 learnable history tokens 5 to the input after the action token, so that prefill processes them with the rest of the input. The history head then turns them into a summary of the current screen, which replaces the screen in later steps. To do so, each history token acts as a query that gathers from the visual tokens what is worth remembering about the screen. Let 𝑧 𝑖 denote the final-layer hidden state of the 𝑖 -th history token. The head computes 
+
+𝑤 𝑖 = 𝑧 𝑖 +𝛾 · CrossAttn (𝑧 𝑖 , 𝑉 ), where the cross-attention uses 
+
+𝑧 𝑖 as the query and the hidden states 𝑉 = {𝑣 𝑗 } of the visual tokens as keys and values, and 𝛾 is a learnable scalar control-ling how much attended content is added. BlinkAgent passes the refined history tokens, {𝑤 𝑖 }30 
+
+> 𝑖 =1
+
+, to later steps as part of this step’s history. During training, the history tokens and the history head learn what to retain from the action losses of later steps, which are backpropagated to them (Section 4). 
+
+Reading History. A later step uses the history twice: first as part of the backbone’s input, and then, at the end of the prefill pass, through an additional cross-attention with the action and location tokens. To this end, BlinkAgent first places 
+
+> 5We set this number empirically and examine its effect in Appendix D. 7Chihun Choi †, Jungyoon Shin †, Hyosu Kim ‡, Sunjae Lee §, Sangeun Oh †
+
+each past step’s history tokens in the input, in chronological order before the current screen, mapping them into the input embedding space with a small adapter. These tokens carry only what the screen showed, not what the agent did. BlinkA-gent therefore also attaches the executed action to each step’s history tokens as text: its type, along with its coordinates or text argument if any, written out from the result of that step without additional decoding. In our benchmarks, each past step adds at most 85 tokens, compared with up to 817 visual tokens for a past screenshot at 540 ×1200, so the history of many steps can fit within the context (Section 4). At the end of the prefill pass, separate cross-attention modules let the action and location tokens attend to the history alone. This provides a dedicated path for retriev-ing past observations and actions, supplementing the con-text already incorporated by the backbone. Let ℎact denote the final-layer hidden state of the action token, and H the final-layer hidden states at the history positions in the input.  
+
+> BlinkAgent
+
+computes ˜ℎact = ℎact + CrossAttn (ℎact , H ) , where the cross-attention uses ℎact as the query and H as keys and values, and obtains ˜ℎloc in the same way. These are the history-augmented states that the location and action heads of Section 3.3 take as input. 
+
+## 4 Implementation 
+
+We implement BlinkAgent on top of Qwen2.5-VL-3B-Instruct [4] and deploy it on a Samsung Galaxy S26 Ultra. 
+
+Model and Training. BlinkAgent adds 153.5 M parameters to the backbone, 4.1% of its size. We train BlinkAgent in two phases without token reduction, fine-tuning the language model with the added modules while keeping the vision encoder frozen. The first phase warms up single-step pre-diction without history on the training split of AndroidCon-trol [19] with low-level instructions. The second phase trains on whole trajectories: the model processes its steps in order, each receiving the history written by earlier ones, and the losses of later steps are backpropagated through this history. It uses 18,213 trajectories from AndroidControl with high-level instructions, AMEX [6], AITZ [53], DigiData [34], and OpenMobile [9], excluding those with actions outside our action space or from ill-formed tasks. The action-prediction loss combines a binary cross-entropy for the action gate with a cross-entropy for 𝑀 free or 𝑀 loc , whichever matches the ground-truth action’s category; location-based actions add a cross-entropy over patches with a Gaussian target centered at the ground-truth location. The aLoRA adapter is trained with a separate token-level cross-entropy on the typed text. Training takes about 38 hours on one RTX PRO 6000 GPU. Appendix B details the added modules and the training setup. 
+
+On-Device Deployment. We compile BlinkAgent for the NPU with the Qualcomm AI Runtime (QAIRT) SDK [31]. The backbone is quantized to integers, with 8-bit weights and 16-bit activations, whereas the added heads and the aLoRA adapter use 16-bit floating point. Because compilation fixes all input shapes, we set the vision encoder’s input to the screenshot resolution of each benchmark (Section 5) and the language model’s context length to 4,096 tokens, which accommodates long tasks: 33 steps even under a pessimistic scenario (Appendix C). Within this context, the model pre-fills its input in 128-token chunks and computes only those that contain input tokens (Section 3.2), mitigating the over-head of the fixed shapes. Across steps, BlinkAgent uses prefix caching [12]: since it only appends to its history (Section 3.4), each step reuses the KV cache of the earlier input and prefills only the latest step’s history and the current input. 
+
+Agent Runtime. The agent runs entirely on the phone. Its main loop handles observation, model invocation, and action execution, running inference on the NPU through Execu-Torch’s QNN backend [28]. At each step, the agent captures a 1080 ×2400 screenshot with the screencap utility, resizes it to 540 ×1200, and collects the accessibility tree through Android’s UiAutomation. It then runs token selection (Sec-tion 3.2) on the CPU, invokes the model, and injects the action with the input utility; for type , it instead sets the focused field’s text with the accessibility action ACTION_SET_TEXT .Finally, it waits 2 seconds for the GUI to update. 
+
+## 5 Evaluation 5.1 Experimental Setup 
+
+Benchmarks and Metrics. We use three benchmarks, ex-cluding question-answering tasks, as BlinkAgent has no action for answering in text (Section 3.3). This leaves all 100 tasks in MAB [40], 90 of 116 in AndroidWorld [32], and 90 of 138 in AndroidLab [48], where we also drop two tasks made infeasible by benchmark errors. Agents receive 540 ×1200 screenshots, or 720 ×1560 on AndroidLab to preserve its as-pect ratio. We report the task success rate from each official checker; for AndroidLab, we fix errors in its evaluation code and require the agent to finish explicitly. We also report the mean per-step latency on the phone, from the screenshot’s arrival until the action is determined. 
+
+Baselines. We compare BlinkAgent with on-device agents built on small VLMs: UI-TARS-2B [30], ScaleCUA-3B [23], and InfiGUI-R1-3B [22], each with and without reasoning (marked ON and OFF); GUI-R1-3B [26], which always rea-sons; and Qwen2.5-VL-3B [4] and ShowUI-2B [21], which emit only the action. Two baselines use GUI-specific to-ken reduction: ShowUI-2B has its own built in, and we ap-ply AQuaUI [20] to a variant of Qwen2.5-VL-3B, marked 
+
+> 8
+
+BlinkAgent: Rethinking On-Device VLM Inference for Low-Latency Mobile GUI Agents (c) AndroidLab (b) MobileAgentBench (a) AndroidWorld  (d) Average     
+
+> BlinkAgent
+> 36.11% | 2.02s
+> GUI-R1 InfiGUI-R1 (ON) InfiGUI-R1 (OFF) ScaleCUA (ON) ScaleCUA (OFF)
+> UI-TARS (ON)
+> UI-TARS (OFF) Qwen2.5-VL
+> Qwen2.5-VL (AQuaUI)
+> ShowUI
+> V-Droid-cloud
+> V-Droid-local
+> 0
+> 10
+> 20 30 40 50
+> 60
+> 010 20 30 40
+> Task success rate (%)
+
+Step latency (s)     
+
+> BlinkAgent 53.00% | 1.91s
+> GUI-R1 InfiGUI-R1 (ON)
+> InfiGUI-R1 (OFF)
+> ScaleCUA (ON) ScaleCUA (OFF)
+> UI-TARS (ON)
+> UI-TARS (OFF)
+> Qwen2.5-VL
+> Qwen2.5-VL (AQuaUI) ShowUI V-Droid-cloud V-Droid-local
+> 0
+> 10
+> 20 30 40 50
+> 60
+> 010 20 30 40
+
+Step latency (s)      
+
+> BlinkAgent 58.89% | 2.23s
+> GUI-R1
+> InfiGUI-R1 (ON) InfiGUI-R1 (OFF) ScaleCUA (ON) ScaleCUA (OFF) UI-TARS (ON) UI-TARS (OFF) Qwen2.5-VL Qwen2.5-VL (AQuaUI) ShowUI
+> V-Droid-cloud
+> V-Droid-local
+> 0
+> 10
+> 20 30 40 50
+> 60
+> 010 20 30 40 50
+
+Step latency (s)      
+
+> BlinkAgent 49.33% | 2.05s
+> GUI-R1 InfiGUI-R1 (ON) InfiGUI-R1 (OFF)
+> ScaleCUA (ON) ScaleCUA (OFF)
+> UI-TARS (ON)
+> UI-TARS (OFF) Qwen2.5-VL Qwen2.5-VL (AQuaUI)
+> ShowUI V-Droid-cloud V-Droid-local
+> 0
+> 10
+> 20 30 40 50
+> 60
+> 010 20 30 40 50
+
+Step latency (s) 
+
+Figure 9: Task success rate versus per-step latency on three benchmarks. 
+
+(AQuaUI). We also include V-Droid [11], which verifies each candidate action with a prefill-only pass of an on-device 8B language model but decodes its history updates and text ar-guments with a cloud model. We run it with GPT-6-Luna as a cloud-assisted reference (V-Droid-cloud), and add a fully on-device variant (V-Droid-local) that uses Qwen3-4B-Instruct [50] instead. Its two models do not fit in memory together, so they are swapped at every step. 
+
+Deployment. All agents run on the Galaxy S26 Ultra’s NPU under the same deployment as BlinkAgent (Section 4): 8-bit weights, 16-bit activations, a 4,096-token context, 128-token prefill chunks, and prefix caching. The exceptions are UI-TARS-2B, which uses an 8,192-token context to hold its four past screenshots, and V-Droid, which keeps its original 4-bit weights, as its 8B model would not otherwise fit. 
+
+Measurement. The benchmarks rely on an Android emula-tor to initialize app states and check task completion, so we run it on a host machine and forward each screenshot and accessibility tree to the phone, which performs all agent com-putation and measures latency. The end-to-end (Section 5.2) and runtime overhead (Section 5.4) experiments instead run entirely on the phone. To avoid thermal throttling, we wait 20 seconds between tasks with the phone in a cooler-warmer unit, so each task starts with the application processor (AP) at 35 ◦C. Each task is run three times and averaged. 
+
+## 5.2 Overall Performance 
+
+Task Success Rate and Latency. Figure 9 plots task success rate against per-step latency on each benchmark, with (d) averaging the three. On all three benchmarks, BlinkAgent is the fastest and most accurate on-device agent. On average, it takes 2.05 s per step, 2.2 × faster than the fastest baseline, and succeeds on 49.33% of tasks, 10.7 percentage points above the most accurate baseline. The fastest baseline is ShowUI-2B, but its success rate is 47.0 points lower. ScaleCUA-3B, both ON and OFF, is the most accurate on-device agent after 
+
+BlinkAgent , because it fine-tunes Qwen2.5-VL on 17.1M GUI grounding examples and 67K trajectories, far more than Blink-Agent uses. It is, however, 3.6 × (OFF) and 8.2 × (ON) slower. 2.05 
+
+38.64 20.03 4.60 9.30 16.94 8.35 
+
+12.45 
+
+5.37 5.52 
+
+15.00 
+
+7.33 16.93 0 10 20 30 40 
+
+Step latency (s) 
+
+Vision encoding Prefill Decoding Model switching BlinkAgent overhead 
+
+> ScaleCUA (ON)
+> ScaleCUA (OFF)
+> GUI-R1
+> Qwen2.5-VL
+> Qwen2.5-VL (AQuaUI)
+> InfiGUI-R1 (ON)
+> InfiGUI-R1 (OFF)
+> UI-TARS (ON)
+> UI-TARS (OFF)
+> ShowUI
+> V-Droid-cloud
+> V-Droid-local
+> BlinkAgent
+
+Figure 10: Per-step latency breakdown. 
+
+V-Droid-cloud also outperforms the on-device baselines in success rate, because it uses a larger 8B model and updates its history in the cloud, yet remains below BlinkAgent on average. It is also far slower, since many candidates require several prefill passes even when batched. V-Droid-local is less accurate and slower still, because a smaller model re-places the cloud model and the two are swapped in memory every step. 
+
+Latency Breakdown. To locate this speedup, we break down the per-step latency by stage, averaged over the bench-marks, as shown in Figure 10. Decoding dominates in most baselines but nearly disappears in BlinkAgent , where only typing steps decode. BlinkAgent also shortens prefill to 0.48 s, up to 9.2 × shorter than in the baselines. ShowUI-2B, the next fastest agent, has the shortest prefill and decoding among the baselines, because it reduces visual tokens and emits only short actions, yet its success rate is far lower, as seen above. The overhead of BlinkAgent , from token reduction and the modules added to the backbone, is only 85.2 ms per step, less than decoding one token (97.8 ms). Most of the remaining latency now lies in vision encoding (Section 6). 
+
+End-to-End Task Latency. We finally examine how the per-step speedup translates into end-to-end task latency. We run 
+
+BlinkAgent on the ten MAB tasks of Section 2.2 and compare it with the same three reasoning agents and ScaleCUA-3B (OFF), the only baseline without reasoning that completes all ten tasks. As Figure 11 shows, BlinkAgent completes the easy and the harder tasks 1.74–3.46 × faster than the baselines. 
+
+9Chihun Choi †, Jungyoon Shin †, Hyosu Kim ‡, Sunjae Lee §, Sangeun Oh †Easy Medium & Hard     
+
+> 28.28 32.54 19.00 26.15
+> 10.94
+> 78.66 95.17 48.53 68.76
+> 27.48
+> 025 50 75 100 UI-TARS (ON) ScaleCUA (ON) ScaleCUA (OFF) InfiGUI-R1 (ON) BlinkAgent UI-TARS (ON)
+> ScaleCUA (ON)
+> ScaleCUA (OFF) InfiGUI-R1 (ON) BlinkAgent
+> End-to-end task latency (s)
+> Vision encoding Prefill Decoding BlinkAgent overhead
+> Non-VLM BlinkAgent
+> BlinkAgent
+
+Figure 11: End-to-end task latency by task difficulty. 4.61 s 4.17 s 2.52 s           
+
+> 1.98 s 2.05 s
+> 28.37% 21.19% 46.04% 47.00% 49.33%
+> 010 20 30
+> 40
+> 50 60 0.0 1.0 2.0 3.0
+> 4.0
+> 5.0 6.0
+> Decoding Decoding+FL Direct Direct+FL BlinkAgent
+> Task success rate (%) Step latency (s)
+> Vision encoding Prefill Decoding BlinkAgent overhead Success rate
+> BlinkAgent
+
+Figure 12: Contribution of each component. 
+
+About half of its task latency now lies outside the VLM, mostly in the 2-second wait after each action. 
+
+## 5.3 Component Analysis 
+
+Ablation Study. To quantify each component’s contribu-tion, we compare five variants of Qwen2.5-VL-3B fine-tuned on our training data (Section 4), by success rate and per-step latency averaged over the benchmarks. Decoding decodes the action as text, as Qwen2.5-VL does, and Direct uses direct action prediction. Decoding+FL and Direct+FL add our token reduction (FL, for facility location) without retraining, and 
+
+BlinkAgent adds compact history to Direct+FL . All but BlinkA-gent carry history as in Qwen2.5-VL: the executed actions, written out as text from each step’s result without decoding. As shown in Figure 12, direct action prediction contributes the most. Direct is 1.8 × faster than Decoding , as it removes decoding from most steps (Section 5.2). It is also far more accurate: fine-tuning alone raises the success rate of the pretrained Qwen2.5-VL-3B (24.89% in Figure 9) by only 3.5 percentage points ( Decoding ), whereas direct action predic-tion adds another 17.7 ( Direct ). This suggests that most of the accuracy gain comes from the action-prediction design rather than the training data alone. To examine this further, we analyze the 62 tasks that Direct completes but Decoding 
+
+fails in the first run. For each, we identify the first action error from which Decoding does not recover and classify it by checking, in order, whether the action type, target loca-tion, or text argument is incorrect. Of these, 12 (19.4%) are 47.89 32.33 45.00 46.41 42.15 
+
+> 49.33
+
+(a) Task success rate  (b) Prefill and token reduction 
+
+latency per step    
+
+> 1030 toks 298 toks 660 toks 497 toks 508 toks
+> 517 toks
+> 0.95 0.40 0.60 0.51 0.51 0.52
+> Prefill Token reduction
+> Task success rate (%)
+> Latency (s)
+> 0
+> 10
+> 20
+> 30
+> 40
+> 50
+> 0.0
+> 0.2
+> 0.4
+> 0.6
+> 0.8
+> 1.0
+
+Figure 13: Comparison of token reduction methods. 
+
+action-type errors and 50 (80.6%) location errors; none are text-argument errors. This is consistent with the benefit of a constrained output space: Decoding must both decide the action and express it as text using the full vocabulary. Direct 
+
+only has to decide it, choosing the type from a small action set and the target from the screen’s visual tokens. Direct action prediction also preserves accuracy better under token reduction. FL shortens prefill in both cases but lowers the success rate by 7.2 points under Decoding , whereas under Direct it rises slightly. Compact history then raises the success rate by 2.3 points at little cost in latency, as each past step adds at most 85 tokens. 
+
+Effect of Token Reduction. We next evaluate the effec-tiveness of FL , keeping all other components of BlinkAgent 
+
+unchanged. We compare it with five alternatives: Full ap-plies no reduction; Aggressive removes every patch that is pixel-identical to an adjacent one, discarding uniform re-gions entirely; AQuaUI [20] recursively splits the screenshot into regions based on pixel-level detail, finer where the detail is dense, and keeps one token per region; FL-w/o-tree applies 
+
+FL within the same 4 ×4 windows, without grouping patches by UI element; and Post-FL uses the same patch selection as 
+
+FL but omits attention masking in the vision encoder. Figure 13 shows each method’s task success rate, prefill time, reduction overhead, and number of retained visual tokens, averaged over the three benchmarks. FL achieves the highest success rate among the reduction methods. Aggressive 
+
+keeps the fewest tokens but has by far the lowest success rate, as it leaves no representative for the regions it removes. 
+
+AQuaUI , also pixel-based, is conservative instead: it keeps more tokens than FL , yet is still less accurate, as pixel-level cues do not reliably indicate which tokens belong to the same UI element. FL-w/o-tree keeps about as many tokens as FL but is less accurate, suggesting that the accessibility tree improves which tokens are kept rather than how many. 
+
+Post-FL also keeps as many tokens but is even less accurate, likely because the content its retained tokens absorbed from the removed ones blurs what each token represents. 
+
+Effect of On-Demand Decoding. We examine the cost of generating only the text argument with aLoRA, and whether         
+
+> 10 BlinkAgent: Rethinking On-Device VLM Inference for Low-Latency Mobile GUI Agents (a) Latency of typing steps (b) Accuracy on typing steps
+> 54.7
+> 53.6 52.7
+> 55.2
+> 51.6 45.9
+> 49.7
+> 53.6
+> 40.0
+> 41.8 41.1
+> 35.3
+> 36.4 38.6
+> 35.1
+> 36.2
+> Accuracy (%)
+> Action correct/ Text correct Action correct/ Text wrong
+> BlinkAgent
+> ScaleCUA (ON)
+> ScaleCUA (OFF)
+> InfiGUI-R1 (ON)
+> InfiGUI-R1 (OFF)
+> UI-TARS (ON)
+> UI-TARS (OFF)
+> Qwen2.5-VL
+> 025 50 75 100
+> 2.02
+> 2.50
+> Step latency (s)
+> 0.0
+> 0.5
+> 1.0
+> 1.5
+> 2.0
+> 2.5
+> Non-TYPE TYPE
+> Vision encoding Prefill
+> Decoding BlinkAgent overhead
+
+Figure 14: Effect of on-demand text decoding. 
+
+it is as accurate as writing the whole action. Figure 14(a) divides the per-step latency of BlinkAgent in Figure 10 by whether a step types text. A typing step takes only 0.48 s longer, because BlinkAgent prefills just the 19-token prompt and generates only the text argument, averaging 4.3 tokens. As typing steps are only 6.12% of steps across the benchmarks, excluding them would lower the average only to 2.02 s. For accuracy, we take the 632 AndroidControl test steps whose ground-truth action is type ; these recorded steps give every agent identical inputs. We compare BlinkAgent with ScaleCUA-3B, InfiGUI-R1-3B, and UI-TARS-2B, each ON and OFF, and Qwen2.5-VL-3B. Figure 14(b) shows each agent’s accuracy on these steps: in predicting type as the action type, and in also matching the text argument exactly. BlinkAgent 
+
+is on par with the baselines in both: it gets the action and the text argument right on 54.7% of the steps, second only to InfiGUI-R1-3B (ON). On-demand text decoding thus adds little latency and costs no text accuracy. 
+
+Effect of Compact History. We finally compare compact history with Direct+FL , which keeps only the executed actions as history, and with variants of BlinkAgent that replace the history tokens with the previous two, four, or six screenshots. Those with four and six screenshots require a context length of 8,192 tokens to run the benchmarks; the others use 4,096. Figure 15 shows their task success rate and per-step latency, averaged over the benchmarks. Compact history improves on 
+
+Direct+FL by 2.3 percentage points at nearly the same latency. It also comes close to the best screenshot-based variant at a fraction of its cost: four screenshots are 1.2 points more accurate than BlinkAgent but 2.9 × slower, because every past screenshot adds hundreds of visual tokens to prefill, and the larger context doubles the fixed-size KV cache each prefill chunk attends over. Two and six screenshots are slower than 
+
+BlinkAgent yet about as accurate as Direct+FL . Appendix D examines the number of history tokens per step. 
+
+## 5.4 Runtime Overhead 
+
+We now measure the runtime cost of BlinkAgent : memory use, energy consumption, and temperature. We run the ten MAB 46.2 50.5 47.3 47.0 49.3      
+
+> Task success rate (%)
+> 3.00 5.98 6.91 1.98 2.05
+> Step latency (s)
+> (a) Task success rate (b) Step latency
+> Vision encoding Prefill
+> Decoding BlinkAgent overhead
+> 60
+> 40
+> 20
+> 0
+> 8
+> 6
+> 4
+> 2
+> 0
+
+Figure 15: Comparison of history representations. Table 1: Runtime overhead over ten consecutive tasks.                        
+
+> Time Peak mem. Energy AP temp. ( ◦C) Agent (s) (GB) (kJ) Avg. Peak ScaleCUA-3B (ON) 731.63 6.36 5.81 51.76 54.30 ScaleCUA-3B (OFF) 490.57 6.36 3.79 49.41 52.70
+> BlinkAgent 347.97 7.02 2.92 48.38 52.90
+
+tasks of Section 2.2 consecutively, entirely on the phone. We compare BlinkAgent with ScaleCUA-3B, ON and OFF, the most accurate on-device baseline at a latency comparable to the others (Figure 9). Unlike in the other experiments, we do not wait between tasks and use the cooler-warmer unit only to set the AP to 35 ◦C before each run, so that the temperature reflects each agent’s own load. We report peak memory as the proportional set size (PSS) of the agent process plus the buffers it shares with the NPU, counting their overlap once. For energy, we sample the battery current and voltage with Perfetto [13] every 400 ms and integrate the power over the ten tasks; this covers the whole device, not individual components. For temperature, we read the AP’s sensor through the Android Thermal HAL [1] every 500 ms and report its average and peak. As Table 1 shows, BlinkAgent uses 0.66 GB more mem-ory than ScaleCUA-3B, built on the same backbone, partly because of the modules it adds (Appendix B). In return, it con-sumes 2.0 × (ON) and 1.3 × (OFF) less energy than ScaleCUA-3B, because it finishes sooner. The shorter run also keeps the phone cooler on average: the AP averages 48.4 ◦C with 
+
+BlinkAgent , 3.4 ◦C (ON) and 1.0 ◦C (OFF) below ScaleCUA-3B, while its peak is comparable. Overall, BlinkAgent trades about 10% more memory for faster execution, lower energy consumption, and a cooler phone on average. 
+
+## 6 Discussion 
+
+Vision Encoding Bottleneck. With prefill and decoding reduced, vision encoding accounts for about 70% of a step in 
+
+BlinkAgent (Figure 10). BlinkAgent leaves this stage unchanged: although it identifies redundant patches before encoding, the encoder runs with a fixed input shape on the NPU and still 
+
+> 11 Chihun Choi †, Jungyoon Shin †, Hyosu Kim ‡, Sunjae Lee §, Sangeun Oh †
+
+processes all of them (Section 3.2). Reducing this cost calls for techniques orthogonal to ours, such as more efficient encoders [36] and token merging inside the encoder [5]. Both are compatible with BlinkAgent in principle, although a new encoder would require retraining the model. 
+
+Tasks Beyond the Current Scope. BlinkAgent currently executes a single task whose outcome is a sequence of GUI actions. It has no action for answering in text, so we exclude question-answering tasks (Section 5). However, such an ac-tion could reuse on-demand text decoding, as for type . Blink-Agent also does not support multi-turn interaction, where follow-ups depend on earlier instructions. Compact history alone may not suffice, since a follow-up can refer to details that a few dozen tokens per step do not preserve. Keeping the KV cache across tasks is an alternative, but it grows with every step, straining memory and the fixed 4,096-token con-text. Making this practical would require KV-cache merging or compression tailored to agent behavior, which we leave for future work. 
+
+Reliance on the Accessibility Tree. Token reduction in  
+
+> BlinkAgent
+
+relies on the accessibility tree, which can be miss-ing in apps that render their own UI, such as games. To degrade gracefully in such cases, BlinkAgent could fall back to grouping patches by window alone, which costs only 2.9 percentage points of success rate in our evaluation ( FL-w/o-tree in Section 5.3). When the tree instead covers only part of the screen, the uncovered regions are treated as background and still receive representatives (Section 3.2). 
+
+Generality Across Backbones and Devices. We evaluate  
+
+> BlinkAgent
+
+on one backbone, Qwen2.5-VL-3B, and one de-vice, the Galaxy S26 Ultra, but its design is tied to neither. It requires only a patch-based vision encoder and a language model with accessible hidden states and KV cache, as in most recent VLMs; porting it requires training the added modules with the new backbone (Section 4). On other devices, abso-lute latency will differ, but the savings should carry over, as they come from fewer tokens and decoding passes, not a particular NPU. 
+
+## 7 Related Work 
+
+Mobile GUI Agents. Many mobile GUI agents select actions with large cloud-hosted models [38, 39, 42, 43, 52]. They are accurate but inherit cloud inference’s privacy, cost, and avail-ability concerns. MobileGPT [18] replays memorized execu-tions and AutoDroid-V2 [44] generates scripts on the device from app documents built offline, reducing this dependence, but both still need the large model for unfamiliar tasks or apps. On-device agents instead specialize small VLMs of 2– 4B parameters for GUI grounding and navigation, training them on large-scale GUI data [23, 30, 46] or with reinforce-ment fine-tuning [22, 26]. These strategies improve accuracy, but the models still prefill many visual tokens and decode actions token by token. BlinkAgent therefore restructures the inference pipeline itself to cut per-step latency. 
+
+Visual Token Reduction. Prefill cost can be lowered by trimming the visual tokens that dominate its input. Beyond generic pruning for natural images [5, 8, 54], GUI-specific methods exploit the structure of UI screens. ShowUI [21] groups adjacent patches of similar color and samples to-kens from each group, GUIPruner [49] keeps edge-rich fore-grounds and attention-selected anchors, and AQuaUI [20] recursively splits a screenshot into regions, finer where vi-sual detail is dense, keeping one token per region. None of them, however, knows which pixels belong to which UI el-ement. BlinkAgent instead obtains this knowledge cheaply from the accessibility tree, grouping adjacent patches by UI element and selecting representatives within each group. 
+
+Decoding Cost Reduction. Decoding can be avoided by deciding the action in a single pass. GUI-Actor [45] marks where to tap with a dedicated token instead of generated co-ordinates, but still decodes the rest of the output. V-Droid [11] scores candidate actions in batches with prefill-only verifi-cation, but decodes its history updates and text arguments in the cloud, and its cost grows with the number of candi-dates. Closest to BlinkAgent , LiMAC [10] predicts the action type and target with a separate action transformer over UI-tree elements and invokes a VLM only for text. BlinkAgent 
+
+instead predicts every action within the VLM’s own prefill pass, retaining its pretrained multimodal capabilities while removing action decoding. The same prefill also supplies the KV cache for on-demand text generation, avoiding a separate VLM pass over the screen and prompt. Moreover, none of the three reports latency measured on a phone. We there-fore deploy V-Droid ourselves, but exclude GUI-Actor, which requires a separate planner for task execution, and LiMAC, whose checkpoints are not publicly available. 
+
+## 8 Conclusion 
+
+We presented BlinkAgent , a fully on-device mobile GUI agent that restructures VLM inference to cut per-step latency with-out accuracy loss. BlinkAgent removes redundant visual to-kens using the accessibility tree, predicts actions directly from a single prefill pass while decoding only text arguments, and carries history as a few dozen learned tokens per step. On a Galaxy S26 Ultra, averaged across three benchmarks, it takes 2.05 s of inference per step and improves the task success rate by 10.7 percentage points over the most accurate baseline; it also completes everyday tasks up to 3.46 × faster. Vision encoding now accounts for most of the remaining latency; we leave reducing it to future work. 
+
+> 12
+
+BlinkAgent: Rethinking On-Device VLM Inference for Low-Latency Mobile GUI Agents 
+
+## References 
+
+[1] Android Open Source Project. [n. d.]. Thermal mitigation. https: //source.android.com/docs/core/power/thermal-mitigation. Accessed: 2026-11-30. [2] Joshua Owusu Ansah, Anuj Kapoor, Ayush Khanna, Manvika Vinod, Precious Njeck, and Shuai Gao. 2026. Insight: Enhancing Mobile Accessi-bility for Blind and Visually Impaired Users with LLMs . arXiv:2605.09803 [3] Apple Inc. 2026. Apple Introduces Siri AI, a Profoundly More Capable and Personal Assistant. Apple Newsroom. https://www.apple.com/newsroom/2026/06/apple-introduces-siri-ai-a-profoundly-more-capable-and-personal-assistant/ [4] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, et al. 2025. Qwen2.5-VL Technical Report . arXiv:2502.13923 [5] Daniel Bolya, Cheng-Yang Fu, Xiaoliang Dai, Peizhao Zhang, Christoph Feichtenhofer, and Judy Hoffman. 2023. Token Merging: Your ViT But Faster. In The Eleventh International Conference on Learn-ing Representations .[6] Yuxiang Chai, Siyuan Huang, Yazhe Niu, Han Xiao, Liang Liu, Guozhi Wang, Dingyu Zhang, Shuai Ren, and Hongsheng Li. 2025. Amex: An-droid multi-annotation expo dataset for mobile gui agents. In Findings of the Association for Computational Linguistics: ACL 2025 .[7] Le Chen, Dahu Feng, Erhu Feng, Yingrui Wang, Rong Zhao, Yubin Xia, Haibo Chen, and Pinjie Xu. 2025. HeteroLLM: Accelerating Large Language Model Inference on Mobile SoCs with Heterogeneous AI Accel-erators . arXiv:2501.14794 [8] Liang Chen, Haozhe Zhao, Tianyu Liu, Shuai Bai, Junyang Lin, Chang Zhou, and Baobao Chang. 2024. An image is worth 1/2 tokens after layer 2: Plug-and-play inference acceleration for large vision-language models. In European Conference on Computer Vision .[9] Kanzhi Cheng, Zehao Li, Zheng Ma, Nuo Chen, Jialin Cao, Qiushi Sun, Zichen Ding, Fangzhi Xu, Hang Yan, Jiajun Chen, et al. 2026. Open-Mobile: Building open mobile agents with task and trajectory synthesis .arXiv:2604.15093 [10] Filippos Christianos, Georgios Papoudakis, Thomas Coste, Jianye Hao, Jun Wang, and Kun Shao. 2025. Lightweight neural app control. In 
+
+International Conference on Learning Representations .[11] Gaole Dai, Shiqi Jiang, Ting Cao, Yuanchun Li, Yuqing Yang, Rui Tan, Mo Li, and Lili Qiu. 2026. V-Droid: Advancing Mobile GUI Agent Through Generative Verifiers. In Proceedings of the 32nd Annual Inter-national Conference on Mobile Computing and Networking .[12] In Gim, Guojun Chen, Seung-seob Lee, Nikhil Sarda, Anurag Khandel-wal, and Lin Zhong. 2024. Prompt cache: Modular attention reuse for low-latency inference. Proceedings of Machine Learning and Systems .[13] Google. [n. d.]. Perfetto: System profiling, app tracing and trace anal-ysis. https://perfetto.dev/. Accessed: 2026-11-30. [14] Kristjan Greenewald, Luis Lastras, Thomas Parnell, Vraj Shah, Lu-cian Popa, Giulio Zizzo, Chulaka Gunasekara, Ambrish Rawat, and David Cox. 2025. Activated LoRA: Fine-tuned LLMs for Intrinsics. In 
+
+Advances in Neural Information Processing Systems .[15] HONOR. 2024. HONOR Introduces the AI-powered HONOR Magic7 Series in China. HONOR Global. https://www.honor.com/global/ news/honor-magic7-china-launch/ [16] Seil Kang, Jinyeong Kim, Junhyeok Kim, and Seong Jae Hwang. 2025. Your large vision-language model only needs a few attention heads for visual grounding. In 2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) .[17] Mahyar Khayatkhoei, Prateek Chhikara, Filip Ilievski, et al. 2025. Mllms know where to look: Training-free perception of small visual details with multimodal llms. In International Conference on Learning Representations .[18] Sunjae Lee, Junyoung Choi, Jungjae Lee, Munim Hasan Wasi, Hojun Choi, Steve Ko, Sangeun Oh, and Insik Shin. 2024. Mobilegpt: Aug-menting llm with human-like app memory for mobile task automation. In Proceedings of the 30th Annual International Conference on Mobile Computing and Networking .[19] Wei Li, William Bishop, Alice Li, Chris Rawles, Folawiyo Campbell-Ajala, Divya Tyamagundlu, and Oriana Riva. 2024. On the effects of data scale on ui control agents. In Advances in Neural Information Processing Systems .[20] Yuankai Li, Tinghui Zhu, Ha Min Son, Zhe Zhao, Xin Liu, and Muhao Chen. 2026. AQuaUI: Visual Token Reduction for GUI Agents with Adaptive Quadtrees . arXiv:2605.19260 [21] Kevin Qinghong Lin, Linjie Li, Difei Gao, Zhengyuan Yang, Shiwei Wu, Zechen Bai, Stan Weixian Lei, Lijuan Wang, and Mike Zheng Shou. 2025. Showui: One vision-language-action model for gui visual agent. In 2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) .[22] Yuhang Liu, Pengxiang Li, Congkai Xie, Xavier Hu, Xiaotian Han, Shengyu Zhang, Hongxia Yang, and Fei Wu. 2025. InfiGUI-R1: Ad-vancing Multimodal GUI Agents from Reactive Actors to Deliberative Reasoners . arXiv:2504.14239 [23] Zhaoyang Liu, JingJing Xie, Zichen Ding, Zehao Li, Bowen Yang, Zhenyu Wu, Xuehui Wang, Qiushi Sun, Shi Liu, et al. 2026. ScaleCUA: Scaling Open-Source Computer Use Agents with Cross-Platform Data. In International Conference on Learning Representations .[24] Xudong Lu, Yinghao Chen, Cheng Chen, Hui Tan, Boheng Chen, Yina Xie, Rui Hu, Guanxin Tan, Renshou Wu, Yan Hu, et al. 2025. Bluelm-v-3b: Algorithm and system co-design for multimodal large language models on mobile devices. In 2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) .[25] Xudong Lu, Yinghao Chen, Renshou Wu, Haohao Gao, Xi Chen, Xue Yang, Xiangyu Zhao, Aojun Zhou, Fangyuan Li, Yafei Wen, et al. 2025. GenieBlue: Integrating both Linguistic and Multimodal Capabilities for Large Language Models on Mobile Devices. In 2025 IEEE/CVF International Conference on Computer Vision (ICCV) .[26] Run Luo, Lu Wang, Wanwei He, Longze Chen, Jiaming Li, and Xiaobo Xia. 2025. Gui-r1: A generalist r1-style vision-language action model for gui agents . arXiv:2504.10458 [27] Matthew McCullough. 2026. The Intelligent OS: Making AI Agents More Helpful for Android Apps. Android Develop-ers Blog. https://android-developers.googleblog.com/2026/02/the-intelligent-os-making-ai-agents.html [28] Mergen Nachin, Digant Desai, Stephen Jia, Chen Lai, Mengwei Liu, Jacob Szwejbka, Raziel Alvarez, RJ Ascani, Dave Bort, Manuel Can-dales, et al. 2026. ExecuTorch-A Unified PyTorch Solution to Run ML Models On-Device. In Proceedings of Machine Learning and Systems .[29] Susan Hesse Owen and Mark S Daskin. 1998. Strategic facility location: A review. European journal of operational research 111, 3 (1998). [30] Yujia Qin, Yining Ye, Junjie Fang, Haoming Wang, Shihao Liang, Shizuo Tian, Junda Zhang, Jiahao Li, Yunxin Li, et al. 2025. UI-TARS: Pioneering Automated GUI Interaction with Native Agents . arXiv:2501.12326 [31] Qualcomm Technologies, Inc. 2026. Qualcomm AI Runtime SDK (QAIRT). https://www.qualcomm.com/developer/software/qualcomm-ai-runtime-sdk-qairt. [32] Chris Rawles, Sarah Clinckemaillie, Yifan Chang, Jonathan Waltz, Gabrielle Lau, Marybeth Fair, Alice Li, William Bishop, Wei Li, Fo-lawiyo Campbell-Ajala, Daniel Toyama, Robert Berry, Divya Tyam-agundlu, Timothy Lillicrap, and Oriana Riva. 2025. AndroidWorld: A Dynamic Benchmarking Environment for Autonomous Agents. In 
+
+International Conference on Learning Representations .13 Chihun Choi †, Jungyoon Shin †, Hyosu Kim ‡, Sunjae Lee §, Sangeun Oh †
+
+[33] Samsung Electronics. 2026. Samsung Unpacked February 2026: Full Replay and Highlights. Samsung Business In-sights. https://insights.samsung.com/2026/02/25/samsung-unpacked-february-2026-full-replay-and-highlights/ [34] Yuxuan Sun, Manchen Wang, Shengyi Qian, William R Wong, Eric Gan, Pierluca D’Oro, et al. 2025. DigiData: Training and Evaluating General-Purpose Mobile Control Agents . arXiv:2511.07413 [35] Shizuo Tian, Hao Wen, Yuxuan Chen, Jiacheng Liu, Shanhui Zhao, Guohong Liu, Ju Ren, Yunxin Liu, and Yuanchun Li. 2026. Agentprog: Empowering long-horizon gui agents with program-guided context management. In Proceedings of the 24th Annual International Confer-ence on Mobile Systems, Applications and Services .[36] Pavan Kumar Anasosalu Vasu, Fartash Faghri, Chun-Liang Li, Cem Koc, Nate True, Albert Antony, Gokula Santhanam, James Gabriel, Pe-ter Grasch, Oncel Tuzel, et al. 2025. Fastvlm: Efficient vision encoding for vision language models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition .[37] Minh Duc Vu, Han Wang, Zhuang Li, Gholamreza Haffari, Zhenchang Xing, and Chunyang Chen. 2023. Voicify your ui: Towards android app control with voice commands. In Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies .[38] Junyang Wang, Haiyang Xu, Haitao Jia, Xi Zhang, Ming Yan, Weizhou Shen, Ji Zhang, Fei Huang, and Jitao Sang. 2024. Mobile-Agent-v2: Mobile Device Operation Assistant with Effective Navigation via Multi-Agent Collaboration. In Advances in Neural Information Processing Systems .[39] Junyang Wang, Haiyang Xu, Jiabo Ye, Ming Yan, Weizhou Shen, Ji Zhang, Fei Huang, and Jitao Sang. 2024. Mobile-agent: Au-tonomous multi-modal mobile device agent with visual perception .arXiv:2401.16158 [40] Luyuan Wang, Yongyu Deng, Yiwei Zha, Guodong Mao, Qinmin Wang, Tianchen Min, Wei Chen, and Shoufa Chen. 2024. Mobileagent-bench: An efficient and user-friendly benchmark for mobile llm agents .arXiv:2406.08184 [41] Shuai Wang, Weiwen Liu, Jingxuan Chen, Yuqi Zhou, Weinan Gan, Xingshan Zeng, Yuhan Che, Shuai Yu, Xinlong Hao, Kun Shao, Bin Wang, Chuhan Wu, Yasheng Wang, Ruiming Tang, and Jianye Hao. 2025. GUI Agents with Foundation Models: A Comprehensive Survey. arXiv:2411.04890 [42] Zhenhailong Wang, Haiyang Xu, Junyang Wang, Xi Zhang, Ming Yan, Ji Zhang, Fei Huang, and Heng Ji. 2025. Mobile-agent-e: Self-evolving mobile assistant for complex tasks . arXiv:2501.11733 [43] Hao Wen, Yuanchun Li, Guohong Liu, Shanhui Zhao, Tao Yu, Toby Jia-Jun Li, Shiqi Jiang, Yunhao Liu, Yaqin Zhang, and Yunxin Liu. 2024. Autodroid: Llm-powered task automation in android. In Proceedings of the 30th annual international conference on Mobile computing and networking .[44] Hao Wen, Shizuo Tian, Borislav Pavlov, Wenjie Du, Yixuan Li, Ge Chang, Shanhui Zhao, Jiacheng Liu, Yunxin Liu, Ya-Qin Zhang, et al. 2025. Autodroid-v2: Boosting slm-based gui agents via code generation. In Proceedings of the 23rd Annual International Conference on Mobile Systems, Applications and Services .[45] Qianhui Wu, Kanzhi Cheng, Rui Yang, Chaoyun Zhang, Jianwei Yang, et al. 2025. GUI-Actor: Coordinate-Free Visual Grounding for GUI Agents. In Advances in Neural Information Processing Systems .[46] Zhiyong Wu, Zhenyu Wu, Fangzhi Xu, Yian Wang, Qiushi Sun, Chengyou Jia, Kanzhi Cheng, Zichen Ding, Liheng Chen, Paul Pu Liang, et al. 2025. OS-ATLAS: Foundation action model for generalist GUI agents. In International Conference on Learning Representations .[47] Daliang Xu, Hao Zhang, Liming Yang, Ruiqi Liu, Gang Huang, Meng-wei Xu, and Xuanzhe Liu. 2025. Fast on-device llm inference with npus. In Proceedings of the 30th ACM International Conference on Archi-tectural Support for Programming Languages and Operating Systems .[48] Yifan Xu, Xiao Liu, Xueqiao Sun, Siyi Cheng, Hao Yu, Hanyu Lai, Shudan Zhang, Dan Zhang, Jie Tang, and Yuxiao Dong. 2025. Android-lab: Training and systematic benchmarking of android autonomous agents. In Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics .[49] Zhou Xu, Bowen Zhou, Qi Wang, Shuwen Feng, and Jingyu Xiao. 2026. 
+
+Spatio-Temporal Token Pruning for Efficient High-Resolution GUI Agents .arXiv:2602.23235 [50] An Yang, Anfeng Li, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu, Chang Gao, Chengen Huang, Chenxu Lv, et al. 2025. 
+
+Qwen3 technical report . arXiv:2505.09388 [51] Chaoyun Zhang, Shilin He, Jiaxu Qian, Bowen Li, Liqun Li, Si Qin, Yu Kang, Minghua Ma, Guyue Liu, Qingwei Lin, Saravan Rajmohan, Dongmei Zhang, and Qi Zhang. 2025. Large Language Model-Brained GUI Agents: A Survey . arXiv:2411.18279 [52] Chi Zhang, Zhao Yang, Jiaxuan Liu, Yanda Li, Yucheng Han, Xin Chen, Zebiao Huang, Bin Fu, and Gang Yu. 2025. Appagent: Multimodal agents as smartphone users. In Proceedings of the 2025 CHI conference on human factors in computing systems .[53] Jiwen Zhang, Jihao Wu, Teng Yihua, Minghui Liao, Nuo Xu, Xiao Xiao, Zhongyu Wei, and Duyu Tang. 2024. Android in the zoo: Chain-of-action-thought for gui agents. In Findings of the Association for Computational Linguistics: EMNLP 2024 .[54] Yuan Zhang, Chun-Kai Fan, Junpeng Ma, Wenzhao Zheng, Tao Huang, Kuan Cheng, Denis Gudovskiy, Tomoyuki Okuno, Yohei Nakata, Kurt Keutzer, et al. 2024. Sparsevlm: Visual token sparsification for efficient vision-language model inference . arXiv:2410.04417 
+
+## A Tasks for On-Device Experiments 
+
+Table 2 lists the ten MAB tasks used in our end-to-end latency and runtime overhead experiments. 
+
+Table 2: The ten MAB tasks used in the on-device ex-periments. 
+
+App Instruction 
+
+Easy (2 steps) 
+
+Calendar Search event ‘laundry’ Contacts Search contact Yuzai File Manager Search a file named ‘testfile.txt’ SMS Messenger Search for the contact ‘123456789’ at top search bar Music Player Search playlist ‘Test’ 
+
+Medium & Hard (3–9 steps) 
+
+Calculator Calculate the result of ‘12 ÷ 3’ Calendar Show events in simple event list, delete the laundry and meeting events. Calendar Go to settings and make weeks start on Monday Gallery Change the view type to list view SMS Messenger Start a conversation with number ‘123456789’, and send a message ‘i luv u’ 
+
+## B Model and Training Details 
+
+Table 3 lists the modules that BlinkAgent adds to the backbone. The classifier 𝑀 loc takes a 1,416-dimensional input formed by concatenating 128-dimensional projections of ˜ℎact and of the 
+
+14 BlinkAgent: Rethinking On-Device VLM Inference for Low-Latency Mobile GUI Agents 
+
+hidden states of the selected patch and its eight neighbors, a 128-dimensional sinusoidal encoding of the selected patch’s position, and an 8-dimensional binary mask indicating which neighbors are present. Of the two training phases (Section 4), the first, single-step prediction without history, runs for one epoch with a learning rate of 2 ×10 −5, and the second, training on whole trajectories, runs for two epochs with a learning rate of 1 × 10 −5. In both phases, the aLoRA adapter uses a separate learning rate of 1 × 10 −4.
+
+Table 3: Modules that BlinkAgent adds to the Qwen2.5-VL-3B backbone. 𝑎 → 𝑏 → 𝑐 denotes an MLP with input, hidden, and output dimensions 𝑎 , 𝑏 , and 𝑐 .                             
+
+> Module Dimensions Params Location and action tokens 2×2,048 4,096 Action gate ( 𝑀 gate )2,048 →128 →1262,401 Location-free classifier ( 𝑀 free )2,048 →128 →6263,046 Target selection ( 𝑀 query ,𝑀 key )2×(2,048 →4,096 →2,048) 33,566,720 + attention score †
+> Location-based classifier ( 𝑀 loc )1,416 →128 →5‡723,077 aLoRA adapter rank 32, alpha 32 ¶59,867,136 History tokens 30 ×2,048 61,440 History head attention §+ scalar 𝛾 16,785,409 History read 2×attention §33,570,816 History adapter 2,048 →2,048 →2,048 8,396,800 + LayerNorm Total 153,500,941
+> †Averaged over 8 heads of dimension 256. ‡Includes the projections of its inputs to 128 dimensions. §Multi-head attention with four 2,048 →2,048 projections and 8 heads of dimension 256. ¶Applied to all attention and MLP projections of the language model.
+
+## C Context Length Analysis 
+
+We set the context length to 4,096 tokens (Section 4) to ac-commodate long tasks. As in typical agents, each step runs a separate inference, whose context contains the current input, the accumulated compact history, and any generated text. We assess the required context length for 540 ×1200 screen-shots under a pessimistic scenario: no token reduction, the longest task instruction in our benchmarks, and the longest text argument typed at every step. In this scenario, the first step requires up to 1,372 tokens, including its output. Each past step contributes only 85 tokens of compact history (Sec-tion 3.4), so step 𝑛 requires at most 1 ,372 + 85 (𝑛 − 1) tokens, allowing up to 33 steps within the 4,096-token context. This comes within one step of MAB’s largest task-specific limit of 34. In practice, however, token reduction and typical text arguments make the context considerably shorter: in our benchmark experiments at this resolution, the context never exceeded 2,363 tokens. 
+
+## D Number of History Tokens 
+
+BlinkAgent condenses each step into 30 history tokens (Sec-tion 3.4). To examine this choice, we compare it with variants trained with 10, 50, and 70 history tokens per step. Figure 16 shows their task success rate and per-step latency, averaged over the three benchmarks. With 10 tokens, the success rate drops by 3.1 percentage points, suggesting that they are too few to summarize a screen. More tokens do not help: with 50, the success rate is 4.5 points lower, and with 70, it is on par, but each step takes 0.26 s longer, because the history of every past step grows. We therefore use 30 history tokens per step. (a)  (b)              
+
+> 2.00 2.05 2.05 2.31
+> 00.5 11.5 22.5 10 30 50 70
+> Step latency (s) Number of history tokens
+> 46.2 49.3 44.8 49.5
+> 010 20 30 40 50 60 10 30 50 70
+> Task success rate (%)
+> Number of history tokens
+> Vision encoding Prefill
+> Decoding BlinkAgent overhead
+
+Figure 16: Effect of the number of history tokens.

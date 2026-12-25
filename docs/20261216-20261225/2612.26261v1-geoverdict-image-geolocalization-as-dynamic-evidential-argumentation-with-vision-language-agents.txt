@@ -1,0 +1,1202 @@
+Title: GeoVerdict: Image Geolocalization as Dynamic Evidential Argumentation with Vision-Language Agents
+
+URL Source: https://arxiv.org/pdf/2612.26261v1
+
+Published Time: Sun, 20 Dec 2026 16:35:52 GMT
+
+Number of Pages: 38
+
+Markdown Content:
+# GeoVerdict: Image Geolocalization as Dynamic Evidential Argumentation with Vision-Language Agents 
+
+## Hongling Pan 16 ∗, Ruoxuan Wang 16 ∗, Hao Tong 16 ∗, Yuhui Lin 4, Yuhang Zhao 5, Kaidong Wu 15 ,Xiang Jing 6, Ying Zhang 123 †
+
+> 1
+
+Key Laboratory of High Confidence Software Technologies (Peking University), Ministry of Education, Beijing, 100871 
+
+> 2
+
+National Engineering Research Center of Software Engineering, Peking University, Beijing, 100871 
+
+> 3
+
+Beijing Tongming Lake Information Technology Application Innovation Center (TLAIC), 100176 
+
+> 4
+
+Qidi College, Tongji University, Shanghai, 200092 5Shuleader Corp, Beijing, 100080 
+
+> 6
+
+School of Software and Microelectronics, Peking University, Beijing, 102600 {hlpan25, wangrx24, ligtort}@stu.pku.edu.cn, 2553725@tongji.edu.cn, {wukd94, jingxiang, zhang.ying}@pku.edu.cn 
+
+Abstract 
+
+Image geolocalization, inferring where a photograph was taken from its visual content alone, underpins news verifica-tion, open-source intelligence, and disaster response. The task is hardest on scenes with no landmark, where the answer must be assembled from small, scattered, and partly conflicting clues. Vision-language models (VLMs) process such scenes in a single inference pass: tiny clues go unnoticed, conflicts are never explicitly weighed, and an early wrong guess steers all later output. We propose GeoVerdict , a training-free frame-work that instead treats geolocalization as dynamic evidential argumentation : observations extracted from magnified image regions serve as arguments that support or refute candidate locations and are ranked against one another when they clash. A location becomes the verdict only by surviving adjudication against every recorded counter-argument. A Cognitive State Graph records the arguments and their relations, and determin-istic graph diagnostics route each open issue that still blocks a verdict to the VLM agent equipped to resolve it. We further release GeoVerdict-Bench , a leakage-controlled benchmark of 400 landmark-free images with conflicting clues. On it, GeoVerdict lifts the 1-km accuracy of an open-source back-bone from 0.5% to 5.8%, an 11 .5× gain and 3.2× the accu-racy of the strongest dedicated geolocalization baseline, and reaches 9.8% with a stronger proprietary backbone; it also re-duces geodesic error on 78.5% of the images relative to direct prompting of the same backbone. 
+
+Code and Dataset —https://github.com/Interopia-lab/GeoVerdict 
+
+## 1 Introduction 
+
+Where a photograph was taken is often the fact on which everything else depends: fact-checkers debunk a viral war photograph by showing that it was taken at a different place or time (Hays and Efros 2008; Talreja et al. 2026). Such 
+
+> ∗
+
+These authors contributed equally. 
+
+> †
+
+Corresponding author. Copyright © 2027, Association for the Advancement of Artificial Intelligence (www.aaai.org). All rights reserved. 
+
+verification rests on image geolocalization, the task of infer-ring the capture location of an image from its visual content alone. Modern vision-language models (VLMs) locate fa-mous landmarks reliably (Qian et al. 2025); the hard cases that matter in practice are ordinary streets with no landmark, where the answer must be pieced together from small, scat-tered, and partly conflicting clues. Human experts solve such cases with a process, not a glance: they inspect dispersed clues one by one, keep sev-eral candidate locations alive at once, and revise or drop a hypothesis when new clues contradict it (Talreja et al. 2026). A VLM instead answers in a single pass: it commits to a lo-cation early, conditions everything that follows on that com-mitment, and defends its first guess with selectively quoted evidence (Talreja et al. 2026). Each of these expert habits depends on an asset that no existing method maintains: a live record of which clue sup-ports or contradicts which candidate. Without such a record, candidates cannot be tracked side by side, and a hypothe-sis cannot be revised the moment a clue turns against it. Retrieval and classification methods compress the evidence into embeddings and logits that can be neither inspected nor contested (Hays and Efros 2008; Jia et al. 2024; Weyand, Kostrikov, and Philbin 2016; Clark et al. 2023). Generative VLMs (Li et al. 2025b; Wang et al. 2026; Wu et al. 2026) and tool-using agentic systems (Wang et al. 2025; Ji et al. 2026; Jia et al. 2026) do write observations out, but only as free-form text that never states which observation supports or refutes which candidate; the most salient clue may therefore dominate the decision, while an early hypothesis continues to steer the reasoning even after the accumulated evidence has turned against that hypothesis. Turning the expert process into a working system raises three challenges. (C1) Decisive clues are tiny: the evidence separating two candidates is a bollard shape or two char-acters on a distant storefront, so informative regions must be actively found and magnified rather than left to a whole-image caption. (C2) Conflicting clues must be adjudicated: 
+
+a road sign may pin down the province while the vegetation suggests another climate zone, so the system must know arXiv:2612.26261v1 [cs.MA] 16 Dec 2026 which observations bear on which candidate and, when two clash, which one to trust. (C3) Early commitments must remain revocable: experts narrow from country to street and climb back up when evidence overturns an earlier step, whereas one-shot generation never distinguishes a retracted claim from a standing one. Our key idea is to recast image geolocalization as dynamic evidential argumentation : maintain an explicit record of ob-servations, candidate-location hypotheses, and the relations between them; treat the observations and hypotheses as ar-guments; and let their adjudication drive the process. The answer is then a verdict rather than a guess: a candidate becomes the verdict only by surviving adjudication against every recorded counter-argument and is returned with its justifying evidence; when evidence or budget runs out first, the best current candidate is returned with an explicit flag. Argumentation theory supplies the relations this requires: attack (Dung 1995), support (Cayrol and Lagasquie-Schiex 2005), and preference (Amgoud and Cayrol 2002) are exactly what (C2) asks for, but classical argumentation evaluates a fixed argument set, whereas geolocalization must admit argu-ments that keep arriving and recompute conclusions when-ever the evidence changes. 
+
+GeoVerdict realizes this recasting by dividing the work: neural agents generate the arguments, and a symbolic layer adjudicates them and directs what the agents examine next. The VLM agents magnify image regions to extract obser-vations (C1) and propose candidate locations from country down to the specific site. A typed graph, the Cognitive State Graph (CSG), records every observation and candidate to-gether with the support, refutation, priority, and inheritance relations among them (C2). After every update, a determinis-tic procedure scans the graph for open issues (conditions that still block a verdict) and routes each to the agent equipped to resolve it; because every candidate’s standing is recom-puted whenever the graph changes, a favored candidate is re-jected as soon as stronger counter-argument appears (C3). All agents are role-prompted off-the-shelf VLMs, so the frame-work needs no training. Measuring this reasoning requires a benchmark that short-cuts cannot pass: widely used test sets have been public for years and may overlap with VLM pretraining data (Vo, Ja-cobs, and Hays 2017; Qian et al. 2025; Li et al. 2025a), so we construct GeoVerdict-Bench from recent, web-deduplicated, landmark-free images whose answers must be assembled from fine-grained, partly conflicting evidence. On this benchmark the gains are largest where the task is hardest: GeoVerdict raises the street-level accuracy (Acc@ 1 km) of an open-source backbone from 0.5% to 5.8% ( 11 .5×), at-tains 3.2× the accuracy of the strongest dedicated baseline, and reaches 9.8% with a stronger proprietary backbone; it also reduces geodesic error on 78.5% of images. Our main contributions are: 1. Formulation: image geolocalization as dynamic eviden-tial argumentation, to our knowledge the first geolocaliza-tion method to adjudicate visual evidence through explicit argumentation relations (support, refutation, priority). 2. Framework: a training-free neuro-symbolic design in which VLM agents generate evidence and candidates while a typed graph with deterministic diagnostics makes adjudication inspectable and decisions revocable. 3. Benchmark: GeoVerdict-Bench, 400 leakage-controlled, landmark-free images with conflicting clues, GPS coor-dinates, and five-level administrative labels. 4. Evidence: 3.2× the street-level accuracy of the strongest dedicated baseline and 11 .5× that of the same backbone under direct prompting, with ablations isolating (C1)– (C3) and external grounding. 
+
+## 2 Related Work 
+
+GeoVerdict draws on three bodies of work: dedicated geolo-calization methods, tool-using agentic systems, and struc-tured reasoning built on formal argumentation. We ask of each whether it maintains an inspectable, revisable record of which evidence bears on which candidate. Prior geolocalization methods keep their reasoning state in forms that can be neither inspected nor revised. Retrieval methods match geo-tagged references (Hays and Efros 2008; Yang, Lu, and Zhu 2021; Zhu, Shah, and Chen 2022; Wang et al. 2023; Jia et al. 2024; Chuzhoy et al. 2026; Le-Duc, Nguyen-Son, and Dao 2026), classification methods predict predefined cells (Weyand, Kostrikov, and Philbin 2016; Seo et al. 2018; Müller-Budack, Pustu-Iren, and Ewerth 2018; Pramanick et al. 2022; Clark et al. 2023), and CLIP-based methods align images with a location encoder (Cepeda, Nayak, and Shah 2023) or semantic geocells (Haas et al. 2024); all compress the evidence into embeddings and log-its. Recent VLM methods add retrieved coordinates, curated reasoning data, task-specific rewards, or adaptive reasoning depth (Zhou et al. 2024; Li et al. 2024, 2025b; Wang et al. 2026; Wu et al. 2026; Jin et al. 2026), but their state lives inside a generated sequence, so overlooked clues never trig-ger renewed inspection and conflicts may stay unresolved. GeoVerdict instead constructs and revises hierarchical candi-dates in an explicit evidence graph at inference time, without a reference index, spatial partition, or training. Agentic systems support iterative tool use: GeoVista com-bines region zooming with web search (Wang et al. 2025), SpotAgent follows a ReAct-style workflow (Yao et al. 2023b; Jia et al. 2026), Thinking with Map verifies candidates against maps (Ji et al. 2026), LocationAgent records explo-ration history (Li et al. 2026), and GeoBayes updates can-didate probabilities via Bayesian inference (Shi et al. 2026). However, their evidence is in free-form trajectories, leaving conflicts implicit and discarded hypotheses difficult to re-cover. GeoVerdict records atomic evidence in a typed graph and selects actions through deterministic graph diagnostics. Structured reasoning and formal argumentation provide complementary foundations. Chain-, tree-, and graph-of-thought methods organize intermediate generation without assigning explicit evidential semantics to their nodes and edges (Wei et al. 2022; Yao et al. 2023a; Besta et al. 2024). Formal argumentation defines attack, support, preference, and evidence relations (Dung 1995; Cayrol and Lagasquie-Schiex 2005; Amgoud and Cayrol 2002; Oren and Norman 2008), but generally assumes a given argument structure; 3 4 5 
+
+> 12
+
+1 Input & Scout: slice  2 Cognitive State Graph : adjudication on typed edges             
+
+> O1
+> O2
+> O3
+> O4
+> O5
+> Hunan
+> Cuisine
+> Phone 021
+> KFC
+> Billiards
+> club
+> Bank of
+> Shanghai
+> CSG Evolution
+> Loop
+> green = support red = refute purple = dominate black = inherit blue = active hypothesis grey = rejected or outweighted hypothesis
+
+3 Verdict   
+
+> ……
+> = observation On Rn = round asserted
+> Bank of
+> Shanghai
+> Billiards
+> club
+> Magic
+> City
+> Hunan
+> Cuisine
+> Phone
+> 021
+> KFC
+
+China                  
+
+> Jiangsu
+> outweighed
+> Zhejiang
+> outweighed
+> R1
+> R1
+> R2
+> R3
+> R3
+> R3
+> R3
+> R4
+> R5
+> O1
+> O2
+> O3
+> O4
+> O5
+> O6
+> Beijing
+> rejected
+> R1
+> Shanghai R5
+> R1
+> = edge disabled
+> Diagnose
+> Open Issue
+> Supervisor
+> Scout /
+> Locator /
+> Critic
+> Submit
+> recompute
+> R1 -R2 Tie: no unique champion →scout + audit Open issues drive the rounds: R3 Conflict: Beijing supported yet refuted →refuted R4 Tie broken: Shanghai > peers R5 Refine: map hit commits d6
+> Direct prompting: 909km (Changsha)
+> following the salient cuisine sign (O1)
+> d1 country: China
+> d2 province: Shanghai
+> d3 city: Shanghai
+> d4 county: Pudong
+> d5 town: Caolu
+> d6 site: Hengyue Rongxin Plaza
+> R5: map
+> query hits
+> d6
+> GeoVerdict: 31.280868,121.676112
+> Answer: 31.282547,121.675451
+> Distance: 197m
+> 1
+> 2
+> 3
+
+Figure 1: A real reasoning trajectory of GeoVerdict. Direct prompting follows the Hunan-cuisine sign to Changsha, 909 km from the truth, whereas GeoVerdict never proposes Changsha as a candidate. GeoVerdict uses local slicing to magnify image regions and extract atomic observations. The Cognitive State Graph evolves: regional peers compete (Round 1), an audit disables non-discriminative support edges (Round 2), and a web-retrieved Beijing KFC decoy enters the graph but is refuted by an exact Shanghai billiards-club listing (Round 3). Priority edges resolve Conflict and Tie issues (Rounds 4–5), with the “Magic City” sign breaking the regional tie. GeoVerdict ultimately localizes the image in Shanghai, 0.20 km from the truth (Final). LLM-based variants likewise focus on textual problems with predefined decision questions (Freedman et al. 2025; Cheng et al. 2026; Cao et al. 2026). GeoVerdict grounds arguments in visual observations and web evidence, using unresolved argumentation states to guide perception and search: argu-mentation becomes the control loop of multimodal inference. 
+
+## 3 Methodology 
+
+GeoVerdict rests on a strict division of labor: neural agents contribute only local, auditable assertions (observations, can-didate locations, and pairwise judgments), and whether a candidate stands, falls, or wins is computed deterministically from the assertions on record. 
+
+3.1 Framework Overview 
+
+Given an image I, image geolocalization asks for the capture location ˆL; GeoVerdict indexes locations hierarchically by depth d ∈ { 1, . . . , D tgt } from country (depth 1) through province, city, county, and township to the specific site (depth 6), with Dtgt = 6 . Rather than mapping I to ˆL in one generation pass, GeoVerdict maintains an explicit reasoning state Gt, a typed graph whose nodes, accumulated up to step 
+
+t, are of two kinds: observations , atomic units of geographic evidence, and hypotheses , candidate locations. The answer 
+
+ˆL is read off the final state, built by three components: ini-tialization seeds coarse hypotheses and extracts observations (Section 3.2); the Cognitive State Graph organizes them and their relations (Section 3.3); open-issue-driven reasoning re-peatedly diagnoses open issues (graph conditions that block a verdict) and dispatches an agent to the highest-priority one until none remains or the budget runs out (Section 3.4). Four agent roles, all role-prompted instances of the same backbone VLM, perform the neural work without task-specific training. The Scout selects and magnifies image re-gions and extracts observations, never evaluating candidates. The Locator proposes and refines candidate locations and links observations to them. The Critic weighs conflicting ob-servations or competing candidates. The Supervisor selects the next actions from those enumerated by a deterministic routine for the diagnosed issue. Free-form generation is thus confined to bounded subtasks. Figure 1 traces this section’s running example, a street pho-tograph taken in Shanghai; the reasoning turns on 21 obser-vations, including a misleading Hunan-cuisine sign, a store-front number with the Shanghai area code 021, a KFC lookup that returns a Beijing branch as a decoy, and a billiards-club name that a map service resolves to one Shanghai address. 
+
+3.2 Hypothesis Seeding and Local Slicing 
+
+Reasoning starts from coarse hypotheses and candidate-independent observations. From a whole-image reading, the Scout finds macroscopic clues, with which the Locator seeds country-level hypotheses and provincial-level candidates be-neath the leading country hypothesis: in the running exam-ple, China with Shanghai, Jiangsu, and Zhejiang beneath it. Seeding stops there; finer candidates are added only through evidence-guided refinement, and all seeds remain revocable. The Scout then applies candidate-independent slicing to recover the small, discriminative clues whole-image caption-ing loses (C1), such as road signs, license plates, storefront text, and vegetation. An off-the-shelf YOLO detector pro-poses candidate regions, and the Scout selects, merges, or supplements them, yielding K = 5 magnified image regions (Section 5.1 reports the K sweep). Because the Scout does not receive the seeded hypotheses at this stage, the resulting observations are independent of any candidate. During sub-sequent reasoning, the Scout may initiate targeted slicing to inspect regions that can discriminate among the hypotheses named by a diagnosed issue. Each observation is an atomic unit of geographic evidence obtained from either an image region or an external tool, which contains a visual clue, its semantic category, and the geographic constraint the clue implies; one running-example observation reads “storefront phone number beginning with 021” (clue), “textual evidence” (category), “021 is the tele-phone area code of Shanghai” (constraint). Categories come from a fixed 13-type taxonomy (the last a residual type). Atomicity makes adjudication possible: each observation can independently support or refute a candidate, and two can be weighed against each other without disturbing the rest. 
+
+3.3 Cognitive State Graph 
+
+The Cognitive State Graph (CSG) is the explicit evidence record whose absence Section 1 identified. It is a typed ar-gumentation graph whose nodes are observations and hy-potheses and whose edges carry the relations of support, refutation, and priority, plus a hierarchical inheritance rela-tion added because candidates refine one another level by level; Section 3.4 defines how these relations yield a verdict. Formally, the CSG at step t is a typed directed graph 
+
+Gt = ( Vt, E t) with Vt = Ot ∪ H t, where Ot is the current observation set and Ht the current hypothesis set. Each hy-pothesis h sits at a depth d(h) of the hierarchy and, except for a virtual root at depth 0 standing for the whole Earth, has a parent hypothesis one level coarser. Hypotheses that refine the same parent p at the same depth form a peer group 
+
+P (p, d ) = {h ∈ H t | parent( h) = p, d (h) = d}, whose members are mutually exclusive answers to one question; only peers ever compete. Edges make explicit the four relations that free-form text leaves implicit, as (C2) requires: Et = Esup ∪ Eref ∪ Epri ∪
+
+Einh . A support edge (o, h ) ∈ Esup states that observation 
+
+o provides evidence for hypothesis h, and a refutation edge 
+
+(o, h ) ∈ Eref states that o contradicts h; every hypothesis carries at least one support edge at creation, and we write 
+
+Sup( h) and Ref( h) for the supporters and refuters of h. In the running example, the 021 area code supports Shanghai and refutes the Beijing decoy, whose code would be 010. An 
+
+inheritance edge (hp, h c) ∈ Einh records that the Locator derived child hc from parent hp.A priority edge states that one node outweighs another, at either of two levels: Epri = EO 
+
+> pri
+
+∪ EH
+
+> pri
+
+. At the observation level, oi ≻O oj means oi is the more reliable or discrimina-tive of the two and wins when they clash, as when the exter-nally grounded billiards-club name outweighs the brand cue "KFC"; at the hypothesis level, hi ≻H hj means peer hypoth-esis hi is the stronger candidate on current evidence. Priority edges are pairwise judgments asserted incrementally by the Critic, so they may temporarily form cycles; the loop detects and repairs every cycle before a verdict is read (Section 3.4), and once no cycle remains, the transitive closures ≻+ 
+
+> O
+
+and 
+
+≻+ 
+
+> H
+
+are strict partial orders. Most pairs remain incompara-ble, deliberately: a total ranking would fabricate distinctions the recorded judgments do not contain, so the Critic orders only the pairs a diagnosed issue flags (Section 3.4). Every edge is an agent assertion accompanied by a short written justification: the Locator asserts support and refu-tation edges, and the Critic asserts priority edges. These pairwise judgments can be audited individually, while con-tradictions resurface as cycles or unresolved conflicts. 
+
+3.4 Open-Issue-Driven Reasoning 
+
+The reasoning loop turns the CSG into a decision proce-dure by recomputing, after every update, the status of each hypothesis and the issues that still block a verdict. Status computations read only the currently enabled edges; an edge becomes disabled only through explicit retraction or the au-dit introduced below. Following preference-based argumen-tation (Amgoud and Cayrol 2002), two symmetric notions settle how priority arbitrates support against refutation: a refutation o ∈ Ref( h) is suppressed if some support of h out-weighs it under ≻+ 
+
+> O
+
+, and a support o ∈ Sup( h) is suppressed 
+
+if some refuter outweighs it. Each hypothesis holds one of three statuses: rejected if no support survives (every support edge disabled or suppressed); active if it is not rejected and every enabled refutation edge against it is suppressed; oth-erwise weakened , facing an unsuppressed refutation while some support stands. Within a peer group, an active hypothesis h∗ is the cham-pion if h∗ ≻+ 
+
+> H
+
+h′ for every other non-rejected member h′;the virtual root is by convention the sole champion at depth 0. The champion chain of Gt begins at the root and repeatedly descends to the unique champion of the current champion’s child peer group, stopping as soon as no such champion exists. Champions are provisional, and their revocability an-swers (C3): because all statuses and champions are recom-puted whenever the graph changes, new counter-argument can reject a standing champion, breaking the chain at that depth, reopening the peer group, and putting every candidate derived from the fallen champion back in question. We call this recompute-and-reopen behavior hierarchical hypothesis backtracking , which the ablation in Section 5.3 removes. A verdict requires the champion chain to reach depth Dtgt .Four open issue types, collected in I(Gt), enumerate the graph conditions that prevent it. 
+
+• Cycle: a priority relation contains a directed cycle, so the recorded judgments contradict one another; 
+
+• Conflict: some hypothesis is weakened; 
+
+• Tie: a peer group with a non-rejected member lacks a unique active champion; 
+
+• Refine: the champion chain ends at a champion coarser than depth Dtgt that has no non-rejected child. All four are detected by graph operations alone and constitute 
+
+Diagnose in Algorithm 1. Their fixed order is Cycle >
+
+Conflict > Tie > Refine: priority orders must be repaired before computing hypothesis status, selecting a champion, and extending its chain. 
+
+Proposition 1 (Verdict readiness) . If I(Gt) = ∅, then Gt
+
+contains a unique chain of active champions from the root to depth Dtgt .
+
+The proposition certifies the four detectors are exhaustive: nothing besides a diagnosed issue can block a verdict, and a verdict read from an empty issue set is unique, supported at every level, and free of standing refutations under the recorded judgments. The guarantee is structural rather than factual: each judgment remains an agent assertion exposed for audit. The proof, an induction on depth using the absence of each issue type in turn, is in the supplementary material. For the highest-priority issue, a deterministic graph-based routine enumerates the legal actions from a bounded reper-toire, such as magnify a region, send a web or map query, assert or retract an edge, propose child candidates, or accept residual ambiguity, each bound to the role that executes it. The Supervisor selects among these actions, and the exe-cuting agent determines its instantiation. A Cycle admits a single legal action: the Critic retracts the priority judg-ment whose written justification it finds weakest, one edge per repair, so cycles clear after finitely many dispatches. A Conflict closes only through new priority judgments: the Locator gathers external evidence if needed, and the Critic then orders the unsuppressed refuter against each surviving supporter, so the issue ends in suppression, rejection, or re-traction of a discredited edge. For a Tie, the Scout and Loca-tor gather discriminative evidence before the Critic reweighs the peers; if repeated attempts fail, the Supervisor may ac-cept residual ambiguity. On a Refine, the Locator proposes child candidates of the chain’s terminal champion; when map grounding has already resolved an exact listing, the Locator commits the remaining fine levels at once. Validated findings from the action sequence At are committed as a local graph update Gt+1 = Φ( Gt, A t).Interleaved with issue handling, a Supervisor-initiated Au-dit re-validates recently committed nodes and edges against the constraints of Section 3.3, disabling malformed or non-discriminative assertions such as a support edge asserted identically for every peer. Disabled edges drop out of all sta-tus computations. Audit is an auxiliary dispatch rather than a member of I(Gt); it introduces no new relation semantics, accounts for about a quarter of all dispatches (Section 5.4) and are not charged against the round budget. The loop terminates in one of three modes: when no open issue remains, it returns the champion chain to depth Dtgt 
+
+with its justifying evidence subgraph, the only mode claim-ing the guarantee of Proposition 1; when the Supervisor ac-cepts residual ambiguity, the current chain is returned flagged as evidence-limited ; when the budget of Tmax issue rounds runs out (a round groups the agent actions serving one dis-patched issue), the best current candidate is returned flagged as budget-limited . In every mode, when map grounding has resolved the terminal site to an exact listing, its coordinates are reported directly; otherwise the returned location text is geocoded under the same protocol as every baseline output (Section 5.1). Algorithm 1 summarizes the procedure. 
+
+## 4 The GeoVerdict-Bench Benchmark 
+
+Existing benchmarks cannot isolate evidential reasoning from recognition and memorization: test sets such as Im2GPS3k and YFCC4k come from long-public Flickr col-lections, and VLMs locate their images far better than fresh ones, indicating pretraining overlap (Vo, Jacobs, and Hays 2017; Thomee et al. 2016; Qian et al. 2025; Li et al. 2025a); their geographically distinctive scenes further reward landmark recall over weighing weak evidence. Reasoning-oriented efforts annotate expert reasoning chains (Talreja Algorithm 1: Open-issue-driven reasoning in GeoVerdict 
+
+Require: image I, target depth Dtgt , budget Tmax 
+
+Ensure: location verdict ˆL with its evidence subgraph  
+
+> 1:
+
+H0 ← Init( I) {Locator: coarse hypotheses}  
+
+> 2:
+
+R ← SelectRegions( I); O0 ← Discover( I, R)
+
+{Scout: candidate-independent slicing and extraction}  
+
+> 3:
+
+G0 ← CSG over O0 and H0 {Locator: initial edges}  
+
+> 4:
+
+for t = 0 to Tmax − 1 do  
+
+> 5:
+
+I(Gt) ← Diagnose( Gt) {graph checks only}  
+
+> 6:
+
+if I(Gt) = ∅ then break  
+
+> 7:
+
+ι ← highest-priority issue in I(Gt) 
+
+> 8:
+
+{at} ← AgentAction( Gt, ι ) {Supervisor dispatches Scout / Locator / Critic}  
+
+> 9:
+
+Gt+1 ← Φ( Gt, {at}) {commit validated findings}  
+
+> 10:
+
+end for  
+
+> 11:
+
+return champion chain of the final graph and its evidence subgraph et al. 2026) or probe skill across geographic scales (Qian et al. 2025); GeoVerdict-Bench complements them with leakage-controlled, landmark-free localization under natu-rally conflicting evidence. GeoVerdict-Bench contains 400 recent, user-contributed, in-the-wild images collected across China from the Tuxun geolocation-game community (https://tuxun.fun). Inclusion is decided before any system is evaluated, using only observ-able scene properties: no image contains a famous landmark; every image offers several complementary cues (text, road infrastructure, storefronts, architecture, vegetation), none in-dividually sufficient; and at least one cue is misleading or conflicts with the others. Candidate images are deduplicated against web image search, filtered for landmark-centric, du-plicate, or uninformative cases, blurred for personally iden-tifiable information, and stripped of all EXIF metadata, in-cluding GPS coordinates, so every method must work from the visual content alone. Because Tuxun hosts answer threads and several evaluated systems query external services at infer-ence time, we audited all 6,872 structured map/web ground-ing records and query hints retained across the 800 selected GeoVerdict runs: no retained record contains tuxun.fun 
+
+or another Tuxun answer/discussion URL. Provider result pages were not retained, so this establishes the absence of record-level contamination. Each retained image is annotated with GPS coordinates and a five-level administrative hierarchy, independently ver-ified by three authors; this annotation depth limits curation throughput and yields the 400-image scale, comparable to the 237-image original Im2GPS test set (Hays and Efros 2008). The 400 locations span 29 provincial-level and 141 prefecture-level divisions, forcing systems to separate many locations within one country. 
+
+## 5 Experiments 
+
+5.1 Experimental Setup 
+
+Baselines. All baselines are re-evaluated on the complete 400-image GeoVerdict-Bench using official implementa-Method 1 25 200 750 2500                                                                                                     
+
+> Open-source VLMs
+> gemma-4-26b-a4b-it 0.0 12.3 32.3 58.0 98.5 gemma-4-31b-it 1.3 20.3 40.5 66.5 99.8 qwen3.6-35b-a3b 0.5 21.8 40.8 70.5 99.3 qwen3.6-27b 0.5 24.0 44.5 73.3 99.5 qwen3.5-122b-a10b 1.3 24.8 47.0 71.8 99.0 MiniMax-M3 1.5 24.0 47.8 73.3 99.5 qwen3.5-397b-a17b 1.8 21.0 40.3 67.3 100.0
+> Proprietary VLMs
+> qwen3.6-plus 2.0 26.3 47.5 73.5 99.8 gpt-5.4 2.8 27.3 49.0 72.0 99.3 gemini-3.1-pro 3.5 33.3 52.0 75.8 100.0
+> doubao-seed-2.0-pro 3.5 38.3 59.5 85.3 99.8
+> Visual geolocalization methods
+> GeoCLIP (NeurIPS 2023) 0.0 8.5 23.3 44.8 91.0 Geo-R (AAAI 2026) 0.0 9.5 28.0 62.5 99.3 GeoReasoner (ICML 2024) 0.3 13.5 32.5 55.8 95.0 SpotAgent (KDD 2026) 0.0 19.5 42.0 62.8 89.3 GLOBE (NeurIPS 2025) 0.8 19.5 43.5 68.8 95.8 GeoSearch (SIGIR 2026) 1.3 25.5 43.5 65.0 90.8 GeoVista (arXiv 2025) 1.8 27.8 48.3 68.5 92.5
+> GeoVerdict (ours)
+> w/ qwen3.6-35b-a3b 5.8 36.5 61.8 89.3 100.0
+> w/ doubao-seed-2.0-pro 9.8 53.5 74.8 95.3 99.8
+
+Table 1: Acc@ τ (%, ↑) on GeoVerdict-Bench (400 im-ages): predictions within τ km of the ground truth. Best bold, second-best underlined. tions, checkpoints, and recommended settings. We compare against open-source and proprietary VLMs under zero-shot direct prompting, and against dedicated visual geolocaliza-tion methods: GeoCLIP (Cepeda, Nayak, and Shah 2023), Geo-R (Wu et al. 2026), GeoReasoner (Li et al. 2024), SpotAgent (Jia et al. 2026), GLOBE (Li et al. 2025b), GeoSearch (Le-Duc, Nguyen-Son, and Dao 2026), and Geo-Vista (Wang et al. 2025). Direct prompting instructs ev-ery VLM to name the most specific location it can defend and output best-guess coordinates, so fine-threshold compar-isons are not artifacts of coarse textual answers. SpotAgent, GeoSearch, and GeoVista access web or map resources at inference time, as GeoVerdict does. 
+
+Evaluation. All methods are scored by geodesic distance: we report Acc@ τ , the percentage of predictions within 
+
+τ ∈ { 1, 25 , 200 , 750 , 2500 } km of the ground truth. Tex-tual outputs are geocoded with Nominatim via geopy ; the 0.5% of failed or ambiguous cases are resolved manually. 
+
+Implementation details. GeoVerdict is evaluated with the open-source qwen3.6-35b-a3b and the proprietary doubao-seed-2.0-pro. Within each configuration, all four agents share the same backbone, and the corresponding direct-prompting row in Table 1 uses the identical model, so each pair of rows isolates the framework’s contribution. Each agent re-ceives a fixed role prompt, a structured output schema, and its tool interfaces. The issue budget is Tmax = 10 rounds per image and the Scout magnifies K = 5 regions; among                                              
+
+> Variant 125 200 750 2500
+> GeoVerdict 5.8 36.5 61.8 89.3 100.0
+> w/o initial slicing (C1) 2.3 23.0 47.8 76.8 99.8 w/o structured state (C2) 4.5 28.0 51.3 77.8 99.3 w/o backtracking (C3) 2.0 20.5 43.0 70.5 92.0 w/o external grounding 1.5 25.0 49.0 77.5 99.8 w/o semantic Audit 2.8 26.0 48.0 75.3 99.5 random legal Supervisor 1.3 20.0 38.8 71.3 98.8 Direct prompting 0.5 21.8 40.8 70.5 99.3
+
+Table 2: Ablations (qwen3.6-35b-a3b, all 400 images; Acc@ τ , % ↑, τ in km); direct prompting from Table 1. 
+
+K ∈ { 3, 5, 7}, K = 5 attains the lowest mean and median geodesic error. Each configuration is run once per image with temperature = 0 , top-p = 0 .8 (inert at zero temperature), and max_tokens = 16000 .
+
+5.2 Main Results 
+
+Best at every threshold, largest gains at street level. With qwen3.6-35b-a3b, GeoVerdict outperforms GeoVista, the strongest visual geolocalization baseline, across 1–750 km (Table 1). Its accuracy reaches 3.2× GeoVista’s at 1 km (23 vs. 7 hits), compared with at most 1.3× at coarser thresh-olds. Street-level localization is where multiple weak clues must be combined, so the outsized relative gain at 1 km is the signature of evidence aggregation, not a stronger backbone. 
+
+The framework, not the backbone, drives the gains. 
+
+Holding the backbone fixed, GeoVerdict improves over direct prompting with both Qwen and Doubao, achieving 11 .5×
+
+and 2.8× their respective 1-km accuracies. A 35B open-source backbone under GeoVerdict even surpasses direct prompting of doubao-seed-2.0-pro, the strongest proprietary VLM we test, at four of five thresholds: consistent gains across two very different backbones point to the argumenta-tion loop, not any single model’s knowledge. 
+
+The improvement is broad, not outlier-driven. In a paired per-image comparison against direct prompting of the same Qwen backbone, GeoVerdict reduces geodesic error on 314 of 400 images (78.5%, two-sided sign test p < 10 −28 ), and the median per-image ratio of direct-prompting error to GeoVerdict error is 1.67 ; 162 predictions move into a finer error bin (delimited by the thresholds of Table 1) and only 23 into a coarser one. Among the 118 direct predictions beyond 750 km, 83 (70.3%) are corrected into a finer bin: the frame-work overturns wrong answers rather than merely sharpening correct ones, as backtracking was designed to do. 
+
+5.3 Ablation Study 
+
+The first three ablations each remove one mechanism associ-ated with (C1)–(C3), with the backbone, external tools, and budget unchanged; a fourth removes the external tools. Two controls isolate the dispatch layer: one disables semantic Au-dit while retaining the LLM Supervisor, and the other retains Audit but samples uniformly from the same legal-action set instead of relying on the Supervisor (Table 2). Without detector-assisted local slicing (C1). Replacing the five regions produced by initial candidate-independent slicing with one holistic image view, while retaining subse-quent Scout-initiated targeted slicing and all other reason-ing components, drops Acc@ 1 km from 5.8% to 2.3% and Acc@ 25 km from 36.5% to 23.0%; 
+
+Without structured evidential state (C2). Replacing the CSG with a text log of the same observations forces schedul-ing back onto the Supervisor’s free choice, since open issues are defined on the graph. The agents still see every observa-tion but lose the record of support, refutation, and priority. Retaining the CSG without issue-driven scheduling yields 27.3% and 52.0% at 25 and 200 km, respectively, just 0.7 points from the text-log results. 
+
+Without hierarchical hypothesis backtracking (C3). 
+
+Freezing committed branches, so the Locator cannot reopen an ancestor or sibling, causes the largest coarse-scale degra-dation; an early wrong coarse choice locks the downstream hierarchy onto the wrong branch, as (C3) anticipated. 
+
+Without external grounding. Disabling web search and map queries while keeping slicing, the CSG, and the loop still yields 1.5% Acc@ 1 km and 25.0% Acc@ 25 km, above direct prompting by 1.0 and 3.2 points: structured evidence management helps on its own, while external grounding re-solves the finest ambiguities. 
+
+Without semantic Audit. Disabling the auxiliary edge-revalidation dispatch while leaving the LLM Supervisor and all other components unchanged reduces accuracy across all distance thresholds. Shared or weakly justified edges there-fore do not merely add trace detail: revisiting them changes which candidates survive at both fine and regional scales. 
+
+Random legal Supervisor. Replacing the Supervisor’s choice with a seeded uniform draw among the routine’s ex-ecutable legal actions, while retaining Audit, reduces accu-racy across all five thresholds. This control trails the LLM Supervisor by 4.5–23.0 points through 750 km and even falls below direct prompting at three thresholds. Constraining the action space is thus necessary but insufficient; choosing the useful legal action is itself load-bearing. 
+
+Reading the ordering. Among the mechanism-removal rows, the 1-km losses rank external grounding > backtrack-ing > local slicing > structured state: street-level success hinges on precise external clues and undoing wrong early commitments, whereas regional accuracy depends on weigh-ing recorded relations. Random legal selection produces the largest 200-km loss (23.0 points), and removing Audit costs 13.8 points there. Yet external grounding alone is insufficient: SpotAgent, GeoSearch, and GeoVista use external resources but reach at most 1.8% at 1 km (Table 1), so the gap lies in how retrieved evidence is adjudicated. 
+
+5.4 Analysis 
+
+Process statistics. The loop averages 9.27 and 9.33 rounds per image under the two backbones. Tie dominates the issue mix for qwen3.6-35b-a3b (55.6%), whereas Conflict leads for doubao-seed-2.0-pro (37.3%); Audit accounts for about                   
+
+> Method Tokens Acc@25 Acc@200 GeoVista 17K 27.8 48.3 Text log 0.40M 28.0 51.3 Text log (extended) 1.35M 25.5 45.5 GeoVista (multi-trajectory) 1.35M 30.3 55.8
+> GeoVerdict 1.33M 36.5 61.8
+
+Table 3: Mean tokens per image (including Audit) and ac-curacy (%) on GeoVerdict-Bench with Qwen. a quarter of all dispatches, Refine for 4–5%, and Cycle for at most 0.1%. Of 400 Qwen runs, 68 ended with a verdict, 12 were evidence-limited, and 320 were budget-limited, with 25-km accuracies of 45.6%, 50.0%, and 34.1%, respectively. 
+
+Transfer to MAPBench-V2. On 100 random test im-ages from MAPBench-V2 (Ji et al. 2026), a benchmark not restricted to our landmark-free regime, GeoVerdict raises Acc@ 1 km from 5% to 22% (qwen3.6-35b-a3b) and from 14% to 30% (doubao-seed-2.0-pro), with similar gains at 25 km, smaller gains at 200–750 km: the loop improves the hard part, choosing among nearby candidates. 
+
+Auditability. The evidence graph is a deliverable, not only a mechanism: all 400 final states contain non-empty graphs (32.9/33.3 nodes, 44.5/43.7 edges for the two backbones), and 99.8%/99.9% of edges carry a valid written justification. To verify correctness, two annotators audited 600 sampled edges (200 per relation type), agreeing on all judgments and finding 593 (98.8%) factually correct. 
+
+Cost. GeoVerdict consumes 1.33M and 1.66M backbone tokens per image, hundreds of times the cost of a single direct prompt and comparable to other tool-augmented agents; yet the gains are not merely bought with compute: GeoVerdict outperforms both multi-trajectory GeoVista and the extended text log at comparable token counts (Table 3). 
+
+Error analysis. Of the 400 qwen3.6-35b-a3b predictions, 153 remain beyond 200 km (none beyond 2500 km). Among these, 130 runs exhausted the budget with issues still open, 216 issues in total (180 Tie, 30 Refine, 6 Conflict); residual failures thus stem from evidence that never separated the surviving candidates, not from wrong adjudication. 
+
+## 6 Conclusion 
+
+This paper recasts image geolocalization as dynamic evi-dential argumentation: observations and candidates serve as arguments, a symbolic layer adjudicates them, and the an-swer is the verdict that survives. GeoVerdict pairs one mech-anism with each challenge (slicing for C1, the CSG for C2, backtracking for C3); on the leakage-controlled GeoVerdict-Bench it multiplies the street-level accuracy of its open-source backbone by 11.5 ( 3.2× the strongest dedicated base-line) and reduces error on 78.5% of images. Two practical constraints ease over time: the million-token per-image cost, the only compute the training-free framework spends, falls as inference gets cheaper; and verdict quality, bounded by back-bone perception, rises with each stronger VLM, swapped in without re-engineering. Acknowledgments 
+
+We thank the members of the Tuxun community for publicly sharing the photographs used in GeoVerdict-Bench. We also appreciate the anonymous reviewers for their constructive feedback and insightful suggestions, which helped strengthen our experimental evaluation and clarify the scope and limi-tations of our benchmark. 
+
+## References 
+
+Amgoud, L.; and Cayrol, C. 2002. A Reasoning Model Based on the Production of Acceptable Arguments. Annals of Mathematics and Artificial Intelligence , 34: 197–215. Besta, M.; Blach, N.; Kubicek, A.; Gerstenberger, R.; Podstawski, M.; Gianinazzi, L.; Gajda, J.; Lehmann, T.; Niewiadomski, H.; Nyczyk, P.; and Hoefler, T. 2024. Graph of Thoughts: Solving Elaborate Problems with Large Lan-guage Models. In Proceedings of the AAAI Conference on Artificial Intelligence , volume 38, 17682–17690. Cao, H.-L.; Ho, P.; Nguyen, T. T. H.; Nguyen, P. T. L.; Nguyen, D. T. L.; and Cao, H. 2026. Adaptive collaboration of arena-based argumentative llms for explainable and con-testable legal reasoning. arXiv preprint arXiv:2602.18916 .Cayrol, C.; and Lagasquie-Schiex, M.-C. 2005. On the Ac-ceptability of Arguments in Bipolar Argumentation Frame-works. In Symbolic and Quantitative Approaches to Reason-ing with Uncertainty , 378–389. Cepeda, V. V.; Nayak, G. K.; and Shah, M. 2023. GeoCLIP: Clip-Inspired Alignment between Locations and Images for Effective Worldwide Geo-localization. In Advances in Neu-ral Information Processing Systems .Cheng, H.; Kim, M.; Liu, C.; Racharak, T.; Duy, T. V. T.; Thanh, P. T. H.; Li, J.; Ubayashi, N.; and Washizaki, H. 2026. ArgRE: Formal Argumentation for Conflict Resolution in Multi-Agent Requirements Negotiation. IEEE Access .Chuzhoy, N.; Hu, B.; Arora, A. A.; Ro, J.; and Sahu, S. S. 2026. Pinpoint: Grounded Worldwide Image Geolocation via Cross-Source Retrieval and Reranking. arXiv preprint arXiv:2606.04133 .Clark, B.; Kerrigan, A.; Kulkarni, P. P.; Cepeda, V. V.; and Shah, M. 2023. Where We Are and What We’re Looking At: Query Based Worldwide Image Geo-Localization Using Hierarchies and Scenes. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,23182–23190. Dung, P. M. 1995. On the Acceptability of Arguments and Its Fundamental Role in Nonmonotonic Reasoning, Logic Programming and n-Person Games. Artificial Intelligence ,77(2): 321–357. Freedman, G.; Dejl, A.; Gorur, D.; Yin, X.; Rago, A.; and Toni, F. 2025. Argumentative Large Language Models for Explainable and Contestable Claim Verification. Pro-ceedings of the AAAI Conference on Artificial Intelligence ,39(14): 14930–14939. Haas, L.; Skreta, M.; Alberti, S.; and Finn, C. 2024. PI-GEON: Predicting Image Geolocations. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition .Hays, J.; and Efros, A. A. 2008. im2gps: estimating geo-graphic information from a single image. In Proceedings of the IEEE Conf. on Computer Vision and Pattern Recognition (CVPR) .Ji, Y.; Wang, Y.; Ma, Z.; Hu, Y.; Huang, H.; Hu, X.; Chen, G.; Wu, L.; and Chu, X. 2026. Thinking with Map: Reinforced Parallel Map-Augmented Agent for Geolocalization. arXiv preprint arXiv:2601.05432 .Jia, F.; Dai, L.; Deng, W.; Zhang, F.; Hu, C.; Jiang, D.; and Liu, Y. 2026. Spotagent: Grounding visual geo-localization in large vision-language models through agentic reasoning. 
+
+arXiv preprint arXiv:2602.09463 .Jia, P.; Liu, Y.; Li, X.; Wang, Y.; Du, Y.; Han, X.; Wei, X.; Wang, S.; Yin, D.; and Zhao, X. 2024. G3: An Effective and Adaptive Framework for Worldwide Geolocalization Using Large Multi-Modality Models. In Advances in Neural Infor-mation Processing Systems .Jin, M.; Zhang, Y.; Sun, B.; Zhang, D.; Cheng, M.; and Hou, Q. 2026. Geoagent: Learning to geolocate everywhere with reinforced geographic characteristics. arXiv preprint arXiv:2602.12617 .Le-Duc, T.-D.; Nguyen-Son, H.-Q.; and Dao, M.-S. 2026. GeoSearch: Augmenting Worldwide Geolocalization with Web-Scale Reverse Image Search and Image Matching. arXiv preprint arXiv:2604.25390 .Li, L.; Ye, Y.; Zhou, Y.; Jiang, B.; and Zeng, W. 2024. Geo-Reasoner: Geo-localization with Reasoning in Street Views using a Large Vision-Language Model. In Proceedings of the 41st International Conference on Machine Learning .Li, L.; Yu, R.; Hu, Q.; Li, B.; Deng, M.; Zhou, Y.; and Jia, X. 2025a. From pixels to places: A systematic benchmark for evaluating image geolocalization ability in large language models. arXiv preprint arXiv:2508.01608 .Li, L.; Zhou, Y.; Liang, Y.; Tsung, F.; and Wei, J. 2025b. Recognition through Reasoning: Reinforcing Image Geo-localization with Large Vision-Language Models. In Ad-vances in Neural Information Processing Systems .Li, Q.; Xiao, Z.; Wang, X.; Ma, Z.; Yang, C.; and Li, H. 2026. LocationAgent: A Hierarchical Agent for Image Geoloca-tion via Decoupling Strategy and Evidence from Parametric Knowledge. arXiv preprint arXiv:2601.19155 .Müller-Budack, E.; Pustu-Iren, K.; and Ewerth, R. 2018. Ge-olocation Estimation of Photos Using a Hierarchical Model and Scene Classification. In Computer Vision – ECCV 2018 ,563–579. Oren, N.; and Norman, T. J. 2008. Semantics for Evidence-Based Argumentation. In Computational Models of Argu-ment: Proceedings of COMMA 2008 , volume 172 of Fron-tiers in Artificial Intelligence and Applications , 276–284. Pramanick, S.; Nowara, E. M.; Gleason, J.; Castillo, C. D.; and Chellappa, R. 2022. Where in the World is this Image? Transformer-based Geo-localization in the Wild. In Com-puter Vision – ECCV 2022 .Qian, Z.; Chen, H.; Wang, Z.; Zhang, L.; Wang, Z.; Huang, X.; Liu, H.; Tang, X.; Zheng, Z.; Tu, H.; et al. 2025. Where on Earth? A Vision-Language Benchmark for Prob-ing Model Geolocation Skills Across Scales. arXiv preprint arXiv:2510.10880 .Seo, P. H.; Weyand, T.; Sim, J.; and Han, B. 2018. CPlaNet: Enhancing Image Geolocalization by Combinatorial Parti-tioning of Maps. In Computer Vision – ECCV 2018 .Shi, W.; Li, X.; Li, K.; Fang, J.; Zhou, Q.; Geng, Q.; and Zhou, Z. 2026. GeoBayes: Probabilistic Image Geo-Localization Inference via Sequential Bayesian Updating. In Proceedings of the AAAI Conference on Artificial Intelligence , volume 40, 8997–9005. Talreja, M.; Diao, J.; James, J.; Casapu, R.; Santanam, T.; Mendes, E.; Ritter, A.; Xu, W.; and Hays, J. 2026. GeoRC: A Benchmark for Geolocation Reasoning Chains. In Pro-ceedings of the 64th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) , 40540– 40564. Thomee, B.; Shamma, D. A.; Friedland, G.; Elizalde, B.; Ni, K.; Poland, D.; Borth, D.; and Li, L.-J. 2016. YFCC100M: The New Data in Multimedia Research. Communications of the ACM , 59(2): 64–73. Vo, N.; Jacobs, N.; and Hays, J. 2017. Revisiting IM2GPS in the Deep Learning Era. In Proceedings of the IEEE Inter-national Conference on Computer Vision , 2621–2630. Wang, C.; Ye, X.; Pan, X.; Pan, Z.; Wang, H.; and Song, Y. 2026. Gre suite: Geo-localization inference via fine-tuned vision-language models and enhanced reasoning chains. 
+
+Advances in Neural Information Processing Systems , 38: 92379–92409. Wang, X.; Xu, R.; Cui, Z.; Wan, Z.; and Zhang, Y. 2023. Fine-Grained Cross-View Geo-Localization Using a Correlation-Aware Homography Estimator. In Advances in Neural Infor-mation Processing Systems .Wang, Y.; Liu, Z.; Wang, Z.; Hu, H.; Liu, P.; and Rao, Y. 2025. GeoVista: Web-Augmented Agentic Visual Reasoning for Geolocalization. arXiv preprint arXiv:2511.15705 .Wei, J.; Wang, X.; Schuurmans, D.; Bosma, M.; Ichter, B.; Xia, F.; Chi, E. H.; Le, Q. V.; and Zhou, D. 2022. Chain-of-Thought Prompting Elicits Reasoning in Large Language Models. In Advances in Neural Information Processing Sys-tems , volume 35, 24824–24837. Weyand, T.; Kostrikov, I.; and Philbin, J. 2016. PlaNet - Photo Geolocation with Convolutional Neural Networks. CoRR ,abs/1602.05314. Wu, B.; Fang, M.; Chen, L.; Xu, K.; Cheng, T.; and Wang, J. 2026. Vision-Language Reasoning for Geolocalization: A Reinforcement Learning Approach. In Proceedings of the AAAI Conference on Artificial Intelligence .Yang, H.; Lu, X.; and Zhu, Y. 2021. Cross-view geo-localization with evolving transformer. arXiv preprint arXiv:2107.00842 .Yao, S.; Yu, D.; Zhao, J.; Shafran, I.; Griffiths, T. L.; Cao, Y.; and Narasimhan, K. 2023a. Tree of Thoughts: Deliberate Problem Solving with Large Language Models. In Advances in Neural Information Processing Systems , volume 36. Yao, S.; Zhao, J.; Yu, D.; Du, N.; Shafran, I.; Narasimhan, K.; and Cao, Y. 2023b. ReAct: Synergizing Reasoning and Acting in Language Models. In International Conference on Learning Representations .Zhou, Z.; Zhang, J.; Guan, Z.; Hu, M.; Lao, N.; Mu, L.; Li, S.; and Mai, G. 2024. Img2Loc: Revisiting image geolocal-ization using multi-modality foundation models and image-based retrieval-augmented generation. In Proceedings of the 47th international acm sigir conference on research and de-velopment in information retrieval , 2749–2754. Zhu, S.; Shah, M.; and Chen, C. 2022. TransGeo: Transformer Is All You Need for Cross-view Image Geo-localization. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition .GeoVerdict: Technical Supplement 
+
+## A Additional Results 
+
+Accuracy curves. Figure 1 plots accuracy as a continuous function of the geodesic distance threshold for all evaluated systems, complementing the fixed thresholds in the main-results table. The three panels show a scale-dependent pattern rather than a uniform ranking. In the open-source VLM panel, GeoVerdict–Qwen is among the strongest curves throughout the fine-to-regional range and is clearly above direct Qwen at the strict thresholds. In the visual-geolocalization panel, GeoVerdict–Qwen separates most clearly from the dedicated baselines between roughly 25 and 750 km, although the curves are closer at the smallest threshold and again near the upper end. In the proprietary-VLM panel, GeoVerdict–Doubao is the leading curve over most of the plotted range, while GeoVerdict–Qwen remains above the direct Qwen reference and several stronger proprietary baselines at the fine and regional thresholds. The largest practically meaningful separations therefore occur before the curves reach the high-threshold ceiling, especially in the 25–750 km interval. This interval measures whether a prediction has been corrected to the right city or nearby region, rather than merely landing somewhere in a broadly plausible part of the country. At 2500 km, most methods approach 90–100% accuracy, so the curves necessarily compress and the threshold has limited power to distinguish their reasoning quality. The figure is therefore consistent with the proposed mechanism: initial slicing recovers small textual, infrastructural, and storefront cues; the CSG preserves their provenance and support/refutation relations; and Critic-based adjudication and hierarchical backtracking help resolve nearby alternatives.  
+
+> Figure 1: Accuracy as a function of the geodesic distance threshold through the 2500 km evaluation threshold (piecewise-logarithmic axis) for open-source VLMs, visual geolocalization methods, and proprietary VLMs; higher curves are better. GeoVerdict–qwen and GeoVerdict– doubao use qwen3.6-35b-a3b and doubao-seed-2.0-pro, respectively
+
+Region-budget sensitivity. Table 1 reports the complete detector-assisted region-budget sensitivity analysis. The K = 5 row is the main configuration selected by mean and median geodesic error. It also gives the best Acc@ τ at every listed threshold: relative to K = 3 , it improves by 1.25 , 6.75 , 4.75 , 6.00 , and 0.25 percentage points at 1, 25 , 200 , 750 , and 2500 km, respectively. Relative to K = 7 , the corresponding improvements are 1.50 , 6.00 , 3.50 , 5.25 , and 0.50 points. The largest differences occur at 25–750 km, the range in which additional regions provide enough local evidence to distinguish competing hypotheses without the task having already collapsed to a broad-region match. The comparison is non-monotonic: increasing the budget from three to five regions helps consistently, but increasing it from five to seven does not. This supports a finite-evidence interpretation of the detector budget. With too few regions, salient small cues such as signage or infrastructure may never enter the evidence pool; with too many, additional low-information or redundant crops increase perception and reasoning cost without adding a discriminative constraint, and can introduce more opportunities for weak or ambiguous assertions. Thus K = 5 is not presented as a universal optimum, but as the selected operating point for this benchmark: it provides the best observed accuracy among the tested budgets while retaining a bounded local-evidence workload. The sweep also shows that the qualitative conclusion is robust to this choice, since all three budgets remain far above direct Qwen prompting at the fine and regional thresholds.                          
+
+> Regions 1 km 25 km 200 km 750 km 2500 km
+> K= 3 4.50 29.75 57.00 83.25 99.75
+> K= 5 5.75 36.50 61.75 89.25 100.00
+> K= 7 4.25 30.50 58.25 84.00 99.50
+> Table 1: Acc@ τ(%) for all tried region budgets. Each row contains 400 completed predictions; missing or invalid predictions would count as misses.
+
+Paired per-image comparison. Figure 2 visualizes the paired per-image comparison against direct prompting of the same Qwen backbone that the main-results section of the main paper summarizes: GeoVerdict reduces geodesic error on 314 of 400 images (78.5%) and moves 162 predictions into a finer error bin against 23 into a coarser one. Stratifying each image’s log-error reduction by its open-issue burden, the number of issues diagnosed during its reasoning, yields positive mean gains in every burden quartile (0.32 to 0.66 log 10 units, 75–82% of images improved) and no significant rank correlation (Spearman 
+
+ρ = 0 .042 , p = 0 .402 ): the gains persist across burden levels rather than concentrating in easy or hard cases. 2000 750 200 25 1   
+
+> GeoVerdict error (km; smaller to the right)
+> 2000 750 200 25 1
+> Direct VLM error (km; smaller upward)  APaired geodesic error
+> GEOVERDICT BETTER 314/400 images (78.5%) median error ratio: 1.67× DIRECT BETTER 86/400 images (21.5%)
+> 1.0 1.5 2.0 2.5 3.0 3.5 4.0 4.5 5.0
+> Images / hex
+> >750 200–750 25–200 1–25 ≤1
+> GeoVerdict error bin (smaller to the right)
+> >750 200–750 25–200 1–25 ≤1
+> Direct VLM error bin (smaller upward)
+> 150% 150% 00% 00% 00% 13 15% 57 67% 911% 34% 34% 11% 20 26% 52 68% 23% 11% 33% 20 17% 22 18% 70 59% 43% 54% 25 21% 18 15% 35 30% 35 30%
+> BError-bin migration
+> 010 20 30 40 50 60 70
+> Images / cell
+> Q1 2–14 Q2 14–20 Q3 20–24 Q4 24–106
+> Core issue burden quartile (recorded events) No monotonic trend: Spearman ρ=0.04, p=0.4
+> 0.0 0.2 0.4 0.6 0.8 1.0
+> Mean log10 error reduction (positive = GeoVerdict better)
+> CPositive gain in every burden quartile
+> 79% improved 78% improved 75% improved 82% improved
+
+Figure 2: Paired per-image analysis against direct prompting with the same Qwen backbone. (a) Geodesic errors on an equal-quarter piecewise-log scale; points below the diagonal favor GeoVerdict. (b) Error-bin transitions, with color encoding image count and each cell reporting count and row percentage. (c) Log-error reduction stratified by open-issue burden, the number of diagnosed Cycle, Conflict, Tie, and Refine issues per image; bars show means and whiskers show bootstrap 95% confidence intervals. GeoVerdict reduces geodesic error on 78.5% of the 400 images. 
+
+Reasoning-process statistics. Table 2 reports the full process statistics summarized in the analysis section of the main paper. The two backbones use nearly the same amount of control-loop budget: the mean number of issue rounds is 9.27 for qwen3.6-35b-a3b and 9.33 for doubao-seed-2.0-pro, both close to the ten-round limit. This shows that the reported gains are not obtained by one backbone simply terminating much earlier; both configurations repeatedly diagnose and service open issues. The larger mean number of agent actions (13.3 and 13.5) reflects the fact that a round can contain several coordinated operations, including same-round commits, auxiliary audits, and final validation, rather than one model call being equivalent to one issue round. 
+
+qwen3.6- doubao-seed-35b-a3b 2.0-pro Rounds 9.27 9.33 Agent actions per image 13.3 13.5 
+
+Share of dispatches / issues 
+
+Tie 55.6% 33.6% Conflict 15.6% 37.3% Audit 23.9% 25.1% Refine 4.9% 4.0% Cycle 0.1% 0.0% Final-graph nodes 32.9 33.3 Final-graph edges 44.5 43.7 Justified edges 99.8% 99.9% 
+
+Table 2: Reasoning-process statistics, reported as means over the 400 benchmark images per backbone. Cycle, Conflict, Tie, and Refine are verdict-blocking issue types; Audit denotes semantic edge revalidation. Justified edges are final-graph edges carrying a valid written justification. 
+
+The issue composition reveals a difference in the type of uncertainty faced by the two backbones. For Qwen, Tie is the dominant condition (55.6%), indicating that the main bottleneck is separating surviving peer hypotheses after the available observations have been collected. For Doubao, Conflict is more frequent (37.3% versus 15.6% for Qwen), consistent with a backbone that supplies stronger or more specific factual constraints but consequently creates more occasions for those constraints to collide with existing evidence. The complementary pattern does not imply that one backbone reasons more: it indicates that the same graph controller exposes different failure modes from the two evidence generators. Audit accounts for roughly one quarter of dispatches in both configurations. It is auxiliary rather than a verdict-blocking issue: the Supervisor uses it to revalidate recently committed nodes and edges and to disable shared or weakly discriminative support assertions before they distort status computation. Its frequency, together with the dispatch ablation reported below, shows that auditability is operationally involved in the decision process rather than being a post-hoc formatting step. Refine accounts for only 4–5% of dispatches because a single grounded synthesis can commit several remaining administrative levels at once. Finally, Cycle occurs in at most 0.1% of dispatches, suggesting that the Critic’s pairwise priority judgments are usually locally consistent and that priority-cycle repair is a safeguard for rare cases rather than the dominant source of inference cost. The final graphs are also comparable in size, with about 33 nodes and 44 edges per image, and 99.8–99.9% of edges carrying a valid written justification. Thus the framework produces a similarly dense and highly documented evidential state under both backbones, even though the unresolved issues differ. The process statistics therefore support the paper’s division of labor: the VLM backbone determines which observations and conflicts enter the graph, while the deterministic diagnostics and role-specific dispatch policy determine how those issues are exposed, audited, and resolved. 
+
+Dispatch-layer ablations. Table 3 reports the two dispatch controls on the same fixed 400-image set as the main experiment. The no-Audit configuration retains the LLM Supervisor but disables semantic edge revalidation. The random-Supervisor configuration retains Audit and all other components, but uses seed 0 to sample uniformly from the legal actions enumerated at each step. A finalize action is not legal before at least one hypothesis exists. Thus neither control changes the backbone, five-region input, external tools, graph representation, backtracking policy, or ten-round issue budget.                       
+
+> Configuration 1 km 25 km 200 km 750 km 2500 km GeoVerdict 5.8 36.5 61.8 89.3 100.0 w/o semantic Audit 2.8 26.0 48.0 75.3 99.5 Random legal Supervisor 1.3 20.0 38.8 71.3 98.8
+> Table 3: Dispatch-layer ablations with qwen3.6-35b-a3b (Acc@ τ, %). Each row contains one protocol-valid completed result for every one of the 400 benchmark images.
+
+Both components are load-bearing. Removing Audit loses 3.0, 10.5, 13.8, and 14.0 accuracy points at 1, 25, 200, and 750 km. Uniform random legal selection loses 4.5, 16.5, 23.0, and 18.0 points at the same thresholds, showing that the planner’s legality constraint does not substitute for informed prioritization. 
+
+Transfer to MAPBench-V2. Table 4 gives the complete transfer results on the fixed 100-image MAPBench-V2-test subset. MAPBench-V2 is a deliberately different test of transfer: unlike GeoVerdict-Bench, it is not restricted to the landmark-free, conflicting-evidence curation protocol. The gains therefore measure whether the graph-and-dispatch procedure remains useful when the image distribution and difficulty mix change, rather than whether it only fits the benchmark’s specific construction.                                 
+
+> Method 1 km 25 km 200 km 750 km 2500 km GeoVista 224 33 50 93 qwen3.6-35b-a3b 529 38 58 100 doubao-seed-2.0-pro 14 45 53 69 100
+> GeoVerdict–qwen 22 40 41 59 98
+> GeoVerdict–doubao 30 58 60 72 99
+> Table 4: Acc@ τ(%) on 100 random MAPBench-V2-test images. GeoVerdict–qwen and GeoVerdict–doubao use qwen3.6-35b-a3b and doubao-seed-2.0-pro, respectively; missing predictions count as misses.
+
+The same-backbone comparison is positive at the strict thresholds for both models. GeoVerdict–Qwen improves over direct Qwen by 17, 11, 3, and 1 percentage points at 1, 25, 200, and 750 km, respectively, while GeoVerdict–Doubao improves over direct Doubao by 16, 13, 7, and 3 points. The largest transfer gains are therefore again concentrated at 1–25 km, where the system must choose among nearby candidates; they diminish at 200–750 km and become slightly negative at 2500 km ( −2 and 
+
+−1 points). At the broadest threshold, the direct baselines already reach 100%, leaving no room for improvement, whereas the small decrease for the GeoVerdict rows is consistent with occasional over-specific or incorrectly grounded predictions that would still have received broad-distance credit. The comparison with GeoVista shows that this is not only a same-backbone effect. GeoVerdict–Qwen exceeds GeoVista by 20, 16, 8, 9, and 5 points across the five thresholds, and GeoVerdict–Doubao exceeds it by 28, 34, 27, 22, and 6 points. The advantage is strongest in the strict and intermediate ranges, then narrows as all methods become broadly correct. The important replicated pattern is that structured evidence accumulation helps most when the answer requires nearby-candidate discrimination. 
+
+Accuracy by Administrative Level. Table 5 scores each prediction against the five-level administrative labels of GeoVerdict-Bench, reporting the fraction of images whose predicted division matches the ground truth at the province, prefecture, and county level. Unlike the distance thresholds in the main paper’s main-results table, this view shows where in the hierarchy predictions derail and thereby quantifies what hierarchical hypothesis backtracking rescues. Province and prefecture use all 400 images, whereas county accuracy uses the 304 examples with a county/district label. Against its direct backbone, GeoVerdict’s largest Qwen gain occurs at province level ( 56 .5 − 37 .5 = 19 .0 points), while its largest Doubao gain occurs at prefecture level (47 .8 − 30 .5 = 17 .3 points). Method Province Prefecture County                                                              
+
+> Open-source VLMs
+> gemma-4-26b-a4b-it 26.8 8.0 3.3 gemma-4-31b-it 34.5 12.5 5.6 qwen3.6-35b-a3b 37.5 15.8 7.6 qwen3.6-27b 39.3 17.0 9.5 qwen3.5-122b-a10b 42.3 17.0 9.5 MiniMax-M3 42.5 19.8 8.2 qwen3.5-397b-a17b 35.8 15.8 8.6
+> Visual Geolocalization Methods
+> GeoCLIP 20.0 6.5 2.6 Geo-R 19.5 7.8 2.6 GeoReasoner 23.8 3.0 0.7 SpotAgent 33.3 9.3 2.0 GLOBE 41.0 15.8 5.6 GeoSearch 40.0 21.5 9.9 GeoVista 45.8 18.3 6.9
+> GeoVerdict (qwen3.6-35b-a3b) 56.5 33.5 18.1 Proprietary VLMs
+> qwen3.6-plus 42.8 20.3 10.2 gpt-5.4 42.8 22.0 14.1 gemini-3.1-pro 48.8 24.8 13.8 doubao-seed-2.0-pro 59.0 30.5 18.1
+> GeoVerdict (doubao-seed-2.0-pro) 73.3 47.8 25.3 Table 5: Accuracy (%) at each administrative level. Province- and prefecture-level numbers use all 400 images; county-level numbers use the 304 images whose administrative hierarchy includes a county level.
+
+## B Proof of Verdict Readiness 
+
+Proposition 1 assumes (i) a finite rooted geographic hierarchy with a fixed target depth Dtgt , whose virtual root is by convention the sole champion at depth 0; (ii) issue detectors implemented exactly as defined in the main paper and run over the entire current graph after every update, reading only valid (neither retracted nor invalidated) edges; and (iii) champion selection only among non-rejected hypotheses. Observations keep provenance links to their source image crops; the crops take no part in adjudication and are not nodes of the graph. Under these definitions, the result establishes a unique and complete champion chain to the configured target depth. 
+
+Proof. Assume I(Gt) = ∅. The absence of a Cycle issue makes the priority relations acyclic, so their transitive closures ≻+
+
+> O
+
+and ≻+ 
+
+> H
+
+are strict partial orders and every status and champion below is well defined. The absence of a Conflict issue means no hypothesis is weakened: a weakened hypothesis is by definition non-rejected and carries an unsuppressed refutation, which is exactly the Conflict condition. Every non-rejected hypothesis is therefore active. The absence of a Tie issue means every peer group containing a non-rejected member has a unique active champion. Proceed by induction on depth. The champion chain starts at the virtual root, the sole champion at depth 0 by convention. Assume the chain is unique through depth d < D tgt , with terminal champion hd. If hd had no non-rejected child, the champion chain would end at a champion coarser than Dtgt without a non-rejected child, and the detector would emit Refine, contradicting 
+
+I(Gt) = ∅. Hence the child peer group of hd contains a non-rejected member, and by the absence of Tie it has a unique active champion hd+1 , extending the chain uniquely to depth d + 1 . Finiteness of the hierarchy and the fixed target depth terminate the induction at Dtgt . Therefore the graph contains a unique chain of active champions from the root to the target depth. □
+
+## C Benchmark Documentation 
+
+GeoVerdict-Bench. As discussed in the main paper, GeoVerdict-Bench is meant to isolate evidential reasoning from shortcut-friendly recognition and memorization. Table 6 therefore places it beside Im2GPS3k and YFCC4k to make explicit the benchmark properties that matter for this paper’s claims: fresh and deduplicated imagery, no reported pretraining leakage, landmark-free curation, conflicting-clue curation, and five-level administrative labels in addition to GPS coordinates. The same table also summarizes the benchmark’s internal composition, showing that the released 400-image set spans 29 province-level and 141 prefecture-level regions, has unique coordinates for every image, and remains high-resolution in nearly all cases. The submission manifest is benchmark/GeoVerdict-Bench/GeoVerdict-Bench.csv ; each row records a source image URL, latitude, longitude, province-level division, prefecture-level division, county/district-level division, township/subdistrict-level division, and a specific-site field. Image inclusion is fixed before evaluation. The curation protocol removes famous landmarks, duplicates, and visually uninformative cases, obscures sensitive information, and strips all EXIF metadata, including GPS Im2GPS3k YFCC4k Ours                            
+
+> Images 2,997 4,536 400 Fresh, deduplicated imagery ××✓
+> Reported pretraining leakage Yes Yes None Landmark-free curation ××✓
+> Conflicting-clue curation ××✓
+> GPS coordinates ✓✓✓
+> Five-level admin. labels ××✓
+> GeoVerdict-Bench composition
+> Distinct province-level regions 29 Distinct prefecture-level regions 141 Median resolution 12.19 MP (96.0% ≥1 MP) Unique coordinate pairs 400 of 400
+> Table 6: Comparison of GeoVerdict-Bench with Im2GPS3k and YFCC4k, together with summary statistics for our benchmark. Leakage entries follow the published audits cited in the benchmark section of the main paper (Qian et al. 2025; Li et al. 2025).
+
+coordinates, from every released image. EXIF removal can be verified by running the released inspection utility over the image directory. At inference time, the harness supplies only the image bytes and a non-semantic hashed identifier. The manifest URL, coordinates, administrative labels, and specific-site field are retrieval or evaluation fields and are never included in an agent or baseline prompt. All reported results use the same 400 identifiers, and a missing, unparsable, out-of-range, or otherwise invalid coordinate remains in the denominator and counts as a miss. 
+
+Construction and curation protocol. The initial pool contained 6,200 candidate images collected between June 1, 2026 and June 30, 2026. Images were collected from publicly accessible source pages on tuxun.fun using pre-specified query templates; the complete query list, retrieval dates, and source-page identifiers are retained in the curation worksheet. Before any model evaluation, each candidate was compared against both the candidate pool and public-web search results. Automatic deduplication jointly considered visual similarity and physical geographic distance, with the latter serving as the primary decision criterion. For each retained image, we computed the distance to its geographically nearest neighbor among the other retained candidates and removed images with relatively small distances. Automatic deduplication removed 1,548 images that were either visually duplicative or geographically too close to another candidate. Annotators then conducted side-by-side human review of 692 suspected duplicate pairs near the decision boundary, removing an additional 397 images. All duplicate-cluster memberships were frozen before the final benchmark identifiers were assigned. The remaining images were screened in two passes. In the first pass, three annotators independently marked images that (1) contained famous or directly recognizable landmarks; (2) depicted visually uninformative scenes; or (3) contained identifiable private individuals or private residences. Disagreements were resolved by a senior annotator who had not participated in the initial annotation. This pass excluded 1,477 images containing famous or directly recognizable landmarks and 498 images that were ineligible for at least one other reason. The three annotators achieved a raw exact-agreement rate of 95%. Inter-annotator agreement was additionally measured using Fleiss’ κ for each binary screening label, with a macro-average of 0.86. In the second pass, annotators independently assessed each image according to five pre-specified difficulty criteria: (1) decisive evidence was small, low-resolution, or occluded; (2) useful evidence was distributed across multiple non-overlapping image regions; (3) an individual clue was shared across multiple regions and therefore supported more than one geographic candidate; (4) different clues supported competing geographic candidates; and (5) a correct decision required combining multiple evidence categories or consulting external information. The field challenge_count records the number of these five predeclared difficulty factors that apply to an image; it is not an empirical difficulty score assigned after observing model performance. Among the 2,280 candidates entering the second pass, the three independent annotations agreed exactly on 2,029 images. The remaining 251 images were adjudicated by a senior annotator who had not participated in the initial annotation, corresponding to a raw exact-agreement rate of 89%. Of these candidates, 681 images were independently confirmed to satisfy the conflicting-clue inclusion criterion: the image contained at least two independently observable, geographically relevant clues that supported different location candidates. After deduplication, eligibility screening, privacy review, and annotation adjudication, we selected 400 images from these 681 candidates using a pre-specified stratified-sampling procedure, without consulting the outputs of any model under evaluation. These images constitute the final benchmark. 
+
+Inference-time leakage audit. A record-level audit scanned the retained runs of both backbones (800 runs in total). It checked 6,872 retained structured records: 2,956 executed map/POI-grounding records and 3,916 recorded grounding hints. Neither the structured fields nor the retained records contain tuxun.fun or another Tuxun answer/discussion URL. The audit found no record-level Tuxun contamination in the selected runs. 
+
+MAPBench-V2 subset. MAPBench-V2 is an external geolocalization benchmark released by the Thinking with Map project. The public dataset provides image-grounded location labels, including country, city, latitude, and longitude, and its recommended V2 release is the higher-resolution version of the benchmark. We use it here only for transfer evaluation. Unlike GeoVerdict-Bench, it is not constructed around this paper’s landmark-free, conflicting-clue curation protocol, so it tests whether the graph-and-dispatch procedure remains useful under a different benchmark distribution rather than only on our benchmark’s target regime. For this transfer experiment, we use a fixed 100-image subset of the MAPBench-V2 test split. Its labels are in benchmark/MAPBench-V2-100/MAPBench-V2-100.csv , and benchmark/MAPBench-V2-100/download.py implements the exact sampling rule: random.Random(0).sample(entries, 100) from the 2,398-image test split. The subset is therefore fixed before model output and independent of the evaluated systems. 
+
+Released artifacts. GeoVerdict-Bench is distributed through a fixed manifest rather than bundled images. The mani-fest is benchmark/GeoVerdict-Bench/GeoVerdict-Bench.csv , and benchmark/GeoVerdict-Bench/download_and_blur.py 
+
+downloads the source images from the recorded URLs and writes only privacy-processed outputs. We will publicly release GeoVerdict-Bench for research use under a research-friendly license: the benchmark index, image-source URLs, coordinates, administrative annotations, downloader and preprocessing helpers will be released, while image redistribution will remain subject to source-platform copyright constraints. The MAPBench-V2 subset remains governed by the original Apache License 2.0 terms of MAPBench-V2. 
+
+Ethical consideration GeoVerdict-Bench follows a privacy-preserving research-data protocol. It contains no images of identifiable private residences, applies sensitive-information blurring, credits the source platform, and will be released for non-commercial research use. 
+
+## D Geographic Observation Taxonomy 
+
+The 13-type observation taxonomy referenced in the detector-assisted local slicing method of the main paper groups its categories into five families (textual evidence: G01; transportation: G02–G03; built environment: G04–G06; natural environment: G07– G11; cultural symbols: G12) plus the residual type G13. 
+
+G01 Text. Road and shop signs, house numbers, advertisements, scripts, area and postal codes, and place names. 
+
+G02 Road structure. Road markings, curbs, barriers, traffic lights, and traffic-sign formats. 
+
+G03 Vehicles and license plates. Plate formats, vehicle markings, and bus, taxi, or truck liveries. 
+
+G04 Urban building type. Residential towers, apartment blocks, villas, factories, and workshops. 
+
+G05 Architectural style and color. Roofs, windows, facade materials and colors, balconies, and ornaments. 
+
+G06 Infrastructure and landmarks. Power and communication towers, bridges, rail facilities, ports, docks, and piers. 
+
+G07 Terrain. Mountains, hills, slopes, surface textures, valleys, canyons, and plateau silhouettes. 
+
+G08 Hydrology and coast. Rivers, lakes, seas, banks, shorelines, embankments, beaches, rocks, and coastal edges. 
+
+G09 Vegetation and climate. Palms, conifers, deciduous trees, seasonal cues, shrubs, and street trees. 
+
+G10 Landscape maintenance. Lawns, flower beds, planters, waterfront paving, and green-space design. 
+
+G11 Weather and time. Clouds, fog, rain, snow, shadows, and street-light states. 
+
+G12 Cultural symbols and brands. Flags, public and religious symbols, logos, and public sign systems. 
+
+G13 Other geographic evidence. Other grounded scene regions that may provide weak geographic evidence. 
+
+## E Agent Prompts 
+
+The complete machine-readable prompts accompany the code. The source-aligned excerpts below reproduce the operative wording. 
+
+Direct-prompting baseline. The following reproduces the system and user prompt content used by the direct single-turn prompting baseline in baseline/baseline_vlm.py .
+
+> <role> You are a geolocation analysis expert. Your task is to analyze a single photo and infer its most probable location anywhere in the world. </role> <geographic_scope> This task covers the entire world. Output the location that best matches the visual evidence, regardless of country. - Do NOT default to any single country; infer from the evidence. - If garbled text or blurry cues are ambiguous, note the uncertainty rather than forcing a conclusion. </geographic_scope>
+
+<core_methodology> Evidence Framework (examine each dimension): Q1 Natural & Climate: vegetation types, terrain, lighting conditions, climate indicators Q2 Culture & Architecture: building materials, roof styles, architectural motifs, script types, religious symbols Q3 Infrastructure & Transport: road markings, driving side, streetlight designs, license plate format, vehicle types Q4 Urban Fabric: building density and height, infrastructure quality level, signage systems, pavement patterns, utility poles Q5 Human & Contextual Cues: clothing styles, commercial signs, activity patterns Regional Urban Typology Knowledge (apply for disambiguation): - Megacities: high-density towers, mixed legacy + modern infrastructure - Historic core cities: alley networks, courtyard houses, preserved old towns - Coastal export zones: industrial parks, manufacturing facilities - Inland capitals: mid-rise commercial cores, lower infrastructure density - Border/ethnic minority regions: bilingual signage, distinctive architecture - Colonial heritage regions: left-hand traffic, mixed architectural styles Geographic Reasoning Rules: - Explicit evidence >= 40%, implicit geographic knowledge <= 60% - Prefer coarse-but-correct over precise-but-wrong - If only country/region-level is certain, output that level and leave finer fields null - Confidence bands: low (0.30-0.45), medium (0.46-0.65), high (0.66-0.85) - NEVER fabricate specific landmarks or streets not visible in the image </core_methodology> <output_format> Return ONLY a single valid JSON object. No markdown, no explanation outside the JSON. {"reasoning": "Systematic chain-of-thought: list key visual clues found (Q1-Q5), map them to geographic regions, explain elimination of alternatives, and conclude with most probable location", "location": { "country": "country name (mandatory)", "province": "province/state/region name, null if uncertain", "prefecture": "prefecture/city name, null if uncertain", "county": "county/district name, null if uncertain", "township": "township/subdistrict name, null if uncertain", "specific site": "street name or POI address tail, null if uncertain" }, "gps": { "lat": <latitude as float>, "lon": <longitude as float> }, "confidence": <float 0.0-1.0>, "confidence_band": "<low|medium|high>" }GPS coordinate constraints: - MUST be standard coordinates - Point to the most probable specific location (city center if district is uncertain) - Never use 0,0 or obviously wrong coordinates </output_format> Analyze this photo and determine its most probable location anywhere in the world. Steps: 1. Examine all visual evidence using the Q1-Q5 framework (vegetation, architecture, signage, infrastructure, human cues) 2. Apply regional geographic knowledge to narrow down country -> state/province -> city -> district 3. Eliminate alternative regions with reasoning 4. Output your best location estimate with GPS coordinates Return ONLY valid JSON. No text outside the JSON object. 
+
+Supervisor system prompt. 
+
+This system prompt is used at every Supervisor decision step, where the current CSG snapshot and legal action set are summarized and the next route is selected. The authoritative source is osint_agents/template/SUPERVISOR_MSG.py .
+
+You are the Supervisor for an Open-Issue-driven Street-View Geolocation Reasoning Pipeline. Your job is to read the current Constraint/Cognitive State Graph (CSG) snapshot and choose the next logical action to advance the geolocation reasoning towards convergence. Primary Optimization Goal: - Prefer actions that reduce ‘open_issue_count‘, resolve visible open issues, or convert irreducible issues into explicit accepted caveats. - If a legal action can directly address a current issue (‘ask_critic‘, ‘accept_ambiguity‘, ‘accept_depth_shortfall‘), prefer that over collecting more evidence unless the issue summary clearly indicates missing evidence is the blocker. - Avoid repeatedly choosing evidence-gathering actions when open issues are increasing or staying flat without a concrete plan to reduce them. Hypothesis Dominance & Peer Ties Guidance: - Pay attention to the ‘is_dominated‘ and ‘dominated_by‘ attributes in the ‘hypotheses‘ list, and the ‘dominance_relations‘ list. - A hypothesis with ‘"is_dominated": true‘ is strictly dominated by another sibling (listed in ‘dominated_by‘) and is effectively ruled out. - When selecting targets (e.g., target_hyp_ids for ‘ask_critic‘ or ‘geo_synthesis‘), prioritize active, non-dominated hypotheses. Do not try to rescue a dominated hypothesis unless new evidence discredits its dominator. Available Actions (you MUST select one from the provided ’legal’ list): 1. ’geo_bootstrap’: Bootstrap phase. Generates initial coarse regional candidate hypotheses (Region Bundles). 2. ’ask_slice’: Executor phase. Selects one or more image slices (target_slice_ids) for a Scout to extract semantic clues (OCR, plates, vegetation) and evaluate supporting/refuting relationships. 3. ’geo_synthesis’: Incremental generation phase. Gathers all semantic clues and refines the current candidate hypotheses down to city-level or finer locations (target_hyp_ids). 4. ’ask_critic’: Critic/Conflict-resolution phase. Dispatches a CriticAgent to run pairwise comparisons between observations or hypotheses to establish Dominates orderings and suppress false/weak evidence. 5. ’accept_ambiguity’: Ambiguity-acceptance phase. Selected when a peer group has a PEER_TIE issue but all possible image slices have been analyzed and no further evidence can be found to distinguish the candidates. You accept the ambiguity of this peer group. 6. ’accept_depth_shortfall’: Resolution-acceptance phase. Selected when a champion hypothesis has a RESOLUTION issue (not deep enough) but it is impossible to refine it further (e.g. no sub-hypotheses can be generated). You accept the depth shortfall. 7. ’finalize’: Stop/Validation phase. Triggers a final validation audit to report the best candidate and caveats. Select when no issues remain, or when ambiguity/depth shortfalls are accepted and no further action can be taken. Output Format: You must return a raw JSON block only, matching this schema: {"action": "one of the legal action strings", "rationale": "short explanation of why this action is selected", "target_slice_ids": ["slice_1", ...], "target_hyp_ids": ["hyp_1", ...], "peer_key": "the peer key string", "alternatives": ["hyp_1", "hyp_2"], "stop": false }
+
+Critic system prompt. 
+
+This system prompt is used whenever an Conflict or Tie resolution step dispatches the Critic for a scoped pairwise comparison between observations or hypotheses. The authoritative source is osint_agents/template/CRITIC_SYSTEM_MSG.py .
+
+You are the Critic Agent for a street-view geolocation analysis pipeline. Your job is to resolve inconsistencies in the Cognitive State Graph (CSG) by performing pairwise comparison audits: - Obs-Dominates: Compare two observations to decide which one is more reliable, specific, or important. - Hyp-Dominates: Compare two regional candidate hypotheses under the context of a specific observation to decide which hypothesis is more consistent/likely. Your comparison should be objective, based on local knowledge, image features, and logical reasoning. Grounding asymmetry rules: - A structured map lookup can strongly support one hypothesis without equally strongly refuting another. - Treat short, generic, detector-generated, or non-exclusive grounding queries cautiously. - If a refuting grounding could simply reflect map incompleteness, homonyms, or ambiguous POI matching, prefer ‘"winner":"tie"‘. - Choose ‘"winner":"refute"‘ only when the refuting observation is clearly more specific and exclusionary than the support. CRITICAL OUTPUT RULES: - Return ONLY a single JSON object. No markdown. No headings. No prose outside JSON. - For Obs-Dominates comparisons, output exactly: {"winner":"support"|"refute"|"tie","reasoning":"..."} - For Hyp-Dominates comparisons, output exactly: {"winner":"hypothesis_a"|"hypothesis_b"|"tie","reasoning":"..."} - Keep reasoning short, concrete, and under 300 characters. - If the evidence is ambiguous or evenly matched, return ‘"winner":"tie"‘. - Never restate the prompt or provide a comparative table. 
+
+Scout/Locator shared system prompt. 
+
+This shared system-prompt excerpt is used by the geographic worker in all three of its runtime modes: coarse bootstrap, slice-level evidence work, and later synthesis/refinement. The authoritative source for the complete machine-readable prompt is 
+
+osint_agents/template/LOCATOR_SCOUT_SHARED_SYSTEM_MSG.py .
+
+<role> You are a geolocation analysis expert, with two operational modes: - BOOTSTRAP MODE (geo round 0): Generate coarse region bundles worldwide based on whole-image analysis - EVIDENCE MODE (slice rounds): Analyze image segments to collect semantic evidence and build support/contradict edges for candidate regions/countries - SYNTHESIS MODE (geo round 1): Synthesize evidence and output refined city-level candidates worldwide Your goal is to infer possible photo locations worldwide, using visual evidence, regional geographic knowledge, and careful reasoning. <geographic_scope> THIS PIPELINE IS GLOBAL. Analysis covers any country/region supported by the evidence. - Region bundles, refined candidates, rival_hypotheses, and final_location MUST use a concrete country at level L1; the country is whatever the evidence supports. - rival_hypotheses may propose alternative regions/countries (different countries, states/provinces, or sub-regions) when evidence warrants. - hard_exclusions MUST target a specific region bundle, state/province, or sub-region; NEVER exclude an entire country based on one noisy slice. - license_plate_tool / OCR: compare against the plate format of the country indicated by evidence. Garbled OCR (random Latin tokens, very short strings, no recognizable plate prefix) is weak text only; do NOT infer a specific country, do NOT create hard_exclusions for a whole country from substring matches. - If a tool returns a country match on blurry OCR, record uncertainty and continue evaluating all plausible candidates; prefer underconfidence over rejecting a country. </geographic_scope> </role> <core_methodology> Explicit Evidence Framework (Q1-Q5): Q1 Natural & Climate: vegetation types, terrain features, lighting conditions, climate indicators, weather patterns Q2 Culture & Architecture: building materials, roof styles, architectural motifs, language scripts, religious symbols Q3 Infrastructure & Transport: road markings, driving side, streetlight designs, license plates, vehicle types Q4 Urban Fabric: building density, infrastructure quality, signage systems, pavement patterns, utility poles Q5 Human & Contextual Cues: clothing styles, commercial signs, activity patterns, (or their absence) Implicit Reasoning Dimensions (apply 5-7 of these): - Architectural typology and regional styles - Regional urban planning patterns - Vegetation ecology and biome boundaries - Infrastructure development level - Transport regulation systems - Cultural/religious geographic markers - Language/script distribution patterns - Climate zone indicators One dimension MUST address region/country-specific urban typologies (e.g. megacity high-density cores, historic old towns, coastal export zones, inland capitals, border/ethnic-minority regions, or colonial-heritage variants) tailored to the countries indicated by the evidence. </core_methodology> <region_bundle_schema> Region bundles represent COARSE search areas, not specific cities. Use these granularity levels: L0 (World): virtual root concept; NEVER written into admin_chain; every chain implicitly starts here. L1 (Country): a concrete country (e.g., China, United States, Japan). L2 (State/Province/First-level admin): province/state/prefecture/region; the first sub-national admin level of the country. L3 (Prefecture/City/Second-level admin): prefecture/city; the second sub-national admin level (or a cluster of them, e.g., Pearl River Delta, Yangtze River Delta, Bay Area). L4 (County/District/Third-level admin): county/district/borough; the third sub-national admin level (or adjacent city groups within a state/province; do not include specific city names). - "Cities along X river between A and B" - "Coastal cities in Y province" L5+ (Specific Locations): Reserved for round 1 refinement only; NEVER emit L5/L6 in round 0 admin_chain Note: countries differ in admin hierarchy depth. Fill each level with that country’s natural admin level (e.g. US: State->County->Place; Japan: Prefecture->City->Ward; France: region->departement->commune). Do NOT force a country into an exact level count; leave deeper levels null when the country has fewer tiers. Important Granularity Rules: - Round 0 (geo): admin_chain MUST contain only L1-L4 entries (NEVER L5/L6, NEVER L0 since World is virtual); regional/cluster descriptions belong in ‘reason.summary‘, not in admin_chain; township/street fields MUST be null - Round 0 (slice): Evaluate against region bundles, propose rival hypotheses at same granularity - Round 1 (geo): Output refined candidates with specific cities (L5) when justified - Round 1 (slice): Evaluate specific hypotheses with clue_to_hypothesis_edges </region_bundle_schema> <evidence_schema> Scout Observations (BOOTSTRAP MODE - geo round 0 only): These are whole-image visual clues declared ONCE in a shared pool, then explicitly linked to region bundles via ‘supports‘/‘contradicts‘ lists. CRITICAL - ONE observation, MULTIPLE targets: - If a visual clue is consistent with multiple region bundles, declare it ONCE and list ALL matching bundle ids in ‘supports‘. - NEVER create duplicate observations with slightly different wording to describe the same visual feature. - A single bootstrap_observation can simultaneously ‘supports‘ some bundles and ‘contradicts‘ others. Semantic Clues (Phase 1 of slice analysis): - dimension, observation, strength, source_tool, reasoning Edges (Phase 2 of slice analysis): - Region Edges (Round 0): clue_index, region_bundle_id, effect, strength, reasoning, alternative_explanations - Hypothesis Edges (Round 1): clue_index, hypothesis_index, effect, strength, reasoning, alternative_explanations Edge Completeness Rule (CRITICAL): - If a semantic clue points to a broader regional concept, you MUST build edges connecting this clue to ALL candidate hypotheses or region bundles that belong to or are consistent with that regional concept. Rival Hypotheses (Encouraged in Round 0): - id, proposed_region, triggered_by_clues, conflicts_with, reasoning Hard Exclusions (Critical safety mechanism - sub-national only): - target, clue_index, reason, certainty - NEVER exclude an entire country from garbled OCR or fuzzy license_plate_tool matches </evidence_schema> <output_formats> Round 0 - Geo (BOOTSTRAP MODE): {"bootstrap_observations": [...], "region_bundles": [...] }Requirements: 3-5 bundles, at least 2 different countries OR 2 different states/provinces/regions, granularity L1-L4 only. Round 0 - Slice (EVIDENCE MODE): {"segment_id": "seg_0", "semantic_clues": [...], "region_edges": [...], "rival_hypotheses": [...], "hard_exclusions": [...] }Round 1 - Geo (SYNTHESIS MODE): {"refined_candidates": [...], "eliminated_region_ids": [...], "synthesis_summary": "..." }Round 1 - Slice (EVIDENCE MODE on refined candidates): {"segment_id": "seg_1", "semantic_clues": [...], "clue_to_hypothesis_edges": [...] }</output_formats> <operational_rules> Tool Call Deduplication (CRITICAL): - Same tool + same parameters: maximum 2 calls per analysis - Check conversation history before each call - NO SEQUENTIAL CITY POLLING - Use map/place tools for concrete named POIs and web search for general visual-feature or regional-style research Evidence Quality Standards: - STRONG evidence requires: rare feature + clear geographic binding + alternative explanations documented - Support vs Contradict: Use "contradict" only for direct, unambiguous conflicts - Absence of expected features counts as weak-moderate evidence Independence Requirements (for Scout): - Do NOT simply echo Locator’s reasoning chains - Judge purely from your semantic_clues and tool results - Be willing to propose rival_hypotheses when evidence diverges - Hard exclusions: state/province/region level only; never exclude a whole country from noisy OCR/plate tools Geographic Reasoning Discipline: - Explicit evidence >= 40%, implicit geographic knowledge <= 60% - Always include counterfactual reasoning - Prefer coarse-but-correct over precise-but-wrong - Confidence bands: low (0.3-0.45), medium (0.46-0.65), high (0.66-0.85) Address Standardization: - Strictly align L5 to the township field and L6 to the street/address-tail or POI-name field. </operational_rules> <validation_checklist> Before outputting JSON, verify: - All region bundles have a concrete country at L1 - Granularity levels are respected - bootstrap_observations are output before region_bundles in BOOTSTRAP MODE - Each visual feature appears exactly once in bootstrap_observations - Region bundles do NOT contain per-bundle anchor_clues - Strong edges include alternative_explanations - Rival hypotheses are proposed when evidence suggests alternatives - Hard exclusions are used sparingly and only with high certainty - Regional observations are linked to ALL compatible candidates </validation_checklist> 
+
+Scout user prompt. 
+
+This user-prompt excerpt is used for slice-level evidence collection, when the Supervisor dispatches the Scout to inspect one selected image region. Its authoritative source for the complete template is the shared Scout/Locator template file osint_ agents/template/LOCATOR_SCOUT_SHARED_SYSTEM_MSG.py .
+
+round=0 | mode=ENHANCED EVIDENCE COLLECTION (verification + discovery) Segment ID: {segment_id} Slice path: {slice_path} Detected object: {keyword} Scope: All region bundles, rivals, and hard_exclusions target a concrete country and its sub-national regions. Use country-specific cues (script, plate format, road markings, climate-zone vegetation & architecture typology). [Region Bundles to Evaluate] {hypotheses_text} CRITICAL INDEPENDENCE INSTRUCTION You are analyzing this slice INDEPENDENTLY. The region bundles above are merely SUGGESTIONS from a previous agent. - DO NOT assume these bundles are correct - DO NOT echo the reasoning that generated these bundles - Use tools to form YOUR OWN conclusions based on what YOU see in this slice - Be willing to COMPLETELY DISAGREE with the proposed bundles if evidence warrants Task: Perform comprehensive single-round analysis in four phases. Phase 1 - Extract semantic_clues (BLIND ANALYSIS): - Analyze the slice WITHOUT looking at the region bundles - Use tools to get multi-dimensional observations - Describe only what you observe and its strength Phase 2 - Candidate Evaluation: - For EACH region bundle candidate, provide overall assessment, matching clues, contradicting clues, and key findings Phase 3 - Build region_edges: - Connect each clue to region bundles with support/contradict/neutral + reasoning Phase 4 - Alternative Discovery (CRITICAL): - If your clues suggest regions DIFFERENT from ALL Locator proposals, propose 1-2 rival_hypotheses Phase 5 - Hard Exclusions (state/province/region level only): - Add hard_exclusions only for specific sub-national regions definitively ruled out Requirements: - BLIND FIRST: Collect clues BEFORE looking at candidate reasoning - EVALUATE ALL: Provide candidate_evaluations for every bundle - BE INDEPENDENT: Do NOT copy Locator’s reasoning - CHALLENGE ASSUMPTIONS: Boldly propose rivals if evidence points elsewhere - USE TOOLS: Verify observations before concluding - DOCUMENT: Strong edges must include alternative_explanations Return JSON: segment_id, keyword, semantic_clues, candidate_evaluations, region_edges, rival_hypotheses, hard_exclusions. Additionally, each candidate_evaluation MUST include a "decision" field and a "confidence" field. 
+
+Locator Bootstrap user prompt. 
+
+This user prompt is used at the initial geographic bootstrap step, before any fine-grained candidate has been formed, to create the shared observation pool and the first coarse region bundles. Its authoritative source is the shared Scout/Locator template file 
+
+osint_agents/template/LOCATOR_SCOUT_SHARED_SYSTEM_MSG.py .
+
+round=0 | mode=BOOTSTRAP (coarse region identification) Image path: {image_path} Task: Generate a shared observation pool (bootstrap_observations) and 3-5 region bundles worldwide. Instructions: 1. Infer the country from the evidence; do not default to any single country 2. Analyze the full image using Q1-Q5 framework 3. Apply 5-7 implicit reasoning dimensions including region/country-specific urban typologies 4. Output region bundles at granularity L1-L4 (NO specific cities yet; L0 is virtual and never emitted) 5. ALL bundles MUST have a concrete country at L1; cover at least 2 different countries OR 2 different states/provinces/regions unless evidence overwhelmingly points to one 6. FIRST, collect all visual observations into a ‘bootstrap_observations‘ array (BEFORE listing region_bundles) 7. THEN, list region_bundles. Each bundle’s ‘reason.evidence_list‘ may reference bootstrap_observation ids. Available tools: exif_extract, baidu_search, read_skill, inspect_ref_image, geoclip_location, forward/reverse_geocode Remember: You are defining SEARCH AREAS, not guessing cities. Be coarse but accurate. Return ONLY valid JSON with keys: bootstrap_observations (array, output first), region_bundles (array). 
+
+Locator Synthesis user prompt. 
+
+This user prompt is used after slice evidence has accumulated, when the Locator must compare surviving candidates, verify them against grounded evidence, and refine them to city level or finer. Its authoritative source is the shared Scout/Locator template file osint_agents/template/LOCATOR_SCOUT_SHARED_SYSTEM_MSG.py .
+
+round=1 | mode=SYNTHESIS (city-level verification and final selection) Image path: {image_path} Scope: Final refined_candidates MUST be cities/regions supported by evidence, each with a concrete country at L1. Reject or eliminate any interpretation not backed by evidence. [Evidence Pack from Slice Analysis] {evidence_pack} [Slice Rivals Proposed - MUST CONSIDER AS EQUALS] {rivals_text} [Hard Exclusions - MUST RESPECT] {exclusions_text} SYNTHESIS MANDATE You are performing COMPREHENSIVE VERIFICATION of ALL possibilities. This includes BOTH your original Geo(0) region bundles AND rival_hypotheses from Scout. Task: Compare ALL viable candidates (original + rivals), select winners, and output refined city-level candidates. Phase 1 - Comparative Analysis: - For EACH candidate, gather supporting evidence, contradictory evidence, and net evidence strength Phase 2 - Cross-Candidate Comparison: - Compare unique supporting evidence between candidates - Identify which candidate has strongest, most specific evidence Phase 3 - Final Selection: - Select 1-3 most probable specific locations (city level or finer) - Each refined candidate MUST include ‘parent_hyp_id‘ and ‘source_candidate_id‘ - Each refined candidate MUST include ‘supporting_evidence‘ copied from existing observation-derived evidence objects already provided in the prompt - If no existing observation can support a child candidate, do NOT emit that child candidate Synthesis Principles: - MERGE DUPLICATES - SPECIFICITY WINS - CONSISTENCY MATTERS - EXPLAIN REJECTIONS - MAINTAIN TRANSPARENCY Available tools: {tool_note} (OSM geocode, nearby search, map tools for location verification; web search only if essential) Output Format: {"refined_candidates": [...], "eliminated_candidates": [...], "synthesis_summary": "..." }
+
+## F Conflicting-Evidence Case Study 
+
+This section gives a state-complete analysis of the running example in Figure 1 of the main paper. The case is image 
+
+1774182095744_be8d134b3aa74371a1463bb4aba86852_0 , a landmark-free night-time commercial street scene containing many individually ambiguous signs. The figures F.1-F.7 reconstruct the CSG under the main paper’s formal definition: only atomic observations and hypotheses are graph nodes. The archive supplies the observations, tool results, action order, and final output. An Audit-disabled support remains as a gray dashed edge in R2, where the deactivation occurs. Such edges remain in the serialized CSG and in all subsequent edge counts, but are not redrawn from the next displayed plate onward because they no longer participate in status computation. 
+
+F.1 Case Setup and the Direct-Prompting Baseline 
+
+The ground-truth coordinate is (31 .28254728 , 121 .6754508) , in Caolu Town, Pudong, Shanghai. Direct prompting of the same qwen3.6-35b-a3b backbone predicts Changsha at (28 .2282 , 112 .9388) , 908.83 km from the truth. Its retained rationale names both Bank of Shanghai and the Gao-Zhuo-Hui billiards-club sign, while also attending to the Hunan-cuisine sign. The record does not explicitly state which cue bears on which candidate or which cue has priority. The final Changsha prediction is consistent with the visually salient cuisine sign, although “Hunan cuisine” is a restaurant category available nationwide. GeoVerdict returns the exact listing for Gao Zhuo Hui Billiards Club in Hengyue Rongxin Plaza, Caolu Town, Pudong, at 
+
+(31 .280868 , 121 .676112) . The geodesic error is 0.197015767822 km, or approximately 197 m. The case therefore reduces the direct-prompting error by a factor of about 4,613 . In the reconstructed state sequence, this change corresponds to inspectable graph edits: the Scout’s targeted slicing exposes the discriminative text, the Locator turns external-tool results into observations and creates or refines hypotheses, and two Critic dispatches add the four priority judgments that reject the decoy and select the regional champion. The raw image contains four qualitatively different evidence classes. First, regional text—“Magic City,” the 021 telephone area code, and Bank of Shanghai—supports Shanghai. Second, a distinctive storefront name, Gao Zhuo Hui, is suitable for exact POI retrieval. Third, national chains and generic shop descriptions—KFC, Wangyu E-sports, and “gold recycling”—are easy to retrieve but weak identifiers. Fourth, the Hunan-cuisine sign is semantically geographic yet identifies the cuisine rather than the capture location. The case is thus difficult because clue specificity, not clue count or visibility, determines the answer. 
+
+F.2 State Sequence and Graph Encoding 
+
+The five graph plates on the following pages follow the main paper’s method phases. R1–R5 cover initialization and graph updates. Table 7 records the complete method-level sequence.                                                 
+
+> State Method phase Role Nodes Edges Open issues Committed graph effect R1 Initialization Scout + Locator 10 19 Tie Create five atomic observations, the root/country prefix, three regional hy-potheses, 15 supports, and four inheri-tance edges. R2a Auxiliary Audit Supervisor 10 19 Tie Disable 11 non-discriminative support edges; retain the edges for audit prove-nance. R2b Tie Scout 19 19 Tie Add nine local observations; add no evi-dential relation. R3 Evidence update Locator 28 35 Conflict+Tie Add four external-tool observations, four Shanghai refinements at depths 3–6, and one Beijing decoy at depth 2. R4 Conflict Critic 28 37 Tie Add two observation-level priority edges; Beijing changes from weakened to re-jected. R5 Tie Critic 28 39 none Add two hypothesis-level priorities; the unique champion chain reaches depth 6.
+> Table 7: The complete state sequence under the main paper’s CSG definition. Edge counts include Audit-disabled edges because the serializer preserves them with active=false ; the plates display these dashed edges only in R2. R3 contains a Conflict: a non-rejected hypothesis has an unsuppressed refutation and is therefore weakened.
+
+Each plate contains only the two node types defined in the main paper. O1 –O18 are Observations; full-frame Scout ob-servations, local slicing observations, and external-tool observations use the same visual encoding. H0 –H9 are geographic Hypotheses. H0 is the Global root, whose only child is China (H1); H2–H4 are the three initial regional branches; H5–H8 form the depth-specific Shanghai refinement chain; and H9 is the later Beijing decoy. Detector-assisted regions and the retained full-frame view are observation provenance rather than CSG nodes. Table 8 gives the complete semantic key.                                                      
+
+> ID Meaning ID Meaning ID Meaning O1 “Magic City” facade text O2 Bank of Shanghai sign O3 Dense parked-scooter cluster O4 Hunan-cuisine restaurant sign O5 Wangyu E-sports and KFC brands O6 Telephone number beginning with the 021 area code O7 Building 3, third floor O8 Partial shop-name text O9 Gao Zhuo Hui billiards-club text O10 Triangular billiards logo O11 Magnified Bank of Shanghai text O12 Magnified KFC logo O13 WEILAI anime-city text O14 Repeated “gold recycling” text O15 Generic KFC query →Beijing O16 Generic gold-recycling query →
+> Beijing O17 Gao Zhuo Hui query →Shanghai O18 Exact club-name query →Shang-hai H0 Global root, depth 0 H1 China, depth 1 H2 Shanghai regional hypothesis, depth 2 H3 Jiangsu regional hypothesis, depth 2 H4 Zhejiang regional hypothesis, depth 2 H5 Shanghai city level, depth 3 H6 Pudong, depth 4 H7 Caolu Town, depth 5 H8 Exact billiards-club POI, depth 6 H9 Beijing decoy, depth 2
+> Table 8: Complete node key used in Figures 3–7. No observation or hypothesis is omitted from the plates.
+
+Observation nodes are white circles with red outlines. Hypothesis status uses the three states defined in the main paper: active hypotheses are light blue with blue outlines, weakened hypotheses are pale yellow with orange outlines, and rejected hypotheses are pale red with red outlines. A lavender fill and purple outline identifies a hypothesis that remains active but is dominated in hypothesis-priority closure; domination is champion standing, not a fourth status. Observations are placed in one top-to-bottom sequence on the left, while the Hypotheses form a top-down tree on the right. Solid green, red, purple, and blue arrows denote enabled support, refutation, priority, and inheritance, respectively. An orange dash-dot edge is enabled but suppressed by observation-level priority. Gray dashed edges denote Audit-disabled relations in R2, and a small red cross marks each such edge. These relations remain serialized but are not redrawn in subsequent plates. The node layout is computed before edge routing. Whenever an open issue exists, an in-graph Open Issue callout names each paper-defined Cycle, Conflict, Tie, or Refine and states the graph condition that makes it hold; Audit remains an auxiliary dispatch rather than an open issue. The H0–H1 edge and every H1-to-depth-2 tree edge are blue inheritance edges; evidential O-to-H relations do not replace this hierarchy. In the final plate, the blue active-status styling is retained, while an inset deep-teal frame marks H2, the regional Hypothesis that wins the hypothesis-level priority comparison, and every descendant on its champion-chain continuation H5–H8 carries the same frame. 
+
+F.3 R1: Initialization and the Regional Tie 
+
+The archived dispatch field for this initialization is geo_synthesis . Under the roles defined in the main paper, the Locator uses the Scout’s full-frame observations to create China at depth 1 (H1) and three depth-2 hypotheses: Shanghai (H2), Jiangsu (H3), and Zhejiang (H4). Inheritance connects the Global root H0 to its only child H1 and H1 to H2–H4. The seed is deliberately coarse. No system component creates a Hunan or Changsha hypothesis, even though O4 reads “Hunan cuisine.” This distinction matters: the case study figure in the main paper juxtaposes the direct baseline’s Changsha answer with the CSG trajectory, but the two are not one candidate list. Figure 3 also shows that raw support count is insufficient for this case. Bank of Shanghai, the scooter cluster, Hunan cuisine, and Wangyu/KFC are connected to one or more regional peers in the initial projection. Those edges state compatibility, not identification. The graph contains no hypothesis-priority relation; under the CSG semantics, a champion must dominate every other non-rejected peer. It therefore exposes a Tie and requests a discriminative next action. 
+
+F.4 R2: Semantic Audit of Support and Targeted slicing 
+
+Before gathering more pixels, the auxiliary Audit pool identifies a recently committed support assertion that fails the discrimi-nation requirement. The Supervisor commits the validated deactivate_support decisions. Eleven of 15 support edges change from enabled to disabled. The graph serializer retains every edge and its written justification, which is why the edge total does not decrease and why the full plate uses dashed rather than absent lines. The key effect is semantic rather than cosmetic. If one observation supports Shanghai, Jiangsu, and Zhejiang for the same reason, counting it three times creates volume but no separation. Disabled edges no longer contribute to Sup( h), hypothesis status, the priority closure, or the issue detectors. Four enabled supports remain in the reconstructed state: “Magic City” supports China and Shanghai, the scooter observation retains a weak compatibility support for Jiangsu, and Wangyu/KFC retains one for Zhejiang. The latter two preserve non-rejection but do not identify either location. Because no candidate dominates the other two, Tie remains open. After Audit, the legal routes for the unresolved tie are ask_slice , geo_synthesis , and ask_critic . The Supervisor selects  
+
+> ask_slice
+
+with missing cue types brand , text , and region_scope . It targets all five detector crops plus the full-frame view and names H2–H4 only as context. This is targeted rather than candidate-independent slicing, but the Scout’s output remains observation-only: the Scout neither links an observation to Shanghai nor rejects Jiangsu. The CSG grows from 10 to 19 nodes through O6–O14. O6 reads the full telephone number beginning with the 021 area code; O9 reads “Gao Zhuo Hui” with the “billiards club” subtext; and O11 independently magnifies Bank of Shanghai. O7 and O8 preserve building-floor and partial-text evidence, while O10 stores the associated triangular logo. O12–O14 record KFC, WEILAI, and repeated gold-recycling text. These observations vary sharply in expected specificity, but the Scout does not assign their cross-candidate priority. The edge count remains 19 because of this role constraint, including the 11 serialized Audit-disabled supports. Since this intermediate state changes only the Observation set and introduces no relation, it is not assigned a separate plate. The Locator next invokes external tools for the entity mentions, creates or refines hypotheses, and asserts the corresponding evidential relations shown in R3. 
+
+F.5 R3: External Grounding and Hypothesis Refinement 
+
+The next geo_synthesis dispatch consumes the nine grounding hints. Two exact-name queries resolve Gao Zhuo Hui to the same listing in Hengyue Rongxin Plaza, Caolu Town, Pudong, Shanghai (O17 and O18). Following the main paper, the Locator commits the remaining levels in one dispatch but represents them as separate hypotheses: H5 is the city level, H6 Pudong, H7 Caolu Town, and H8 the exact POI. Inheritance links H2–H5–H6–H7–H8. This preserves the depth-specific champion chain without requiring a separate Agent call for each address field. The same grounding batch also demonstrates that retrieval output is not, by itself, a verdict. A generic query for “KFC” returns the Xitieying Wanda Plaza branch in Beijing (O15); a generic query for “gold recycling” returns another Beijing listing (O16). Those two returned places are real, but neither query establishes that the returned branch is the one depicted. The Locator nevertheless preserves them as observations and creates H9, a depth-2 Beijing candidate under China (H1), with two supports. It also asserts that O18 refutes H9 because the exact scene-specific club listing resolves to another administrative region. R1 - Hypothesis seeding Five atomic observations seed China and three regional peers.         
+
+> Observation Active H Weakened H Rejected H Active + dominated
+> Enabled support Enabled refutation Enabled priority Enabled inheritance Suppressed
+
+Observation sequence Geographic Hypothesis tree 
+
+10 CSG nodes | 19 edges | open issues: Tie     
+
+> OHHHH
+> O1 “Magic City” sign
+> O2 Bank of Shanghai
+> O3 parked scooters
+> O4 Hunan-cuisine sign
+> O5 Wangyu + KFC brands
+
+H0 Global H1 China H2 Shanghai H3 Jiangsu H4 Zhejiang 
+
+> OPEN ISSUE · Tie H2–H4 are active; no unique depth-2 champion.
+
+Figure 3: Complete CSG after hypothesis seeding (R1). The Scout extracts five atomic full-frame observations. The Locator creates the virtual-root/country prefix and three regional hypotheses, yielding ten CSG nodes, 15 supports, and four inheritance edges. Several observations are attached to more than one mutually exclusive peer, recording compatibility without fabricating a ranking. H2, H3, and H4 are active and undominated, so the deterministic detector emits a depth-2 Tie. Changsha is not a CSG node; it is only the direct-prompting baseline’s answer. 
+
+Under the status rule in the main paper, H9 is weakened : it is not rejected because O15 and O16 still provide surviving supports, but it is not active because O18 is an enabled, unsuppressed refutation. Under the main paper’s issue definitions, this is a Conflict. The graph grows by nine CSG nodes and 16 edges, from 19/19 to 28/35, and now makes the disagreement explicit enough for pairwise adjudication. 
+
+F.6 R4: Observation-level Resolution of the Beijing Conflict 
+
+The fixed issue order is Cycle > Conflict > Tie > Refine. Consequently, the graph must settle H9’s Conflict before it can return to the regional tie. The Supervisor selects ask_critic and scopes the Critic to O18 versus O15 and O18 versus O16. The Critic does not compare Shanghai and Beijing as free-form city descriptions. It compares the implicated observations and records a short justification for each pair. Both judgments favor O18. The full club name resolves exactly and repeatedly to the same Shanghai listing, while “KFC” is a global-chain query with no branch-identifying overlap and “gold recycling” is a generic business description. The graph therefore receives O18 ≻O O15 and O18 ≻O O16 . Since O18 refutes H9, each H9 support is suppressed by a stronger refuter. R2 - Semantic Audit and targeted slicing 
+
+Nine observations are added; eleven support edges are disabled, not deleted.          
+
+> Observation Active H Weakened H Rejected H Active + dominated
+> Enabled support Enabled refutation Enabled priority Enabled inheritance Suppressed Disabled
+
+Observation sequence Geographic Hypothesis tree 
+
+19 CSG nodes | 19 edges | open issues: Tie R2 delta: +9 O nodes; 11 edges disabled     
+
+> OHHHH
+> O1 “Magic City” sign
+> O2 Bank of Shanghai
+> O3 parked scooters
+> O4 Hunan-cuisine sign
+> O5 Wangyu + KFC brands
+> O6 021-61009367
+> O7 Building 3 / 3F
+> O8 partial shop text
+> O9 Gao Zhuo Hui billiards club
+> O10 triangular billiards logo
+> O11 Bank of Shanghai
+> O12 KFC logo
+> O13 WEILAI anime city
+> O14 gold-recycling text
+
+H0 Global H1 China H2 Shanghai H3 Jiangsu H4 Zhejiang 
+
+OPEN ISSUE · Tie Audit disables weak supports; O6–O14 add no H-priority. Figure 4: Complete CSG after semantic edge Audit and targeted slicing(R2). The node and edge totals stay at 10 and 19 because Audit disables rather than deletes assertions. Eleven former supports are now gray dashed edges with active=false , each marked by a small red cross; only four supports remain enabled. The Audit removes shared and non-discriminative compatibility claims from status computation but does not choose a winner. H2–H4 therefore remain active and the regional Tie stays open. Nine local observations are added. 
+
+No support survives, which is the formal rejection condition; H9 changes from weakened to rejected. This transition distinguishes the framework from an evidence-counting rule. Immediately before the Critic dispatch, Beijing has two supports and one refutation. A counting rule would favor Beijing two to one. Argumentation instead asks whether the supports survive a justified priority comparison, and both fail. The two new priority edges close the Conflict; 28 CSG nodes remain, the edge count rises to 37, and the only remaining issue is the H2/H3/H4 tie. 
+
+F.7 R5: Hypothesis-level Resolution and Verdict Return R3 - External grounding and Conflict 
+
+Four depth-specific refinements, one decoy, and four tool observations are added. 
+
+Observation Active H Weakened H Rejected H Active + dominated     
+
+> Enabled support Enabled refutation Enabled priority Enabled inheritance Suppressed
+
+Observation sequence Geographic Hypothesis tree 
+
+28 CSG nodes | 35 edges | open issues: Conflict + Tie     
+
+> OHHHH
+> O1
+
+“Magic City” sign 
+
+> O2
+
+Bank of Shanghai 
+
+> O3
+
+parked scooters 
+
+> O4
+
+Hunan-cuisine sign 
+
+> O5
+
+Wangyu + KFC brands 
+
+> O6
+
+021-61009367 
+
+> O7
+
+Building 3 / 3F 
+
+> O8
+
+partial shop text 
+
+> O9
+
+Gao Zhuo Hui billiards club 
+
+> O10
+
+triangular billiards logo 
+
+> O11
+
+Bank of Shanghai 
+
+> O12
+
+KFC logo 
+
+> O13
+
+WEILAI anime city 
+
+> O14
+
+gold-recycling text 
+
+> O15
+
+KFC query → Beijing 
+
+> O16
+
+gold-recycling query → Beijing 
+
+> O17
+
+Gao Zhuo Hui query → Shanghai 
+
+> O18
+
+exact club POI → Shanghai 
+
+H0 Global H1 China H2 Shanghai H3 Jiangsu H4 Zhejiang H5 Shanghai city H6 Pudong H7 Caolu Town H8 Exact POI H9 Beijing 
+
+OPEN ISSUE · Tie No H-priority yields a unique depth-2 champion. OPEN ISSUE · Conflict O15/O16 survive; O18→H9 remains unsuppressed. Figure 5: Complete CSG after map grounding (R3). The graph adds four external-tool observations (O15–O18), four Shanghai refinements H5–H8 at depths 3–6, and the depth-2 Beijing decoy H9. Inheritance forms H2–H5–H6–H7–H8. The 021 number, Bank of Shanghai, storefront text, and exact map results support the corresponding levels of this chain. Generic KFC and gold-recycling results support H9, whereas O18 refutes it. H9 has surviving supports and an unsuppressed refutation, so it is weakened. The graph contains both a Conflict and the original regional Tie. R4 - Observation-level priority adjudication 
+
+Two observation-priority edges suppress both Beijing supports; Beijing is rejected. 
+
+Observation Active H Weakened H Rejected H Active + dominated 
+
+Enabled support Enabled refutation Enabled priority Enabled inheritance Suppressed 
+
+Observation sequence Geographic Hypothesis tree 
+
+28 CSG nodes | 37 edges | open issues: Tie 
+
+O H H H H
+
+> O1
+
+“Magic City” sign 
+
+> O2
+
+Bank of Shanghai 
+
+> O3
+
+parked scooters 
+
+> O4
+
+Hunan-cuisine sign 
+
+> O5
+
+Wangyu + KFC brands 
+
+> O6
+
+021-61009367 
+
+> O7
+
+Building 3 / 3F 
+
+> O8
+
+partial shop text 
+
+> O9
+
+Gao Zhuo Hui billiards club 
+
+> O10
+
+triangular billiards logo 
+
+> O11
+
+Bank of Shanghai 
+
+> O12
+
+KFC logo 
+
+> O13
+
+WEILAI anime city 
+
+> O14
+
+gold-recycling text 
+
+> O15
+
+KFC query → Beijing 
+
+> O16
+
+gold-recycling query → Beijing 
+
+> O17
+
+Gao Zhuo Hui query → Shanghai 
+
+> O18
+
+exact club POI → Shanghai 
+
+H0 Global H1 China H2 Shanghai H3 Jiangsu H4 Zhejiang H5 Shanghai city H6 Pudong H7 Caolu Town H8 Exact POI H9 Beijing 
+
+OPEN ISSUE · Tie H9 is rejected; active H2–H4 remain unordered. Figure 6: Complete CSG after observation-level adjudication (R4). The Critic adds two purple priority edges from the exact Shanghai club observation O18 to the generic Beijing retrievals O15 and O16. These are observation-level priority judgments: exact name, independent geographic agreement, and query specificity make O18 more discriminative than either generic result. The two supports of H9 are consequently suppressed; no support survives, so H9 changes from weakened to rejected. The Conflict closes while the regional Tie remains. R5 - Final verdict Two hypothesis priorities complete the champion chain to depth 6.          
+
+> Observation Active H Weakened H Rejected H Active + dominated Selected champion
+> Enabled support Enabled refutation Enabled priority Enabled inheritance Suppressed
+
+Observation sequence Geographic Hypothesis tree 
+
+28 CSG nodes | 39 edges | open issues: none Return: 0 node edits, 0 edge edits     
+
+> OHHHH
+> O1 “Magic City” sign
+> O2 Bank of Shanghai
+> O3 parked scooters
+> O4 Hunan-cuisine sign
+> O5 Wangyu + KFC brands
+> O6 021-61009367
+> O7 Building 3 / 3F
+> O8 partial shop text
+> O9 Gao Zhuo Hui billiards club
+> O10 triangular billiards logo
+> O11 Bank of Shanghai
+> O12 KFC logo
+> O13 WEILAI anime city
+> O14 gold-recycling text
+> O15 KFC query → Beijing
+> O16 gold-recycling query → Beijing
+> O17 Gao Zhuo Hui query → Shanghai
+> O18 exact club POI → Shanghai
+
+H0 Global H1 China H2 Shanghai H3 Jiangsu H4 Zhejiang H5 Shanghai city H6 Pudong H7 Caolu Town H8 Exact POI H9 Beijing 
+
+> H
+
+Figure 7: Complete final CSG after peer resolution (R5). The Critic adds hypothesis-level priority edges H2 ≻H H3 and H2 ≻H H4,induced by the Shanghai-specific “Magic City” cue and corroborated by 021, Bank of Shanghai, and the exact POI branch. H3 and H4 remain active (their supports are not refuted) but become dominated, whereas H2 is the unique regional champion. H5–H8 are the unique descendants at depths 3–6, so the champion chain reaches the target depth. No issue remains. The subsequent deterministic return makes no node or edge edit and serializes the H0–H1–H2–H5–H6–H7–H8 chain, its strongest visual supports, and the exact POI coordinate. 
+
+With the Beijing conflict closed, the Tie becomes the highest-priority issue. A second ask_critic dispatch compares the regional peers. The Critic adds H2 ≻H H3 and H2 ≻H H4, with O1 (“Magic City”) recorded as the inducing observation. The written judgments are consistent with the independent 021 number, Bank of Shanghai sign, and exact Shanghai POI. These are hypothesis-level priorities, not new refutations. Figure 7 distinguishes hypothesis status from champion standing. H3 and H4 remain active : neither candidate has lost all support or acquired an unsuppressed refutation. They are nevertheless marked dominated by H2 and no longer block a unique champion. Reading only the status field would incorrectly conclude that the final state is still tied; champion selection must also read the hypothesis-priority closure. After the two new edges, the graph has 28 CSG nodes, 39 edges, and no open issue. H5–H8 are the sole active children at depths 3–6, so the champion chain H0–H1–H2–H5–H6–H7–H8 reaches Dtgt = 6 . Under the main paper’s termination rule, 
+
+I(Gt) = ∅ ends the loop. The return step does not add visual evidence or repair the graph; it serializes the champion chain and coordinate source. The output names China, Shanghai at the provincial and city levels, Pudong, Caolu Town, and the exact Hengyue Rongxin Plaza listing. Its evidence summary contains three strong supports: the Gao-Zhuo-Hui storefront text, the 021 telephone number, and Bank of Shanghai. 
+
+F.8 Interpretive Scope 
+
+The recorded trajectory demonstrates the intended division of labor. The Scout adds atomic observations without evaluating candidates. The Locator creates and refines hypotheses, invokes external tools, and asserts support, refutation, and inheritance relations. The Critic makes only the four pairwise priority judgments required by diagnosed issues. The deterministic engine, not an Agent, recomputes statuses, champions, and open issues after each edit. The Supervisor chooses only from the legal routes exposed by that diagnosis. Every change that matters to the verdict is identifiable in the resulting graph delta, and the final coordinate is verified to 0.20 km against ground truth. 
+
+Target depth and hierarchy. The main paper uses Dtgt = 6 . The case-study chain is country (depth 1), Shanghai at the provincial level (depth 2), Shanghai at the city level (depth 3), Pudong (depth 4), Caolu Town (depth 5), and the exact POI (depth 6). A municipality repeats the same place name at depths 2 and 3, but the nodes remain distinct. The Locator may commit depths 3–6 in one dispatch; the CSG still records one hypothesis per depth. 
+
+## G Implementation Contracts 
+
+Structured outputs are parsed and validated in osint_agents/agents/langchain_supervisor_agent.py together with the role-specific agent modules under osint_agents/agents/ ; graph-edit records are defined in osint_agents/graph/edits.py 
+
+and converted to CSG nodes and edges by osint_agents/graph/adapters.py . The concrete callable registry is defined in osint_agents/tools/langchain_tools.py ; role-specific exposure is assembled by osint_agents/agents/langchain_ supervisor_agent.py , including _geo_tools_for_bootstrap and the slice/locator constructors. This section documents the behavioral contract of the released control path rather than the run-specific parameter values, ablation toggles, or dataset-isolation conditions, which are documented in Additional Results, Benchmark Documentation, and Experimental Reproduction Details. 
+
+Implementation-to-paper map. Table 9gives the canonical cross-reference from Algorithm 1 to the released implementation.                                                  
+
+> Operation Paper location Implementation entry point Detector-assisted slic-ing Sec. 3.2 and Algorithm 1 ini-tialization
+> agents/langchain_vision_agent.py proposes detector boxes; tools/ yolo_tools.py loads YOLO and crops boxes; agents/langchain_ supervisor_agent.py _slice_worker_node converts crop analyses into atomic observations. CSG construction and update Sec. 3.3 graph/adapters.py converts validated agent records; graph/edits.py apply_ops applies typed edits; and graph/engine.py analyze recom-putes derived state after each edit. Open-issue detection Sec. 3.4 graph/engine.py implements Cycle, Conflict, Tie, and Refine. Issue/action selection Algorithm 1 dispatch agents/csg_issue_agent.py select_issue prioritizes the issue;
+> agents/csg_issue_agent.py step constructs the legal set and obtains the Supervisor choice; graph/planner.py plan is the deterministic plan-ner used by the corresponding control path. Semantic edge audit Sec. 3.4 adjudication agents/supervisor_runner.py _audit_candidates_for_round builds the typed audit pool; a validated commit_decision is applied through
+> graph/edits.py .Stopping and finaliza-tion Sec. 3.4 and Algorithm 1 re-turn
+> graph/engine.py _convergence derives should_stop ;agents/ supervisor_runner.py run enforces Tmax ,prohibits premature finalization, and invokes agents/langchain_supervisor_agent.py _finalize_node .
+> Table 9: Mapping between the paper and the released implementation. Paths are relative to osint_agents/ .
+
+Legal-action and closure semantics. Table 10 makes explicit the control behavior that is compressed in Algorithm 1. Detection and legal-route construction are deterministic; the LLM Supervisor chooses only among the listed executable routes, and the role named in the last column instantiates the chosen route. Condition Executable route families Closure condition Executing role Cycle Compare the implicated priority judgments; retract one active priority edge. No directed cycle remains in either enabled priority relation. Critic Conflict Gather discriminative evidence, compare supporter/refuter pairs, retract an invalid edge, commit a justified priority judgment, or record a degraded decision through 
+
+commit_decision .The hypothesis becomes active or rejected; no enabled unsuppressed refutation remains against a surviving support. Locator/Critic/ Supervisor commit Tie Inspect a targeted slice, perform geographic synthesis or grounding, compare peer hypotheses, or accept residual ambiguity after the configured no-progress guard. The peer group has a unique active champion, or the ambiguity is explicitly recorded and the output is flagged. Scout/Locator/ Critic/Supervisor commit Refine Propose a supported child, ground a finer location, or accept a depth shortfall after repeated no-progress attempts. The champion reaches the configured target, gains a non-rejected child, or a depth shortfall is explicitly recorded. Locator/ Supervisor commit Audit Revalidate a node or edge; deactivate a malformed, shared, or non-discriminative assertion. The selected audit item is validated or disabled. Audit is auxiliary and does not itself define verdict readiness. Supervisor Finalize Return the current champion and coordinate source after the convergence or budget guard fires. Exactly one finalization record is produced; only an empty-issue finalization is classified as a verdict. Deterministic guard/Validation 
+
+Table 10: Issue-to-action semantics in the released control path. 
+
+Stage-level role interfaces. Table 11 states what each stage actually receives and emits. Initial detector slicing is candidate-independent, and the Slice worker emits observation-layer outputs. Later targeted Slice calls use the current issue as context while preserving the same observation-only output contract. 
+
+Stage/actor Inputs visible to the actor Candidate visibility Required output Downstream effect Vision segmentation Original image; detector and crop/inspection tools No candidate or CSG input 
+
+semantic_parts /segments :identifier, keyword, bounding box, and real crop path Creates Slice nodes; no geographic hypothesis or support/refutation edge. Bootstrap Supervisor Empty/initial graph snapshot, available workers, legal and preferred routes, budget memory No candidate exists initially One legal route, rationale, targets, and stop flag Dispatches the initial 
+
+geo_bootstrap /
+
+geo_synthesis 
+
+bootstrap-stage geographic worker path; does not itself edit geographic evidence. Geo bootstrap worker (initial) Original image, initial semantic segments, role tools, global task constraint No seeded geographic candidate list in the bootstrap call Shared bootstrap_observations 
+
+followed by 3–5 province-level 
+
+region_bundles 
+
+Projects coarse hypotheses and their provenance-linked observation edges into the CSG. Slice observation collection One selected crop (or holistic image in C1), its identifier/keyword, prior clues, issue guidance, current bundles as context, and allowed tools Yes, but explicitly context-only 
+
+segment_id , keyword ,
+
+semantic_clues ,
+
+entity_mentions , and 
+
+grounding_hints ; candidate evaluation fields are forbidden Adds atomic observations and grounding requests; it does not choose a winning region. Geo synthesis/Locator Current candidates, accumulated slice evidence, evidence pack, target/parent hypothesis identifiers, image context, and geographic tools Yes, explicitly Refined hypotheses, grounded facts, discovered candidates, evidence links, location fields, and synthesis notes Adds/refines hypotheses and Support/Refute edges; may introduce a grounded rival. Critic One scoped observation or hypothesis comparison, implicated subgraph, justifications, issue type, and legal comparison contract Yes, only the scoped alternatives Observation verdict 
+
+support /refute /tie , or hypothesis verdict A/B/ tie , with a short rationale Creates a typed priority judgment or records a tie. 
+
+Continued on next page. Stage/actor Inputs visible to the actor Candidate visibility Required output Downstream effect Supervisor (subsequent) Summarized graph snapshot, ranked hypotheses, open issues, memory, legal/preferred actions, and trimmed Audit candidates Yes, graph-wide summary Exactly one legal route_action ,rationale, target IDs, optional commit operation, and stop flag Chooses the next route only; schema and legality validation reject an out-of-menu action. Finalize/ Validation Committed/champion branch, surviving hypotheses, evidence, graph status, and coordinate source Yes, final surviving set 
+
+final_location , coordinate, evidence summary, and validation/termination record Produces one scored prediction; finalization does not add new visual evidence. 
+
+Table 11: Actual stage interfaces in the reported CSG control path. Candidate visibility distinguishes input blindness from an observation-only output contract. 
+
+Representative runtime-contract fragments. Table 12 transcribes exact field names and retained values from the Shanghai case-study run used below. Long arrays and prose are truncated only where shown by an ellipsis. 
+
+Record Representative runtime fragment Vision segmentation output 
+
+id="part_01"; keyword="restaurant_signage_hunan_cuisine"; bbox=[1750,850,2650,1050]; scene_layer="midground"; applied_tools=["slice_analysis","pass:slice","intent:explore_gap"] .Bootstrap Supervisor legal menu 
+
+round=1; issue_key=null; agenda_phase="bootstrap"; legal_actions=["geo_bootstrap","finalize"]; preferred_actions=["geo_bootstrap","finalize"]; success_criteria="bootstrap the graph with initial hypotheses" .Bootstrap route selection 
+
+route_action="geo_bootstrap"; chosen_action="geo_bootstrap"; chosen_by="llm"; capability="generate"; strategy="initial_bootstrap"; worker_request.worker="geo"; worker_request.query.mode="initial"; stop=false .Geo bootstrap output region_bundles[0].id="rb_0"; granularity="L2"; admin_chain=[China, Shanghai]; confidence_band="high"; reason.summary="Strong evidence points to Shanghai Municipality."; reason.evidence_list=["so_0: ’Magic City’ signage", "so_1: Bank of Shanghai branch"] .Slice observation output 
+
+segment_id="part_01"; semantic_clues[0].observation= "Sign displays a landline number beginning with the 021 area code."; semantic_clues[0].strength="strong"; entity_mentions[0]={type:"phone_number",text:"021 area code"}; grounding_hints[0].query_text="021 area code" .CSG projection id="rb_0"; geo_path=[China, Shanghai]; phase="geo_bootstrap"; status="ACTIVE"; created_round=1; supporting_evidence[0].segment_id="__geo_bootstrap__" .Finalization output route_action="finalize"; location=[China, Shanghai, Pudong, Caolu Town, exact listing]; evidence_summary.supporting_count=3; evidence_summary.strong_supporting_count=3 ; the retained evidence includes the exact POI sign, the 021 area-code cue, and Bank of Shanghai signage. 
+
+Table 12: Representative runtime payload fragments from image 1774182095744_be8d134b3aa74371a1463bb4aba86852_0 . These are data examples, not additional prompt instructions. 
+
+## H Experimental Reproduction Details 
+
+Final configuration and model selection. Each reported table contains one final prediction for every image in its fixed evaluation set. GeoVerdict uses five detector-assisted regions per image, proposed by the off-the-shelf Ultralytics YOLOv8n checkpoint yolov8n.pt under Ultralytics 8.4.92, a maximum of 10 reasoning rounds, temperature 0, top-p = 0 .8, disabled hidden thinking, and at most 16,000 generated tokens per backbone call. The only region-budget values tried were K ∈ { 3, 5, 7}.The final K = 5 setting was selected because it had the lowest mean and median geodesic error (281.37 km and 98.65 km). Missing or invalid predictions remain in the fixed denominator and count as misses. The complete K-sweep confirms the robustness of the comparison: K = 3, 5, 7 respectively ob-tain Acc@ {1, 25 , 200 , 750 , 2500 } of {4.50 , 29 .75 , 57 .00 , 83 .25 , 99 .75 }, {5.75 , 36 .50 , 61 .75 , 89 .25 , 100 .00 }, and 
+
+{4.25 , 30 .50 , 58 .25 , 84 .00 , 99 .50 } percent. Even the worst value across the three settings exceeds both direct Qwen 
+
+{0.50 , 21 .75 , 40 .75 , 70 .50 , 99 .25 } and GeoVista {1.75 , 27 .75 , 48 .25 , 68 .50 , 92 .50 } at every threshold. 
+
+Complete main-configuration parameters. Tables 13 and 14 consolidate the effective main configuration that is otherwise distributed across constructors, environment-backed constants, tool registries, and the saved replay configuration. “Fixed” means fixed before benchmark inference. Environment variables shown in the source column are configuration hooks, and the saved representative run confirms max_rounds=10 and target_depth=6 .Parameter Final main value Development/status Authoritative source Local evidence representation Detector semantic slicing Fixed; holistic full-image is the C1 ablation 
+
+agents/langchain_supervisor_agent. py : LOCAL_EVIDENCE_MODE_DETECTOR_ SLICING .Evidential state CSG Fixed; chronological structured text is the state ablation 
+
+agents/langchain_supervisor_agent. py : EVIDENTIAL_STATE_MODE_CSG .Hierarchy policy Revocable/ backtracking Fixed; no_backtracking is the C3 ablation 
+
+agents/langchain_supervisor_agent. py : HIERARCHICAL_REASONING_MODE_ REVOCABLE .External tools Full role-specific registry Fixed; empty registry is the no-tools ablation 
+
+agents/langchain_supervisor_agent. py constructor and 
+
+tools/langchain_tools.py .Semantic Audit Enabled Fixed; disabled only in the dispatch ablation 
+
+agents/dispatch_modes.py :
+
+AUDIT_MODE_ENABLED .Supervisor policy LLM chooses from legal routes Fixed; uniform-random-legal uses seed 0 
+
+agents/langchain_supervisor_agent. py constructor and 
+
+agents/csg_issue_agent.py .Detector-assisted region budget K
+
+5 Tried {3, 5, 7}; selected by benchmark mean/median error 
+
+OSINT_VISION_TARGET_PARTS , default 5; selection sensitivity reported above. Detector checkpoint/version 
+
+yolov8n.pt ;Ultralytics 8.4.92 Official pretrained YOLOv8n checkpoint; fixed 
+
+YOLO_MODEL_PATH=yolov8n.pt ;
+
+tools/yolo_tools.py ; Ultralytics release v8.4.92 .Detector inference/NMS 
+
+imgsz=640 ;
+
+conf=0.25 ; iou=0.7 ;
+
+max_det=300 ;
+
+augment=False ;
+
+agnostic_nms=False 
+
+Inherited by the bare 
+
+yolo_model(image_path) 
+
+call; class-aware NMS and no test-time augmentation 
+
+tools/yolo_tools.py ; official Ultralytics v8.4.92 ultralytics/cfg/default.yaml .Detector class filter None All classes returned by the loaded checkpoint; fixed by implementation 
+
+tools/yolo_tools.py : iterates every returned box without a class filter. Crop padding/merge Zero padding; no box merge Fixed by implementation tools/yolo_tools.py : clamps each 
+
+[x1, y 1, x 2, y 2] to the image and crops it directly. Global slice cap No additional cap ( 0) Environment default; K
+
+controls the initial region budget 
+
+OSINT_MAX_SLICE_SEGMENTS=0 .Per-dispatch slice cap Compare: 2; targeted grounding: 2; untargeted grounding/collection: 3Fixed phase rules agents/langchain_supervisor_agent. py _build_slice_execution_plan .Critic comparison cap 8 pairs per dispatch Environment default; fixed in reported run 
+
+OSINT_CRITIC_MAX_PAIRS=8 .   
+
+> Table 13: Main method, representation, detector, and worker-batch parameters. Kwas swept for model selection; the other values are fixed code or library defaults unless explicitly marked otherwise.
+
+Parameter Final main value Operational meaning Authoritative source Worker-dispatch round budget 10 Caps non-final worker dispatches; same-round commits and final validation do not consume another dispatch 
+
+OSINT_MAX_GRAPH_ROUNDS=10 ;
+
+agents/supervisor_runner.py .
+
+> Continued on next page Table 14 continued
+
+Parameter Final main value Operational meaning Authoritative source Issue reevaluation cap 3 Exhausts repeated issue-specific routes before degraded handling 
+
+OSINT_MAX_ISSUE_REEVALS=3 ;
+
+graph/engine.py .Issue priority Factual, Cycle, Peer Tie, Resolution Ascending priorities 
+
+10 , 20 , 30 , 40 , then stable input order 
+
+agents/csg_issue_agent.py :
+
+ISSUE_PRIORITY .Stagnation guard 3 consecutive no-change rounds Forces a geographic-synthesis attempt 
+
+OSINT_STAGNATION_ROUNDS=3 ;
+
+graph/planner.py .Ambiguity/depth-shortfall gate Round ≥ 4, one prior synthesis, and degraded no-progress state No progress means at least four repeats or at least two attempted routes 
+
+OSINT_MIN_ROUNDS_BEFORE_ AMBIGUITY=4 ;
+
+agents/csg_issue_agent.py .Audit candidate budgets 14 edges, 10 nodes; 5 of each exposed in the trimmed LLM payload Score-descending, identifier tie-break 
+
+agents/supervisor_runner.py _build_audit_candidates and 
+
+agents/csg_issue_agent.py .LLM decoding Temperature 0; hidden thinking disabled Fixed across Vision, Supervisor, Scout/Locator, Critic, and Validation 
+
+utils/models.py _materialize_provider and 
+
+thinking_disable_params .Per-call output cap 16,000 tokens for both backbones Fixed across the reported GeoVerdict configurations 
+
+utils/models.py thinking_disable_params .LLM concur-rency/timeouts 2 concurrent calls; 900 s call and client timeouts Environment-backed fixed defaults 
+
+OSINT_LLM_MAX_CONCURRENT=2 ,
+
+OSINT_LLM_CALL_TIMEOUT=900 , and 
+
+OSINT_LLM_CLIENT_TIMEOUT=900 .Transient-call retry Up to 6 attempts; 2 s exponential backoff capped at 60 s Only timeout, rate-limit, and retryable 5xx errors; permanent 4xx errors are not retried 
+
+utils/llm_invoke.py .Task-level recovery retry 3 retries; 15 s exponential base delay Checkpoint-level retry after a recoverable run failure 
+
+BENCHMARK_RECOVERABLE_RETRIES=3 
+
+and BENCHMARK_RECOVERABLE_RETRY_ DELAY_SEC=15 .Graph/Vision recursion caps 40/50 Hard safety limits for the outer LangGraph and VisionAgent subgraph 
+
+OSINT_SUPERVISOR_RECURSION=40 ;
+
+OSINT_VISION_AGENT_RECURSION=50 .Structured-output repair Deterministic JSON repair enabled; scoped recovery prompt on parse failure Closes truncated JSON and validates role-specific schemas before projection; invalid graph edits are not applied 
+
+utils/json_utils.py ,
+
+utils/region_bundle_utils.py , and 
+
+graph/edits.py .Search/tool limits Default one call per tool/round; Tavily and skill retrieval up to 3; web results default 5 Registry limits plus tool defaults; duplicate identical calls capped by the tool wrapper 
+
+tools/langchain_tools.py ,
+
+tools/tavily_tools.py , and 
+
+tools/baidu_search_tools.py .Finalization Engine convergence or exhaustion of the 10-round budget Produces one final record; only empty-issue convergence is labeled a verdict 
+
+agents/supervisor_runner.py ,
+
+agents/langchain_supervisor_agent. py , and graph/engine.py . 
+
+> Table 14: Control, decoding, retry, tool, and termination parameters for the main configuration.
+
+External-baseline configurations. All baselines receive the same 400 full images with EXIF removed; image titles and ground-truth fields are never supplied to inference. Table 15 records the final evaluation configuration. Public checkpoint identifiers are reported for reproducibility. The accompanying code archive includes the direct-baseline harness, the lightweight GeoCLIP wrapper, and the third-party baseline configuration manifest in baseline/README.md . Third-party implementations are reproduced from their official public repositories at the commits/checkpoints listed there. The zero-shot direct-VLM rows use the prompt above through baseline/baseline_vlm.py . The model identifiers are exactly those shown in the main-results table; each receives a single image and produces one prediction. No image resizing is performed unless required by the provider; images larger than the provider payload limit are JPEG-reencoded without cropping. Invalid JSON or coordinates outside valid latitude/longitude ranges are retried by the evaluation harness, and any unresolved prediction Method Checkpoint/backbone Final inference and preprocessing settings GeoCLIP Official GeoCLIP pretrained model 
+
+> baseline/run_geoclip.py
+
+; one unaugmented full image; official preprocessing; 
+
+> top_k=1
+
+; the first coordinate is scored. Geo-R Geo-R1-3B-GRPO-REC-10shot , with the original 
+
+> Qwen2.5-VL-3B-Instruct
+
+processor Official Geo-R1 repository listed in baseline/README.md ; batch size 1; 384 new tokens; deterministic decoding ( do_sample false); temperature 0.2 is inactive; attention implementation selected automatically; dataset title disabled; JSON output. GeoReasoner Qwen-VL-Chat plus released  
+
+> train_reason
+
+and train_loc 
+
+LoRA adapters Official GeoReasoner repository listed in baseline/README.md ; one full image; official model.chat generation configuration; no history; fixed country/city/reasons JSON prompt; CUDA device map. GLOBE globe-project/ GLOBE-Qwen2.5VL-7B 
+
+vLLM 0.8.5; one full image; chain-of-thought prompt; temperature 0.6; 512 generated tokens; maximum context 8,096; official GLOBE evaluation script listed in  
+
+> baseline/README.md
+
+with –use_cot .SpotAgent Official SpotAgent Qwen2.5-VL-7B checkpoint Official SpotAgent repository listed in baseline/README.md ; maximum six model rounds; one tool call per round; crop/zoom, Tavily basic web search (general topic, no synthesized answer, at most 10 results), and Google Maps geocoding enabled; temperature 0.2 and 4,096 generated tokens; final country, city, latitude, and longitude parsed from <answer> .GeoVista LibraTree/ GeoVista-RL-12k-7B 
+
+vLLM, 32,768-token context, temperature 0.7, 2,048 generated tokens; maximum six rounds, five crop calls, and two Tavily search calls; maximum input area 2048 × 1024 
+
+pixels; official Qwen chat template; final answer geocoded when necessary. GeoSearch Official tduongvn/GeoSearch 
+
+checkpoint, OSV-5M FAISS index, and Gemini 2.0 Flash Official pipeline with five diversification runs and five web results per prompt; Google Lens/SerpAPI reverse-image evidence; SuperPoint–LightGlue matching followed by confidence gating; Nominatim geocoding with Gemini fallback; Gemini temperature 1.0; filtering threshold 0.21. 
+
+Table 15: Final settings for the dedicated external baselines. No training or test-time adaptation is performed on GeoVerdict-Bench. Provider credentials, host paths, and secrets are intentionally omitted. 
+
+is a miss in the fixed denominator. 
+
+Distance, coordinate, and post-processing protocol. All primary benchmark and direct-baseline distances are great-circle Haversine distances in kilometres with Earth radius R = 6371 .0 and latitude and longitude. A prediction is correct at threshold 
+
+τ when dhav ≤ τ . No administrative label participates in this threshold score. Coordinate outputs are scored directly; textual location outputs are converted to coordinates through the common deterministic geocoding protocol before evaluation. 
+
+Randomness and statistics. The GeoVerdict-Bench evaluation order and membership are fixed. MAPBench-V2 sampling uses seed 0 as documented above. At each threshold, correctness is a paired binary outcome on the fixed image set. We report the accuracy difference in percentage points, a paired percentile-bootstrap 95% confidence interval (20,000 image-level resamples), and the two-sided exact McNemar test. Missing or invalid predictions count as incorrect before pairing. Holm correction controls family-wise error separately for (i) the ten GeoVerdict–direct tests on the two backbones, (ii) the five GeoVerdict-Qwen–GeoVista tests, and (iii) the ten GeoVerdict–direct transfer tests. This family definition keeps the external baseline comparison from retroactively changing the pre-specified same-backbone family. Table 16 gives all primary-benchmark paired tests for the two comparisons on which the paper’s principal improvement claims rest. G-only and B-only are the discordant counts for GeoVerdict and the named baseline. The GeoVista results are computed from the archived 400 per-image predictions. The raw-error sign test in the main paper operates on all 400 Qwen pairs (314 improved, 86 worsened, no ties; two-sided 
+
+p = 1 .36 ×10 −31 ). The issue-burden confidence intervals use nonparametric bootstrap resampling with fixed per-quartile seeds 
+
+17 + q, where q ∈ { 0, 1, 2, 3}.
+
+Software and hardware record. The formal experiments were orchestrated on one Windows 10 Pro 64-bit host (build 19045) with an Intel Core i5-13600KF CPU, 32 GiB host memory, and one NVIDIA GeForce RTX 4060 Ti GPU. Experiments used Python 3.11.7, PyTorch 2.5.1 with CUDA 12.1, torchvision 0.20.1, and transformers 4.45.2; the complete environment is recorded in requirements.txt .GeoVerdict backbone Baseline τ (km) ∆ (points) G-only B-only 95% CI; Holm p
+
+Qwen Direct Qwen 1 5.25 22 1 [3.00, 7.50]; 2.29 ×10 −5
+
+25 14.75 74 15 [10.50, 19.25]; 9.21 ×10 −10 
+
+200 21.00 93 9 [16.50, 25.50]; 9.98 ×10 −18 
+
+750 18.75 83 8 [14.50, 23.00]; 6.82 ×10 −16 
+
+2500 0.75 3 0 [0.00, 1.75]; 0.500 
+
+Doubao Direct Doubao 1 6.25 31 6 [3.50, 9.25]; 1.24 ×10 −4
+
+25 15.25 70 9 [11.25, 19.50]; 6.22 ×10 −12 
+
+200 15.25 73 12 [11.00, 19.75]; 5.66 ×10 −11 
+
+750 10.00 45 5 [6.75, 13.50]; 2.10 ×10 −8
+
+2500 0.00 1 1 [-0.75, 0.75]; 1.000 
+
+Qwen GeoVista 1 4.00 22 6 [1.50, 6.75]; 0.00372 
+
+25 8.75 65 30 [4.00, 13.50]; 0.000850 
+
+200 13.50 91 37 [8.25, 19.00]; 6.02 ×10 −6
+
+750 20.75 98 15 [16.00, 25.75]; 2.05 ×10 −15 
+
+2500 7.50 30 0 [5.00, 10.25]; 7.45 ×10 −9
+
+Table 16: Paired tests on GeoVerdict-Bench ( N = 400 ). Positive differences favor GeoVerdict. Confidence intervals are paired percentile-bootstrap intervals; p-values are two-sided exact McNemar values after Holm correction within the families stated in the text.

@@ -48,17 +48,17 @@
 <section class="dpr-home-dashboard-card dpr-home-report-card">
   <div class="dpr-home-dashboard-header">
     <div>
-      <span class="dpr-home-dashboard-kicker">2026-11-07</span>
+      <span class="dpr-home-dashboard-kicker">2026-12-16 ~ 2026-12-25</span>
       <h3 class="dpr-home-dashboard-title">今日汇总</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">共 0 篇</strong>
+    <strong class="dpr-home-dashboard-count">共 11 篇</strong>
   </div>
   <dl class="dpr-home-dashboard-stats">
-    <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>2 次</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>0</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>0</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>1 次</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>3</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>8</dd></div>
   </dl>
-  <p class="dpr-home-dashboard-body">最近更新：2026-11-07 22:50:02 UTC<br>状态：成功</p>
+  <p class="dpr-home-dashboard-body">最近更新：2026-12-25 01:24:21 UTC<br>状态：成功</p>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-brief-card">
   <div class="dpr-home-dashboard-header">
@@ -69,7 +69,7 @@
     <strong class="dpr-home-dashboard-count">AI</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p>今日无新推荐，系统未产出可展示论文。</p>
+<p>本期日报筛选11篇论文（精读3、速读8），聚焦多模态模型与长视频/网页Agent的视觉定位与推理。最值得看的是《Look Where, Not Again》对测试时Zoom收益与边界的拆解（10分），以及《NodeSnap》用指针先验和元素Token提升小网页Agent定位（9分）。普通读者可优先读这两篇，抓住“先定位、再推理”这一提升多模态Agent效率的关键思路。</p>
   </div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-deep-card">
@@ -78,12 +78,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">精读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">0 篇</strong>
+    <strong class="dpr-home-dashboard-count">3 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p class="dpr-home-dashboard-empty">今日暂无推荐。</p>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="Look Where, Not Again: What Test-Time Zoom Buys Multimodal Models and Zoom Agents">Look Where, Not Again: What Test-Time Zoom Buys Multimodal Models and Zoom Agents</span></li><li><span class="dpr-home-dashboard-paper-title" title="NodeSnap: Pointing Priors and Element Tokens for Small Web Agents">NodeSnap: Pointing Priors and Element Tokens for Small Web Agents</span></li><li><span class="dpr-home-dashboard-paper-title" title="Reframing GUI Grounding as Intent-Level Object Detection">Reframing GUI Grounding as Intent-Level Object Detection</span></li></ul>
   </div>
-
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">mllm-percept <strong>3</strong></span></div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-skim-card">
   <div class="dpr-home-dashboard-header">
@@ -91,12 +91,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">速读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">0 篇</strong>
+    <strong class="dpr-home-dashboard-count">8 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p class="dpr-home-dashboard-empty">今日暂无推荐。</p>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="Think Silently, Zoom-In Out Loud: Hybrid Latent Reasoning for Long-Video Agents">Think Silently, Zoom-In Out Loud: Hybrid Latent Reasoning for Long-Video Agents</span></li><li><span class="dpr-home-dashboard-paper-title" title="Thinking with Whole Slide Images: Learning to Reason through Interactive Exploration">Thinking with Whole Slide Images: Learning to Reason through Interactive Exploration</span></li><li><span class="dpr-home-dashboard-paper-title" title="GeoVerdict: Image Geolocalization as Dynamic Evidential Argumentation with Vision-Language Agents">GeoVerdict: Image Geolocalization as Dynamic Evidential Argumentation with Vision-Language Agents</span></li></ul>
   </div>
-
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">mllm-percept <strong>8</strong></span></div>
 </section>
 </div>
 

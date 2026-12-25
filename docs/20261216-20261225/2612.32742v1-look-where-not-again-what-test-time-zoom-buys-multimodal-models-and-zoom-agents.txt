@@ -1,0 +1,541 @@
+Title: Look Where, Not Again: What Test-Time Zoom Buys Multimodal Models and Zoom Agents
+
+URL Source: https://arxiv.org/pdf/2612.32742v1
+
+Published Time: Tue, 22 Dec 2026 03:20:35 GMT
+
+Number of Pages: 16
+
+Markdown Content:
+# Look Where, Not Again: What Test-Time Zoom Buys Multimodal Models and Zoom Agents 
+
+Aizan Zafar 1 Rizwan Qureshi 2 Amgad Muneer 3 Sadam Al-Azani 4 Jia Wu 3
+
+> 1
+
+Independent Researcher, India 
+
+> 2
+
+Massachusetts General Hospital, USA 
+
+> 3
+
+The University of Texas MD Anderson Cancer Center, USA 
+
+> 4
+
+King Fahd University of Petroleum and Minerals, Saudi Arabia 
+
+Abstract 
+
+Test-time zoom is widely used to recover small visual de-tails, yet its benefit conflates looking again, increasing reso-lution, selecting a region, and, within tool-using agents, de-ciding when to stop. We disentangle these mechanisms us-ing token-matched second-look, random-crop, gold-region, same-region/no-added-detail, and selector controls across four multimodal language models (MLLMs) and up to five benchmarks. For base MLLMs, where to look matters more than additional pixels: on V ∗, presenting the correct re-gion without added detail recovers 86–98% of the gold-crop gain across all four models. Higher-resolution evi-dence primarily helps when the full image is heavily down-scaled, as in HR-Bench; simply showing the original im-age again yields no consistent benefit. We then probe three released zoom agents by randomizing tool-return content within their official inference loops and measuring the next-step decision to answer or continue searching. Unmodified rather than randomized returns increase Mini-o3’s proba-bility of answering next by 22–58 percentage points across five benchmarks, versus 3–5 for Pixel Reasoner and no detectable change for DeepEyes. On V ∗, random returns reduce Mini-o3’s official accuracy by 35 points, largely through non-completion rather than lower forced-answer accuracy. These results distinguish region selection from 
+
+added detail in base MLLMs and evidence-gated stopping 
+
+from evidence-blind search in zoom agents. We give an ex-act accounting of stopping and answer correctness and rec-ommend reporting both. 
+
+1. Introduction 
+
+Multimodal large language models (MLLMs) often miss small details in high-resolution images, especially when im-ages are downscaled to fit visual-token budgets [21, 23]. To address this, training-free methods select regions using attention [7, 10] or tree search [4, 16], while RL-trained agents learn to zoom during reasoning [9, 19, 24, 26]. Yet similar zoom behavior can hide very different mech-anisms. On TextVQA [17], Mini-o3 [9] and Pixel Rea-soner [19] make nearly the same number of zoom calls (0.92 vs. 0.91 per question) and achieve comparable accu-racy (83.3% vs. 86.8%). Replacing their tool returns with size-matched random crops, however, reduces accuracy by 9.7 and 0.1 percentage points, respectively. For Mini-o3, 7.6 of the 9.7-point loss comes from unfinished searches rather than incorrect final answers. Neither accuracy nor tool-call frequency alone reveals this difference (Sec. 5.4). Zooming can help by directing attention to a region, re-vealing finer detail, or simply presenting another view. For agents, the returned image may also determine whether they answer or keep searching. Prior studies have examined reliance on visual evidence [15, 25], the necessity of vi-sual calls [13], and intrinsic versus tool-induced gains [12]. Wang et al. [22] further study answer preferences, trajec-tory corruption, and search-budget exhaustion. What re-mains less directly measured is how the content of a sin-gle returned view changes the agent’s immediate decision to answer or continue. We investigate this through controlled crop comparisons and randomized tool returns, separating region selection, added detail, answer sensitivity, and stop-ping behavior. 
+
+Organizing lens. Zooming provides two kinds of infor-mation: location (where to look) and detail (what becomes visible at higher resolution). Both can affect the answer and, for zoom agents, whether to continue searching. We separate location from detail using token-matched controls and probe agent stopping decisions by randomizing tool re-turns. These are complementary interventions, not a single factorial design. 
+
+Findings. (1) Location matters more than detail. On V∗, showing the correct region without additional detail re-covers 86–98% of the gold-crop gain across four MLLMs. 1arXiv:2612.32742v1 [cs.CV] 15 Dec 2026 Q: Is the fl ag red or white? 
+
+(a) image 1: full view (1 MP)    
+
+> R: same photo
+> G: gold region RndG: random, same size CG: target-avoiding
+> SB: own box G_lo: gold, no extra detail agent requests a region own crop random crop, same size whole image, same pixels answering: forced answer, matched search depth search control: answer next or continue? (randomized)
+
+(b) agent intervention: swap what the tool returns Figure 1. Disentangling test-time zoom. (a) Base-model controls on a V ∗ example. The first image is always the full view; the second is the same image (R), gold region (G), size-matched random region (RndG), target-avoiding region (CG), model’s predicted box (SB), or G lo : gold, no extra detail. (b) For zoom agents, we preserve the official inference loop and intervene only on the returned image. We separately evaluate forced-answer sensitivity at matched search depth and the next decision to answer or continue searching. 
+
+Added detail matters more when the full image is heavily downscaled, as in HR-Bench (Sec. 5.1). (2) Another view is not always helpful. On VizWiz [5], additional views pro-vide no consistent accuracy gain, even with the gold re-gion (Sec. 5.2). (3) Complex selection is not always bet-ter. Under matched evaluation settings, HiDe [10] shows no statistically detectable advantage over the model’s own predicted box (Sec. 5.3). (4) Agents use returned evidence differently. Forced-answer accuracy is largely insensitive to crop content, except for Mini-o3 on HR-Bench-8K. Yet the immediate answer-or-continue decision is strongly sensitive in Mini-o3, weakly sensitive in Pixel Reasoner, and shows no detectable change in DeepEyes (Sec. 5.4). 
+
+Contributions. 
+
+• Zoom decomposition. A token-matched evaluation across four MLLMs and five benchmarks separating second-look, resolution, localization, and added-detail ef-fects, with gold, self-box, and published-selector con-trols. • Agent diagnostics. An exact accounting of official ac-curacy into forced-answer and non-completion compo-nents, together with randomized next-step stopping and matched-depth answer sensitivity. • Cross-agent evaluation and reporting. An evaluation of Mini-o3, Pixel Reasoner, and DeepEyes under their official loops, revealing distinct evidence-dependent stop-ping behaviors, and a compact reporting protocol. 
+
+Table 1. What final accuracy cannot distinguish. Each row identifies an ambiguity in aggregate accuracy and the correspond-ing evidence from our controlled evaluations. Accuracy differ-ences are in percentage points (pp); n.s. denotes a statistically non-significant effect.               
+
+> Question Evidence from our controls
+> Region selection or added detail? On V ∗, the correct region without added detail recovers 86–98% of the gold-crop gain. On HR-Bench, added detail helps more at the model-selected region than at random regions (Sec. 5.1). Does a selector beat random cropping? ViCrop [7]: plain-crop gains over size-matched random crops are −0.2and +0 .1pp on HR-Bench-4K and 8K, respectively (Sec. 5.3). Does the benefit survive pro-tocol alignment? HiDe [10]: background-removal gains are +5 .8
+> pp under native settings and +2 .6pp (n.s.) under our aligned protocol (Sec. 5.3). Does attention-based selec-tion beat self-box? Aligned HiDe vs. the model’s predicted box:
+> −0.5pp [ −6.8, 5.8]; no statistically detectable advantage (Sec. 5.3). Does a second look help? On VizWiz [5], repeating the full image reduces accuracy by 2.7–8.5 pp across the evaluated mod-els (Sec. 5.2). Do similar call rates imply similar robustness? On TextVQA [17], random returns reduce accu-racy by 9.7 pp for Mini-o3 and 0.1 pp for Pixel Reasoner; most of Mini-o3’s loss arises from non-completion (Sec. 5.4).
+
+2. Related work 
+
+High-resolution perception and training-free zoom. 
+
+V∗ [23] and HR-Bench [21] expose failures in recogniz-ing fine details in large images. ViCrop [7] uses atten-2tion and gradients to select regions, ZoomEye [16] uses tree search, and HiDe [10] shows that removing distract-ing backgrounds can improve perception. We distinguish localization from added visual detail using token-matched, same-region controls and compare ViCrop and HiDe with size-matched random crops. 
+
+Thinking with images. DeepEyes [26], Pixel Rea-soner [19], Mini-o3 [9], and Chain-of-Focus [24] learn to invoke crop tools during reasoning. Related methods dis-courage unnecessary calls [14] or improve zoom efficiency through contrastive training [6]. Tool-use studies also show that more calls do not necessarily improve accuracy [8]. We evaluate released agents without retraining. 
+
+What do zoom tools contribute? MED [12] sepa-rates intrinsic and tool-induced accuracy changes across RL checkpoints. LFPC [25] finds that replacing crops with noise or ground-truth regions often changes answers lit-tle, while CounterCredit [13] measures answer sensitivity to controlled tool returns. CauAudit [22] studies trajectory corruption, budget exhaustion, and forced answering. Other work questions whether returned pixels or visual reasoning traces influence predictions [11, 15]. Building on these au-dits, we measure how randomized tool returns change the agent’s immediate decision to answer or continue, separate this from matched-depth answer sensitivity, and account for non-completion in official accuracy. 
+
+3. Method 
+
+3.1. Control ladder for base models 
+
+As shown in Fig. 1, the first image is always the full photo-graph, downscaled to at most 1.0 MP (patch-aligned). Each two-image condition adds a second view with a 0.4 MP bud-get and the same prompt: “The first image is the full photo. The second image is an additional view taken from the same photo.” We compare the following arms: A0 , no second image; 
+
+R, the full image repeated; G, the union of gold boxes padded by 20%; RndG , a uniformly random crop match-ing G’s size; CG , a crop matching G’s size but avoiding the target; SB , the model’s predicted box; RndSB , a random crop matching SB’s size; and X/RndX , a published selec-tor’s crop and its random relocation. Random controls preserve each selector’s crop geometry, allowing within-selector comparisons. Crops from different selectors are not necessarily geometry-matched. Visual to-kens are matched within the two-image arms of each model and under the common protocol in Sec. 5.3, but not between A0 and the two-image arms. Gold-dependent controls re-quire target annotations; HR-Bench lacks gold boxes, so target overlap in random crops cannot be ruled out. Let A(X) denote accuracy under arm X. We report paired accuracy differences, in percentage points: sec-ond look A(R) − A(A0) ; random crop versus repeat 
+
+A(RndG) − A(R); and region selection A(G) − A(RndG) 
+
+or A(SB )−A(RndSB) . The random-crop contrast changes both detail and spatial content; the controls below separate them. 
+
+Region versus added detail. Native-resolution crops 
+
+X (gold, self-box, or a published selector) and Rnd X dif-fer in location but may also contain different visual de-tail. Their low-detail counterparts, Xlo and Rnd Xlo , are extracted from the downscaled first image and shown with the same visual-token budget. We define 
+
+∆region = A(Xlo ) − A(Rnd Xlo ),
+
+∆detail = A(X) − A(Xlo ),
+
+∆rnd -detail = A(Rnd X) − A(Rnd Xlo ).
+
+(1) 
+
+3.2. Agent interventions 
+
+We retain each released agent’s official inference loop, in-cluding prompts, decoding, coordinates, image limits, and turn limits. We intervene only on the returned image: own 
+
+provides the requested crop, while rnd returns a same-geometry crop sampled uniformly from valid locations in the original image. Random placement is seeded by item, arm, and call in-dex and does not depend on image content; the crop may still contain the target. Subsequent requests and stopping decisions remain adaptive to earlier returns. Whole-image returns are used only in auxiliary stopping checks, not the primary comparison. 
+
+3.3. Diagnostics of returned evidence 
+
+For item i and return rule c ∈ { own , rnd }, let Ci(c) indicate completion within the official limits and Yi(c) indicate of-ficial correctness, set to zero for unfinished runs. To obtain forced correctness Y fi (c), we give unfinished runs one addi-tional answer turn with the answer tag pre-filled; completed runs retain their official outcome. 
+
+Exact accounting. Let Acc( c) = E[Y (c)] and 
+
+Acc f (c) = E[Y f (c)] . Define the non-completion loss as 
+
+NCL( c) = Acc f (c) − Acc( c).
+
+Then 
+
+∆Acc = ∆Acc f − ∆NCL , (2) where ∆Q = Q(rnd) − Q(own) . Equivalently, NCL( c) = 
+
+P (C(c) = 0) P (Y f (c) = 1 | C(c) = 0) . The identity holds item-wise before averaging. It is an exact accounting identity, not a causal decomposition: forced answers require an additional intervention. 
+
+Counterfactual diagnostics. The following contrasts concern different populations and are not additive: • Tool-availability effect (TAE): Acc(own) − Acc( A0) ,comparing tool-enabled and tool-free agent protocols. 3Here A0 is the agent’s tool-free protocol, not the base-model arm. This is analogous to MED’s single-checkpoint gap [12]. • Answer sensitivity (AS): E[Y fi (rnd; di)] −
+
+E[Y fi (own; di)] , comparing forced correctness after the same return depth di, defined by the own-crop run. • Stopping sensitivity (TS): the requested-minus-randomized probability of answering immediately after the first return, among items with at least one return in both arms. Because the first request precedes the in-tervention, TS probes the next decision after the returned view. However, first requests match across arms for 81–100% of items because of decoding nondeterminism; TS is therefore not a perfectly fixed-request comparison. For benchmarks with gold regions, we further compare next-turn answering after random returns containing at least 50% of the gold union versus returns missing the target. For each requested crop geometry, we estimate target-inclusion propensity using 400 simulated uniform placements with-out model evaluation. We stratify propensities into terciles, exclude partial overlaps, and retain strata in which both out-comes are possible. This is a conditional comparison of ran-dom views containing and missing targets, not an isolated causal effect of the presence of the target or of self-selected crops. Completion and TS use unforced trajectories; only 
+
+Acc f , NCL, and AS depend on the forced-answer proce-dure. 
+
+3.4. Statistics 
+
+Accuracy differences are paired when both arms evaluate the same items. The target-containing versus target-missing comparison uses different observed placement groups. We compute 95% confidence intervals from 10,000 image-clustered bootstrap resamples (seed 20261022) and apply Holm correction across registered agent hypothesis tests. Random controls use one seeded placement per item for base models or per call for agents. Thus, the intervals capture variation across images under these placements, not stability across independent placement seeds. The analysis plan was frozen before evaluating out-comes. Subsequent extensions were dated and registered separately; exploratory analyses are identified as such. 
+
+4. Setup 
+
+Base models: Qwen2.5-VL-7B [2], InternVL3-9B [27] and Qwen3-VL-8B [1] on all five benchmarks; Gemma 4 12B-it [20] (thinking off, 560-token visual budget per image) on V∗, TextVQA and fixed 300-item subsets of HR-4K, HR-8K and VizWiz. Agents: Mini-o3 [9], Pixel Reasoner [19] and DeepEyes [26], all 7B and built on Qwen2.5-VL. Selec-tors: ViCrop (plain and tiled) and HiDe (official code), on Qwen2.5-VL. Benchmarks: V∗ (191 items, gold boxes); 
+
+Table 2. Ladder effects in points (paired; bold: 95% CI excludes 0). §Gemma 4 uses 300-item subsets for HR-Bench and VizWiz.                                                                                                                
+
+> Effect Model V* HR-4K HR-8K TextVQA VizWiz Second look Qwen2.5-VL +1.0 +1.4 +0.8 -1.4 -3.9
+> InternVL3 -1.6 +1.4 +0.6 -2.2 -2.7
+> Qwen3-VL -5.8 -2.9 -4.2 -6.3 -8.5
+> Gemma 4 §+0.0 +1.7 +3.0 -1.5 -5.7
+> Resolution Qwen2.5-VL -3.1 ––-1.6 -3.6
+> InternVL3 -1.6 ––-1.0 -0.2 Qwen3-VL +2.1 ––-0.9 -0.5 Gemma 4 §-0.5 ––+1.7 +3.7
+> Gold loc. Qwen2.5-VL +24.1 ––+5.2 +5.3
+> InternVL3 +29.3 ––+5.0 +1.2 Qwen3-VL +27.2 ––+6.3 +1.2 Gemma 4 §+43.5 ––+6.6 +3.3
+> Self-box loc. Qwen2.5-VL +8.4 +11.4 +17.0 +2.6 +3.2
+> InternVL3 +2.1 +6.6 +7.1 -0.1 +0.5 Qwen3-VL +11.5 +12.4 +15.0 +3.6 +1.7
+> Gemma 4 §+7.9 +11.7 +7.3 +4.3 +1.7 Gold net Qwen2.5-VL +22.0 ––+2.2 -2.2
+> InternVL3 +26.2 ––+1.8 -1.7 Qwen3-VL +23.6 ––-0.9 -7.7
+> Gemma 4 §+42.9 ––+6.8 +1.3
+
+HR-Bench 4K and 8K (800 each, no gold boxes; HR-4K-300 is a fixed random subset); TextVQA val (1,000 items whose answer maps to unique TextOCR boxes [17, 18]); VizWiz-VQA-Grounding (816 items with compact single-region masks [3]). Multiple-choice options are shuffled per item. Decoding: greedy; agents use their official settings, and Mini-o3 is also run at its official sampling temperature as a robustness check. 
+
+5. Results 
+
+5.1. The gain requires the right region 
+
+Gold region. On V ∗, G −RndG is +24 .1 [17.3, 30.9], 
+
++29 .3 [22.5, 36.1], +27 .2 [20.4, 34.0] and 
+
++43 .5 [36.1, 50.8] (Qwen2.5-VL, InternVL3, Qwen3-VL, Gemma 4; Tab. 2). Gemma 4, with its fixed 
+
+∼530-token view, shows the largest region effect. Own box. SB −RndSB is +6 .6 to +12 .4 on HR-4K and +7 .1
+
+to +17 .0 on HR-8K, all CIs excluding 0. Second looks and resolution. The same photo again is n.s. on the high-resolution benchmarks except for Qwen3-VL ( −2.9,
+
+−4.2). On V ∗, the random-crop versus repeated-view contrast ranges from −3.1 to +2 .1 points. 
+
+Region vs. added detail (Fig. 2 and Tab. 3). On V ∗ (full view downscaled 3.4× in area), the gold region without any added detail gives +22 .0, +25 .1, +26 .7 and +42 .4, while added detail at the region gives +2 .1, +3 .1, +1 .1 and 0.0,none significant. The recovery share is 91% [78, 105], 86% [72, 100], 98% [86, 112] and 98% [89, 106]. On HR-Bench 4K, added detail at the model’s own box matters ( +6 .2,
+
++2 .9, +5 .4, +3 .7), as on HR-8K ( 39 ×; +6 .1, +5 .0, +7 .2), 4Qwen2.5-VL, V* recovery 91% [78, 105] InternVL3, V* recovery 86% [72, 100] Qwen3-VL, V* recovery 98% [86, 112] Gemma 4, V* recovery 98% [89, 106] Qwen2.5-VL, TextVQA recovery 104% [87, 124] 010 20 30 40 50 
+
+> accuracy e ff ect (pp)
+
+(a) Gold region: recovery = (same region, no added detail) / (gold region e ff ect)           
+
+> gold region (G −RndG) same region, no added detail added detail (G −Glo )
+> TVQA a
+> 1.0× V* 3.4× 4K b
+> 17× 8K c
+> 39×
+> −50510 15 20
+> accuracy e ff ect (pp) (b) Own box, no added detail
+> TVQA a
+> 1.0× V* 3.4× 4K b
+> 17× 8K c
+> 39×
+> (c) Added detail at own box
+> TVQA a
+> 1.0× V* 3.4× 4K b
+> 17× 8K c
+> 39×
+> (d) Added detail, random region
+> Own box: benchmark (TVQA = TextVQA, 4K/8K = HR-Bench) and full-view downscale (area, original / 1 MP view). aQwen2.5-VL only. bGemma 4: 300-item subset. cno Gemma 4 run.
+> Qwen2.5-VL InternVL3 Qwen3-VL Gemma 4
+
+Figure 2. Where vs. how sharp , at matched tokens, 95% image-clustered CIs. (a) Gold region: the full effect G −RndG, the same region without added detail G lo −RndG lo , and the added detail G −Glo , with the recovery share (ratio of the first two) and its CI. (b–d) The model’s own box, by benchmark and full-view downscale: (b) the region without added detail, (c) added detail at the box, (d) added detail at a random region of the same size. TextVQA self-box: Qwen2.5-VL only; Gemma 4 HR-4K: 300-item subset; no Gemma 4 HR-8K detail-arm evaluation. Table 3. Region vs. added detail at matched tokens. “Region, no added detail” = Xlo −Rnd Xlo ; “added detail” = X − Xlo .Downscale is the median area ratio of the original to the full view.                                                                       
+
+> Benchmark (downscale) Effect Qwen2.5-VL InternVL3 Qwen3-VL Gemma 4 §
+> V* (3.4 ×), gold region, no added detail +22.0 +25.1 +26.7 +42.4
+> added detail at target +2.1 +3.1 +1.1 +0.0 added detail at random region +0.0 -1.1 +0.5 -1.1 V* (3.4 ×), self-box region, no added detail +7.8 +2.6 +14.7 +9.9
+> added detail at target +0.5 -1.1 -2.1 -0.5 added detail at random region +0.0 -0.5 +1.1 +1.6 TextVQA (1.0 ×), gold region, no added detail +5.4 –––added detail at target +0.1 –––added detail at random region +0.3 –––HR-4K (17 ×), self-box region, no added detail +3.9 +4.0 +7.5 +8.3
+> added detail at target +6.2 +2.9 +5.4 +3.7
+> added detail at random region -1.2 +0.2 +0.5 +0.3 HR-8K (39 ×), self-box region, no added detail +9.4 +2.5 +7.6 –added detail at target +6.1 +5.0 +7.2 –added detail at random region -1.5 +0.4 -0.1 –
+
+while detail at a random region does not help ( −1.5 to +1 .6;slightly negative for Qwen2.5-VL on HR-Bench). Sepa-rate significant and non-significant effects do not by them-selves establish a difference, so we test the region ×detail interaction directly, (X − Xlo ) − (Rnd X − Rnd Xlo ), on the same items. With the own box it is positive on every HR-Bench cell: HR-4K +7 .5 [5.0, 10.0], +2 .6 [0.9, 4.5], 
+
++4 .9 [2.6, 7.1], +3 .3 [0.3, 6.7]; HR-8K +7 .6 [5.3, 10.0], 
+
++4 .6 [2.4, 7.0], +7 .4 [4.9, 10.0]. With the gold region on V∗ it is not detectable: +2 .1 [−1.0, 5.2], +4 .2 [0.0, 8.4], 
+
++0 .5 [−2.6, 4.2], +1 .0 [−2.6, 4.7]. Our pre-stated expecta-tion that detail would peak on HR-8K held for two of three models. This is a matched-token test, in base models, of the resolution-disparity account LFPC [25] proposes for agents. In a preregistered post-freeze extension (E13, Supp. S4; Qwen2.5-VL, V ∗), we resampled the same overview to 0.25 MP of information at an unchanged visual-token count and matched each no-detail crop exactly to its partner’s to-kens. The estimated detail benefit at the gold region in-creased by +6 .8 [2.1, 11.5] points, with no detected benefit at a random region; however, the registered overview-only manipulation check was not met ( −4.2, p = 0 .066 ). 
+
+When does restored detail pay off? (exploratory). Re-gressing the per-item detail value Y (X) − Y (Xlo ) (8,628 units) on image geometry alone, the ratio r of real region pixels in the crop to those in the full view tracks mean detail value across held-out model ×benchmark cells (correlation 0.79 with models and images held out; 0.71 with models and benchmarks held out), and within benchmarks ( +2 .4
+
+points per log unit of r, [1.8, 2.9]). The same features do not predict detail value at random regions ( +0 .3, [ −0.1, 0.6]). Item-level skill is small (2–3% MSE reduction), and every benchmark was inspected beforehand; we report a regular-ity, not a validated prediction. 
+
+Target size (associational; supplement): gold-region 5Table 4. Published selectors on Qwen2.5-VL, each with a random relocation of its own crop. HiDe (native) uses its official 12.8 MP setting; HiDe (aligned) uses our 1 MP view, 0.4 MP slot, prompt and engine.                                          
+
+> Region effect (X −Rnd X) Net (X −A0) Selector V* HR-4K HR-8K V* HR-4K HR-8K ViCrop +5.2 -0.2 +0.1 +3.1 -1.1 -2.1
+> ViCrop (tiled) +8.9 +2.5 +4.9 +5.8 +2.0 +1.5 Self-box (ours) +8.4 +11.4 +17.0 +8.9 +11.0 +15.2
+> HiDe †+9.4 +7.0 –+9.9 +5.3 –HiDe, aligned ‡+5.8 ––+8.4 ––
+
+gains are largest for targets under 0.1% of the image ( +18 
+
+to +24 ) and diminish above 10%. Negative results: In-ternVL3’s own-box effect is not detectable on V ∗ (+2 .1
+
+n.s.) or TextVQA; the gold–self-box contrast suggests that self-localization remains limiting. 
+
+5.2. Extra views do not help on VizWiz 
+
+On VizWiz, repeating the image reduces accuracy by 2.7– 8.5 points across the four models; even the gold region is net negative in three of four (G −A0: −1.7 to −7.7;Gemma 4 +1 .3 n.s.). Target-avoiding crops hurt beyond a second look. Reversing the image order (crop first) leaves the V ∗ region effects intact (gold +20 .4, self-box +9 .4; or-der differences n.s.) and deepens the VizWiz harm; only the small VizWiz gold-localization effect is order-sensitive (+4 .7 → +1 .7 n.s.), and we report it as fragile. 
+
+5.3. Published selectors and their random controls 
+
+ViCrop’s plain recipe yields essentially no advantage over size-matched random crops on HR-Bench ( −0.2, +0 .1); its tiled variant shows modest localization with n.s. net gains (Tab. 4). HiDe at its native setting reaches 93.2% on V ∗; randomly relocating its exact composite reduces accuracy by 9.4 [4.7, 14.1] points, and keeping the back-ground (union crop) costs 5.8 [1.6, 10.0]. On our common protocol (same 1 MP view, 0.4 MP slot, prompt and en-gine; two-image arms token-matched within 2%), HiDe’s localization is +5 .8 [1.1, 10.5], its background removal is 
+
++2 .6 [−1.0, 6.3], and HiDe vs. the model’s own box shows 
+
+no statistically detectable difference , −0.5 [−6.8, 5.8]; aligned HiDe and self-box remain 13.6 and 13.1 points be-low the gold-crop net gain, respectively. HiDe itself re-ports its attention-based regions +9 .4 points above boxes predicted by the base model under its own protocol [10]. The native and aligned settings differ in resolution, token count, prompt, engine and box source at once, so we do not attribute either discrepancy to any single factor. 
+
+5.4. Zoom agents: answers vs. search control 
+
+Same call rate, different vulnerability. On TextVQA, Mini-o3 and Pixel Reasoner call the tool at nearly iden-tical rates (0.92 vs. 0.91) with similar accuracy (83.3 vs. 86.8). Under random returns, accuracy changes by −9.7
+
+[−11.8, −7.6] and −0.1 [−1.3, 1.1] points, respectively. Search-control sensitivity differs much more than matched-depth answer sensitivity (TS +58 .4 vs. +4 .0; AS −1.0 vs. 
+
+−0.2). By Eq. (2), the non-completion component accounts for 7.6 of Mini-o3’s 9.7-point accuracy loss (completion 96% →86%). A second contrast appears on V ∗: Pixel Rea-soner and DeepEyes both reach 82.7% accuracy with about one call per item, yet Pixel Reasoner’s stopping responds weakly but consistently to returned content (TS +3 to +5 
+
+on all four benchmarks, stable at 2 MP) while DeepEyes shows no detectable response on its evaluated benchmarks. These post-hoc contrasts illustrate differences in behavior, rather than prospective predictions. 
+
+Same accuracy, different responses to evidence (Tab. 5). With their own crops, the three agents reach 87.4%, 82.7%, and 82.7% on V ∗, approximately 1–5 points above their respective tool-free accuracies (82.2, 81.7, 81.2), consistent with modest tool-availability effects noted by MED [12]. On V ∗ their forced answers change lit-tle with what the tool returns (AS −2.6 n.s., 0.0, −0.5
+
+n.s.), consistent with [13, 22, 25]. This is not universal: elsewhere |AS | ≤ 3.1, but on HR-8K Mini-o3’s AS is 
+
+−7.4 [−10.0, −4.9]. Their search control differs sharply: TS is +32 .9 [25.1, 40.7] for Mini-o3 on V ∗ and +22 to 
+
++58 on every benchmark, versus +3 to +5 for Pixel Rea-soner across four benchmarks and near zero for Deep-Eyes on two. In the gold-based variant, target-containing rather than target-missing random returns are associated with higher Mini-o3 next-turn answer rates (Fig. 3) by 
+
++44 [26, 64] (V ∗), +59 (TextVQA), and +46 (VizWiz) points after propensity stratification; this replicates under sampling. On V ∗, random-return accuracies are 52.9%, 82.7%, and 82.2% for Mini-o3, Pixel Reasoner, and Deep-Eyes. By Eq. (2), the change in NCL accounts for 77–88% of Mini-o3’s official-accuracy loss on V ∗, HR-Bench, and TextVQA. On natural photos Mini-o3’s TS is largest ( +39 
+
+VizWiz, +58 TextVQA) although tool availability lowers its accuracy there (TAE −4.5, −2.6): evidence-gated stop-ping and useful evidence are different properties. 
+
+Robustness of Mini-o3 non-completion. The effect persists under sampling (a 21–24-point gap), truthful tool labels, a 32-round limit (no whole-image run recovers, whereas 23–30% of random-crop runs do), and checks for repeated requests. On items it answers correctly at matched depth under both evidence types, irrelevant returns still raise the round-limit rate by +36 to +69 points on V ∗ and HR-Bench and +15 to +32 on TextVQA and VizWiz. 
+
+Comparison with CauAudit. CauAudit [22] reports Mini-o3 at 23.6% on V ∗ under corruption, 84.8% at the call limit and 36.6% after forcing; we obtain 52.9%, 40.3% and 83.8%. Clean accuracy agrees (87.8 vs. 87.4). From 6Table 5. Zoom-agent accuracy and stopping under randomized tool returns. Accuracy uses the agent’s requested crops; completion compares requested and randomized returns. ∆Acc and ∆NCL report changes under randomization, while TS measures next-turn an-swering (requested minus random). All differences are in percentage points; 95% confidence intervals are shown in the table.                                                                                                                                                                                            
+
+> Agent Bench nAcc TAE Compl. own/rnd ∆Acc (rnd −own) ∆NCL (rnd −own) AS (matched depth) TS (next-turn answer) Calls own/rnd Mini-o3 V* 191 87.4 +5 .2[-0.5, +11.0] 95 / 59 −34 .6[-42.4, -26.7] +28 .8[+22.0, +35.6] −2.6[-6.3, +1.1] +32 .9[+25.1, +40.7] 2.0 / 6.4 Mini-o3 HR-4K 800 74.2 +7 .4[+4.1, +10.6] 90 / 60 −24 .9[-28.2, -21.5] +21 .8[+18.6, +24.9] −2.9[-5.0, -0.8] +33 .4[+29.6, +37.3] 2.2 / 6.1 Mini-o3 HR-4K-300 300 79.3 +10 .0[+4.7, +15.3] 93 / 61 −26 .0[-31.7, -20.3] +22 .7[+17.7, +27.7] –+33 .6[+27.1, +40.2] 2.0 / 5.9 Mini-o3 HR-8K 800 67.8 +6 .4[+2.9, +9.9] 87 / 52 −27 .8[-31.2, -24.2] +21 .4[+18.1, +24.6] −7.4[-10.0, -4.9] +22 .1[+18.8, +25.5] 2.6 / 6.7 Mini-o3 TextVQA 1000 83.3 −2.6[-4.4, -0.9] 96 / 86 −9.7[-11.8, -7.6] +7 .6[+5.8, +9.4] −1.0[-2.4, +0.4] +58 .4[+53.9, +63.1] 0.9 / 2.7 Mini-o3 VizWiz 816 58.2 −4.5[-6.9, -2.2] 91 / 87 −2.6[-4.4, -0.7] +3 .1[+1.6, +4.5] +0 .6[-0.9, +2.1] +38 .9[+32.4, +44.9] 1.2 / 2.1 Pixel Reasoner V* 191 82.7 +1 .0[-2.6, +4.7] 100 / 100 +0 .0[+0.0, +0.0] +0 .0[+0.0, +0.0] +0 .0[+0.0, +0.0] +3 .3[+0.5, +6.6] 1.0 / 1.0 Pixel Reasoner HR-4K-300 300 72.0 −1.3[-6.0, +3.3] 100 / 100 −2.7[-5.0, -0.7] +0 .0[+0.0, +0.0] −3.1[-5.5, -1.0] +3 .8[+1.3, +6.7] 0.8 / 0.8 Pixel Reasoner TextVQA 1000 86.8 +1 .9[-0.1, +3.8] 100 / 100 −0.1[-1.3, +1.1] −0.1[-0.3, +0.0] −0.2[-1.5, +1.0] +4 .0[+2.5, +5.4] 0.9 / 1.0 Pixel Reasoner VizWiz 816 70.7 +3 .3[+1.1, +5.6] 100 / 100 −0.6[-1.8, +0.6] +0 .0[+0.0, +0.0] −0.3[-1.5, +0.9] +5 .1[+3.2, +7.0] 0.7 / 0.8 DeepEyes V* 191 82.7 –100 / 100 −0.5[-2.6, +1.0] +0 .0[+0.0, +0.0] −0.5[-2.6, +1.0] +0 .0[+0.0, +0.0] 1.0 / 1.0 DeepEyes HR-4K-300 300 71.7 –99 / 99 +1 .3[+0.3, +2.7] +0 .0[+0.0, +0.0] +1 .3[+0.3, +2.7] −0.3[-1.0, +0.0] 1.0 / 1.0
+
+V* HR-4K-300 TextVQA VizWiz 010 20 30 40 50 60 TS: next-turn answer, own  − random (pp) 
+
+> Mini-o3 Pixel Reasoner DeepEyes
+
+(a) Does returned content control the next decision? 
+
+V* TextVQA VizWiz 020 40 60 80 answers on next turn (%) 
+
+> +44 [26, 64] +58 [49, 68] +46 [37, 55]
+> fi lled: view contains target open: view misses target
+
+(b) Mini-o3, random returns 
+
+Figure 3. (a) Search-control sensitivity TS: how much more often each agent answers right after its first return when the tool returns the requested region rather than a random one of the same size (95% CIs). (b) Mini-o3’s random-crop arm: next-turn answer rate after a return that contains vs. misses the target, with the propensity-stratified difference. 
+
+its paper and released code we document four protocol dif-ferences, none of which we tested experimentally: its re-leased corruption routine seeks non-overlapping crops with a minimum-overlap fallback (ours samples uniformly and permits overlap); its forced answer is an instruction fol-lowed by sampled generation (ours pre-fills the answer tag under greedy decoding); it samples at temperature 1.0; and it does not stop generation at the tool tag. Descriptively, among our runs in which no return happened to contain the target, official accuracy is 25.0% with 69.7% at the limit, close to its figures; this subset is selected by the trajectory, not randomized, so it is consistent with, not a reproduction of, its result. Forced accuracy in that subset (80.3%) still differs from 36.6%, so reported forced-answer accuracies should state how the answer was elicited. 
+
+First-view resolution (registered extensions). The agents see the full image at different resolutions ( ≤2 MP Mini-o3, ≤4 MP Pixel Reasoner, ≤12.8 MP DeepEyes), so one-look behaviour might simply reflect a sharp first view. We re-ran Pixel Reasoner and DeepEyes with the first view capped at 2 MP, everything else fixed (crops still cut from the original; first-turn prompts shrink from 4.7–16.8k to 2.9–3.0k tokens). One-look behavior persists: mean calls change by at most 0.01 and the share of runs with two or more calls by at most 0.7 points; we detect no changes in answer accuracy or next-step answer sensitivity (all eight registered resolution and interaction tests, Holm p = 1 .0). The lower resolution costs accuracy (Pixel Reasoner on V ∗:
+
+−5.8 [−10.5, −1.0] without the tool, −5.8 with it), and mean call counts show no meaningful increase; where the tool partly offsets the loss (DeepEyes, HR-4K-300 at 2 MP: 
+
++3 .7 [−0.3, 7.7]), random crops yield the same observed accuracy as the agent’s own. Conversely, we degraded Mini-o3’s first view from 2 to 1 MP (registered, with a same-session 2 MP reference and a prompt-matched control that answers under the tool prompt before any call). Two registered hypotheses passed: its stopping stays content-gated (TS +34 .4 [27.0, 42.3] on V ∗ and +35 .0 [28.3, 41.7] on HR-4K-300, vs. +26 .2 and +33 .5 at 2 MP), and random returns still cost mostly through non-completion ( ∆NCL 
+
++22 .5, +20 .0). Two failed: mean calls show no detectable increase (2.20 →2.21 on V ∗, 1.88 →1.95 on HR), and no 7Table 6. Degrading the first view (registered extensions). ∆:lower-budget minus higher-budget accuracy. Within these bud-gets we detect neither increased search nor additional recovery attributable to the tool. †Random crops yield the same observed accuracy (70.3%).                                              
+
+> Agent (first view) Bench ∆no tool ∆own crop Calls TS Pixel R. (4 →2 MP) V∗−5.8−5.80.95 →0.94 +5 .0→+4 .4
+> HR-4K-300 −1.3−0.30.80 →0.78 +3 .4→+3 .9
+> DeepEyes ( ≤12.8 →2 MP) V∗−3.1−2.61.00 →1.00 0.0→0.0
+> HR-4K-300 −5.0−2.0†1.02 →1.01 0.0→ − 0.3
+> Mini-o3 (2 →1 MP) V∗−8.4−6.82.20 →2.21 +26 .2→+34 .4
+> HR-4K-300 −6.3−8.31.88 →1.95 +33 .5→+35 .0
+
+additional tool recovery is detected (difference in tool ef-fect +1 .6 [−5.2, 8.4] and −2.0 [−7.7, 3.7]; the intervals do not exclude a modest recovery). Content-gated stopping did not yield a detectable increase in search or additional tool recovery under the tested degraded first views, and we do not treat TS as predicting either. The absence of a detected call-count change is consistent with Mini-o3’s own pixel-budget ablation, which reports 6.3 vs. 6.5 average turns at 1 vs. 2 MP (but 8.0 at 0.5 MP and 1.0 at 12 MP) [9], so our statement is limited to the budgets we tested. Within those budgets, a degraded overview cost about as much accuracy with the zoom tool as without it in all three agents (Tab. 6), although the tool returns full-resolution crops. 
+
+6. Discussion and Limitations 
+
+Evaluation recommendations. Final accuracy alone can-not explain why test-time zoom helps or fails. We recom-mend four controls: (1) size-matched random relocation of selected crops; (2) token-matched selected and random re-gions without added detail, with the full-view downscale ratio reported; (3) model-predicted boxes and repeated full views as baselines; and (4) for zoom agents, separate report-ing of official accuracy, forced-answer accuracy, comple-tion, answer sensitivity (AS), and stopping sensitivity (TS). The forcing procedure and first-view resolution should also be specified. 
+
+Computational cost. These evaluations require addi-tional inference. On V ∗, a Qwen2.5-VL selector’s answer costs approximately 1.8k tokens, while the complete base-model protocol costs about 6.4 × as many answering tokens, excluding region-selection cost. For agents, randomized re-turns require roughly 1.0 × the original generations for one-look agents and 1.4–2.6 × for Mini-o3, reaching 5.4 × wall-clock time on HR-4K-300. Testing further image-resolution budgets would increase these costs. 
+
+Relation to prior evaluations. The proposed controls are not routinely included together in existing zoom evalu-ations. HiDe [10] compares against model-predicted boxes under its native protocol, while Mini-o3 [9] examines dif-ferent pixel budgets. Randomized tool returns and forced-answer evaluations also appear in recent audits [13, 22, 25]. Our contribution is to combine these measurements with matched-region controls and explicit completion-aware ac-counting. Implementation details appear in the supplement. 
+
+Scope and limitations. Our four base MLLMs cover dynamic resolution (Qwen2.5-VL and Qwen3-VL), dy-namic tiling (InternVL3), and fixed visual-token budgets (Gemma 4), under approximately 1 MP full views and 0.4 MP crop slots. The relative contributions of localization and detail may change at other resolutions or with multi-crop and mosaic methods, which we did not systematically evaluate. The three zoom agents share a Qwen2.5-VL-based 7B backbone but differ in prompts, tool interfaces, coordinate systems, and inference limits. Their behavioral differences therefore cannot be attributed to specific training choices. TAE, AS, and TS measure distinct, non-additive contrasts; only Eq. (2) provides an exact accounting identity. Forced-answer accuracy also depends on the elicitation procedure, affecting Acc f , NCL, and AS, but not completion or TS. Gold-region controls are limited to V ∗, TextVQA, and VizWiz. Published-selector comparisons use one base model, while Gemma 4 uses smaller 300-item subsets and a different visual-token regime. Target-size analyses are associational, and detail-value regularity is exploratory. Random-crop confidence intervals reflect one seeded place-ment per item or call, rather than variation across indepen-dent placement seeds. Post-freeze extensions were regis-tered before their outcomes, whereas exploratory analyses were not. The conclusions about first-view resolution apply only to the tested budgets. 
+
+7. Conclusion 
+
+Test-time zoom does more than increase image resolution. Its value depends on where a model looks, what additional detail it receives, and how that evidence shapes subsequent decisions. Across four MLLMs, selecting the relevant re-gion accounts for most gold-crop gains on V ∗, even with-out additional detail, while higher resolution becomes more useful when the full image is heavily downscaled. Re-peated views offer no consistent benefit, and published re-gion selectors do not always outperform the model’s own predicted boxes. For zoom agents, returned visual evidence also shapes whether the model answers or continues search-ing, even when forced-answer accuracy changes little. Con-sequently, lower official accuracy may reflect unfinished searches rather than incorrect answers. Together, these find-ings show that final accuracy and tool-call frequency cannot fully explain the benefits or failures of test-time zoom. 
+
+LLM Usage Statement 
+
+OpenAI’s ChatGPT was used in an assistive capacity to im-prove the clarity, grammar, structure, and presentation of 8author-written manuscript text. All experimental imple-mentations, evaluations, statistical analyses, and reported findings were reviewed and verified by the authors. The authors retained full responsibility for the research method-ology, scientific interpretation, conclusions, and accuracy of the manuscript. No LLM-generated synthetic data or anno-tations were used. 
+
+References 
+
+[1] Shuai Bai, Yuxuan Cai, Ruizhe Chen, Keqin Chen, Xionghui Chen, Zesen Cheng, Lianghao Deng, Wei Ding, Chang Gao, Chunjiang Ge, et al. Qwen3-vl technical report. arXiv preprint arXiv:2511.21631 , 2025. [2] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhao-hai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang, Zhibo Yang, Haiyang Xu, and Junyang Lin. Qwen2.5-vl technical report, 2025. [3] Chongyan Chen, Samreen Anjum, and Danna Gurari. Grounding answers for visual questions asked by visually impaired people. In 2022 IEEE/CVF Conference on Com-puter Vision and Pattern Recognition (CVPR) , pages 19076– 19085. IEEE, 2022. [4] Xinqi Fan, Xueli Chen, Luoxiao Yang, Chuin Hong Yap, Rizwan Qureshi, Qi Dou, Moi Hoon Yap, and Mubarak Shah. Test-time retrieval-augmented adaptation for vision-language models. In 2025 IEEE/CVF International Confer-ence on Computer Vision (ICCV) , pages 8810–8819. IEEE, 2025. [5] Danna Gurari, Qing Li, Abigale J Stangl, Anhong Guo, Chi Lin, Kristen Grauman, Jiebo Luo, and Jeffrey P Bigham. Vizwiz grand challenge: Answering visual questions from blind people. In 2018 IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 3608–3617. IEEE, 2018. [6] Falko Helm and Iryna Gurevych. Learning to zoom effi-ciently with a contrastive curriculum. In Proceedings of the 2026 Conference on Empirical Methods in Natural Lan-guage Processing , pages 862–884, 2026. [7] Mahyar Khayatkhoei, Prateek Chhikara, Filip Ilievski, et al. Mllms know where to look: Training-free perception of small visual details with multimodal llms. In International Conference on Learning Representations , pages 68194– 68213, 2025. [8] Dong-Hee Kim, Reuben Tan, and Donghyun Kim. Diver-sity over frequency: Rethinking tool use in visual chain-of-thought agents. arXiv preprint arXiv:2606.00096 , 2026. [9] Xin Lai, Junyi Li, Wei Li, Tao Liu, Tianjian Li, and Heng-shuang Zhao. Mini-o3: Scaling up reasoning patterns and in-teraction turns for visual search. In International Conference on Learning Representations , pages 76722–76746, 2026. [10] Xianjie Liu, Yiman Hu, Yixiong Zou, Liang Wu, Jian Xu, and Bo Zheng. Hide: Rethinking the zoom-in method in high resolution mllms via hierarchical decoupling. arXiv preprint arXiv:2510.00054 , 2025. [11] Zujing Liu, Junwen Pan, Qi She, Yuan Gao, and Guisong Xia. On the faithfulness of visual thinking: Measurement and enhancement. arXiv preprint arXiv:2510.23482 , 2025. [12] Yan Ma, Weiyu Zhang, Tianle Li, Linge Du, Xuyang Shen, and Pengfei Liu. What does vision tool-use rein-forcement learning really learn? disentangling tool-induced and intrinsic effects for crop-and-zoom. arXiv preprint arXiv:2602.01334 , 2026. [13] Kunyu Peng, Junming Liu, Ruiqi He, Qingzhuo Wang, Jianzhong Qi, and Xianhui Liu. When should a vlm look? paying only for visual calls that were needed and used. arXiv preprint arXiv:2609.22910 , 2026. [14] Vishwas Sathish, Viresh Ranjan, Xinliang Zhu, Arnab Dhua, and Douglas Gray. Eliciting self-verification in multimodal reasoning agents with reinforcement learning. In European Conference on Computer Vision , pages 384–401. Springer, 2026. [15] Jiahao Shao, Yuanbo Yang, Yiyi Liao, Yujun Shen, Ceyuan Yang, and Yinghao Xu. Thinking with tools, not with pix-els: Tool calls as text scaffolds for visual reasoning. arXiv preprint arXiv:2608.09682 , 2026. [16] Haozhan Shen, Kangjia Zhao, Tiancheng Zhao, Ruochen Xu, Zilun Zhang, Mingwei Zhu, and Jianwei Yin. Zoom-eye: Enhancing multimodal llms with human-like zooming capabilities through tree-based image exploration. In Pro-ceedings of the 2025 Conference on Empirical Methods in Natural Language Processing , pages 6613–6629, 2025. [17] Amanpreet Singh, Vivek Natarajan, Meet Shah, Yu Jiang, Xinlei Chen, Dhruv Batra, Devi Parikh, and Marcus Rohrbach. Towards vqa models that can read. In 2019 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 8309–8318. IEEE, 2019. [18] Amanpreet Singh, Guan Pang, Mandy Toh, Jing Huang, Wo-jciech Galuba, and Tal Hassner. Textocr: Towards large-scale end-to-end reasoning for arbitrary-shaped scene text. arXiv preprint arXiv:2105.05486 , 2021. [19] Alex Su, Haozhe Wang, Weiming Ren, Fangzhen Lin, and Wenhu Chen. Pixel reasoner: Incentivizing pixel space reasoning via curiosity-driven reinforcement learning. Ad-vances in Neural Information Processing Systems , 38:8222– 8251, 2026. [20] Gemma Team, Sherif El Abd, Vaibhav Aggarwal, Robin Al-gayres, Alek Andreev, Olivier Bachem, Ian Ballantyne, Cor-mac Brick, Victor C˘ arbune, Michelle Casbon, et al. Gemma 4 technical report. arXiv preprint arXiv:2607.02770 , 2026. [21] Wenbin Wang, Liang Ding, Minyan Zeng, Xiabin Zhou, Li Shen, Yong Luo, Wei Yu, and Dacheng Tao. Divide, conquer and combine: A training-free framework for high-resolution image perception in multimodal large language models. In 
+
+Proceedings of the AAAI Conference on Artificial Intelli-gence , pages 7907–7915, 2025. [22] Zhiheng Wang, Bo Peng, Lai Wei, and Chaochao Lu. The illusion of visual tool-use: A causal audit of thinking with images. In Findings of the Association for Computational Linguistics: EMNLP 2026 , pages 15298–15318, 2026. [23] Penghao Wu and Saining Xie. V*: Guided visual search as a core mechanism in multimodal llms. In 2024 IEEE/CVF 
+
+9Conference on Computer Vision and Pattern Recognition (CVPR) , pages 13084–13094. IEEE, 2024. [24] Xintong Zhang, Zhi Gao, Bofei Zhang, Pengxiang Li, Xi-aowen Zhang, Yang Liu, Tao Yuan, Yuwei Wu, Yunde Jia, Song-Chun Zhu, et al. Adaptive chain-of-focus reasoning via dynamic visual search and zooming for efficient vlms. 
+
+arXiv preprint arXiv:2505.15436 , 2025. [25] Xuanpu Zhao, Zhentao Tan, Dianmo Sheng, Tianxiang Chen, Yao Liu, Yue Wu, Tao Gong, Qi Chu, and Nenghai Yu. Learning to focus and precise cropping: A reinforce-ment learning framework with information gaps and ground-ing loss for mllms. arXiv preprint arXiv:2603.27494 , 2026. [26] Ziwei Zheng, Minghao Yang, Jack Hong, Chenxiao Zhao, Guohai Xu, Le Yang, and Chao Shen. Deepeyes: Incentiviz-ing” thinking with images” via reinforcement learning. In In-ternational Conference on Learning Representations , pages 126775–126798, 2026. [27] Jinguo Zhu, Weiyun Wang, Zhe Chen, Zhaoyang Liu, Shen-glong Ye, Lixin Gu, Hao Tian, Yuchen Duan, Weijie Su, Jie Shao, et al. Internvl3: Exploring advanced training and test-time recipes for open-source multimodal models. arXiv preprint arXiv:2504.10479 , 2025. 
+
+10 Look Where, Not Again: What Test-Time Zoom Buys Multimodal Models and Zoom Agents 
+
+# Supplementary Material 
+
+Unless attributed to prior work, numbers below are derived from logged per-call outputs using the accompanying code package (Sec. S9). Paired effects are reported in percent-age points with 95% image-clustered bootstrap CIs (10,000 resamples, seed 20261022) unless stated otherwise. 
+
+S1. Protocols 
+
+Base-model ladder. Image 1 is the full photo resized to at most 1,003,520 pixels (sides multiples of the model’s patch size). Every two-image arm adds one second image resized to 401,408 pixels and uses one prompt: “The first image is the full photo. The second image is an additional view taken from the same photo.” followed by the question (multiple-choice options shuffled per item with a fixed seed; short-answer questions ask for a short answer). InternVL3 let-terboxes the second image to 896 2 so that every arm uses the same tile count; Gemma 4 rescales every image to a 560-soft-token budget ( ≈530 tokens per image), with think-ing disabled. Decoding is greedy with 256 answer tokens (Qwen3-VL: 1,024). G is the union of gold boxes padded 20% per side with a minimum side of 15% of the short side; RndG has G’s size at a seeded uniform location; CG has G’s size and zero target overlap; SB is the model’s own box (see Self-box below). Xlo is the same region as X cut from the 1 MP full view and resized into the same slot, so it carries no pixels beyond image 1. Two-image arms are matched at the budget level: every second image gets the same nominal slot (401,408 pixels), and arm medians agree closely (me-dian input tokens on V ∗ for Qwen2.5-VL: 1,834–1,837). Because each image is rounded to the model’s patch grid, per-item prompt lengths still differ slightly. A read-only au-dit of the logs found per-item spreads across the ladder’s two-image arms of up to 6.1% (Qwen3-VL, VizWiz; 95th percentile ≤2.6% in every cell), and gaps between an arm and its no-added-detail counterpart of up to 5.9% (none for InternVL3, whose second images are letterboxed). In a post hoc sensitivity analysis that keeps only items whose four region-vs-detail arms are exactly token-matched, ev-ery conclusion of the region-versus-detail experiment (E9) is unchanged: the gold recovery shares on V ∗ are 93, 86, 98 and 101%, every HR-Bench self-box interaction stays positive with a CI excluding 0 (e.g. Qwen2.5-VL HR-4K 
+
++7 .65 [5.10, 10.34]), and the V ∗ gold interactions stay non-significant. The frozen E9 results are unchanged. 
+
+Self-box. The locate call sees the same full view as image 1 (greedy, at most 128 tokens). Qwen2.5-VL, Qwen3-VL and Gemma 4 receive Question: 
+
+{question }\ n Which region of the image contains the information needed to answer this question? Do not answer the question. Output only the bounding box as JSON: {"bbox 2d": [x1, y1, x2, y2] }. InternVL3 receives its grounding format, Please provide the bounding box coordinate of the region this sentence describes: <ref>the part of the image needed to answer the question " {question }"</ref> .The first bracketed group of four numbers in the output is read as the box: in pixels of the view the model saw (Qwen2.5-VL); as [x0, y 0, x 1, y 1] on a 0–1000 grid (In-ternVL3, Qwen3-VL); or as [y0, x 0, y 1, x 1] on a 0–1000 grid (Gemma 4’s native format, checked on a smoke set before the run). It is mapped to source pixels and clipped to the image. A missing group or a side under 2 pixels is a failure; the item then uses the whole image (SB equals R), so no item leaves the denominator (Qwen2.5-VL 0.5%, InternVL3 0.0%, Qwen3-VL 2.4%, Gemma 4 9.8%). The box gets G’s padding (20% per side, minimum side 15% of the short side, shifted but never shrunk to fit the image); published selectors’ boxes are used as their code outputs them, only clipped. Each random control (RndG, RndSB, RndX) keeps its own crop’s size and aspect ratio at a uniform location from a generator seeded by the item and arm; CG redraws (up to 2,000 times) until it has zero overlap with the gold union. We did not ablate the locate prompt or its decoding. 
+
+Scoring. Multiple choice: the parsed option letter, or an exact match of the option text (trailing punctuation ig-nored); short answers: VQA soft accuracy against the ref-erence answers. A scorer fix for option text with a trailing period changed 14 decisions in total ( ≤0.7 points in any cell), none in the main ladder. 
+
+Agents. Each runner reproduces the agent’s released eval-uation loop: Mini-o3 (relative-coordinate <grounding> 
+
+calls, crops from the raw image through the official 
+
+process image , first view and crops capped at 2 MP, at most 12 rounds, greedy, stop at </grounding> ); Pixel Reasoner (qwen-agent tool schema, normalized coordinates with 0.1 padding, first view ≤4 MP, a run is cut at a fifth call request, 12,088 tokens or 16 images, answers in \boxed {} ); DeepEyes ( image zoom in tool with 11 absolute coordinates, first view at native resolution up to 12.8 MP, stop strings of its HR-Bench evaluation script, at most 11 generations). Only the tool’s return changes be-tween arms: the requested crop; a crop of the same size at a seeded uniform location in the same source image; the whole source image at the requested crop’s pixel count; and, for Mini-o3, the gold crop at the requested pixel count on the first call (G1). Runs without an answer get one more turn with the answer tag pre-filled (64 greedy tokens), which defines the forced score. Matched-depth forcing (F1) replaces every natural answer by a forced one right after the number of returns the own-crop run reached. 
+
+Random returns. A random return has the requested crop’s size and lies in the image the request refers to (the original or, for Mini-o3 and Pixel Reasoner, an earlier re-turned view). Its location is pseudorandom: it is generated from a hash of the item ID, arm and call index and sam-pled uniformly among the positions where a crop of the re-quested geometry fits. The draw does not use image con-tent, but the trajectory is adaptive: whether a later call oc-curs, which view it refers to and what crop it requests can depend on earlier returns. TS uses only the first return, whose request precedes any return. Mini-o3’s sampled-decoding runs use the same placement generator, so they vary placements only through the requested crops and are not independent placement replicates. The 400 placements behind the propensity strata are simulated geometrically (the share of uniform placements of the requested crop in its source view that contain ≥50% of the gold union); no model is run on them. 
+
+DeepEyes reproduction. With our per-item shuffled op-tions DeepEyes scores 82.7% on V ∗; with the released eval-uation’s option order (correct option always first) it scores 88.5% (191 items); on a 64-item subset it scores 89.1% with the released V ∗ stop strings and 90.6% with the HR-Bench ones, close to the published 90.1%. All reported multiple-choice results use shuffled options. 
+
+S2. Registrations and timeline 
+
+The analysis plan, all amendments and every extension are in the registration log of the code package, each dated be-fore its outcomes were seen: main ladder and agent runs (original plan); Mini-o3 follow-ups F1–F3 (matched depth, sampling seeds, 32 rounds, truthful labels); HiDe native and aligned; Pixel Reasoner and DeepEyes; E8 image or-der; E9 region vs. detail and its extension to four models; Gemma 4 (E10); and the post-freeze extensions E11 (agent first view, native vs. 2 MP), E12 (Mini-o3, 2 vs. 1 MP) and E13 (overview degradation within images, Sec. S4; amended once before any inference). The agent diagnos-tics table, the CauAudit comparison, the detail-value regu-larity and the TextVQA illustration were computed after the results were frozen and are not registered; the paper labels them as exploratory or illustrative. 
+
+S3. Additional base-model results 
+
+Table S1. E8 image order (Qwen2.5-VL): identical images and to-kens, crop shown first, prompt references swapped. Four of five ef-fects meet the pre-stated stability criterion; the VizWiz gold-region effect does not (with the crop first, answers to informative views say “unanswerable” more often: 7.0% →11.3%).                                         
+
+> Bench Effect Original Crop first Difference V∗gold region +24 .1+20 .4−3.7[−9.4, 1.6] V∗self-box region +8 .4+9 .4+1 .1[−3.7, 5.8] VizWiz-300 second look −4.7−7.3−2.7[−5.3, 0.0] VizWiz-300 gold net −4.0−7.0−3.0[−6.0, −0.3] VizWiz-300 gold region +4 .7+1 .7−3.0[−7.0, 1.0] <0.1 0.1 –0.3 0.3 –11–33–10 >10
+> target area (% of image)
+> −10 010 20 30
+> accuracy di ff erence (pp)
+> (a) Gold region vs same-size random region
+> Qwen2.5-VL InternVL3 Qwen3-VL <0.1 0.1 –0.3 0.3 –11–33–10 >10
+> target area (% of image)
+> (b) Same photo again vs no second image
+
+Figure S1. Gold-region effect and second-look effect by target size (share of the image), three models; associational. 
+
+Gemma 4. With a fixed ≈530-token budget per image, Gemma 4’s V ∗ baseline is low (52.9%) and the gold-region effect large ( +43 .5). It reproduces the ladder pattern on all five benchmarks: self-box region +7 .9 (V ∗), +11 .7
+
+(HR-4K-300), +7 .3 (HR-8K-300), +4 .3 (TextVQA); sec-ond look 0.0, n.s., n.s., −1.5 n.s. and −5.7 [−9.3, −2.0] on VizWiz-300. Unlike the other models it gains net from the gold crop on TextVQA ( +6 .8 [4.5, 9.1]) and its VizWiz RndG −R is +3 .7; we did not test why. 
+
+Negative results. A second look never reliably helps and costs accuracy on VizWiz in every model; Qwen3-VL’s V∗ second-look cost ( −5.8) shrinks to −1.9 n.s. without 29 items whose two-image answers were truncated. In-ternVL3’s own box does not localize on V ∗ (+2 .1 n.s.) or TextVQA ( −0.1). The detail effect was predicted to peak on HR-8K; it did for two of three models. 
+
+Exploratory detail-value regularity. Units: 8,628 (model, item, region source) pairs. Predictors use image 12 geometry only. Out-of-sample skill (MSE reduction rela-tive to the training mean) for the ratio of real region pix-els is +2 .0% [1.4, 2.6] with models and image groups held out and +2 .5% [1.8, 3.2] with models and benchmarks held out; downscale alone gives +0 .7% and +1 .2% ; region size alone +0 .6% and +0 .2% (n.s.). For detail at a random re-gion, every predictor has skill ≤ 0. All benchmarks were analysed before this analysis. 
+
+S4. E13: degrading the overview within images (registered post-freeze extension) 
+
+Question and registration. E9’s boundary for added de-tail rests on a comparison across benchmarks, and on V ∗
+
+the no-added-detail arm is near ceiling (G lo 93.2% for Qwen2.5-VL). E13 asks, within the same images, whether degrading the overview raises the value of restored native detail at the target. It was registered and sealed before any inference (v1), then amended and resealed before any in-ference (v2: primary estimand set to ∆D ; exact within-pair token matching added after a CPU check found one-patch size differences in 30 of 382 E9 pairs). It was run once, with no other levels, models or prompts. 
+
+Design. Qwen2.5-VL-7B on V ∗ (191 items), greedy, the ladder prompt and 0.4 MP slot. Image 1 has two levels. L1 is the ladder’s full view ( ≤1,003,520 pixels; median area downscale 3.5×). L 14 reduces the image to ≈250,000 pixels (bicubic, antialiased) and resamples it (bicubic) to L1’s ex-act frame (median information downscale 13 .5×; HR-4K: 
+
+17 ×), so image 1 has the same visual-token grid at both levels (1,207–1,276 tokens). Arms per level: A0, G, G lo ,RndG, RndG lo , with E9’s gold and seeded random coordi-nates. G and RndG send the identical native crop at both levels. Each no-detail crop is cut from the same region of that level’s image 1 and rendered (bicubic) at the exact size of its full-detail partner, so every pair has an identical token grid. CPU checks on all 191 items at both levels all passed: same source region within each pair; identical coordinates, image-1 grids and per-arm image sizes across levels; iden-tical grids within pairs; all images within budget; only the intended inputs differ. E13’s L1 equals E9’s inputs except 30 re-rendered no-detail crops on 18 items. 
+
+Estimands and rules (registered). Paired by item; one joint image-clustered bootstrap (10,000 resamples, seed 20261022). Primary: ∆D = [G − Glo ]( L 14 ) − [G −
+
+Glo ]( L1 ) > 0 with the CI lower bound > 0; planning power was limited ( ≈0.30 at +4 .1), and a CI including 0 would have been inconclusive. Secondary, Holm over three: S1, the interaction I = ( G − Glo ) − (RndG − RndG lo ) at L 14 ;S2, I(L 14 ) − I(L1 ); S3, the fall in recovery share. Manip-ulation check (reported, not a gate): A0(L 14 )−A0(L1), with the CI upper bound < 0. Negative control: detail at a ran-dom region at L 14 , flagged if its CI excludes 0 and its mag-nitude exceeds 2 points. Outcome rules fixed in advance: a supported primary is read as a within-image effect for one model on a resampled overview; an unsupported primary would have softened the boundary to a cross-benchmark as-sociation. 
+
+Results. The primary is supported: degrading the overview raised the value of restored detail at the gold region from +2 .09 (n.s.) to +8 .90 , a change of +6 .81 
+
+[2.09, 11.52]. The change comes from the no-detail arm (G lo 93.72 →86.91) while G is unchanged (95.81). Re-stored detail at a random region shows no detectable ben-efit ( −1.05 [−3.66, 1.57]), which is not evidence of equiv-alence. S1–S3 are supported. Region without added detail remains larger than added detail at L 14 (+17 .28 
+
+vs. +8 .90 ), and the recovery share falls from 89% to 63%. The registered manipulation check was not met (−4.19 [−8.90, 0.00], p = 0.066 ), so a behavioural ef-fect of the degradation on overview-only accuracy is not established. Descriptively, A0 fell on attribute questions (73.0 →66.1, 115 items) and not on relative-position ques-tions (73.7 →73.7, 76 items). Without the 18 items whose no-detail crops were re-rendered, every conclusion is un-changed. On unchanged inputs, E13’s L1 reproduces the frozen E9 answers (99.4–100% agreement per arm). E13 is compatible with a ceiling contribution to the small V ∗
+
+detail effect at 1 MP. It does not establish a universal reso-lution threshold: it covers one model, one benchmark and one resampled (blurred) degradation level, not natively low-resolution photographs. 
+
+S5. Published selectors: fairness 
+
+Native. HiDe’s official code at its native setting (12.8 MP budget, ≈4.4k input tokens on V ∗) gives 93.2% vs. 83.2% for the original image alone; its exact composite moved rigidly to a random location gives 83.8% (localization +9 .4
+
+[4.7, 14.1]); the union crop with background kept gives 87.4% (background removal +5 .8 [1.6, 10.0], with ≈10% more tokens in the union crop). On HR-4K-300: localiza-tion +7 .0 [2.7, 11.7], background removal −1.3 n.s.; the of-ficial code fails on 11 of 300 items (empty entity list), which fall back to the original image. 
+
+Aligned (adapted implementation). HiDe’s attention lo-calization runs on the same 1 MP view the self-box saw, its composite goes into the same 0.4 MP slot, and every arm uses the ladder prompt and one Transformers engine, which reproduces the vLLM ladder accuracies exactly (A0 73.3, SB 82.2, RndSB 73.8, G 95.3, RndG 71.2). Median token gap between HiDe and self-box arms 0.1% (maxi-13 Table S2. E13 (Qwen2.5-VL, V ∗, n = 191 ): every registered test, with image-clustered paired bootstrap CIs. 
+
+Accuracy (%) L1 L 14
+
+A0 (overview only) 73.30 69.11 G (gold region, native detail) 95.81 95.81 Glo (gold region, no added detail) 93.72 86.91 RndG (random region, native detail) 71.20 68.59 RndG lo (random region, no added detail) 71.73 69.63 Registered test (points) Estimate [95% CI] Outcome Manipulation check: A0(L 14 )−A0(L1) −4.19 [−8.90 , 0.00] p = 0 .066 ; not met 
+
+Primary ∆D +6.81 [2.09, 11.52] p = 0 .005 ; supported S1: I(L 14 ) +9 .95 [5.24, 15.18] Holm p < 0.001 ; supported S2: I(L 14 )−I(L1) +7 .33 [2.09, 12.57] Holm p = 0 .018 ; supported S3: recovery L1 −L 14 (89.4% →63.5%) +25 .9 [6.9, 44.6] Holm p = 0 .018 ; supported Negative control: RndG −RndG lo at L 14 −1.05 [−3.66 , 1.57] not flagged change from L1 −0.52 [−3.14 , 2.09] –Descriptive: G −Glo at L1 / L 14 +2 .09 [−0.52 , 4.71] / +8 .90 [4.71, 13.61] –Descriptive: G lo −RndG lo at L1 / L 14 +21 .99 [15.18, 28.80] / +17 .28 [10.99, 23.56] –Sensitivity, without the 18 re-rendered items: ∆D +6 .94 [1.73, 12.14] same conclusions 
+
+mum 1.9%). Deployable comparisons: vs. original +8 .4
+
+[3.7, 13.6], localization +5 .8 [1.1, 10.5], background re-moval +2 .6 [−1.0, 6.3], vs. self-box −0.5 [−6.8, 5.8]; or-acle comparison: −13 .6 [−19.9, −7.9] vs. the gold crop. HiDe’s own prompt at the aligned cap (not token-matched): 84.8%. Native and aligned settings differ in resolution, to-kens, prompt, engine and the box used for comparison; we do not attribute their differences to any single factor. HiDe’s paper reports its regions +9 .4 points above base-model-predicted boxes under its own protocol. 
+
+ViCrop. The plain recipe (official code, Qwen2.5-VL with at most 256 · 28 2 pixels) does not localize on HR-Bench (VC −RndVC −0.2, +0 .1); the tiled variant (tiles 
+
+≤1024 px) localizes modestly ( +2 .5, +4 .9) with n.s. net gains. 
+
+S6. Agents 
+
+Table S3. Robustness checks of Mini-o3 non-completion under official sampling, truthful tool labels, an extended 32-round bud-get, and exclusion of repeated-request runs. 
+
+Check Bench Own Random Whole Round-limit %, greedy V* 4.2 40.3 63.9 Round-limit %, sampling (T=1, 2 seeds) V* 1.3 22.5 11.3 Round-limit %, truthful labels V* – 43.5 75.4 Round-limit %, greedy HR-4K-300 6.3 36.7 51.3 Round-limit %, sampling (T=1, 2 seeds) HR-4K-300 0.8 23.0 14.8 Round-limit %, truthful labels HR-4K-300 – 36.7 67.3 Unanswered at 12 rounds that answer by 32 V* 0/12 24/79 0/121 Unanswered at 12 rounds that answer by 32 HR-4K-300 0/29 25/108 0/156 Round-limit % among runs with no repeated call V* 0.0 4.7 37.4 Round-limit % among runs with no repeated call HR-4K 2.7 9.0 26.2 Round-limit % among runs with no repeated call HR-8K 3.2 11.8 21.5 V* TextVQA VizWiz 020 40 60 80 answers on next turn (%)   
+
+> +44 [26, 64] +58 [49, 68] +46 [37, 55]
+> (a) Random view: target in vs out
+> view contains target view misses target
+> V* greedy HR-4K greedy HR-8K greedy V* sampling HR-4K sampling 020 40 60 80 runs hitting round limit (%)
+> (b) Items answered correctly under both arms
+> own crop random crop whole image
+
+Figure S2. Mini-o3: (a) next-turn answer rate after a random re-turn that contains vs. misses the target; (b) round-limit rate on items answered correctly at matched depth under both evidence types. 
+
+Joint test. On items Mini-o3 answers correctly at matched depth under both its own and an irrelevant re-turn, irrelevant returns still raise the round-limit rate by +36 
+
+to +69 points on V ∗ and HR-Bench and +15 to +32 on TextVQA and VizWiz (greedy), and by +9 to +27 under official sampling. Holm-corrected p < 10 −4 for all 14 reg-istered agent tests. 
+
+Comparison with CauAudit. Table S4 compares our protocol with CauAudit [22]; none of the differences was tested experimentally. The target-absent subset is defined by the trajectory (no return happened to contain the target), so it is descriptive. 
+
+E11 (registered). Pixel Reasoner and DeepEyes, native vs. 2 MP first view, all cells re-run in one session (repro-ducing the frozen runs on 97–100% of items). Holm over 16 resolution and interaction tests (more conservative than the registered 12): all p = 1 .0. No material change in calls (|∆| ≤ 0.01 ), multi-call share ( ≤0.7 points), answer sen-14 Table S4. Mini-o3 on V ∗ under random returns: CauAudit vs. ours. Clean accuracy agrees (87.8 vs. 87.4).                       
+
+> Factor CauAudit Ours Random return seeks non-overlap; minimum-overlap fall-back uniform, may contain target Forced answer instruction, sampled gen-eration answer tag pre-filled, greedy Decoding T= 1 .0greedy (released default);
+> T= 1 .0as a check Stop at tool tag no yes (released configuration) V∗accuracy / limit-hit / forced (%) 23.6 / 84.8 / 36.6 52.9 / 40.3 / 83.8 Our target-absent sub-set (76 runs) –25.0 / 69.7 / 80.3 Our runs under T=1.0(2 seeds) –67.8 / 22.5 / 81.9
+
+sitivity or the next-answer contrast; accuracy at 2 MP mi-nus native: Pixel Reasoner V ∗ no tool −5.8 [−10.5, −1.0], own crop −5.8 [−11.0, −0.5]; DeepEyes HR-4K-300 no tool −5.0 [−10.3, 0.3], own crop −2.0, random crop −2.7.DeepEyes’ no-tool V ∗ accuracy is 81.2% (3 refusals scored wrong). 
+
+E12 (registered). Mini-o3, same-session 2 MP reference vs. 1 MP first view; arms A0, own, random and TOOL@d0 (tool prompt, answer before any call). Holm over 8 de-cision tests. Primary: TS at 1 MP +34 .4 [27.0, 42.3] (V ∗), +35 .0 [28.3, 41.7] (HR-4K-300) — passed. P1 (calls +0 .25 ): +0 .01 [−0.36, 0.37], +0 .06 [−0.24, 0.37] — failed. P2 (tool effect +3 ): +1 .6 [−5.2, 8.4], −2.0
+
+[−7.7, 3.7]; prompt-matched −2.1, −2.3 — failed. P3 (∆NCL ≥ 10 ): +22 .5, +20 .0 — passed. Call distribu-tion at 2/1 MP on V ∗ (0/1/2/3/4+ calls, %): 14/33/29/13/12 and 15/36/27/9/13. The 2 MP reference matches the frozen runs in aggregate (own crop 86.4 vs. 87.4) with 81–95% item-level agreement. 
+
+S7. Cost of the protocol 
+
+Measured on our logs. Base models (Qwen2.5-VL, V ∗): one-image pass ≈1.3k tokens, two-image pass ≈1.8k. Arandom relocation and a no-added-detail arm add two two-image passes; adding the random-region no-detail arm, a no-tool baseline and the self-box (locate + answer) brings the total to ≈7 extra passes, ≈6.4 × the method’s own an-swering tokens. Agents (model generations per run, own vs. random arm): Mini-o3 3.07 vs. 7.83 (V ∗), 3.29 vs. 7.46 (HR-4K), 1.95 vs. 3.83 (TextVQA), 2.29 vs. 3.22 (VizWiz); Pixel Reasoner and DeepEyes 1.00–1.02 ×. Wall-clock in the same session (Mini-o3, HR-4K-300): own 12.6 min, random 68.5 min, no tool 4.8 min. 
+
+Table S5. Controls reported in the evaluated methods’ own pa-pers, from a full-text search and reading of their experimental sec-tions. “Turns”: Mini-o3 reports turn distributions and turns per pixel budget. HiDe varies upscaling of the whole image. Third-party audits report corrupted returns [13, 22, 25].                                           
+
+> ViCrop HiDe DeepEyes Pixel R. Mini-o3 Random relocation of own crop –––––Token-matched no-added-detail arm –––––Model-predicted box baseline –yes n/a n/a n/a Natural-image benchmark yes yes yes yes yes Same-photo re-ask –––––Completion / forcing reported n/a n/a ––turns Randomized or corrupted returns n/a n/a –––First-view budget varied –upscale ––yes
+
+S8. Prior practice S9. Reproducibility 
+
+The anonymized code package contains the evaluation code (base-model ladder, agent runners with swappable returns and a first-view budget flag, published-selector wrappers), all analysis and figure scripts, the item lists, the derived re-ports, the dated registration log and the compressed per-call logs of every reported run (11 MB). A self-contained script (standard library and numpy only) re-derives the E9 region, detail, interaction and recovery estimates and the TextVQA answer-versus-stopping contrasts from the logs; its point es-timates match the paper exactly and its independently re-sampled CIs agree to within about 1 point. Frozen result files are identified by SHA-256 digests, and the post-freeze extensions E11, E12 and E13 have their own digest records. For E13 the package also holds the registered protocol (both versions), the hash seals, the CPU preflight checks and the read-only E9 token audit. 
+
+S10. Reproducing the controls 
+
+All commands run from the root of the code package. Steps 1–2 use only the package and a CPU; steps 3–7 run new inference and need a GPU, the public model checkpoints (downloaded from their hubs) and the original benchmark images. 
+
+CPU only: the paper’s numbers from the shipped logs. 
+
+1. pip install -r requirements.txt , then 
+
+tar -xJf logs.tar.xz .2. python verify/verify main results.py --root . re-derives the E9 estimates and the TextVQA contrasts with the standard library and numpy. scripts/agent diagnostics.py ,
+
+followups report.py , detail report.py ,
+
+e9 recovery.py , e11 report.py ,
+
+e12 report.py and make tables.py rebuild the derived reports and tables from the logs; 15 e13 report.py and e13 descriptive.py 
+
+reproduce E13, and 
+
+runs/ext e13/e9 token audit/ the token audit. 
+
+GPU inference: new runs. 
+
+3. Data and models. Place the original images under 
+
+data/raw/<dataset>/ (V ∗, HR-Bench, TextVQA with TextOCR, VizWiz-VQA-Grounding); the shipped item lists in data/items/ refer to them, and 
+
+scripts/prepare vstar.py ,
+
+prepare hrbench.py and 
+
+prepare textvqa.py rebuild those lists from the original releases. configs/models.json names the public checkpoints. A new model needs 
+
+full pixels , crop pixels , patch multiple ,
+
+box convention and, if it has its own grounding prompt, locate template .4. Ladder and self-box. python -m zoomdecomp.run --model M --items data/items/vstar.jsonl --out runs/main --framings fresh runs A0, the locate call and the default two-image arms. 5. Region vs. added detail. The same command with 
+
+--out runs/detail --arms G,G lo,RndG, RndG lo,SB,SB lo,RndSB,RndSB lo ; then 
+
+scripts/detail report.py and 
+
+scripts/e9 recovery.py . For a published selector, --method NAME=boxes.jsonl (one 
+
+{"item id", "box" } per line, in source pixels) adds arms NAME and RndNAME, and 
+
+NAME lo,RndNAME lo in --arms add its no-detail pair; add its four arms to CONTRASTS in 
+
+detail report.py .6. Agents. python -m zoomdecomp.methods.minio3 --items ... --arms A0,MO3,RndMO3 , and likewise 
+
+pixelreasoner (A0,PR,RndPR ) and deepeyes 
+
+(A0,DE,RndDE ), each with --model-path set to the checkpoint; matched depth: 
+
+zoomdecomp.methods.minio3 followups --arms MO3@dk,RndMO3@dk . Then 
+
+scripts/followups report.py and 
+
+scripts/agent diagnostics.py (a new agent needs a row in its AGENTS list). 7. First-view budget. Add 
+
+--first-view-max-pixels N to an agent runner; only the first view’s pixel budget changes. 8. E13. python -m zoomdecomp.run --model qwen25vl7b --items data/items/vstar.jsonl --framings fresh --arms A0,G,G lo,RndG,RndG lo --lo-match-pair , once as is (L1) and once with 
+
+--full-info-pixels 250000 (L 14 ); both options are off by default. Report the five items of the main paper’s discussion with image-clustered paired bootstrap CIs (10,000 resamples) and state that random arms use one placement per item or call. 
+
+S11. Limitations 
+
+All agents are 7B models built on Qwen2.5-VL and dif-fer in prompts, tool formats, coordinates and caps besides first view; we describe behaviour under each official pro-tocol. Conclusions about first-view budgets hold only for the budgets tested (Mini-o3’s own ablation reports more turns at 0.5 MP and one turn at 12 MP). TS is approximately randomized (decoding nondeterminism) and its gold-based variant is identified only within propensity strata. Forced answers, and hence Acc f , NCL and AS but not comple-tion or TS, depend on the forcing mechanism; we used one forcing scheme. Random arms use one placement per item or call, and we did not test stability across place-ment seeds. Gold boxes exist only for V ∗, TextVQA and VizWiz; HR-Bench detail effects rest on the model’s own box. Published-selector comparisons use one base model. E13 covers one model, one benchmark and one resampled degradation level, and its manipulation check was not met. Gemma 4 uses 300-item subsets on three benchmarks (HR-4K, HR-8K, and VizWiz). Exploratory analyses were run on data already inspected. 16

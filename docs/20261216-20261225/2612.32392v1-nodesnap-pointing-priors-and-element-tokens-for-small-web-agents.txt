@@ -1,0 +1,671 @@
+Title: NodeSnap: Pointing Priors and Element Tokens for Small Web Agents
+
+URL Source: https://arxiv.org/pdf/2612.32392v1
+
+Published Time: Tue, 22 Dec 2026 02:45:15 GMT
+
+Number of Pages: 29
+
+Markdown Content:
+# NodeSnap: Pointing Priors and Element Tokens for Small Web Agents 
+
+Enrico Testi Elia Favarelli Dania De Crescenzo 
+
+FixIA s.r.l., FixIA Open Research 
+
+{enrico.testi, elia.favarelli, dania.decrescenzo }@fixia.it 
+
+Abstract 
+
+Deploying autonomous web agents on consumer hardware requires compact vision-language models (VLMs). To help these agents choose which page element to act on, current frameworks present candidates from the Document Object Model (DOM) either as numbered marks on a screenshot (set-of-mark prompting) or as a textual list. While effective for frontier or fine-tuned models, these formats fail on off-the-shelf compact VLMs, reaching only about 10% element accuracy on Multimodal-Mind2Web Cross-Domain. The core difficulty lies in the nesting of web elements: when using numbers, models erroneously select an enclosing container about twice as often as the target itself. Our key observation is that pure spatial pointing bypasses this ambiguity: resolving a pointed location to the smallest candidate containing it lets the same models reach about 30% accuracy without candidate lists. However, pointing by compact models often lacks precision, making DOM semantics essential for disambiguation. To bridge this gap, we propose NodeSnap: after the VLM predicts an initial coordinate, a small module encodes every DOM candidate into a single element token, which the frozen VLM then scores. Each token fuses visual features, text, and geometry with a spatial pointing prior (the candidate’s position relative to the pointed location). Only this encoding module and a linear scoring layer are trained, comprising 6.5 million parameters. NodeSnap improves element accuracy over pure pointing by 14.2, 6.8, and 8.0 percentage points on the dataset’s three test splits with a GUI-specialized VLM, and also increases accuracy on the two larger splits with a generalist model. These results suggest a more robust paradigm for small web agents: point first, then leverage DOM and visual features to refine the selection. Code, trained models, and predictions are released. 
+
+# 1 Introduction 
+
+Deploying autonomous web agents on consumer hardware requires small vision-language models (VLMs) [Wang et al., 2025, Qin et al., 2025]. Deployable on a single consumer GPU, these models typically function within a budget of approximately three billion parameters; we refer to an agent built on such a backbone as a small web agent . Unlike arbitrary graphical user interfaces, web environments offer a rich structural substrate: the Document Object Model (DOM) exposes the hierarchy of page elements alongside their rendered text, attributes, and bounding boxes. To leverage this structured context, established agent architectures do not require the model to perform unconstrained visual grounding across the entire viewport. Instead, they extract an inventory of DOM elements as candidates and task the model with selecting the intended target. The strategy used to present these candidates to a small model is thus a foundational design choice for small web agents. 1arXiv:2612.32392v1 [cs.CV] 16 Dec 2026 Task: What are the top posts of all time on reddit? Previous actions: [button] Top -> CLICK 
+
+(a) What NodeSnap reads for each candidate 
+
+ppp: where the backbone VLM points pixels pointing prior geometry DOM text 
+
+button menuitem TimeSort--SortPicker Today 
+
+(b) Encode and score 
+
+screenshot, task, and history 
+
+backbone VLM 
+
+ppp
+
+pixels 2048 
+
+vision encoder 
+
+DOM text 2048 
+
+backbone decoder 
+
+geometry 128 
+
+\ MLP 
+
+pointing prior 64 
+
+\ MLP 
+
+\
+
+projection MLP + LayerNorm 
+
+zi
+
+2048 
+
+×120 
+
+backbone decoder task and history 
+
+\ linear head + softmax 
+
+<button> Today 
+
+✓ 0.49 
+
+10 most probable of 120 candidates 
+
+frozen \ trained pixels DOM text geometry pointing prior selected Figure 1: NodeSnap on a Cross-Domain screen, with Holo1.5-3B as the backbone VLM. (a) The four descriptors of a candidate i, drawn for the target <button> “Today”: the pixels in the 28 ×28-pixel cells that its box overlaps, its DOM text, its box geometry, and the spatial pointing prior, the candidate’s position relative to the pointed location p. (b) From the screenshot, the task, and the history of previous actions, the frozen backbone VLM points at p, the center of the box it predicts. The backbone VLM’s frozen vision encoder turns the pixels into features averaged over the cells, and its frozen decoder, the backbone decoder, encodes the DOM text. Two trained MLPs encode the geometry and the pointing prior, and a trained projection, an MLP with a LayerNorm, fuses the four vectors into the element token zi. Each vector is labeled with its size. The backbone decoder reads the task, the history, and the 120 element tokens in one forward pass, and a trained linear head with a softmax gives one probability per candidate. Although p falls outside the target’s box, NodeSnap selects the target on all three training seeds, with mean probability 0.49 against 0.13 for the next most probable candidate. 
+
+Two presentation formats dominate current practice. Set-of-mark prompting [Yang et al., 2023] draws the box of every candidate on the screenshot, labels each box with a number, and asks the model for the index of the element to act on. This technique serves as the observation interface in WebVoyager [He et al., 2024] and is evaluated in SeeAct [Zheng et al., 2024]. Alternatively, the textual list provides candidates as numbered lines of DOM strings without visual marks, adopting the multiple-choice paradigm of Mind2Web [Deng et al., 2023]. Both formats were conceived for frontier or fine-tuned models: set-of-mark for GPT-4V [OpenAI, 2023], and textual lists for specialized rankers tuned on heavily filtered candidate sets. Neither format was designed for small off-the-shelf VLMs receiving dozens of unranked candidates across a full viewport. While Gou et al. [2025] 2observe that even GPT-4 planners benefit when grounding is delegated to specialized pointing, the behaviour of small open models under these presentation formats has remained largely unexamined against the simplest baseline: direct, candidate-free pointing on the screenshot. We evaluate this comparison on the Multimodal-Mind2Web dataset [Zheng et al., 2024] across two representative off-the-shelf 3B backbones: Holo1.5-3B [Andreux et al., 2025], specialized for graphical user interfaces (GUIs), and the generalist Qwen2.5-VL-3B-Instruct [Bai et al., 2025] (henceforth Qwen2.5-VL-3B). With both models, the two standard formats prove strikingly inaccurate compared to pointing (Section 4). The core difficulty stems from the hierarchical nesting of web elements. In Figure 1(a), for instance, the button “Today” is enclosed within a wider filter bar, and both appear as candidates covering that region. When constrained to an index answer , models must make an unguided discrete choice among overlapping candidates, erroneously selecting an enclosing container about twice as often as the target itself. Controlled experiments isolating the visual marks from the output format confirm that the index formulation, rather than the marks, accounts for the majority of the performance drop. Our key observation is that spatial pointing naturally resolves nesting ambiguity. A predicted coordinate can be mapped deterministically to the smallest candidate enclosing it through hit-testing, relieving the model of selecting among hierarchical containers. When pointing lands on the target, this resolution mechanism almost always recovers the leaf element. However, pointing by small models frequently lacks spatial precision: on most screens the predicted coordinate drifts from the target, and coordinate generation alone cannot exploit candidate DOM text to correct itself. The semantic and structural context of the DOM thus remains indispensable for final disambiguation. To bridge this gap, we introduce NodeSnap (Figure 1), an architecture that refines the initial pointing coordinate using the rich multi-modal context of the DOM. After the backbone predicts an initial spatial coordinate, a small trained encoding module projects each candidate into a single input token of the language decoder, an element token . Each token unifies four distinct descriptors: visual features pooled from the backbone’s vision encoder, DOM text embeddings, box geometry, and a spatial pointing prior that encodes Euclidean distance, containment, and hierarchical rank relative to the pointed coordinate. The frozen decoder attends across the task and all element tokens in a single forward pass, while a linear layer scores the candidates simultaneously. The entire trainable footprint—comprising the projection module and scoring head—totals only 6.5 M parameters. We designate the variant lacking the pointing prior as NodeSnap-Lite. Our contributions are the following: 
+
+• Failure of candidate formats. We show that standard candidate presentation formats (set-of-mark and textual lists) severely degrade off-the-shelf small VLMs. Across three test splits, both formats attain only 8.2–11.1% element accuracy on Cross-Domain, trailing candidate-free pointing (28.3–33.3%) by nearly twenty points (Section 4.1). 
+
+• Decomposition of grounding errors. We introduce a factorization of element accuracy into region accuracy (spatial containment) and node precision (correct leaf selection). We demonstrate that the failure of candidate formats is overwhelmingly driven by node precision (29.8–35.0% for formats vs. 84.5–84.7% for pointing), and show that replacing index answers with coordinates recovers 62–76% of the loss in set-of-mark (Sections 4.2 and 4.3). 
+
+• The NodeSnap framework. We propose NodeSnap, combining continuous spatial pointing priors with discrete element tokens. With Holo1.5-3B, NodeSnap improves element accuracy over pointing by 14.2, 6.8, and 8.0 percentage points on Cross-Task, Cross-Website, and Cross-Domain. With Qwen2.5-VL-3B, it improves accuracy by 8.6 and 4.4 points on Cross-Task and Cross-Domain, achieving statistically significant gains on all three seeds (Section 6.2). 3• Disentangling the source of gain. Through targeted ablations and capacity-matched baselines, we prove that performance gains originate strictly from the spatial pointing prior (+6.8 to +9.8 points on Holo1.5-3B) rather than architectural capacity or pretraining ( ≤ 2.4points). While element tokens provide high node precision (91.4–96.0%), the prior provides the necessary region accuracy (+7.5 to +9.8 points) (Sections 6.3 and 6.4). 
+
+• Computational cost and trade-offs. We characterize the cost of this accuracy gain: on Cross-Domain with Holo1.5-3B, the selector adds 85% to the decoder tokens of pointing and requires a second pass of the vision encoder, but preserves single-pass non-autoregressive candidate scoring on a frozen backbone (Section 6.6). Code, trained models, and per-screen predictions are released with the paper. 
+
+# 2 Related Work 
+
+GUI grounding models. Specialized VLMs fine-tuned to map textual instructions to screen coordinates form the perceptual backbone of contemporary computer-use agents, including SeeClick [Cheng et al., 2024], OS-Atlas [Wu et al., 2025b], UGround [Gou et al., 2025], Aguvis [Xu et al., 2025], ShowUI [Lin et al., 2025], UI-TARS [Qin et al., 2025], and the Holo family [Andreux et al., 2025]. Most of these architectures build on Qwen2-VL [Wang et al., 2024] or Qwen2.5-VL [Bai et al., 2025]. Focusing on modular grounding, GUI-Actor [Wu et al., 2025a] generates candidate regions via an attention head trained on patch features from a frozen VLM and re-scores them with a dedicated verifier. While GUI-Actor operates purely in image space by proposing bounding boxes, NodeSnap operates on structured DOM elements and directly conditions its selection on the spatial coordinate predicted by the backbone. 
+
+Candidate presentation for web agents. In structured web navigation, MindAct [Deng et al., 2023] employs a multi-choice textual formulation over candidates pre-selected by a trained ranker. Set-of-mark prompting [Yang et al., 2023], originally conceived for GPT-4V [OpenAI, 2023], serves as the visual grounding interface in WebVoyager [He et al., 2024] and VisualWebArena [Koh et al., 2024], while OmniParser [Lu et al., 2024] extracts marks using an external UI detection model. For open models, however, associating numeric identifiers with visual regions poses severe challenges without explicit visual-index alignment [Yan et al., 2024], and the marks can degrade base accuracy [Wan et al., 2024, Guan et al., 2026, Gan et al., 2026]. While supervised fine-tuning enables models to rank candidates effectively [Pahuja et al., 2025, Yang et al., 2025], particularly from pruned candidate lists [Zhang et al., 2026], unassisted reliance on candidate formats remains fragile. On Multimodal-Mind2Web, Gou et al. [2025] observe that a GPT-4 planner grounded by a dedicated pointing model achieves an average element accuracy of 44.8, compared to 25.6 with set-of-mark and 42.3 with textual choices. In contrast to prior studies focusing on proprietary or fine-tuned planners, we evaluate small off-the-shelf models faced with the complete unranked candidate inventory of the viewport, comparing standard formats against the model’s own spatial pointing. 
+
+Comparison with SeeAct. SeeAct [Zheng et al., 2024] investigates alternative grounding strategies for GPT-4V on Multimodal-Mind2Web, evaluating element attributes, textual choices, and numbered marks. On a subset of 30 Cross-Domain tasks, it reports an action success rate of 42.0 with textual choices and 23.7 with marks, compared to 19.0 with element attributes (the only strategy that presents no candidates), attributing mark failures primarily to label hallucination. Our findings diverge from SeeAct in both core conclusions and experimental scope. For GPT-4V, presenting 4candidates is substantially superior to acting without them; for 3B models, candidate formats underperform pointing by over fifteen points. Furthermore, because the textual list introduces no visual marks yet suffers an equivalent collapse, this failure cannot be attributed to the marks or label hallucination alone (Section 4). Finally, SeeAct’s candidate-free condition relies on heuristic text-matching, whereas our pointing baseline evaluates the same backbone localizing elements visually on the identical screens. 
+
+Element granularity and relaxed matching. In web grounding, the annotated target may occupy a different depth of the DOM tree than the element chosen by the agent. ScribeAgent [Shen et al., 2024] addresses this by accepting children and grandchildren of the target, while R¨ oder et al. [2025] identify the selection of parent elements as a dominant failure mode in large models. Similarly, the WebLINX metric [L` u et al., 2024] penalizes predictions that deviate significantly in scale from the reference. We formally quantify this granularity gap across both index-based formats and spatial pointing, verifying all core findings under relaxed containment rules (Sections 4.2 and 6.2). 
+
+Element and region representations. The element tokens in NodeSnap synthesize two estab-lished paradigms: linear projections into the embedding space of a language decoder, as pioneered by LLaVA [Liu et al., 2023], and region-of-interest (RoI) pooling on convolutional or patch grids [Girshick, 2015]. Pooled region tokens are widely used in regional vision-language models [Zhang et al., 2024, Ma et al., 2024, Jiang et al., 2024], and structural UI models frequently incorporate bounding box geometry [Bai et al., 2021, Li et al., 2021, Li and Li, 2023, Xu et al., 2020]. The closest antecedent is Dual-VCR [Kil et al., 2024], which pools features from a separate frozen Pix2Struct encoder [Lee et al., 2023] inside HTML element boxes and prepends them to text tokens within MindAct’s ranker. Element tokens differ fundamentally: they extract visual descriptors directly from the backbone’s own vision encoder, fuse each candidate into a single token scored globally within the frozen decoder, and incorporate a spatial pointing prior. 
+
+Resolving a pointer to a target. Resolving imprecise spatial inputs to nearby UI elements has deep roots in human-computer interaction, from distance-weighted pointer resolution [Grossman and Balakrishnan, 2005] and Bayesian touch modeling [Bi and Zhai, 2013] to layout-based resolution in Tree-of-Lens [Fan et al., 2024]. The spatial pointing prior provides NodeSnap with equivalent geometric invariants—relative spatial distance, scale, and hierarchical containment rank—enabling the selector to learn an optimal resolution policy tailored to the backbone’s pointing distribution. 
+
+# 3 Problem Formulation and Evaluation Protocol 
+
+We formalize the web element selection task, detail the dataset curation pipeline, introduce the evaluation backbones and baseline conditions, and establish the statistical protocol governing all empirical comparisons. 
+
+3.1 Problem formulation 
+
+A screen constitutes the input to an agent’s discrete decision step. It comprises a viewport screenshot of the visible page, the natural-language task instruction, the history of previous actions, and a candidate set C = {c1, . . . , c N } extracted from the DOM. Each candidate ci is associated with a bounding box bi in screenshot pixel coordinates and a string si, its DOM text . The DOM text serializes the candidate’s HTML tag, its role in the Accessible Rich Internet Applications 5(ARIA) specification, an attribute-derived label, and its rendered text. Annotations from Mind2Web designate the valid candidates for each step, forming the target set T ⊆ C . On 95.1–98.3% of the test screens, this set contains a single element, the target ; when multiple elements qualify, each is accepted as a target. A model selects at most one candidate ˆ c, and performance is measured by element accuracy , defined as the proportion of screens where ˆ c ∈ T ; omitting a selection is penalized as an error. Differences in element accuracy are reported in percentage points (points) and computed prior to rounding. 
+
+3.2 Dataset and candidate extraction 
+
+Our experiments utilize the Multimodal-Mind2Web dataset [Zheng et al., 2024], which extends Mind2Web [Deng et al., 2023] with visual renderings of real-world human demonstrations. We retain all interaction steps corresponding to click actions whose annotated target fits within a standardized viewport of 1280 ×720 pixels. For each step, we sample a viewport crop uniformly from the set of positions containing the entire target, ensuring that targets appear uniformly across viewport locations. The candidate set C contains all DOM elements whose bounding box intersects the viewport and does not exceed its dimensions. On screens with 120 or more candidates (25.3–29.5% of test screens), we retain the 120 elements whose centers are nearest to the viewport center. Steps whose target is excluded by this capacity threshold are discarded, filtering 9.4–17.1% of steps across test splits. The candidates are sorted in natural reading order (top-to-bottom, left-to-right), preserving spatial structure without leaking target identity [Chi et al., 2024]. Crucially, the candidate inventory is not pre-filtered to interactive elements alone: Mind2Web preserves elements across the full DOM hierarchy, such that 35.7–42.5% of test candidates are generic structural <div> containers. While Mind2Web preserves candidate attributes, it does not store rendered text; we recover rendered strings directly from the sanitized HTML tree via element identifiers. Following this extraction, only 3.1–5.2% of test candidates lack both an attribute label and rendered text. The training split comprises 5 102 screens across 73 websites. Generalization is evaluated across the three canonical Mind2Web test splits: Cross-Task (860 screens; novel tasks on seen websites), Cross-Website (656 screens; 10 novel websites), and Cross-Domain (2 879 screens; 53 novel websites from unobserved domains). The median screen presents 80–88 candidates. Simple heuristics fail on this benchmark: uniform random candidate selection yields only 1.5–1.8% accuracy, selecting the most frequent list index reaches 2.8–2.9%, and choosing the element closest to the viewport center succeeds on 1.2–2.2% of screens. 
+
+3.3 Backbones 
+
+Each backbone comprises a vision encoder that maps the screenshot to a spatial feature grid and an autoregressive language decoder that processes visual features alongside prompt tokens. We evaluate two open-weights models: Qwen2.5-VL-3B [Bai et al., 2025], a generalist VLM, and Holo1.5-3B [Andreux et al., 2025], which adapts Qwen2.5-VL-3B to GUI grounding. 1 Comparing both isolates whether empirical findings reflect general VLM behavior or GUI specialization. Backbone weights remain completely unmodified: they are queried off the shelf in reference conditions and kept frozen 
+
+when training selectors. Only the parameter-expansion variants in Section 6.3 introduce LoRA adapters to the decoder. All models execute in 16-bit floating point (Appendix A). As a validation of the inference pipeline, Holo1.5-3B localizes 88.8% of the 1 272 instructions on ScreenSpot-V2 [Wu et al., 2025b] (Appendix A).    
+
+> 1Available on Hugging Face as Hcompany/Holo1.5-3B and Qwen/Qwen2.5-VL-3B-Instruct .
+
+63.4 Reference conditions 
+
+We establish three off-the-shelf reference conditions evaluated without training on identical screens and candidate inventories. In the two candidate formats , the backbone receives candidate represen-tations and emits an index answer (the integer label of the chosen candidate). In the third, the model receives no candidates and outputs an unconstrained spatial location: 
+
+• Set-of-mark. The screenshot is overlaid with outlined bounding boxes and numeric labels for all candidates (Figure 2), prompting the model for an index answer. Labels are positioned inside the top-left corner of each box with semi-transparent backing to prevent mutual occlusion at high element densities [Yang et al., 2023]. 
+
+• Textual list. The model receives candidate DOM strings si as a numbered textual sequence without screenshot input, prompting for an index answer. 
+
+• Pointing. The model inspects the clean screenshot without marks and predicts the bounding box of the intended element. The centroid of this prediction defines the pointed location p. The selected element is determined via hit-testing : selecting the smallest candidate box enclosing 
+
+p, mirroring how browser rendering engines resolve cursor clicks to DOM nodes. If the model outputs an invalid coordinate or if p falls outside all candidate boxes (1.0–3.1% of screens), no selection is made. All prompts format the task and recent action history using the backbone’s native chat template and are decoded greedily (Appendix B). For pointing—both as the standalone reference condition resolved by hit-testing and as the first stage that supplies the pointed location p to NodeSnap—we query both backbones with a standardized bounding-box prompt rather than Holo1.5-3B’s native 
+
+Click(x, y) template. Although Holo1.5-3B was fine-tuned to emit Click(x, y) coordinates for single-step localization of a named UI element, our multi-step setting presents a high-level task goal together with a structured action history; under that prompt, Holo1.5-3B omits coordinates on 6.4–8.7% of test screens, typically emitting a textual action continuation echoing the history format rather than a screen location. Asking instead for a bounding box ( [x1, y1, x2, y2] ) with an explicit format constraint leverages the grounding format of its Qwen2.5-VL-3B base model, eliminates these textual continuations (100% usable coordinates across all splits), and increases pointing accuracy on every split (Appendix B). 
+
+3.5 Statistical analysis 
+
+Because all conditions are evaluated on identical screens, pairwise comparisons employ two-sided McNemar’s exact tests [McNemar, 1947] computed over discordant screens (screens where exactly one condition is correct). Reference conditions are deterministic and evaluated once. Trained conditions are evaluated across three independent seeds; we report mean element accuracy across seeds and evaluate significance per seed, designating a difference as significant only when achieving 
+
+p < 0.05 across every seed. Raw p-values are tabulated in Appendix C. To account for intra-website correlation among screens, we additionally report 95% confidence intervals via a clustered bootstrap resampling entire websites (10 000 resamples; Appendix C). Statistical resolution scales with sample size: between NodeSnap and pointing on Holo1.5-3B, discordant screens comprise 22.5–28.0% of each split. At this rate, tests at α = 0 .05 achieve 80% statistical power for effect sizes of at least 5.1 points on Cross-Task, 5.2 on Cross-Website, and 2.6 on Cross-Domain. Consequently, granular ablations are primarily conducted on Cross-Domain, while non-significant differences on smaller splits are reported as unresolved at that split’s sample size. 7Figure 2: A Cross-Website screen under set-of-mark prompting, showing 88 outlined and numbered candidates. The scene exhibits pronounced hierarchical nesting: candidate 9 (text input) is enclosed within candidate 8 (field label), which is further enclosed by container candidate 7. Under candidate-free pointing, the model receives the original screenshot without visual marks. 
+
+# 4 Why Candidate Formats Fail on Small VLMs 
+
+We empirically benchmark the three reference conditions, quantify the performance gap between candidate formats and pointing, and locate the architectural breakdown in element nesting. 
+
+4.1 Candidate formats versus pointing 
+
+Both candidate formats are far less accurate than pointing. Table 1 presents element accuracy across the three reference conditions. On Cross-Domain, both candidate formats collapse, achieving only 8.2–11.1% across the two backbones, whereas pointing reaches 28.3–33.3%. The same deficit persists on Cross-Task and Cross-Website, with candidate formats falling significantly below pointing in all cases ( p < 10 −15 ). Constraining off-the-shelf small models to select from presented candidates thus discards between two-thirds and three-quarters of the accuracy achievable through pointing alone. This drop cannot be attributed to formatting failures: across both backbones and candidate formats, at most 10 of the 2 879 Cross-Domain answers fail to parse as valid candidate indices, confirming that the errors are genuine misidentifications among candidates. 
+
+Candidate selection fails even without marks. One might expect set-of-mark to degrade performance solely because drawing marks over the screenshot obscures visual detail. Comparing set-of-mark against the textual list rules out this explanation: even with no screenshot and no marks, the textual list suffers a comparable collapse. On Holo1.5-3B, the two candidate formats differ by at most 0.6 points across splits ( p ≥ 0.46, not significant). On Qwen2.5-VL-3B, the textual list improves over set-of-mark by 2.9–4.1 points ( p < 0.01), yet still trails pointing by 17.2–22.2 8Holo1.5-3B Qwen2.5-VL-3B Cross-Task Cross-Website Cross-Domain Cross-Task Cross-Website Cross-Domain Set-of-mark 8.6 7.8 8.6 9.4 6.4 8.2 Textual list 9.2 8.1 9.1 13.4 10.5 11.1 Pointing 25.7 24.2 28.3 30.6 30.2 33.3 Uniform random candidate 1.5 1.6 1.8 1.5 1.6 1.8 Table 1: Element accuracy (%) of the three reference conditions on the three test splits ( n = 860, 656, and 2 879 screens), with backbones evaluated off the shelf. Each condition is deterministic and evaluated once. Both candidate formats fall dramatically below pointing across every split and backbone. 
+
+points across the three test splits. Because both formats degrade similarly despite taking completely different inputs, the bottleneck points to what they share: answering with a discrete candidate index, which we examine next. 
+
+4.2 Factorizing grounding: region accuracy and node precision 
+
+An index answer selects a single candidate, but the DOM elements of a web page are hierarchically nested. In Figure 1(a), the button “Today” lies inside a filter bar: both appear as candidates whose bounding boxes enclose the button. We designate a candidate as a container of a location when its bounding box encloses that point, and a container of the target when it encloses the target’s center. The target is thus one of its own containers. On the median Cross-Domain screen, the target is enclosed by six distinct candidate containers, and it constitutes the smallest among them on 93.3% of screens. To disentangle coarse regional localization from the fine-grained resolution of hierarchical DOM elements, we factor element accuracy into two orthogonal metrics. We define region accuracy as the proportion of screens where the selected candidate is a container enclosing the center of the target (indicating that the selection lies at the target’s location ). Conditioned on regional containment, 
+
+node precision measures the fraction of those screens where the selected candidate is the target node itself. Region accuracy reflects whether the model identifies the correct functional area on the page; node precision captures its ability to isolate the specific leaf element at that location. Because every correct selection necessarily encloses the target center, element accuracy is the exact product of the two. These metrics must be interpreted jointly: region accuracy inherently rewards expansive containers, as trivially choosing the largest element on each screen encloses the target center on 39.5% of Cross-Domain screens. Figure 3(a) reports both quantities across reference conditions. 
+
+The candidate formats differ from pointing mainly in node precision. Figure 3(a) reveals that candidate formats diverge from pointing primarily in node precision. While pointing attains 84.5–84.7% node precision, set-of-mark and textual lists reach only 29.8–35.0%. When models emitting index answers localize the target region correctly, they select an enclosing container rather than the target itself in roughly two out of three instances. Indeed, the node precision of candidate formats is closer to that of uniform random selection (17.8%) than to pointing. In contrast, region accuracy separates the conditions far less (24.5–32.5% for formats vs. 33.6–39.3% for pointing), partially inflated by the expansive areas of chosen containers (median selected area of 1.5–2.1% of the viewport vs. 0.6% for the true target). 
+
+Low node precision persists after excluding top-of-list positional bias. Although index answers do show a noticeable bias toward early positions in the candidate list—the first three 9(a) Factorization on Cross-Domain 
+
+> 020 40 60 80 100 Percentage (%)
+> Holo1.5-3B
+> 24.5 35.0 8.6 Set-of-mark area 1.5% 29.2 31.3 9.1 Textual list area 2.1% 33.6 84.5 28.3 Pointing area 0.6%
+> Qwen2.5-VL-3B
+> 27.5 29.8 8.2 Set-of-mark area 2.1% 32.5 34.2 11.1 Textual list area 1.9% 39.3 84.7 33.3 Pointing area 0.7%
+
+(b) Stepwise set-of-mark loss            
+
+> Holo1.5-3B
+> clean, coord. 25.9 marked, coord. 21.7 ( −4.2 marks) marked, index 8.6 ( −13.1 index (76%))
+> Qwen2.5-VL-3B
+> clean, coord. 33.3 marked, coord. 23.8 ( −9.4 marks) marked, index 8.2 ( −15.6 index (62%)) Region acc. Node prec. Element acc. Uniform random (10.0% region, 17.8% node, 1.8% element, area 1.0%)
+
+Figure 3: Diagnostic breakdown of candidate-format failures on Cross-Domain ( n = 2 879 screens, backbones evaluated off the shelf). (a) Region accuracy, node precision, and element accuracy (%), with the median selected candidate’s area relative to the viewport shown beneath each condition (the median target covers 0.6%). Candidate formats diverge from pointing primarily in node precision. (b) Stepwise element accuracy (%) when marks and discrete index answers are introduced sequentially; coordinate answers are resolved via hit-testing using identical pointing prompts within each backbone (bounding-box queries on Qwen2.5-VL-3B, native Click(x, y) queries on Holo1.5-3B), with losses computed before rounding. Discrete index selection drives 62–76% of the set-of-mark accuracy drop. 
+
+candidates (at the top of the viewport) are the target on only 0.8% of Cross-Domain screens, yet receive 5.9–26.7% of index answers across formats and backbones—this positional bias accounts for only a minor share of the collapse in node precision. Excluding all selections on these first three candidates raises node precision modestly to 33.9–41.7%, still less than half the 84.5–84.7% attained by pointing. Over-selection of enclosing containers thus persists across the entire candidate list. 
+
+Hit-testing resolves hierarchical nesting for pointing. Pointing circumvents candidate selection by predicting an unconstrained continuous coordinate, delegating nesting resolution to hit-testing. Because hit-testing deterministically selects the smallest container enclosing p, and because the true target is the smallest enclosing container on 93.3% of screens, spatial pointing reliably isolates the leaf node. An index answer provides no spatial point. If we post-process an index prediction by selecting the smallest candidate at its center, accuracy rises by merely 3.1–4.1 points (reaching 11.3–14.7%), because the center of an enclosing container rarely aligns with the target. Discrete candidate selection forces the backbone to arbitrate nesting directly, a task where small models consistently fail. 
+
+Robustness under relaxed annotation matching. Because Mind2Web human demonstrations occasionally annotate an interactive parent or child rather than the exact functional element, we evaluate performance under relaxed containment rules (Appendix D). The contents rule, which accepts selections lying wholly inside the target box, yields 9.0–11.4% for candidate formats. The 
+
+full rule, which additionally accepts any selection enclosing the target box, raises candidate formats to 20.8–30.6%. However, pointing reaches 32.7–38.2% under the same relaxed criterion, maintaining a statistically decisive advantage ( p < 10 −6). 10 4.3 Disentangling marks from index answers 
+
+Set-of-mark introduces two interventions simultaneously: the marks on the screenshot and a discrete index output format. To isolate their individual contributions, we evaluate an intermediate condition where the model inspects marked screenshots but outputs spatial coordinates, resolved via hit-testing (Figure 3(b)). On Qwen2.5-VL-3B, the marks reduce pointing accuracy from 33.3% to 23.8%, while transitioning from coordinates to index answers inflicts a further drop to 8.2%. The discrete index answer thus accounts for 15.6 of the 25.1 percentage points separating set-of-mark from pointing. On Holo1.5-3B (evaluated under its native Click(x, y) prompt across both coordinate conditions), the marks lower accuracy from 25.9% to 21.7%, while the index answer accounts for 13.1 of the remaining 17.3 points. Across both backbones, the index formulation is responsible for 62–76% of the total degradation ( p < 10 −6 across all transitions), directly validating our diagnosis: continuous coordinates allow deterministic leaf resolution via hit-testing, whereas discrete indexing requires models to resolve hierarchical containment internally. 
+
+Implications for architectural design. Neither existing paradigm utilizes the available repre-sentations effectively. Index answers expose the model to the full inventory of DOM candidates but fail during hierarchical disambiguation. Pointing resolves nesting via hit-testing but operates blind to DOM text and structural semantics. Furthermore, pointing lacks spatial accuracy: with region accuracy limited to 33.6–39.3%, coordinates frequently drift outside the target entirely, where hit-testing cannot recover. Section 5 introduces NodeSnap to synthesize the complementary strengths of both paradigms: the backbone points to establish coarse spatial grounding, after which a multi-modal selector refines candidate selection by conditioning DOM representations on the pointed location. 
+
+# 5 NodeSnap: Element Tokens with a Pointing Prior 
+
+NodeSnap operates as a two-stage hybrid selector that marries continuous visual pointing with discrete structural DOM selection. In the first stage, the frozen VLM backbone predicts an unconstrained coordinate on the clean screenshot. In the second stage, a small trained module projects each DOM candidate into a single element token zi ∈ Rd (d = 2048), encoding visual features, text, geometry, and spatial alignment relative to the pointed coordinate (Figure 1). The frozen language decoder processes these tokens in a single causal forward pass, after which a linear scoring head ranks all candidates simultaneously. NodeSnap-Lite denotes the identical architecture omitting the pointing prior. Across both variants, the backbone remains entirely frozen; trainable parameters are restricted to the projection MLPs, LayerNorm, and scoring head. 
+
+5.1 Candidate descriptors 
+
+Pixel descriptor. The vision encoder of Qwen2.5-VL partitions the screenshot into 14 ×14 patches and merges 2 ×2 patch blocks into spatial features corresponding to 28 ×28 pixel cells. For a 1280 ×720 viewport, this yields a feature grid V of 46 ×26 cells with channel dimension d = 2048, matching the decoder’s hidden size. For candidate ci with bounding box bi, the pixel descriptor vi is computed via region-of-interest pooling [Girshick, 2015] directly over V , taking an area-weighted average over all intersecting cells: 
+
+vi =∑︁ r,c |bi ∩ cell rc | Vrc ∑︁  
+
+> r,c
+
+|bi ∩ cell rc | . (1) 11 Because pooling operates directly on the pre-extracted grid V , a single forward pass of the vision encoder provides visual representations for all N candidates simultaneously. 
+
+Text descriptor. The DOM text si (truncated to 48 tokens) is passed through the frozen language decoder independently. We compute ti ∈ Rd as the mean of the final hidden states across its tokens. Employing the full decoder rather than raw input embeddings ensures a semantically rich contextual representation for the DOM text. Because si depends only on the candidate’s DOM text and not on the task prompt, text descriptors can be computed in parallel across candidates. 
+
+Geometry descriptor. To capture spatial extent and position, we compute eight normalized geometric features for bounding box bi: the coordinates of its top-left corner, bottom-right corner, and center (all normalized by viewport dimensions), alongside the natural logarithms of its normalized width and height. A two-layer MLP maps these features to gi ∈ R128 .
+
+5.2 Spatial pointing prior 
+
+The backbone is first queried under the candidate-free pointing condition (Section 3.4), predicting spatial location p. To inject this spatial hypothesis into candidate scoring, candidate ci receives four scalar features: 
+
+• normalized Euclidean distance to the pointer: di = ∥center( bi) − p∥2/diag(viewport); 
+
+• spatial containment indicator: δi = I[p ∈ bi]; 
+
+• hierarchical containment rank: ri = 1 − k/m if p ∈ bi (where k ∈ { 0, . . . , m − 1} indexes the 
+
+m containers enclosing p sorted by ascending area, such that the smallest container receives rank 1 and the largest 1 /m ), and ri = 0 if p / ∈ bi;
+
+• relative candidate scale: ai = area( bi)/ max j area( bj ). A two-layer MLP projects [ di, δ i, r i, a i] to prior embedding qi ∈ R64 . Crucially, the rank feature ri
+
+explicitly gives the selector the inductive bias of hit-testing: candidate rank 1 corresponds exactly to the leaf element hit-testing would choose. However, because qi is integrated as a soft vector feature rather than a hard mask, the selector remains free to override hit-testing and select an alternative element when textual or visual evidence warrants it. When the pointing output produces an invalid coordinate, all four prior features are set to zero. On both backbones, the pointing prior is computed from the bounding-box pointing prompt during both training and evaluation, ensuring that NodeSnap and the pointing condition use identical pointed locations. 
+
+5.3 Projection and scoring 
+
+Projection. The four descriptors are concatenated into a joint representation [ vi; ti; gi; qi] ∈ R4288 .A two-layer MLP (hidden dimension 1024, GELU activations [Hendrycks and Gimpel, 2016], and dropout 0.1) followed by LayerNorm [Ba et al., 2016] projects this vector into the element token 
+
+zi ∈ Rd. The output of the LayerNorm is multiplied by the mean L2 norm of the decoder’s embedding rows divided by √d, so that each element token has approximately the norm of an embedding row. This calibration is vital: without it, unit-variance LayerNorm outputs would carry norm √d ≈ 45, severely disrupting the frozen attention layers trained on smaller embedding norms. 12 Decision sequence. We format the scoring query using the backbone’s standard chat template. The prompt assembles the system prompt, task description, action history, and the sequence of 
+
+N element tokens in reading order, closed by the assistant generation header (Appendix B). We term this prompt the decision sequence . Because the decision sequence omits raw image tokens, the element tokens serve as the sole multimodal conduit into the decoder. Causal attention ensures each element token attends to the task prompt and preceding candidates. 
+
+Scoring and training objective. Let hi ∈ Rd denote the decoder’s final hidden state at the position of element token zi. A linear head projects this state to a scalar score yi = w⊤hi + w0.The model selects the candidate with the maximum score: ˆ c = arg max i yi. Training minimizes the cross-entropy loss over the target candidate set: 
+
+L = − log ∑︂  
+
+> i:ci∈T
+
+softmax( y)i. (2) The entire trainable footprint comprises the geometry and prior MLPs, the projection MLP with LayerNorm, and the linear scoring head, totaling 6.5 M parameters for NodeSnap and 3.2 M for NodeSnap-Lite. 
+
+# 6 Experiments 
+
+We evaluate NodeSnap and NodeSnap-Lite against spatial pointing across both backbones, isolate the causal contribution of the spatial pointing prior, analyze the resulting decomposition into region accuracy and node precision, dissect the individual descriptors, and assess the computational trade-offs of the two-stage architecture. 
+
+6.1 Experimental setup 
+
+Table 2 details the evaluated conditions. All trained variants are optimized on the training split, partitioned strictly by website: 3 744 screens from 55 fitting websites train the parameters, while 1 358 screens from the remaining 18 websites serve as the validation set. Model checkpoints are selected based on peak validation accuracy across training epochs, followed by a single evaluation pass across the three test splits. NodeSnap is trained for 12 epochs with a projection hidden width of 1024, whereas NodeSnap-Lite, its descriptor ablations, and controls are trained for 6 epochs with hidden width 512 (3.2 M parameters). As shown in Section 6.3, this architectural difference does not alter the performance of NodeSnap-Lite. All Holo1.5-3B conditions are evaluated across three independent seeds. On Qwen2.5-VL-3B, NodeSnap is evaluated across three seeds, while NodeSnap-Lite, descriptor ablations, and the displaced-box control use two seeds. Appendix A details optimization hyperparameters. 
+
+6.2 Main results 
+
+NodeSnap consistently outperforms pointing across backbones. Table 3 compares the selectors against candidate-free pointing. On Holo1.5-3B, NodeSnap achieves decisive improvements over pointing: +14.2 points on Cross-Task, +6.8 points on Cross-Website, and +8.0 points on Cross-Domain, with all three gains statistically significant across every seed. On Qwen2.5-VL-3B, NodeSnap similarly yields significant gains of +8.6 points on Cross-Task and +4.4 points on Cross-Domain. On Cross-Website (comprising only 10 websites), the observed 2.2-point difference falls below the split’s minimum resolvable effect size (5.2 points; Section 3.5) and remains unresolved. 13 Condition Definition and purpose NodeSnap-Lite Element tokens computed from the pixel, text, and geometry descriptors (Section 5.1). NodeSnap NodeSnap-Lite with the pointing prior (Section 5.2); the proposed method. NodeSnap-Lite without pixels Without the pixel descriptor vi; measures the contribution of the pixels. NodeSnap-Lite without DOM text Without the text descriptor ti; measures the contribution of the DOM text. Geometry only With the geometry descriptor gi alone; measures how far the position and the size of a box determine the answer. Elements scored independently Each candidate is scored from its descriptors and from the mean hidden state of the decoder over the prompt, and the decoder does not read the element tokens; measures the contribution of reading the candidates together. Shuffled-text control The text descriptors are permuted among the candidates of each screen, in training and at test time; tests whether the DOM text contributes through its correspondence with its element. Displaced-box control The positions of the boxes are permuted among the candidates of each screen before the pixels are pooled, and each box keeps its size; tests whether the pixels contribute through their correspondence with their element. Table 2: Trained conditions. The backbone is frozen in all of them. The ablations and the two controls are variants of NodeSnap-Lite. The variants that add capacity or pretraining are described in Section 6.3. 
+
+The bootstrap over websites reinforces these conclusions: the 95% interval of the difference strictly excludes zero across the same five test configurations, yielding a lower bound of +0.2 points even on Cross-Website with Holo1.5-3B (Appendix C). 
+
+Cross-Task Cross-Website Cross-Domain Backbone Condition acc. ∆ acc. ∆ acc. ∆ Holo1.5-3B Pointing 25.7 24.2 28.3 NodeSnap-Lite 31.9 +6.2 (3/3) 22.6 −1.6 (0/3) 27.9 −0.4 (0/3) 
+
+NodeSnap 39.9 +14.2 (3/3) 31.0 +6.8 (3/3) 36.4 +8.0 (3/3) Qwen2.5-VL-3B Pointing 30.6 30.2 33.3 NodeSnap-Lite 32.2 +1.6 (0/2) 25.2 −5.0 (2/2) 28.5 −4.8 (2/2) 
+
+NodeSnap 39.1 +8.6 (3/3) 32.4 +2.2 (0/3) 37.7 +4.4 (3/3) Table 3: Element accuracy (%) of pointing and of the two selectors, evaluated on identical screens. acc.: mean over seeds. ∆: difference from pointing in points (computed before rounding), followed by the count of seeds achieving statistical significance (McNemar’s exact test, p < 0.05) out of total seeds run. NodeSnap-Lite uses the smaller baseline configuration (Section 6.1). NodeSnap (bold) is the proposed method, outperforming pointing across all six evaluations and significantly in five. 
+
+Performance persists under relaxed annotation matching. As with the reference conditions, we evaluate Cross-Domain performance under relaxed matching criteria (Appendix D). Under the contents rule, NodeSnap retains a statistically decisive advantage over pointing across both 14 backbones. Under the full rule, which credits selections enclosing the target box, pointing absorbs near-misses that land inside expansive containers, gaining 4.3–5.0 points (compared to 1.4–1.5 points for NodeSnap). Even under this favorable reading for pointing, NodeSnap maintains a significant lead on Holo1.5-3B and achieves parity on Qwen2.5-VL-3B. 
+
+Element tokens alone do not surpass pointing on novel websites. Examining NodeSnap-Lite highlights the necessity of the pointing prior. On Holo1.5-3B, NodeSnap-Lite surpasses pointing by 6.2 points on Cross-Task, but fails to beat pointing on Cross-Website and Cross-Domain, where differences remain below two points and lack significance. On Qwen2.5-VL-3B, whose base pointing is 4.9–5.9 points more accurate than Holo1.5-3B, NodeSnap-Lite trails pointing by 4.8–5.0 points on both splits ( p < 0.05 across all seeds). Without spatial conditioning, element tokens alone cannot reliably generalize to unseen domains; the pointing prior is the indispensable mechanism unlocking out-of-domain gains. 
+
+6.3 Isolating the pointing prior from model capacity 
+
+To confirm that NodeSnap’s superiority over NodeSnap-Lite stems specifically from the pointing prior rather than its 12-epoch, 1024-width training configuration, Figure 4 presents an ablation on Holo1.5-3B matching the training regime of NodeSnap and varying individual components.                      
+
+> Configuration (Holo1.5-3B) Val.
+> NodeSnap-Lite, 6 epochs, width 512 28.8 NodeSnap-Lite, 12 epochs, width 1024 28.8 + dilated-box pixels 29.3 + LoRA on the decoder 28.4 + dilated-box pixels and LoRA 29.3 + pretrained projection 29.7 +pointing prior (NodeSnap) 33.8 (+5.0)
+> Cross-Task
+> 020 40 31.9 30.1 31.3 30.9 29.7 32.5
+> 39.9 (+9.8)
+> Cross-Website
+> 020 40 22.6 24.3 24.0 23.7 24.5 24.4
+> 31.0 (+6.8)
+> Cross-Domain
+> 020 40 27.9 27.1 27.8 27.3 27.7 28.0
+> 36.4 (+9.3) 12-epoch NodeSnap-Lite baseline Capacity / LoRA / pretraining ( ≤2.4 pt) NodeSnap ( +6.8 to +9.8 pt)
+
+Figure 4: Element accuracy (%) of NodeSnap-Lite on Holo1.5-3B under capacity, LoRA, pretraining, and pointing prior variants (means over three seeds). Val.: accuracy at the optimal validation epoch on the 18 validation websites. Rows marked + modify the 12-epoch, 1024-width configuration (vertical dashed line); parenthesized gains on the bottom row give the difference of NodeSnap (bold) over that configuration, computed before rounding. The pointing prior raises test accuracy by 6.8–9.8 points across splits, whereas no capacity or pretraining variant alters it by more than 2.4 points. 
+
+Capacity scaling does not improve NodeSnap-Lite. Scaling NodeSnap-Lite to 12 epochs and hidden width 1024 leaves validation accuracy unchanged at 28.8%, shifting test split accuracy by at most 1.8 points in either direction. 
+
+Added parameters and pretraining fail to replicate the gain. Introducing representational capacity or auxiliary pretraining yields marginal effects: 
+
+• dilated-box pixels , incorporating contextual visual features pooled from an expanded box (+32 pixels); 15 • LoRA adapters [Hu et al., 2022] of rank 16 on decoder query and value projections; 
+
+• both dilated pixels and LoRA adapters combined; 
+
+• a pretrained projection , pre-trained on 332 020 unlabeled fitting candidates using contrastive, containment, and tag prediction objectives (Appendix A). None of these variants alters test accuracy by more than 2.4 points on any split, nor validation accuracy by more than one point. 
+
+The pointing prior drives the performance leap. In stark contrast, integrating the spatial pointing prior into this identical configuration increases accuracy by 6.8–9.8 points across all three test splits (Figure 4, bottom row; p < 0.05 across all seeds). This establishes that the advantage of NodeSnap is governed by the inductive bias of the pointing prior rather than parameter scaling, training duration, or pretraining objectives. 
+
+6.4 Decomposition of selector performance 
+
+Figure 5(a) applies our diagnostic factorization to NodeSnap and NodeSnap-Lite, and Table 13 lists the plotted values. 
+
+Element tokens establish node precision; the prior injects region accuracy. NodeSnap-Lite achieves exceptional node precision, reaching 91.4–96.0% across splits and backbones (compared to 83.9–90.3% for pointing). At the target location, multimodal element tokens arbitrate among nested candidates far more effectively than hit-testing. However, NodeSnap-Lite suffers from deficient region accuracy, trailing pointing in five of six evaluations. Integrating the pointing prior resolves this bottleneck, elevating region accuracy by 7.5–9.8 points across all settings while leaving node precision essentially intact (shifting by ≤ 1.3 points). NodeSnap thus unifies the strengths of both representations: it preserves the fine-grained node precision of element tokens while matching or exceeding the regional coverage of pointing. 
+
+Selectors actively override imprecise pointing. Figure 5(b) categorizes Cross-Domain screens by whether pointing and NodeSnap-Lite succeed. While both are simultaneously correct on only 9.4–12.8% of screens, exactly one succeeds on 36.2–37.4%. NodeSnap preserves correctness on 97.3–98.1% of screens where both succeed, and captures 56.5–65.2% of screens where only one succeeds. Strikingly, on screens where NodeSnap succeeds but pointing fails, the candidate selected by NodeSnap does not contain the pointed coordinate p in 91.5–95.1% of cases. This confirms that the pointing prior acts as continuous evidence weighed against multimodal DOM cues, rather than a rigid constraint that binds the model to incorrect coordinates. 
+
+6.5 Descriptor ablations and controls 
+
+Table 4 benchmarks the contribution of individual descriptors alongside targeted controls. 
+
+Visual and textual descriptors are mutually reinforcing. On Holo1.5-3B, omitting visual pixel descriptors reduces Cross-Domain accuracy by 5.9 points, while omitting DOM text reduces it by 5.7 points (both significant on Cross-Task and Cross-Domain). On Qwen2.5-VL-3B, both ablations incur significant drops across all splits (5.3–6.0 points for pixels; 4.3–11.0 points for text). Geometry descriptors alone yield only 4.1–6.8% accuracy on Holo1.5-3B, confirming that spatial box geometry cannot substitute for semantic and visual content. 16 (a) Region accuracy and node precision on each split 
+
+25% 30% 35% 40% 
+
+Cross-Task 
+
+85 90 95 25% 30% 35% 40% 
+
+Cross-Website 
+
+25% 30% 35% 40% 
+
+Cross-Domain 
+
+> Holo1.5-3B
+
+85 90 95 25 30 35 40 25 30 35 40 25 30 35 40 Qwen2.5-VL-3B Node precision (%) Region accuracy (%) Pointing NodeSnap-Lite NodeSnap equal element accuracy 
+
+(b) Cross-Domain screens grouped by pointing and NodeSnap-Lite correctness                 
+
+> Holo1.5-3B (all screens: 36.4%) share NodeSnap element accuracy (%) Pointing and NodeSnap-Lite 9.4% 97.3%
+> Pointing only 18.9% 56.7%
+> NodeSnap-Lite only 18.5% 65.2%
+> Neither 53.2% 8.2% Qwen2.5-VL-3B (all screens: 37.7%) share NodeSnap element accuracy (%) 12.8% 98.1%
+> 20.5% 62.4%
+> 15.7% 56.5%
+> 51.0% 6.8%
+
+Figure 5: Selector performance decomposition across backbones (means over three seeds; two for NodeSnap-Lite on Qwen2.5-VL-3B). NodeSnap (bold) is the proposed method. (a) Region accuracy and node precision (%) on the three test splits ( n = 860, 656, and 2 879 screens), one row per backbone, with the values in Table 13. Dashed curves join points of equal element accuracy, the product of the two measures. NodeSnap-Lite elevates node precision above pointing, while NodeSnap (green arrows from NodeSnap-Lite) increases region accuracy by 7.5–9.8 points on every split and backbone. (b) Cross-Domain screens ( n = 2 879) partitioned by correctness under pointing and NodeSnap-Lite (averaged over seed pairings): screen share and NodeSnap element accuracy (%) within each group. NodeSnap retains nearly all jointly solved screens and recovers over half of discordantly solved screens. 
+
+Global context from decoder attention provides moderate gains. Scoring candidates independently without cross-candidate decoder attention reduces accuracy by 3.2 points on Cross-Task and 3.4 points on Cross-Domain ( p < 0.05). While individual descriptors carry the bulk of predictive signal, global contextualization across element tokens contributes roughly three percentage points on larger splits. 
+
+Features operate through faithful element correspondence. To verify that descriptors convey semantic information rather than superficial distribution statistics, our controls break feature-element alignment. Permuting text descriptors across candidates collapses accuracy to 17.2–18.2%, falling significantly below the text-free ablation on Cross-Task and Cross-Domain: misaligned text acts as active distractor noise. Similarly, pooling pixel descriptors from randomly displaced bounding 17 Holo1.5-3B Qwen2.5-VL-3B Cross-Task Cross-Website Cross-Domain Cross-Task Cross-Website Cross-Domain NodeSnap-Lite 31.9 22.6 27.9 32.2 25.2 28.5 without pixels 25.7 19.4 22.0 26.7 20.0 22.5 without DOM text 23.2 21.3 22.3 21.1 21.0 19.7 geometry only 6.2 4.1 6.8 – – –elements scored independently 28.6 22.6 24.6 – – –shuffled-text control 17.5 17.2 18.2 – – –displaced-box control 26.0 19.6 22.2 26.5 21.0 23.0 Table 4: Element accuracy (%) of NodeSnap-Lite, descriptor ablations, and controls (means over three seeds for Holo1.5-3B, two for Qwen2.5-VL-3B). Removing either visual or textual descriptors degrades performance, while correspondence controls fall to or below ablation levels. 
+
+boxes reduces accuracy to within one point of the pixel-free ablation ( p > 0.13, indistinguishable across all settings). Visual features contribute strictly when pooled from the candidate’s true bounding box, demonstrating that frozen VLM feature grids preserve precise spatial alignment with page layout [Kuo et al., 2023]. 
+
+6.6 Computational cost and trade-offs 
+
+Because NodeSnap executes candidate selection subsequent to initial spatial pointing, its accuracy gains entail computational overhead. We profile this cost on Cross-Domain with Holo1.5-3B using hardware- and precision-invariant metrics: the number of vision encoder passes and total decoder tokens processed per decision (Table 5). 
+
+Condition Passes of the vision encoder Decoder tokens Element accuracy (%) Set-of-mark 1 1 302 8.6 Textual list 0 1 372 9.1 Pointing 1 1 326 28.3 NodeSnap-Lite = selector 1 1 132 27.9 DOM texts 952 decision sequence 180 
+
+NodeSnap = pointing + selector 2 2 458 36.4 
+
+Difference from pointing +1 +1 132 (+85%) +8.0 Table 5: Computational profile and element accuracy on Cross-Domain with Holo1.5-3B. Vision encoder passes and decoder tokens (input tokens processed, including vision features, excluding autoregressive generation) are reported per decision. Differences are computed before rounding. NodeSnap doubles vision passes and adds 85% decoder tokens to bare pointing. 
+
+Decoder token expansion and architectural trade-offs. A decision under NodeSnap requires 1 132 decoder tokens for the selector stage, representing an 85% increase over candidate-free pointing, alongside a second pass of the vision encoder. In exchange, Cross-Domain element accuracy increases by 8.0 points. The majority of additional tokens arise from encoding DOM texts, which are processed as short, mutually independent sequences. The decision sequence itself contains only 180 tokens (compared to 1 326 for pointing), as visual information enters compactly via pooled element tokens rather than full-resolution vision token grids V . Furthermore, the selector requires zero 18 autoregressive token generation, scoring all candidates in a single forward pass, whereas pointing generates bounding-box coordinates token by token. When evaluated without pointing, NodeSnap-Lite operates with a single vision pass and processes fewer decoder tokens than either set-of-mark or pointing. 
+
+Optimization footprint. Unlike reference conditions evaluated without training, NodeSnap requires training its projection layers on task demonstrations. However, because the 3B backbone remains frozen and spatial features can be cached, training the 6.5 M parameter module requires modest computational resources and converges within 12 epochs. 
+
+# 7 Discussion 
+
+Implications for agent architectures. When exposed to small VLMs via set-of-mark or textual lists, unranked DOM candidates degrade grounding accuracy far below the baseline achievable without candidates. This failure is fundamentally driven by output space: discrete index selection forces small models to arbitrate among overlapping hierarchical containers, whereas spatial pointing allows deterministic hit-testing to select the innermost leaf. These findings indicate that small web agents should not be structured around monolithic multiple-choice prompting. Instead, agent frameworks should adopt a sequential paradigm: predict an initial spatial coordinate to establish regional intent, then leverage DOM text and pooled visual features to resolve fine-grained element identity. 
+
+Scope and generalizability. Our empirical findings are grounded in two off-the-shelf 3B back-bones, the Multimodal-Mind2Web dataset, and single-step click actions where the target lies within the visible viewport. Full web trajectories involve multi-page planning, scrolling, and diverse input modalities that interact with grounding accuracy. Additionally, candidate sets in Mind2Web include structural elements across all DOM depths; candidate generators that prune non-interactive containers or leverage Accessibility (a11y) Trees may exhibit lower nesting density, potentially narrowing the gap between indexing and pointing. We note also that pointing accuracy in Holo1.5-3B underperformed its generalist progenitor by 4.9–5.9 points under bounding-box queries, suggesting that domain specialization in GUI grounding may introduce trade-offs when tasks require both visual localization and intent understanding. 
+
+Limitations. Three boundaries frame our findings. First, NodeSnap relies on a backbone whose vision encoder preserves spatial layout in its feature grid, a source of candidate bounding boxes (such as a DOM, an accessibility tree, or an element detector), and basic coordinate-pointing capability; through the pointing prior, its regional coverage also inherits a dependence on the backbone’s pointing accuracy. Second, unlike the off-the-shelf reference conditions, NodeSnap fits its selector on task demonstrations (3 744 fitting screens); however, the 3B backbone itself remains completely frozen throughout, with training confined to the 6.5 M-parameter encoding module and linear scoring layer ( ≈ 0.2% of the backbone’s parameters). Third, our computational profile reports hardware- and precision-invariant counts (vision encoder passes and decoder tokens) rather than wall-clock latency, as the reference conditions and selectors ran under different 16-bit precisions in our implementation (bfloat16 vs. float16). 
+
+Future work. Three concrete directions extend this study. First, sharing the single vision encoder pass between initial pointing and candidate pooling would eliminate the second vision pass, while 19 caching DOM text descriptors across consecutive steps would avoid re-encoding UI elements that remain unchanged. Second, additional comparative baselines would further contextualize the frozen-backbone selector: benchmarking NodeSnap against a set-of-mark backbone fine-tuned on the same fitting screens, against compute-matched multi-pass pointing (such as coarse pointing followed by a zoomed second pass around p), and against a purely geometric selector trained on box geometry and the pointing prior alone to measure the ceiling of learned hit-testing without visual or textual cues. Third, deploying NodeSnap inside an end-to-end web agent on live pages—operating over dynamic accessibility trees across complete trajectories involving scrolling, typing, and multi-page planning—will test its execution resilience beyond single-step clicks. 
+
+Reproducibility. All experiments were conducted on a single 12 GB NVIDIA Titan V GPU. To facilitate replication, we release complete source code, execution scripts for all experiments, generated pointing predictions, and analysis scripts that reproduce every figure and table at https: //github.com/FixIA-Open-Research/NodeSnap , alongside trained projection weights on Hugging Face at https://huggingface.co/FixIA/NodeSnap-Holo1.5-3B and https://huggingface.co/ FixIA/NodeSnap-Qwen2.5-VL-3B .
+
+# 8 Conclusion 
+
+Presenting DOM candidates to small vision-language models via set-of-mark or textual lists severely degrades element grounding accuracy. On the Cross-Domain split of Multimodal-Mind2Web, two off-the-shelf 3B backbones attain only 8.2–11.1% accuracy with standard formats, trailing candidate-free spatial pointing (28.3–33.3%) by nearly twenty points. Our diagnostic analysis reveals that this failure stems from hierarchical DOM nesting: discrete index selection drives node precision down to 29.8–35.0% (compared to 84.5–84.7% for pointing), as small models erroneously pick enclosing containers over functional target leaves. While spatial pointing circumvents nesting ambiguity through hit-testing, it frequently suffers from coarse coordinate drift that cannot be corrected by visual coordinates alone. We present NodeSnap, an architecture that bridges this divide by projecting DOM candidates into multimodal element tokens enriched with a spatial pointing prior. On Holo1.5-3B, NodeSnap improves element accuracy over pointing by 14.2, 6.8, and 8.0 percentage points across Cross-Task, Cross-Website, and Cross-Domain, and increases accuracy on the two larger splits with generalist Qwen2.5-VL-3B. Element tokens establish superior node precision (91.4–96.0%), while the spatial pointing prior provides essential regional coverage (+7.5 to +9.8 points). These gains stem specifically from the pointing prior rather than capacity expansion, operating within a small 6.5 M parameter footprint. Taken together, these results suggest a more robust paradigm for small web agents: point first, then leverage DOM and visual features to refine the selection. 
+
+# References 
+
+Mathieu Andreux, Breno Baldas Skuk, Hamza Benchekroun, Emilien Bir´ e, Antoine Bonnet, Riaz Bor-die, Nathan Bout, Matthias Brunel, Pierre-Louis Cedoz, Antoine Chassang, et al. Surfer-H Meets Holo1: Cost-Efficient Web Agent Powered by Open Weights. arXiv preprint arXiv:2506.02865 ,2025. Jimmy Lei Ba, Jamie Ryan Kiros, and Geoffrey E. Hinton. Layer Normalization. arXiv preprint arXiv:1607.06450 , 2016. 20 Chongyang Bai, Xiaoxue Zang, Ying Xu, Srinivas Sunkara, Abhinav Rastogi, Jindong Chen, and Blaise Aguera y Arcas. UIBert: Learning Generic Multimodal Representations for UI Understanding. In Proceedings of the Thirtieth International Joint Conference on Artificial Intelligence (IJCAI) , 2021. arXiv:2107.13731. Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2.5-VL Technical Report. arXiv preprint arXiv:2502.13923 ,2025. Xiaojun Bi and Shumin Zhai. Bayesian Touch: A Statistical Criterion of Target Selection with Finger Touch. In Proceedings of the 26th Annual ACM Symposium on User Interface Software and Technology (UIST) , pages 51–60, 2013. doi: 10.1145/2501988.2502058. Kanzhi Cheng, Qiushi Sun, Yougang Chu, Fangzhi Xu, Yantao Li, Jianbing Zhang, and Zhiyong Wu. SeeClick: Harnessing GUI Grounding for Advanced Visual GUI Agents. In Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (ACL) , 2024. arXiv:2401.10935. Wayne Chi, Ameet Talwalkar, and Chris Donahue. The Impact of Element Ordering on LM Agent Performance. arXiv preprint arXiv:2409.12089 , 2024. Xiang Deng, Yu Gu, Boyuan Zheng, Shijie Chen, Samuel Stevens, Boshi Wang, Huan Sun, and Yu Su. Mind2Web: Towards a Generalist Agent for the Web. In Advances in Neural Information Processing Systems (NeurIPS) , 2023. arXiv:2306.06070. Yue Fan, Lei Ding, Ching-Chen Kuo, Shan Jiang, Yang Zhao, Xinze Guan, Jie Yang, Yi Zhang, and Xin Eric Wang. Read Anywhere Pointed: Layout-aware GUI Screen Reading with Tree-of-Lens Grounding. In Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing (EMNLP) , 2024. arXiv:2406.19263. Chengguang Gan, Hanjun Wei, Yunhao Liang, Zhixi Cai, Qinghao Zhang, and Shiwen Ni. MAG: A Web-Agent Benchmark and Harness for Multimodal Action and Guide Generation. arXiv preprint arXiv:2607.10079 , 2026. Ross Girshick. Fast R-CNN. In Proceedings of the IEEE International Conference on Computer Vision (ICCV) , 2015. arXiv:1504.08083. Boyu Gou, Ruohan Wang, Boyuan Zheng, Yanan Xie, Cheng Chang, Yiheng Shu, Huan Sun, and Yu Su. Navigating the Digital World as Humans Do: Universal Visual Grounding for GUI Agents. In International Conference on Learning Representations (ICLR) , 2025. arXiv:2410.05243. Tovi Grossman and Ravin Balakrishnan. The Bubble Cursor: Enhancing Target Acquisition by Dynamic Resizing of the Cursor’s Activation Area. In Proceedings of the SIGCHI Conference on Human Factors in Computing Systems (CHI) , pages 281–290, 2005. doi: 10.1145/1054972.1055012. Tianchen Guan, Xinlei Lin, Royce Cheng-Yue, Xiangjun Wang, and Shuyan Zhou. ComponentBench: Diagnosing Component-Level Failures in Computer-Use Agents. In Conference on Language Modeling (COLM) , 2026. arXiv:2608.18307. Hongliang He, Wenlin Yao, Kaixin Ma, Wenhao Yu, Yong Dai, Hongming Zhang, Zhenzhong Lan, and Dong Yu. WebVoyager: Building an End-to-End Web Agent with Large Multimodal Models. In Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (ACL) , 2024. arXiv:2401.13919. 21 Dan Hendrycks and Kevin Gimpel. Gaussian Error Linear Units (GELUs). arXiv preprint arXiv:1606.08415 , 2016. Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and Weizhu Chen. LoRA: Low-Rank Adaptation of Large Language Models. In International Conference on Learning Representations (ICLR) , 2022. arXiv:2106.09685. Qing Jiang, Gen Luo, Yuqin Yang, Yuda Xiong, Yihao Chen, Zhaoyang Zeng, Tianhe Ren, and Lei Zhang. ChatRex: Taming Multimodal LLM for Joint Perception and Understanding. arXiv preprint arXiv:2411.18363 , 2024. Jihyung Kil, Chan Hee Song, Boyuan Zheng, Xiang Deng, Yu Su, and Wei-Lun Chao. Dual-View Visual Contextualization for Web Navigation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2024. arXiv:2402.04476. Jing Yu Koh, Robert Lo, Lawrence Jang, Vikram Duvvur, Ming Chong Lim, Po-Yu Huang, Graham Neubig, Shuyan Zhou, Ruslan Salakhutdinov, and Daniel Fried. VisualWebArena: Evaluating Multimodal Agents on Realistic Visual Web Tasks. In Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (ACL) , 2024. arXiv:2401.13649. Weicheng Kuo, Yin Cui, Xiuye Gu, AJ Piergiovanni, and Anelia Angelova. F-VLM: Open-Vocabulary Object Detection upon Frozen Vision and Language Models. In International Conference on Learning Representations (ICLR) , 2023. arXiv:2209.15639. Kenton Lee, Mandar Joshi, Iulia Turc, Hexiang Hu, Fangyu Liu, Julian Eisenschlos, Urvashi Khandelwal, Peter Shaw, Ming-Wei Chang, and Kristina Toutanova. Pix2Struct: Screenshot Parsing as Pretraining for Visual Language Understanding. In International Conference on Machine Learning (ICML) , 2023. arXiv:2210.03347. Gang Li and Yang Li. Spotlight: Mobile UI Understanding using Vision-Language Models with a Focus. In International Conference on Learning Representations (ICLR) , 2023. arXiv:2209.14927. Yang Li, Gang Li, Xin Zhou, Mostafa Dehghani, and Alexey Gritsenko. VUT: Versatile UI Trans-former for Multi-Modal Multi-Task User Interface Modeling. arXiv preprint arXiv:2112.05692 ,2021. Kevin Qinghong Lin, Linjie Li, Difei Gao, Zhengyuan Yang, Shiwei Wu, Zechen Bai, Weixian Lei, Lijuan Wang, and Mike Zheng Shou. ShowUI: One Vision-Language-Action Model for GUI Visual Agent. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2025. arXiv:2411.17465. Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual Instruction Tuning. In Advances in Neural Information Processing Systems (NeurIPS) , 2023. arXiv:2304.08485. Ilya Loshchilov and Frank Hutter. Decoupled Weight Decay Regularization. In International Conference on Learning Representations (ICLR) , 2019. arXiv:1711.05101. Xing Han L` u, Zdenˇ ek Kasner, and Siva Reddy. WebLINX: Real-World Website Navigation with Multi-Turn Dialogue. In International Conference on Machine Learning (ICML) , 2024. arXiv:2402.05930. Yadong Lu, Jianwei Yang, Yelong Shen, and Ahmed Awadallah. OmniParser for Pure Vision Based GUI Agent. arXiv preprint arXiv:2408.00203 , 2024. 22 Chuofan Ma, Yi Jiang, Jiannan Wu, Zehuan Yuan, and Xiaojuan Qi. Groma: Localized Visual Tokenization for Grounding Multimodal Large Language Models. In European Conference on Computer Vision (ECCV) , 2024. arXiv:2404.13013. Quinn McNemar. Note on the Sampling Error of the Difference Between Correlated Proportions or Percentages. Psychometrika , 12(2):153–157, 1947. doi: 10.1007/BF02295996. OpenAI. GPT-4 Technical Report. arXiv preprint arXiv:2303.08774 , 2023. Vardaan Pahuja, Yadong Lu, Corby Rosset, Boyu Gou, Arindam Mitra, Spencer Whitehead, Yu Su, and Ahmed Awadallah. Explorer: Scaling Exploration-driven Web Trajectory Synthesis for Multimodal Web Agents. In Findings of the Association for Computational Linguistics: ACL 2025 , 2025. arXiv:2502.11357. Yujia Qin, Yining Ye, Junjie Fang, Haoming Wang, Shihao Liang, Shizuo Tian, Junda Zhang, Jiahao Li, Yunxin Li, Shijue Huang, et al. UI-TARS: Pioneering Automated GUI Interaction with Native Agents. arXiv preprint arXiv:2501.12326 , 2025. Daniel R¨ oder, Akhil Juneja, Roland Roller, and Sven Schmeier. Detecting Pipeline Failures through Fine-Grained Analysis of Web Agents. arXiv preprint arXiv:2509.14382 , 2025. Junhong Shen, Atishay Jain, Zedian Xiao, Ishan Amlekar, Mouad Hadji, Aaron Podolny, and Ameet Talwalkar. ScribeAgent: Towards Specialized Web Agents Using Production-Scale Workflow Data. 
+
+arXiv preprint arXiv:2411.15004 , 2024. Leslie N. Smith and Nicholay Topin. Super-Convergence: Very Fast Training of Neural Networks Using Large Learning Rates. arXiv preprint arXiv:1708.07120 , 2017. David Wan, Jaemin Cho, Elias Stengel-Eskin, and Mohit Bansal. Contrastive Region Guidance: Improving Grounding in Vision-Language Models without Training. In European Conference on Computer Vision (ECCV) , 2024. arXiv:2403.02325. Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, et al. Qwen2-VL: Enhancing Vision-Language Model’s Perception of the World at Any Resolution. arXiv preprint arXiv:2409.12191 , 2024. Xinyuan Wang, Bowen Wang, Dunjie Lu, Junlin Yang, Tianbao Xie, Junli Wang, Jiaqi Deng, Xiaole Guo, Yiheng Xu, Chen Henry Wu, et al. OpenCUA: Open Foundations for Computer-Use Agents. 
+
+arXiv preprint arXiv:2508.09123 , 2025. Qianhui Wu, Kanzhi Cheng, Rui Yang, Chaoyun Zhang, Jianwei Yang, Huiqiang Jiang, Jian Mu, Baolin Peng, Bo Qiao, Reuben Tan, et al. GUI-Actor: Coordinate-Free Visual Grounding for GUI Agents. arXiv preprint arXiv:2506.03143 , 2025a. Zhiyong Wu, Zhenyu Wu, Fangzhi Xu, Yian Wang, Qiushi Sun, Chengyou Jia, Kanzhi Cheng, Zichen Ding, Liheng Chen, Paul Pu Liang, and Yu Qiao. OS-ATLAS: Foundation Action Model for Generalist GUI Agents. In International Conference on Learning Representations (ICLR) ,2025b. arXiv:2410.23218. Yiheng Xu, Minghao Li, Lei Cui, Shaohan Huang, Furu Wei, and Ming Zhou. LayoutLM: Pre-training of Text and Layout for Document Image Understanding. In Proceedings of the 26th ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD) , 2020. arXiv:1912.13318. 23 Yiheng Xu, Zekun Wang, Junli Wang, Dunjie Lu, Tianbao Xie, Amrita Saha, Doyen Sahoo, Tao Yu, and Caiming Xiong. Aguvis: Unified Pure Vision Agents for Autonomous GUI Interaction. In International Conference on Machine Learning (ICML) , 2025. arXiv:2412.04454. An Yan, Zhengyuan Yang, Junda Wu, Wanrong Zhu, Jianwei Yang, Linjie Li, Kevin Lin, Jianfeng Wang, Julian McAuley, Jianfeng Gao, and Lijuan Wang. List Items One by One: A New Data Source and Learning Paradigm for Multimodal LLMs. In Conference on Language Modeling (COLM) , 2024. arXiv:2404.16375. Jianwei Yang, Hao Zhang, Feng Li, Xueyan Zou, Chunyuan Li, and Jianfeng Gao. Set-of-Mark Prompting Unleashes Extraordinary Visual Grounding in GPT-4V. arXiv preprint arXiv:2310.11441 , 2023. Jianwei Yang, Reuben Tan, Qianhui Wu, Ruijie Zheng, Baolin Peng, Yongyuan Liang, Yu Gu, Mu Cai, Seonghyeon Ye, Joel Jang, et al. Magma: A Foundation Model for Multimodal AI Agents. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2025. arXiv:2502.13130. Jiayuan Zhang, Kaiquan Chen, Zhihao Lu, Enshen Zhou, Qian Yu, and Jing Zhang. Prune4Web: DOM Tree Pruning Programming for Web Agent. In Proceedings of the AAAI Conference on Artificial Intelligence , 2026. arXiv:2511.21398. Shilong Zhang, Peize Sun, Shoufa Chen, Min Xiao, Wenqi Shao, Wenwei Zhang, Yu Liu, Kai Chen, and Ping Luo. GPT4RoI: Instruction Tuning Large Language Model on Region-of-Interest. In 
+
+European Conference on Computer Vision Workshops (ECCVW) , 2024. arXiv:2307.03601. Boyuan Zheng, Boyu Gou, Jihyung Kil, Huan Sun, and Yu Su. GPT-4V(ision) is a Generalist Web Agent, if Grounded. In International Conference on Machine Learning (ICML) , 2024. arXiv:2401.01614. 
+
+# A Implementation Details 
+
+Candidates. The label of a candidate is its first non-empty attribute among aria-label , title ,
+
+alt , placeholder , value , name , and id . The label is truncated to 80 characters and the rendered text to 120. The DOM text si joins the tag, the role, the label, and the rendered text with spaces and omits a part that repeats an earlier one. The candidates are ordered by the top edge of their box, in bands of 8 pixels, and within a band by their left edge. 
+
+Training. The trained parameters are optimised with AdamW [Loshchilov and Hutter, 2019], with learning rate 10 −3 and weight decay 0.01, under a one-cycle schedule [Smith and Topin, 2017] with 10% warm-up. Each step accumulates the gradients of 4 micro-batches of 2 screens, and the gradient is clipped at norm 1. The decoder runs in float16 with loss scaling, and the trained parameters are kept in single precision. The variants with LoRA use adapters of rank 16 with a scaling factor of 32 and dropout 0.05, trained with a learning rate of 10 −4. They accumulate 8 micro-batches of 1 screen and use gradient checkpointing. The fitting and validation websites are the same for all conditions and seeds. 24 Pretrained projection. The projection is trained for 3 epochs, with learning rate 3 · 10 −4, on the 332 020 candidates of the fitting screens. Three objectives are summed, none of which uses the target. The first is contrastive: it matches the element token computed from the pixel descriptor alone with the one computed from the text descriptor alone, with the other candidates of the screen as negatives and a learned temperature. The second predicts whether another candidate lies strictly inside the candidate, and the third, with weight 0.5, classifies the HTML tag among the 32 most frequent ones. The pretrained projection then initialises training on the task. 
+
+Numerical precision. The reference conditions run in bfloat16. The selectors compute the pixel and text descriptors and process the decision sequence in float16. In float16 the vision encoder produces non-finite values on 33.1% of the training screenshots. These screenshots are detected and recomputed with a single-precision copy of the encoder. 
+
+Inference pipeline check. We ran the ScreenSpot-V2 evaluation script released with Holo1.5 on Holo1.5-3B and re-scored its saved generations: the model localises 88.8% of the 1 272 instructions. The re-scoring reads the coordinates from the JSON action that the model emits, a format that the released script does not parse. 
+
+# B Prompts 
+
+Table 6 gives the prompts. Every prompt follows the chat template of the backbone and is decoded greedily, with at most 8 new tokens for an index answer and 32 for a pointing answer. The first number of an index answer is taken as the index. A pointing answer is read as a box if it contains four numbers and as a point if it contains two. Its coordinates are mapped from the resolution at which the backbone processes the screenshot to the pixels of the viewport. For pointing, Holo1.5-3B was fine-tuned to answer in the format Click(x, y) for single-step localization of a named GUI element. When queried with that prompt in our multi-step setting (task goal plus structured action history), 6.4–8.7% of its answers contain no usable coordinate: nearly all of these unparsed responses (312 of 314 across the three test splits) are textual action continuations beginning with Answer: that imitate the previous-actions format rather than returning coordinates, leaving element accuracy at 20.3–25.9%. Asked instead for the bounding box of the element with an explicit format constraint—matching the native grounding format of its Qwen2.5-VL-3B base model—it outputs a usable coordinate on 100% of screens and reaches 24.2–28.3% (Table 7), remaining more accurate even on the subset of screens where the native prompt parses. We therefore use the bounding-box prompt uniformly on both backbones, both for the pointing condition and to compute the pointed location p for NodeSnap’s pointing prior during training and evaluation. The condition of Section 4.3 in which the model answers with a coordinate on the marked screenshot was run with the default prompt of each backbone, which is the native Click(x, y) prompt for Holo1.5-3B. 
+
+# C Paired Tests and Accuracy per Seed 
+
+Tables 8 and 9 report the paired tests behind Sections 6.2 to 6.5, and Table 10 the accuracy of every seed of the two selectors. Table 11 gives, for the two selectors against pointing, the 95% intervals of a bootstrap that resamples whole websites, with 10 000 resamples. This bootstrap allows for the correlation between the screens of a website, which McNemar’s test ignores. On Holo1.5-3B, the variants without pixels and without DOM text differ by 0.2 points on Cross-Domain, which is not 25 Condition Prompt Set-of-mark System: You are a web agent. Pick the element the next action should target. User: the marked screenshot, then Task: ⟨task ⟩ Previous actions: 
+
+⟨last five actions ⟩ Every candidate element is outlined and numbered from 0 to ⟨N −1⟩. Answer with the number only. 
+
+Textual list System: as for set-of-mark. User: Task: ⟨task ⟩ Previous actions: ⟨last five actions ⟩ Candidates: one line ⟨i⟩: ⟨si⟩ per candidate, then Answer with the number only. 
+
+Pointing, bounding-box prompt 
+
+User: the screenshot, then Task: ⟨task ⟩ Previous actions: ⟨last five actions ⟩
+
+Locate the element on the screenshot that should be clicked next to carry out the task. Answer with its bounding box in the image, as four integers [x1, y1, x2, y2] in pixels. Output the bounding box and nothing else. 
+
+Pointing, native prompt of Holo1.5-3B As above, with the instruction Localize an element on the GUI image according to my instructions and output a click position as Click(x, y) with x num pixels from the left edge and y num pixels from the top edge. 
+
+NodeSnap and NodeSnap-Lite 
+
+System: You are a web agent. Each candidate element of the page is given as one token, in reading order. Choose the element the next action should target. User: Task: ⟨task ⟩ Previous actions: ⟨last five actions ⟩ Candidates: followed by the N element tokens. Table 6: Prompts of the reference conditions and of the selectors. The parts of a user message are separated by line breaks. Cross-Task Cross-Website Cross-Domain Backbone Prompt parsed accuracy parsed accuracy parsed accuracy Holo1.5-3B native Click(x, y) 91.6 21.9 91.3 20.3 93.6 25.9 bounding box 100.0 25.7 100.0 24.2 100.0 28.3 Qwen2.5-VL-3B bounding box 98.6 30.6 99.2 30.2 99.2 33.3 Table 7: Pointing with two prompts. Parsed: share of answers (%) that contain a usable coordinate. Accuracy: element accuracy (%) after hit-testing. The bounding-box prompt is used for the pointing condition of both backbones. 
+
+significant, although each is significantly below NodeSnap-Lite. On Qwen2.5-VL-3B, the variant without pixels is significantly more accurate than the variant without DOM text on Cross-Task and Cross-Domain, which indicates that this backbone relies more on the DOM text than Holo1.5-3B does. 
+
+# D Relaxed Matching 
+
+Mind2Web may annotate an element above or below the one that a method selects in the DOM tree (Section 2). Table 12 applies two relaxations of the annotation to every condition. The first also accepts a selection that lies inside the box of a target. A click on such an element reaches the target, and the rule is a geometric counterpart of the relaxation of Shen et al. [2024], who accept the children and grandchildren of the target. The second also accepts a selection that encloses 26 Condition Compared with Cross-Task Cross-Website Cross-Domain NodeSnap pointing 3/3 
+
+> <10 −4, < 10 −4, < 10 −4
+
+3/3 
+
+> 0.004 , < 10 −4, < 10 −4
+
+3/3 
+
+> <10 −4, < 10 −4, < 10 −4
+
+NodeSnap-Lite pointing 3/3  
+
+> 0.005 , < 10 −3,0.02
+
+0/3   
+
+> 0.45 ,0.45 ,0.64
+
+0/3   
+
+> 0.74 ,0.76 ,0.33
+
+NodeSnap NodeSnap-Lite, same configuration 3/3 
+
+> <10 −4, < 10 −4, < 10 −4
+
+3/3 
+
+> 0.02 , < 10 −4, < 10 −4
+
+3/3 
+
+> <10 −4, < 10 −4, < 10 −4
+
+NodeSnap-Lite without pixels 3/3 
+
+> <10 −4, < 10 −4, < 10 −3
+
+1/3   
+
+> 0.003 ,0.22 ,0.10
+
+3/3 
+
+> <10 −4, < 10 −4, < 10 −4
+
+NodeSnap-Lite without DOM text 3/3 
+
+> <10 −4, < 10 −4, < 10 −4
+
+0/3   
+
+> 1.00 ,0.39 ,0.24
+
+3/3 
+
+> <10 −4, < 10 −4, < 10 −4
+
+NodeSnap-Lite elements scored independently 3/3   
+
+> 0.03 ,0.02 ,0.02
+
+0/3   
+
+> 0.68 ,0.68 ,0.27
+
+3/3 
+
+> <10 −4, < 10 −4, < 10 −4
+
+NodeSnap-Lite shuffled-text control 3/3 
+
+> <10 −4, < 10 −4, < 10 −4
+
+3/3  
+
+> 0.01 , < 10 −3,0.004
+
+3/3 
+
+> <10 −4, < 10 −4, < 10 −4
+
+NodeSnap-Lite displaced-box control 3/3  
+
+> <10 −4, < 10 −4,0.004
+
+2/3   
+
+> 0.01 ,0.93 ,0.004
+
+3/3 
+
+> <10 −4, < 10 −4, < 10 −4
+
+Displaced-box control without pixels 0/3   
+
+> 0.93 ,0.61 ,0.85
+
+0/3   
+
+> 0.56 ,0.32 ,0.14
+
+0/3   
+
+> 0.87 ,0.51 ,1.00
+
+Without DOM text shuffled-text control 3/3  
+
+> <10 −4, < 10 −4,0.002
+
+2/3   
+
+> 0.004 ,0.004 ,0.0504
+
+3/3 
+
+> <10 −4, < 10 −4, < 10 −4
+
+Without pixels without DOM text 1/3   
+
+> 0.75 ,0.11 ,0.03
+
+1/3   
+
+> 0.01 ,0.93 ,0.80
+
+0/3   
+
+> 0.30 ,0.82 ,0.57
+
+Table 8: Paired tests on Holo1.5-3B (McNemar’s exact test, two-sided). Each cell gives the number of seeds on which the two conditions differ at p < 0.05, out of the seeds run, and beneath it the p-value of each seed. 
+
+Same configuration : NodeSnap-Lite trained for 12 epochs with hidden width 1024, as NodeSnap. 
+
+Condition Compared with Cross-Task Cross-Website Cross-Domain NodeSnap pointing 3/3 
+
+<10 −4, < 10 −4, < 10 −4
+
+0/3 
+
+0.18 , 0.46 , 0.08 
+
+3/3 
+
+<10 −4, < 10 −3, < 10 −4
+
+NodeSnap-Lite pointing 0/2 
+
+0.45 , 0.49 
+
+2/2 
+
+0.03 , 0.02 
+
+2/2 
+
+<10 −4, < 10 −4
+
+NodeSnap-Lite without pixels 2/2 
+
+0.003 , < 10 −4
+
+2/2 
+
+0.002 , < 10 −3
+
+2/2 
+
+<10 −4, < 10 −4
+
+NodeSnap-Lite without DOM text 2/2 
+
+<10 −4, < 10 −4
+
+2/2 
+
+0.0498 , 0.007 
+
+2/2 
+
+<10 −4, < 10 −4
+
+NodeSnap-Lite displaced-box control 2/2 
+
+0.006 , < 10 −4
+
+2/2 
+
+0.002 , 0.045 
+
+2/2 
+
+<10 −4, < 10 −4
+
+Displaced-box control without pixels 0/2 
+
+1.00 , 0.73 
+
+0/2 
+
+1.00 , 0.20 
+
+0/2 
+
+0.64 , 0.27 
+
+Without pixels without DOM text 2/2 
+
+<10 −4, 0.02 
+
+0/2 
+
+0.51 , 0.81 
+
+2/2 
+
+<10 −4, 0.03 
+
+Table 9: Paired tests on Qwen2.5-VL-3B, in the format of Table 8. 
+
+the box of a target, which is the most favourable reading of an index answer that names another container of the target. A click on such an element reaches the target only if it happens to fall on it. Under both relaxations the candidate formats remain significantly below pointing. Under the first, NodeSnap is significantly more accurate than pointing on both backbones. Under the second it is so on Holo1.5-3B, and on one of three seeds on Qwen2.5-VL-3B, because this rule credits pointing for locations that fall outside the target but inside one of its other containers. 27 Backbone Condition Cross-Task Cross-Website Cross-Domain Holo1.5-3B NodeSnap-Lite 31.9 / 33.0 / 30.7 22.4 / 22.4 / 23.0 27.9 / 28.7 / 27.2 
+
+NodeSnap 39.9 / 40.9 / 38.8 29.6 / 31.9 / 31.7 35.8 / 36.1 / 37.2 Qwen2.5-VL-3B NodeSnap-Lite 32.2 / 32.1 25.3 / 25.2 28.8 / 28.1 
+
+NodeSnap 40.7 / 39.1 / 37.7 32.5 / 31.6 / 33.2 39.2 / 36.6 / 37.1 Table 10: Element accuracy (%) of each seed of the two selectors, in the order of the seeds. The standard deviation over the seeds is at most 1.5 points. Backbone Condition Cross-Task Cross-Website Cross-Domain Holo1.5-3B NodeSnap-Lite +6.2 [+1.9, +10.3] −1.6 [ −7.4, +3.3] −0.4 [ −2.9, +2.3] 
+
+NodeSnap +14.2 [+10.5, +18.0] +6.8 [+0.2, +12.3] +8.0 [+5.7, +10.4] Qwen2.5-VL-3B NodeSnap-Lite +1.6 [ −3.0, +6.4] −5.0 [ −12.0, +0.7] −4.8 [ −8.3, −1.3] 
+
+NodeSnap +8.6 [+4.9, +12.7] +2.2 [ −4.9, +7.9] +4.4 [+2.1, +6.8] Table 11: Difference in element accuracy from pointing (points), with the 95% interval of a bootstrap that resamples whole websites (64, 10, and 53 websites on the three splits). Differences are means over the seeds, as in Table 3. For NodeSnap the interval excludes zero in the five cases in which McNemar’s test is significant on every seed. Holo1.5-3B Qwen2.5-VL-3B Condition strict contents full strict contents full Set-of-mark 8.6 9.1 20.8 8.2 9.0 24.2 Textual list 9.1 9.6 27.2 11.1 11.4 30.6 Pointing 28.3 29.6 32.7 33.3 34.6 38.2 NodeSnap-Lite 27.9 28.5 29.2 28.5 29.0 29.7 
+
+NodeSnap 36.4 36.8 37.8 37.7 38.3 39.2 
+
+Table 12: Element accuracy (%) on Cross-Domain ( n = 2 879) under three matching rules. Strict: the selection is a target. Contents: the selection is a target or lies wholly inside the box of a target. Full: the selection is a target, lies inside one, or wholly encloses one. Means over the seeds for NodeSnap-Lite and NodeSnap. Both candidate formats remain below pointing under every rule. NodeSnap remains above it, although under the full rule its margin on Qwen2.5-VL-3B is about one point and significant on one seed of three. 
+
+# E Region Accuracy and Node Precision on the Test Splits 
+
+Table 13 lists the region accuracy and node precision plotted in Figure 5(a) and summarized in Section 6.4. The product of the two measures is the element accuracy of Table 3, up to rounding. 28 Cross-Task Cross-Website Cross-Domain Backbone Condition region node region node region node Holo1.5-3B Pointing 30.2 85.0 26.8 90.3 33.6 84.5 NodeSnap-Lite 33.7 94.5 24.6 91.8 29.3 95.3 
+
+NodeSnap 41.7 95.5 33.4 92.9 38.2 95.1 
+
+Qwen2.5-VL-3B Pointing 36.0 84.8 36.0 83.9 39.3 84.7 NodeSnap-Lite 33.6 95.7 27.6 91.4 29.7 96.0 
+
+NodeSnap 41.5 94.4 35.1 92.3 39.5 95.3 
+
+Table 13: Region accuracy and node precision (%) of pointing and of the two selectors on the three test splits (n = 860, 656, and 2 879 screens). region: region accuracy; node: node precision. Means over three seeds, two for NodeSnap-Lite on Qwen2.5-VL-3B. Pointing is deterministic and evaluated once. NodeSnap (bold) is the proposed method. 
+
+29

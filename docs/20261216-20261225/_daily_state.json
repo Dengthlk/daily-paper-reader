@@ -1,0 +1,185 @@
+{
+  "date": "20261216-20261225",
+  "date_label": "2026-12-16 ~ 2026-12-25",
+  "generated_at": "2026-12-25 01:24:21 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2612.32742v1",
+      "route": "20261216-20261225/2612.32742v1-look-where-not-again-what-test-time-zoom-buys-multimodal-models-and-zoom-agents",
+      "title": "Look Where, Not Again: What Test-Time Zoom Buys Multimodal Models and Zoom Agents",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "mllm-percept"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "拆解测试时缩放、裁剪区域选择与分辨率提升对MLLM细节识别的作用",
+      "first_seen_at": "2026-12-25 01:24:21 UTC",
+      "updated_at": "2026-12-25 01:24:21 UTC"
+    },
+    {
+      "paper_id": "2612.32392v1",
+      "route": "20261216-20261225/2612.32392v1-nodesnap-pointing-priors-and-element-tokens-for-small-web-agents",
+      "title": "NodeSnap: Pointing Priors and Element Tokens for Small Web Agents",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "mllm-percept"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "面向小型VLM网页智能体，通过空间指向改进GUI页面元素定位",
+      "first_seen_at": "2026-12-25 01:24:21 UTC",
+      "updated_at": "2026-12-25 01:24:21 UTC"
+    },
+    {
+      "paper_id": "2612.32063v1",
+      "route": "20261216-20261225/2612.32063v1-reframing-gui-grounding-as-intent-level-object-detection",
+      "title": "Reframing GUI Grounding as Intent-Level Object Detection",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "mllm-percept"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "将GUI定位重构为意图级检测以定位细小界面元素",
+      "first_seen_at": "2026-12-25 01:24:21 UTC",
+      "updated_at": "2026-12-25 01:24:21 UTC"
+    },
+    {
+      "paper_id": "2612.24034v1",
+      "route": "20261216-20261225/2612.24034v1-think-silently-zoom-in-out-loud-hybrid-latent-reasoning-for-long-video-agents",
+      "title": "Think Silently, Zoom-In Out Loud: Hybrid Latent Reasoning for Long-Video Agents",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "mllm-percept"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "显式放大搜索与潜空间推理以定位细粒度证据",
+      "first_seen_at": "2026-12-25 01:24:21 UTC",
+      "updated_at": "2026-12-25 01:24:21 UTC"
+    },
+    {
+      "paper_id": "2612.24837v1",
+      "route": "20261216-20261225/2612.24837v1-thinking-with-whole-slide-images-learning-to-reason-through-interactive-exploration",
+      "title": "Thinking with Whole Slide Images: Learning to Reason through Interactive Exploration",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "mllm-percept"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "问题引导的区域搜索与高倍局部观察对应裁剪放大视觉提示",
+      "first_seen_at": "2026-12-25 01:24:21 UTC",
+      "updated_at": "2026-12-25 01:24:21 UTC"
+    },
+    {
+      "paper_id": "2612.26261v1",
+      "route": "20261216-20261225/2612.26261v1-geoverdict-image-geolocalization-as-dynamic-evidential-argumentation-with-vision-language-agents",
+      "title": "GeoVerdict: Image Geolocalization as Dynamic Evidential Argumentation with Vision-Language Agents",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "mllm-percept"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "放大局部区域取证以捕捉VLM忽略的细小线索",
+      "first_seen_at": "2026-12-25 01:24:21 UTC",
+      "updated_at": "2026-12-25 01:24:21 UTC"
+    },
+    {
+      "paper_id": "2612.25979v1",
+      "route": "20261216-20261225/2612.25979v1-seamprune-one-visual-token-pruner-for-any-driving-vla",
+      "title": "SeamPrune: One Visual-Token Pruner for Any Driving VLA",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "mllm-percept"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "视觉语言接口处的可学习视觉Token剪枝",
+      "first_seen_at": "2026-12-25 01:24:21 UTC",
+      "updated_at": "2026-12-25 01:24:21 UTC"
+    },
+    {
+      "paper_id": "2612.26032v1",
+      "route": "20261216-20261225/2612.26032v1-blinkagent-rethinking-on-device-vlm-inference-for-low-latency-mobile-gui-agents",
+      "title": "BlinkAgent: Rethinking On-Device VLM Inference for Low-Latency Mobile GUI Agents",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "mllm-percept"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "面向移动端GUI截图理解，采用UI感知的视觉Token精简",
+      "first_seen_at": "2026-12-25 01:24:21 UTC",
+      "updated_at": "2026-12-25 01:24:21 UTC"
+    },
+    {
+      "paper_id": "2612.28647v1",
+      "route": "20261216-20261225/2612.28647v1-group-relative-self-verified-policy-optimization-for-label-free-gui-grounding",
+      "title": "Group-Relative Self-Verified Policy Optimization for Label-Free GUI Grounding",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "mllm-percept"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "GUI元素定位与点击精度的分级奖励强化学习",
+      "first_seen_at": "2026-12-25 01:24:21 UTC",
+      "updated_at": "2026-12-25 01:24:21 UTC"
+    },
+    {
+      "paper_id": "2612.30952v1",
+      "route": "20261216-20261225/2612.30952v1-urea-read-like-a-chemist-commit-like-a-compiler",
+      "title": "UREA: Read Like a Chemist, Commit Like a Compiler",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "mllm-percept"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "智能体可主动查看文档局部区域，结合图文交叉核对进行整篇多模态阅读",
+      "first_seen_at": "2026-12-25 01:24:21 UTC",
+      "updated_at": "2026-12-25 01:24:21 UTC"
+    },
+    {
+      "paper_id": "2612.39360v1",
+      "route": "20261216-20261225/2612.39360v1-inthanon-ocr-thai-document-and-handwriting-recognition-with-a-085b-parameter-model",
+      "title": "Inthanon OCR: Thai Document and Handwriting Recognition with a 0.85B-Parameter Model",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "mllm-percept"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "文档OCR理解与小图放大分辨率影响",
+      "first_seen_at": "2026-12-25 01:24:21 UTC",
+      "updated_at": "2026-12-25 01:24:21 UTC"
+    }
+  ]
+}

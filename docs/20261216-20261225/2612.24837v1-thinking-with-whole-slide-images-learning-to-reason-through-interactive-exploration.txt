@@ -1,0 +1,981 @@
+Title: Thinking with Whole Slide Images: Learning to Reason through Interactive Exploration
+
+URL Source: https://arxiv.org/pdf/2612.24837v1
+
+Published Time: Wed, 16 Dec 2026 18:31:13 GMT
+
+Number of Pages: 31
+
+Markdown Content:
+# THINKING WITH WHOLE SLIDE IMAGES : L EARNING TO REASON THROUGH INTERACTIVE EXPLORATION 
+
+A P REPRINT 
+
+Jiuhan Zhou 1,∗ Yanyan Huang 2,∗ Peixiang Huang 2 Yongbing Zhang 3 Liang Wan 4 Lequan Yu 2,†
+
+> 1
+
+Zhejiang University 2The University of Hong Kong 
+
+> 3
+
+Harbin Institute of Technology 4Tianjin University 
+
+> ∗
+
+Equal contribution. †Corresponding author ( lqyu@hku.hk ). 
+
+ABSTRACT 
+
+Reasoning over gigapixel whole-slide images (WSIs) requires acquiring diagnostic evidence across spatial locations and magnifications, while using each observation to decide what to inspect next. Existing WSI multimodal systems rely largely on fixed slide representations, predefined inspection workflows, or separate navigation modules, leaving evidence acquisition outside the learned reasoning policy. We introduce WholeSight , a framework that turns gigapixel WSIs into interactive training environments, enabling a single multimodal agent to learn evidence acquisition and reasoning jointly. Its spatially grounded, two-level interface supports question-guided regional search and observation-conditioned local inspection at higher magnification. The same environment supports supervised fine-tuning on tool-use trajectories followed by online reinforcement learning through the agent’s own interactions, using task feedback without manually annotated regions. Across 2,956 questions spanning ten evaluation settings, WholeSight achieves 54.13% overall accuracy, outperforming the strongest evaluated WSI system of comparable scale by 11.10 percentage points. Adaptive inspection outperforms advance-planned inspection by 6.06 points, and the learned policy improves over its original backbone across every evaluation, including slides from outside the TCGA training cohort. Code: https://github.com/HCOOH46/WholeSight .
+
+1 Introduction 
+
+A pathology whole slide image (WSI) can contain billions of pixels, while diagnostically relevant evidence may occupy only sparse regions across the slide. Low magnification reveals tissue architecture, whereas high magnification exposes cellular and morphological detail. Answering a question may therefore require integrating evidence from multiple spatially separated regions at different scales. Reasoning over a WSI involves not only interpreting visual evidence, but also deciding how to acquire it. The model must determine where to look, what to inspect at higher magnification, and how each new observation should guide subsequent reasoning. Recent WSI agents [6, 48] and benchmarks [24] increasingly require models to locate relevant regions, inspect them at appropriate magnification, and reason over the resulting observations. Slide level and patch level foundation models [9, 12, 47] organize gigapixel information into representations suitable for downstream reasoning, while slide level multimodal large language models (MLLMs) [11, 23] connect these representations to language. However, relying on fixed representations restricts the model to passively consuming compressed slide level information without a way to acquire additional visual evidence when needed. To move beyond static representations, interactive WSI agents [3, 6, 48] acquire additional tissue observations through predefined inspection workflows at inference time, while other approaches [7, 16] use inspection or navigation components to select evidence for downstream MLLM reasoning. These approaches have advanced WSI understanding and active inspection, but evidence acquisition is often governed by inference-time procedures or separate components. The resulting observations may lack the evidence needed at the current reasoning step, and the agent is not trained through complete WSI interactions to recognize and correct such mismatches. arXiv:2612.24837v1 [cs.CV] 15 Dec 2026 Prior WSI MLLMs and agents     
+
+> 1Fixed slide representation
+> 2Predefined inspection workflow
+> 3Separately learned inspection
+> WSI Fixed Visual Representation
+> MLLM Prediction WSI WSI Learned Inspector Downstream Reasoning
+> Inspection Component Separate From Reasoning
+> Gigapixel WSI as Interactive Training Environment
+> Visual actions Tissue observations
+> MLLM policy
+> Visual search & reasoning
+> Training through WSI interaction
+> WSI harness
+> Tools & protocol
+
+Generalizable thinking with WSI policy 
+
+> Navigation Workflow
+
+WholeSight: learning to think with WSIs   
+
+> Hand-designed Inspection
+> Prediction Prediction Navigator Perceptor Executor
+
+Figure 1: Learning to acquire evidence and reason through WSI interaction. (a) Prior systems use fixed representations, predefined inspection workflows, or sepa-rate inspection modules. (b) WholeSight trains one policy for evidence acquisition and reasoning. The environment includes the WSI and its harness, which executes visual requests and returns observations for teacher trajectory col-lection and online policy learning. This motivates learning evidence acquisition and reasoning within a unified multimodal policy through interaction with WSIs, since decisions about what to inspect next depend on the evolving hypotheses and uncertainties formed while interpreting previous observations. Learning such a pol-icy is challenging since WSI question-answer supervision does not specify which tissue regions support an answer or how they should be inspected. Recent advances in visual policy learning [14, 21, 53] suggest that visual inspec-tion decisions can be optimized through interaction and task feedback. However, extending this learning paradigm to gigapixel WSIs requires an environment that supports repeated, multiscale tissue observations within a limited visual context. We introduce WholeSight , a framework that turns gi-gapixel WSIs into interactive training environments for learning evidence acquisition and reasoning with a sin-gle MLLM policy (Figure 1). Rather than relying on a prescribed sequence of tissue observations, the policy re-quests visual evidence, interprets it within the accumulated context, and decides what to inspect next or when to an-swer. Each visual action determines the evidence available for subsequent reasoning, allowing inspection decisions to depend on newly acquired observations. We refer to this process as thinking with WSIs , in which evidence ac-quisition and reasoning are integrated within a learned interaction policy [37, 38, 53]. To make this interaction executable at gigapixel scale, we develop a spatially grounded, two-level WSI environment. A whole slide cannot be supplied at diagnostic resolution within an MLLM’s visual context: downsampling obscures cellular detail, while enumerating all tissue patches would require prohibitively long visual sequences during training. The environment therefore provides selective access to tis-sue architecture and fine morphological detail through two visual actions. For regional search, the policy generates pathology keywords conditioned on the question and calls 
+
+Search , which retrieves 5× coarse views of candidate tissue regions using similarity with pretrained pathology features. For local inspection, the policy selects locations within these views and calls Crop_view to obtain spatially linked observations at 20 × magnification. Each returned image updates the visual context, allowing subsequent inspection and reasoning to build on the evidence already acquired. Crucially, the same environment supports both teacher trajectory collection and online policy learning. Supervised fine-tuning initializes the agent from complete tool-use trajectories, followed by reinforcement learning through the policy’s own WSI interactions using task feedback, without requiring manually annotated diagnostic regions. In this way, the environment makes evidence acquisition part of the learned reasoning process while avoiding exhaustive visual access to gigapixel whole slide images. We evaluate the resulting 9B WholeSight agent on 2,956 questions across ten settings spanning recognition, diagnosis, grading, metastasis assessment, and detailed pathology questions. WholeSight ranks first in eight of the ten evaluations and exceeds the strongest evaluated WSI system of comparable scale by 11.10 percentage points overall. Under the same visual interface, it improves over the original Qwen3.5-9B backbone by 12.01 points, with gains of 11.86 points on slides from outside The Cancer Genome Atlas (TCGA) [43] and 12.36 points on TCGA slides. The policy learned through WSI interaction generalizes across the tested tasks and slide sources. Adapting subsequent inspections to newly acquired views also outperforms planning all inspections in advance by 6.06 points, highlighting the value of coupling evidence acquisition with ongoing reasoning across tasks and slide sources. 22 Related Work 
+
+Pathology representations and multimodal reasoning models. Multiple-instance learning (MIL) models with attention [19], CLAM [29], and TransMIL [36] learn to aggregate tissue instances; HIPT [9] and Prov-GigaPath [47] organize information hierarchically and across whole slides. UNI [10] and Virchow [41] provide pathology feature encoders, while PLIP [17], CONCH [30], KEEP [54], and TITAN [12] connect visual representations to language. Quilt-1M [18] provides paired pathology images and text. Assistants trained to follow instructions, including Quilt-LLaVA [35] and PathChat [31], support interpreting tissue in language. SlideChat [11] and WSI-LLaVA [23] extend multimodal modeling to whole slides. At the patch level, Patho-R1 [52], PathReasoner-R1 [20], and PathScale-R1 [32] receive additional training in pathology reasoning while operating on supplied images through visual encoders for general use. They take small patch images as input rather than slide level features. 
+
+WSI access and agentic reasoning. GIANT [3], PathAgent [6], and PathNavigate [48] organize iterative WSI exploration through interaction workflows. SlideSeek [44] uses multiple agents for hierarchical diagnostic reasoning over whole slides, while BEACON [45] selects evidence by expected information gain under competing diagnostic hypotheses. HistoSelect [16] selects tissue according to the task. CPathAgent [39] trains staged multiscale pathology analysis; Pathology-CoT [42] learns from expert viewing behavior; AdaptivePath [7] trains a Navigator while downstream interpretation and deliberation remain separate. 
+
+Visual policy learning with tools. ReAct [50] and Toolformer [34] connect language generation to executable actions, and Search-R1 [22] and ReTool [13] optimize tool use with execution feedback. V* [46] and Visual Sketchpad [15] develop visual search and visual computation interfaces. DeepEyes [53], Pixel Reasoner [37], OpenThinkIMG [38], and Visual-ARFT [27] train visual reasoning policies that invoke image operations during reasoning; DeepEyesV2 [14] extends this setting to adaptive use of image operations, code execution, and web search within one multimodal reasoning loop. In medical imaging, MedVR [21] trains an end-to-end agentic visual reasoning policy with image manipulation tools, while MedVistaGym [28] studies training with tools across medical image tasks. WholeSight extends this form of visual policy learning to gigapixel WSIs through a two-level environment, enabling one MLLM to learn evidence acquisition and pathology reasoning from WSI interactions. 
+
+3 Methodology 
+
+3.1 WSI as an interactive training environment 
+
+The WSI supplies the tissue images, while its harness executes visual requests, maintains interaction state, and returns observations. Together they form the WSI training environment. Access is organized into regional search over the full slide and local inspection within the returned views. Regional search selects coarse tissue views using patch features computed once per slide and reused across rollouts. Local inspection reads diagnostic detail at requested locations. The harness retains each view’s slide coordinates for supporting later requests. The teacher and the policy being trained use these actions to acquire further evidence as reasoning proceeds, producing complete interaction trajectories. Let S denote a WSI and q a pathology question. At interaction step t the policy receives the question, the observations acquired so far, and the preceding model turns, 
+
+ct = Cρ(q, y <t , o ≤t), (rt, a t) ∼ πθ (· | ct), (1) where each preceding turn is yj = ( rj , a j ), rt is generated reasoning, and at is either a visual request or a terminal answer. The context function Cρ determines which acquired images are available to the model. A visual request is executed against the slide, 
+
+(st+1 , o t+1 ) = E(S, s t, a t), (2) where st denotes the current interaction state. The harness implements the environment transition E by executing at on the slide and returning the tissue observation ot+1 .The action at step t determines the tissue observation at step t + 1 , which the policy uses for its next reasoning step and visual request. During reinforcement learning (RL), the policy generates trajectories through these interactions and is updated by rewards from their task outcomes. 
+
+3.2 Multiscale evidence acquisition 
+
+The harness exposes the two visual actions used to interact with each WSI (Figure 2). Search implements regional search, which takes pathology keywords generated by the policy and the requested number of views. The WSI harness 320 × Patches 
+
+20 × Level Slide 5× Level Slide Call tool 1: Search    
+
+> Selected 5 ×Coarse View Return:
+> 20 ×Detailed Observation
+
+Call tool 2: Crop_view * N   
+
+> Input : 5x_view_id &bbox
+
+Gigapixel WSI     
+
+> 2. Zoom into 20x detail
+> Input: Pathology Keywords &#Views
+
+RL Rollout SFT Cold Start RL Policy Update 
+
+> Tool-use Trajectories
+
+𝑅 acc 
+
+𝑅 fmt + ? 
+
+> WSI QA + Tool Description
+> Continue to seek for evidence Evidence is enough for an answer
+
+🤔 
+
+> Interact
+> Rollout Trajectories
+
+💡 
+
+Crop_view Search  
+
+> Check & Select
+> Return:
+> 5×Coarse Views
+
+… 
+
+> Trajectories
+> Pathology QA + WSIs
+> Search + Crop_view * N
+
+## 𝓛 (θ) 
+
+> DAPO
+
+## 𝜋 θ
+
+## 𝜋 0
+
+> Curated Correct Trajectories
+
+Summary and Answer 
+
+Agent Post-training   
+
+> 1. Compute Similarity between 20
+> ×Patches and Keywords
+
+WSI as Environment    
+
+> 2. Select 5 ×
+> Regions by Mean Patch Similarity 1. Crop bbox_2d
+
+WSI Interaction Harness Figure 2: Training a WSI agent through interaction with a two-level environment. The WSI and its harness jointly form the interaction environment; the harness executes the policy’s Search and Crop_view requests. Search returns 
+
+5× coarse views and Crop_view returns 20 × detailed observations from selected local areas. These actions support teacher trajectory collection and online policy learning by letting the policy search with keywords it generates and choose local inspections from the returned observations. selects and ranks candidate regions by similarity between keywords and 20 × patches in each region, then returns one 
+
+5× coarse view of each selected region. The similarity computation backend of Search remains fixed during training, and the policy learns to formulate Search requests and act on the returned observations. The policy compares tissue architecture across these views and selects a coarse view identifier and a local bounding box for Crop_view , which provides an interface for local inspection. Each coarse view is rendered as a 1024 × 1024 image and is linked to its location in the original slide. The policy specifies a box in this view’s pixel coordinates. The WSI harness maps the box back to the slide pyramid, reads the corresponding tissue at 20 ×, and records the effective region after any size or boundary adjustment. The parent view and box accompany the returned observation, allowing later turns to relate local morphology to the surrounding tissue. Details of tool implementation and interface are given in Supplementary Sections A and G. In the default environment, each episode starts with one Search action and can contain zero or more Crop_view 
+
+actions before the terminal answer. A local inspection can revisit another location within the same coarse view or move to a different coarse view. After each successful action the new image enters the next model turn. The policy can then request another detailed observation or decide to emit the terminal answer. By default, we retain all images returned in the context of both training and evaluation. Each successful Crop_view 
+
+appends a detailed observation to the visual history. Later turns can compare the original coarse views with earlier collected observations. The action history and returned images preserve their temporal order with the model reasoning. 
+
+3.3 Policy learning in the WSI environment 
+
+We initialize the WholeSight policy πθ from Qwen3.5-9B. The WSI environment supports both teacher trajectory collection and online rollouts from the policy being trained. For the supervised fine-tuning (SFT) cold start, a teacher MLLM generates complete tool-use trajectories through Search and Crop_view , preserving reasoning, executed actions, returned observations, and the terminal answer in their original order. We sample 55,000 trajectories from 4Table 1: Performance across slide sources and tasks. Accuracy (%).                 
+
+> System OOD (WSI /∈TCGA) IND (WSI ∈TCGA) Overall BRACS C16 C17 CPTAC GTEx †PANDA †TCGA †Expert †Slide †WQ
+
+WSI systems with their original procedures 
+
+SlideChat 13.53 40.10 11.80 51.67 8.20 12.69 3.62 38.28 68.53 50.87 27.88 WSI-LLaVA 27.61 41.10 57.00 40.83 27.32 20.81 14.93 46.09 62.94 50.58 39.88 HistoSelect 24.50 59.90 63.60 50.42 8.20 11.68 10.86 40.63 70.05 60.47 43.03 PathAgent 6.58 53.88 17.60 19.58 48.63 19.80 11.76 45.31 48.22 50.00 29.26 PathNavigate 9.87 60.40 47.20 39.58 28.96 15.74 17.65 42.97 60.91 48.55 36.91 BEACON 11.70 43.86 16.00 22.08 54.10 13.71 22.62 47.66 54.31 50.00 30.04 
+
+Medical MLLMs with fixed regional images 
+
+Lingshu-7B 22.49 72.18 31.00 41.25 25.14 22.84 8.14 26.56 28.43 50.00 35.05 MedGemma-1.5-4B 17.55 65.41 62.00 38.33 17.49 27.41 1.81 30.47 30.96 45.64 37.42 Patho-R1-7B 29.25 64.41 58.20 47.92 10.93 28.43 1.81 28.13 33.50 46.51 39.41 
+
+General MLLMs with the WholeSight interface 
+
+Qwen2.5-VL-7B 14.44 60.15 57.60 40.83 8.74 20.81 7.69 29.69 31.47 23.84 32.51 Qwen3-VL-8B 23.58 49.37 47.00 52.92 15.30 13.20 2.71 50.00 46.19 37.50 34.91 Qwen3.5-9B 23.40 70.43 61.20 33.33 42.62 20.30 20.81 45.31 46.19 39.83 42.12 
+
+WholeSight (9B) 39.85 79.70 65.80 53.33 57.38 30.46 35.29 56.25 56.85 52.33 54.13      
+
+> †Subsets of MultiPathQA .C16/C17 : CAMELYON16/17; Expert/Slide : Expert-VQA/SlideBenchVQA; WQ : WSI-VQA choice subset. Bold and underlining mark the best and second best accuracies in each column; ties share a rank. Visual inputs and inference procedures are described in Section 4.
+
+PathGen-Instruct and WSI-Bench, covering 5,000 WSIs from the TCGA cohort, and retain 24,200 after executability and answer checks and text-based quality review. Each retained interaction forms one multimodal training sequence [26]. Collection and filtering of SFT trajectories and the training objective are detailed in Supplementary Section B. Starting from SFT, the same policy generates online RL rollouts through its own Search and Crop_view requests. Each returned image enters the context before the next decision, so the policy learns from visual evidence acquired by its own actions. Optimization covers search requests, local inspection, reasoning over observations, stopping, and final answering. We use 5,000 close-ended question–answer pairs associated with 3,000 WSIs included in the SFT datasets. Each trajectory τ receives 
+
+R(τ ) = Racc (τ ) + Rfmt (τ ), (3) where Racc measures final answer correctness and Rfmt combines protocol compliance with penalties for invalid actions. Policy training uses no manually annotated diagnostic regions. Eight sampled rollouts per question form a group. Rewards are normalized within the group, and the resulting trajectory advantage is applied to assistant spans using clipped policy optimization in the style of DAPO [51]. Further training details are given in Supplementary Section C. 
+
+4 Experimental Setting 
+
+Tasks and slide sources. We evaluate WholeSight on 2,956 questions covering tissue recognition, metastasis assessment, grading, diagnosis, and detailed pathology questions. Training uses TCGA [43] slides paired with questions from PathGen-Instruct [40] and WSI-Bench [23]. We group the test data by slide origin. BRACS [2], CAMELYON16 [25], CAMELYON17 [1], the Clinical Proteomic Tumor Analysis Consortium (CPTAC) cohort [11], the Genotype-Tissue Expression (GTEx) project [5], and PANDA [4] contribute 2,066 questions on slides from outside TCGA (OOD). Four visual question answering (VQA) collections on TCGA slides—MultiPathQA-TCGA [3], Expert-VQA [3], SlideBenchVQA [3], and WSI-VQA [8]—contribute 890 questions (IND). Each dataset or benchmark component is reported separately. The MultiPathQA [3] markers in the tables identify benchmark membership independently of this source grouping. Question counts and task definitions are given in Supplementary Section D. All of the questions and WSI slides belonging to patients represented in the training dataset are excluded from evaluation. 
+
+Compared models. SlideChat [11], WSI-LLaVA [23], HistoSelect [16], PathAgent [6], and PathNavigate [48] use their original WSI inputs and inference procedures. We also evaluate BEACON [45] using its original inference configuration. Lingshu-7B, MedGemma-1.5-4B-it, and Patho-R1-7B receive fixed visual evidence. For these models, 5Table 2: Interaction training across evaluations. Accuracy (%) under the same WSI interface.                 
+
+> Training OOD (WSI /∈TCGA) IND (WSI ∈TCGA) Overall BRACS C16 C17 CPTAC GTEx †PANDA †TCGA †Expert †Slide †WQ
+
+Qwen3.5-9B 23.40 70.43 61.20 33.33 42.62 20.30 20.81 45.31 46.19 39.83 42.12 SFT 28.52 70.43 63.00 41.25 49.18 17.77 21.72 51.56 49.24 44.48 45.33 RL, 104 steps 35.47 81.70 41.80 47.92 48.09 26.90 14.03 53.13 54.31 49.71 46.08 RL, 192 steps 40.95 79.20 65.00 42.08 47.54 27.41 23.53 53.13 55.33 52.62 51.32 
+
+RL, 272 steps 39.85 79.70 65.80 53.33 57.38 30.46 35.29 56.25 56.85 52.33 54.13      
+
+> †Subsets of MultiPathQA .C16/C17 : CAMELYON16/17; Expert/Slide : Expert-VQA/SlideBenchVQA; WQ : WSI-VQA choice subset. RL checkpoints continue from SFT at step 378. Bold values mark each column’s maximum; the bold row label identifies the final WholeSight checkpoint.
+
+Table 3: Answering and evidence acquisition after training. Overall accuracy (%).                  
+
+> (a) Fixed versus self-generated history History from Answered by Overall
+> Qwen3.5-9B Qwen3.5-9B 42.12 Qwen3.5-9B WholeSight 47.90
+> WholeSight WholeSight 54.13 (b) Benefit from local inspection after training Model Search only Search + Crop_view Gain (pp)
+> Qwen3.5-9B 41.37 42.12 +0.75
+> WholeSight 50.61 54.13 +3.52
+> In (a), the middle row passes Qwen3.5’s reasoning prefix and acquired observations to WholeSight for the terminal answer, without further inspection. Bold values mark column maxima within each panel.
+
+Qwen3.5 generates pathology keywords to retrieve five candidate regions. Each region is read at 20 × over the entire 
+
+5× coarse view, and each medical MLLM answers in one pass from these images. Qwen2.5-VL-7B, Qwen3-VL-8B, and the original Qwen3.5-9B model [33] use the same Search /Crop_view interface as WholeSight. Their backbones are comparably sized. Baseline inputs and answer handling are detailed in Supplementary Section D. 40 45 50 55    
+
+> Training stage
+> Overall  accuracy  (%)
+> 42.12 Original 45.33 SFT 46.08 RL-104 51.32 RL-192 54.13 RL-272
+> +3.21 pp +8.80 pp
+
+Figure 3: Accuracy during training, with SFT and RL gains marked. 
+
+Training and interaction comparisons. We compare the original Qwen3.5-9B model, SFT, and online RL on the same questions using the same WSI harness. WholeSight uses the final RL checkpoint at step 272; default evaluation retains the training protocol, episode bounds, and full vi-sual history. Table 3 examines answering from fixed versus self-generated histories and the benefit of local inspection; Table 4 compares separately trained advance-planning and adaptive policies. Inference controls vary local observa-tions (Table 5), call limits, candidate counts, and image history (Table 6) while keeping WholeSight fixed, with-out retraining. Retrieval encoder comparisons and query controls are reported in Supplementary Sections A and E, respectively. 
+
+5 Results and Analysis 
+
+5.1 Performance across slide sources and tasks 
+
+The WholeSight agent achieves 54.13% overall accuracy, exceeding HistoSelect, the strongest evaluated WSI system of comparable scale, by 11.10 percentage points (Table 1). It ranks first in eight of ten evaluations and second on WSI-VQA; HistoSelect leads SlideBenchVQA and WSI-VQA. With the same Search /Crop_view interface, WholeSight improves the original Qwen3.5-9B backbone from 42.12% to 54.13%, a gain of 12.01 points. 6Table 4: Advance planning versus adaptive inspection. Accuracy (%). All policies are trained separately. Advance planning selects every local inspection before reading any detailed observations. Adaptive inspection uses returned observations to choose subsequent inspections.                                                                    
+
+> Initial views OOD (WSI /∈TCGA) IND (WSI ∈TCGA) Overall BRACS C16 C17 CPTAC GTEx †PANDA †TCGA †Expert †Slide †WQ
+> Advance planning
+> Thumbnail 25.59 67.17 58.60 45.42 45.90 20.30 25.34 55.47 45.18 50.29 44.76
+> 5×views 33.09 74.69 62.80 35.00 49.18 28.43 23.53 53.91 55.33 48.84 48.07
+> Adaptive inspection
+> Thumbnail 35.28 71.93 43.60 50.42 46.45 27.41 31.67 49.22 52.28 52.03 46.45
+> 5×views (WholeSight) 39.85 79.70 65.80 53.33 57.38 30.46 35.29 56.25 56.85 52.33 54.13
+> †Subsets of MultiPathQA .C16/C17 : CAMELYON16/17; Expert/Slide : Expert-VQA/SlideBenchVQA; WQ : WSI-VQA choice subset. Bold values mark column maxima.
+
+Generalization across slide sources. The same WholeSight weights and Search /Crop_view interface are used for every test collection, without source-specific fine-tuning. Relative to the original backbone, accuracy on slides from outside TCGA rises from 44.19% to 56.05%; on TCGA slides, it rises from 37.30% to 49.66%. The same policy generalizes across both groups of test WSIs, with gains of 11.86 and 12.36 points. Feature-space differences between the external cohorts and TCGA training slides are examined in Supplementary Section D. 
+
+5.2 Learning through WSI interaction 
+
+With the backbone architecture, WSI harness, and test questions fixed, overall accuracy rises from 42.12% for the original model to 45.33% after SFT and 54.13% after online RL (Figure 3). SFT initializes executable interaction, but its task gains are uneven. CAMELYON16 remains at its original accuracy and PANDA declines, while CPTAC and GTEx improve. The final RL policy exceeds SFT in all ten evaluations (Table 2). Overall accuracy increases across the three evaluated RL checkpoints. Starting from SFT, online RL raises accuracy by a further 8.80 points as the policy learns through its own WSI interactions and task feedback. 
+
+Fixed versus self-generated history. When answering from Qwen3.5’s reasoning prefix and acquired observations, WholeSight reaches 47.90%, compared with 42.12% for the original model (Table 3a). The recorded observations and preceding reasoning stay fixed while WholeSight generates the terminal answer, without requesting another image. Allowing WholeSight to generate its own interaction trajectory raises accuracy by a further 6.23 points to 54.13%. The trained policy benefits both from improved use of an existing context and from the observations and intervening reasoning in its own trajectory. 
+
+Use of local inspection after training. The policy trained with Search and Crop_view retains a 9.24-point im-provement over the original backbone when both models are restricted to Search at evaluation. Adding Crop_view 
+
+to Search raises the original model’s accuracy from 41.37% to 42.12%, a gain of 0.75 points. For WholeSight, the same comparison raises accuracy from 50.61% to 54.13%, a gain of 3.52 points (Table 3b). The larger benefit after training is consistent with learning to acquire and use local evidence more effectively. The case-level rate of at least one crop overlapping an annotated region also increases in all evaluated subsets that provide such regions (Supplementary Section E). 
+
+5.3 Observation-dependent inspection Learning from successive observations. To test the value of conditioning subsequent inspections on new observations, we compare separately trained advance-planning and adaptive policies in the WSI environment. We train two variants that plan all inspections before reading detailed observations, using either a thumbnail or 5× views (Table 4). A third starts from a thumbnail, skips Search , and updates inspection decisions as new observations arrive. The thumbnail supplies context across the slide, and the 5× views show tissue architecture within retrieved regions. With a thumbnail, adaptive inspection improves accuracy by 1.69 points, from 44.76% to 46.45%. With 5× views, WholeSight reaches 54.13%, compared with 48.07% for advance planning, a gain of 6.06 points. This supports the value of learning to use newly acquired visual evidence to guide subsequent inspection. 720 × Patch Similarity 
+
+20 × Detailed Observation 5× Coarse View 20 × Patches 
+
+PANDA Trajectory Sample (Smallest WSI)   
+
+> 1User
+
+Determine the ISUP grade group.                      
+
+> Options A–F: ISUP grade 0–5
+> 2System Agent Search · 5 new coarse views
+> r1 · 5× r2 · 5× r3 · 5× r4 · 5× r5 · 5×
+> Rank 1 shows crowded, irregular and fused-appearing malignant glands; high power is needed to separate pattern 4 from tangential pattern 3.
+> Crop_view(view_01)
+> 3System Agent Crop_view · c1 · rank 1
+> c1 · 20×
+> Confluent epithelial complexes with punched-out lumina and little stroma support Gleason pattern 4. Crop_view(view_02) · test whether pattern 4 is pervasive
+> 4System Agent Crop_view · c2 · rank 2
+> c2 · 20×
+> Complex/fused glands still predominate, but a few better-formed profiles leave the pattern balance unresolved. Crop_view(view_04) · estimate the pattern 3/4 balance
+> 5System Agent Crop_view · c3 · rank 4
+> c3 · 20×
+> Discrete, well-formed pattern 3 glands are present; earlier regions contain cribriform/fused pattern 4.
+> Crop_view(view_05) · compare predominance in one more region
+> 6System Agent Crop_view · c4 · rank 5
+> c4 · 20×
+> Across four regions, pattern 4 predominates; pattern 3 is lesser and no convincing pattern 5 is seen. Final_answer · integrate Gleason 4+3
+> 7Agent Final answer Pattern 4 predominates over pattern 3; no convincing pattern 5.
+
+D · Gleason 4+3 · ISUP grade group 3  
+
+> Low (0.025) High (0.623)
+
+C1 C4 C3 C2 
+
+> r1: mean = 0.567 r2: mean = 0.557 r3: mean = 0.553 r4: mean = 0.552 r5: mean = 0.550
+
+Figure 4: New observations guide subsequent inspection. On a PANDA test WSI, the agent uses Crop_view at 20 ×
+
+to inspect regions returned by Search . Left: inspected tissue locations. Right: recorded observations and decisions leading to the final International Society of Urological Pathology (ISUP) grade-group answer. Table 5: Local observation strategies at inference. Accuracy (%) with the trained WholeSight policy fixed. 
+
+Setting OOD (WSI /∈ TCGA) IND (WSI ∈ TCGA) Overall ∆
+
+BRACS C16 C17 CPTAC GTEx † PANDA † TCGA † Expert † Slide † WQ 
+
+Full candidate regions at 20 × 17.18 70.68 66.20 50.00 54.10 27.41 31.67 58.59 53.30 51.16 47.56 -6.57 Crops at fixed centers 35.10 76.19 66.80 50.83 52.46 27.41 14.03 50.00 53.30 51.74 50.07 -4.06 
+
+Adaptive inspection (ours) 39.85 79.70 65.80 53.33 57.38 30.46 35.29 56.25 56.85 52.33 54.13 0.00 
+
+† Subsets of MultiPathQA . C16/C17 : CAMELYON16/17; Expert/Slide : Expert-VQA/SlideBenchVQA; WQ : WSI-VQA choice subset. ∆ is the Overall change relative to adaptive inspection. The fixed-center control uses four local crops. Bold values mark each column’s maximum; the bold row label identifies the reference strategy. 
+
+Selecting local observations at inference. For a complementary comparison, we keep the trained WholeSight policy fixed and vary how local evidence is supplied. Providing complete candidate regions at 20 × gives 47.56% accuracy, and four crops at fixed centers give 50.07%; adaptive inspection reaches 54.13% (Table 5). Adaptive inspection exceeds fixed centers in nine of ten evaluations; CAMELYON17 is the exception, at 65.80% versus 66.80%. These results favor selecting local observations as reasoning proceeds. 
+
+A grading example. Figure 4 follows a PANDA test WSI from the five coarse views returned by Search to the final grade-group decision. The first crop shows confluent epithelial complexes with little intervening stroma, supporting Gleason pattern 4. The agent then examines another region to assess how widely this pattern occurs. The second crop still contains complex or fused glands, but better-formed profiles leave the balance between patterns 3 and 4 unresolved. A later crop reveals discrete, well-formed pattern 3 glands. The agent requests another regional comparison. Across the inspected regions, pattern 4 remains predominant, with pattern 3 as a smaller component and no convincing pattern 5. The final answer is Gleason 4 + 3 , corresponding to ISUP grade group 3. More interaction cases are shown in Supplementary Section F. 8Table 6: Interaction budget and visual context. Accuracy (%) with the trained WholeSight policy fixed.                  
+
+> Setting OOD (WSI /∈TCGA) IND (WSI ∈TCGA) Overall ∆
+> BRACS C16 C17 CPTAC GTEx †PANDA †TCGA †Expert †Slide †WQ
+
+WholeSight: maximum tool calls 
+
+1 (Search only) 29.25 72.18 66.60 52.92 58.47 24.87 33.03 58.59 55.33 50.87 50.61 -3.52 3 calls 37.48 81.70 65.80 52.50 54.10 28.43 32.13 57.81 55.33 49.71 52.98 -1.15 6 calls 42.41 80.70 66.60 52.08 56.83 32.99 36.20 57.03 56.85 46.80 54.36 +0.23 
+
+8 calls 40.40 85.21 66.20 52.92 55.19 31.47 33.48 53.91 58.38 47.67 54.26 +0.13 
+
+Default 39.85 79.70 65.80 53.33 57.38 30.46 35.29 56.25 56.85 52.33 54.13 0.00 
+
+Coarse views 
+
+3 views 35.10 82.21 65.00 54.58 46.45 28.93 23.53 59.38 57.87 51.16 51.96 -2.17 
+
+5 views 39.85 79.70 65.80 53.33 57.38 30.46 35.29 56.25 56.85 52.33 54.13 0.00 
+
+8 views 39.12 74.94 69.00 50.42 56.83 28.43 35.75 58.59 57.36 50.29 53.42 -0.71 
+
+Visual history 
+
+Latest 4 images 39.31 80.20 66.40 51.67 55.19 25.89 32.13 53.13 56.85 50.87 53.08 -1.05 Latest 6 images 40.04 79.45 67.40 51.67 57.92 29.44 34.84 58.59 56.35 48.55 53.82 -0.31 Latest 10 images 41.32 82.96 66.40 52.92 54.10 26.90 37.10 55.47 58.38 49.42 54.33 +0.20 Full history 39.85 79.70 65.80 53.33 57.38 30.46 35.29 56.25 56.85 52.33 54.13 0.00           
+
+> †Subsets of MultiPathQA .C16/C17 : CAMELYON16/17; Expert/Slide : Expert-VQA/SlideBenchVQA; WQ : WSI-VQA choice subset. Bold values mark each column’s maximum within a block; bold row labels identify the defaults. ∆is the change from WholeSight’s default Overall accuracy of 54.13%. Call limits include the initial Search . Default retains the same interaction protocol and episode bounds as those used during training. History limits retain the latest Nreturned images; full history matches training.
+
+5.4 Interaction budget and visual context Number of interactions. The policy can answer before reaching a call limit; once the limit is reached, its next turn is restricted to the terminal answer. Three calls, allowing at most two local inspections after Search , raise accuracy from 50.61% to 52.98% (Table 6). Six and eight calls reach 54.36% and 54.26%, close to the default 54.13%. Thus, much of the aggregate benefit is obtained with a small number of local inspections. 
+
+Coarse views. Increasing the candidate count from three to five raises overall accuracy from 51.96% to 54.13%. Eight views give 53.42%, so a larger candidate set does not further improve the aggregate result. The additional views improve CAMELYON17 accuracy, while CPTAC and WSI-VQA perform better with five views. 
+
+Visual history. Retaining only the latest four, six, or ten images yields 53.08%, 53.82%, and 54.33%, compared with 54.13% for full history. The window counts both the initial coarse views and subsequent crops. Once it is full, an older coarse view can leave the context as a new detailed observation arrives. Across the tested history lengths, overall accuracy remains within 1.05 points of the full-history setting. WSI-VQA reaches its highest accuracy with full history; CAMELYON16 and MultiPathQA-TCGA peak with the latest ten images. 
+
+6 Conclusion 
+
+WholeSight provides a framework that treats gigapixel WSIs as interactive environments for training a single agent to acquire tissue observations and reason. Regional search and local inspection give the policy access to tissue architecture and cellular detail within a limited visual context. The resulting 9B agent achieves 54.13% overall accuracy, exceeding the strongest evaluated WSI system of comparable scale by 11.10 percentage points, with improvements over the original backbone across all tested tasks and slide sources. The same learned policy acquires and interprets tissue evidence and generalizes across the evaluated pathology tasks and slide sources without source-specific fine-tuning. Learning these decisions from WSI question-answer data without manual region annotations makes evidence acquisition part of the model’s pathology reasoning capability. 9LLM Usage Statement 
+
+GPT-5.6-sol and GPT-6-astra assisted software implementation and review, dataset transformation, interpretation of experimental records, literature discovery, manuscript revision, and figure preparation. GPT-5.6-Sol-Medium generated the supervised tool-use trajectories, and GPT-5.6-Luna-Max reviewed recorded trajectories for semantic quality and checked answers to open questions against the reference answers, as described in Section 3. The authors are responsible for the final manuscript, data handling, software, experimental interpretation, and disclosure of actual use. No experimental measurements were generated by LLMs. 
+
+References 
+
+[1] Peter Bandi, Oscar Geessink, Quirine Manson, Marcory Van Dijk, Maschenka Balkenhol, Meyke Hermsen, Babak Ehteshami Bejnordi, Byungjae Lee, Kyunghyun Paeng, Aoxiao Zhong, Quanzheng Li, Farhad Ghazvinian Zanjani, Svitlana Zinger, Keisuke Fukuta, Daisuke Komura, Vlado Ovtcharov, Shenghua Cheng, Shaoqun Zeng, Jeppe Thagaard, Anders B. Dahl, Huangjing Lin, Hao Chen, Ludwig Jacobsson, Martin Hedlund, Melih cetin, Eren Halici, Hunter Jackson, Richard Chen, Fabian Both, Jorg Franke, Heidi Kusters-Vandevelde, Willem Vreuls, Peter Bult, Bram van Ginneken, Jeroen van der Laak, and Geert Litjens. From detection of individual metastases to classification of lymph node status at the patient level: The camelyon17 challenge. IEEE Transactions on Medical Imaging , 38(2), 2019. [2] Nadia Brancati, Anna Maria Anniciello, Pushpak Pati, Daniel Riccio, Giosuè Scognamiglio, Guillaume Jaume, Giuseppe De Pietro, Maurizio Di Bonito, Antonio Foncubierta, Gerardo Botti, Maria Gabrani, Florinda Feroce, and Maria Frucci. Bracs: A dataset for breast carcinoma subtyping in h&e histology images. Database , 2022, 2022. [3] Thomas A. Buckley, Kian R. Weihrauch, Katherine Latham, Andrew Z. Zhou, Padmini A. Manrai, and Arjun K. Manrai. Navigating gigapixel pathology images with large multimodal models, 2026. [4] Wouter Bulten, Kimmo Kartasalo, Po-Hsuan Cameron Chen, Peter Ström, Hans Pinckaers, Kunal Nagpal, Yuannan Cai, David F Steiner, Hester Van Boven, Robert Vink, et al. Artificial intelligence for diagnosis and gleason grading of prostate cancer: the panda challenge. Nature medicine , 28(1):154–163, 2022. [5] Latarsha J Carithers, Kristin Ardlie, Mary Barcus, Philip A Branton, Angela Britton, Stephen A Buia, Carolyn C Compton, David S DeLuca, Joanne Peter-Demchok, Ellen T Gelfand, et al. A novel approach to high-quality postmortem tissue procurement: the gtex project. Biopreservation and biobanking , 13(5):311–319, 2015. [6] Jingyun Chen, Linghan Cai, Zhikang Wang, Yi Huang, Songhan Jiang, Shenjin Huang, Hongpeng Wang, and Yongbing Zhang. Toward interpretable analysis of whole-slide pathology images via large language model-based agentic reasoning. In European Conference on Computer Vision . Springer, 2026. [7] Jingyun Chen, Fengchun Liu, Linghan Cai, Songhan Jiang, Shenjin Huang, Hongpeng Wang, Lequan Yu, and Yongbing Zhang. Agentic visual reasoning in whole-slide pathology images via active perception, 2026. [8] Pingyi Chen, Chenglu Zhu, Sunyi Zheng, Honglin Li, and Lin Yang. Wsi-vqa: Interpreting whole slide images by generative visual question answering. In Computer Vision – ECCV 2024 , pages 401–417, Cham, 2025. Springer Nature Switzerland. [9] Richard J. Chen, Chengkuan Chen, Yicong Li, Tiffany Y. Chen, Andrew D. Trister, Rahul G. Krishnan, and Faisal Mahmood. Scaling vision transformers to gigapixel images via hierarchical self-supervised learning. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 16144–16155, 2022. [10] Richard J Chen, Tong Ding, Ming Y Lu, Drew FK Williamson, Guillaume Jaume, Andrew H Song, Bowen Chen, Andrew Zhang, Daniel Shao, Muhammad Shaban, et al. Towards a general-purpose foundation model for computational pathology. Nature medicine , 30(3):850–862, 2024. [11] Ying Chen, Guoan Wang, Yuanfeng Ji, Yanjun Li, Jin Ye, Tianbin Li, Ming Hu, Rongshan Yu, Yu Qiao, and Junjun He. Slidechat: A large vision-language assistant for whole-slide pathology image understanding. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 5134–5143, 2025. [12] Tong Ding, Sophia J. Wagner, Andrew H. Song, Richard J. Chen, Ming Y. Lu, Andrew Zhang, Anurag J. Vaidya, Guillaume Jaume, Muhammad Shaban, Ahrong Kim, Drew F. K. Williamson, Harry Robertson, Bowen Chen, Cristina Almagro-Pérez, Paul Doucet, Sharifa Sahai, Chengkuan Chen, Christina S. Chen, Daisuke Komura, Akihiro Kawabe, Mieko Ochi, Shinya Sato, Tomoyuki Yokose, Yohei Miyagi, Shumpei Ishikawa, Georg Gerber, Tingying Peng, Long Phi Le, and Faisal Mahmood. A multimodal whole-slide foundation model for pathology. 
+
+Nature Medicine , 31(11):3749–3761, 2025. 10 [13] Jiazhan Feng, Shijue Huang, Xingwei Qu, Ge Zhang, Yujia Qin, Baoquan Zhong, Chengquan Jiang, Jinxin Chi, and Wanjun Zhong. Retool: Reinforcement learning for strategic tool use in llms. In International Conference on Learning Representations , pages 37909–37926, 2026. [14] Jack Hong, Chenxiao Zhao, ChengLIn Zhu, Weiheng Lu, Guohai Xu, and XingYu. Deepeyesv2: Toward agentic multimodal model. In International Conference on Learning Representations , pages 114851–114872, 2026. [15] Yushi Hu, Weijia Shi, Xingyu Fu, Dan Roth, Mari Ostendorf, Luke Zettlemoyer, Noah Smith, and Ranjay Krishna. Visual sketchpad: Sketching as a visual chain of thought for multimodal language models. In Advances in Neural Information Processing Systems , pages 139348–139379. Curran Associates, Inc., 2024. [16] Wentao Huang, Weimin Lyu, Peiliang Lou, Qingqiao Hu, Xiaoling Hu, Shahira Abousamra, Wenchao Han, Ruifeng Guo, Jiawei Zhou, Chao Chen, and Chen Wang. Act like a pathologist: Tissue-aware whole slide image reasoning. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) ,pages 6972–6981, 2026. [17] Zhi Huang, Federico Bianchi, Mert Yuksekgonul, Thomas J. Montine, and James Zou. A visual–language foundation model for pathology image analysis using medical twitter. Nature Medicine , 29(9):2307–2316, 2023. [18] Wisdom Ikezogwo, Saygin Seyfioglu, Fatemeh Ghezloo, Dylan Geva, Fatwir Sheikh Mohammed, Pavan Kumar Anand, Ranjay Krishna, and Linda Shapiro. Quilt-1m: One million image-text pairs for histopathology. In 
+
+Advances in Neural Information Processing Systems , pages 37995–38017. Curran Associates, Inc., 2023. [19] Maximilian Ilse, Jakub Tomczak, and Max Welling. Attention-based deep multiple instance learning. In 
+
+Proceedings of the 35th International Conference on Machine Learning , pages 2127–2136. PMLR, 2018. [20] Songhan Jiang, Fengchun Liu, Ziyue Wang, Linghan Cai, and Yongbing Zhang. Pathreasoner-r1: Instilling structured reasoning into pathology vision-language model via knowledge-guided policy optimization, 2026. [21] Zheng Jiang, Heng Guo, Chengyu Fang, Changchen Xiao, Xinyang Hu, Lifeng Sun, and Minfeng Xu. Medvr: Annotation-free medical visual reasoning via agentic reinforcement learning. In International Conference on Learning Representations , pages 123025–123054, 2026. [22] Bowen Jin, Hansi Zeng, Zhenrui Yue, Jinsung Yoon, Sercan Arik, Dong Wang, Hamed Zamani, and Jiawei Han. Search-r1: Training llms to reason and leverage search engines with reinforcement learning, 2025. [23] Yuci Liang, Xinheng Lyu, Wenting Chen, Meidan Ding, Jipeng Zhang, Xiangjian He, Song Wu, Xiaohan Xing, Sen Yang, Xiyue Wang, and Linlin Shen. Wsi-llava: A multimodal large language model for whole slide image. In Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV) , pages 22718–22727, 2025. [24] Dankai Liao, Tianyi Zhang, Yufeng Wu, Xinyue Zhang, Qiaochu Xue, Zeyu Liu, Dachun Zhao, Linghan Cai, and Yueming Jin. Evipathbench: Benchmarking evidence acquisition and reasoning in vision-language models for whole-slide pathology, 2026. [25] Geert Litjens, Peter Bandi, Babak Ehteshami Bejnordi, Oscar Geessink, Maschenka Balkenhol, Peter Bult, Altuna Halilovic, Meyke Hermsen, Rob van de Loo, Rob Vogels, Quirine F Manson, Nikolas Stathonikos, Alexi Baidoshvili, Paul van Diest, Carla Wauters, Marcory van Dijk, and Jeroen van der Laak. 1399 h&e-stained sentinel lymph node sections of breast cancer patients: the camelyon dataset. GigaScience , 7(6), 2018. [26] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. In Advances in Neural Information Processing Systems , pages 34892–34916. Curran Associates, Inc., 2023. [27] Ziyu Liu, Yuhang Zang, Yushan Zou, Zijian Liang, Xiaoyi Dong, Yuhang Cao, Haodong Duan, Dahua Lin, and Jiaqi Wang. Visual agentic reinforcement fine-tuning, 2025. [28] Meng Lu, Yuxing Lu, Yuchen Zhuang, Megan Mullins, Yang Xie, Guanghua Xiao, Charles Fleming, Wenqi Shi, and Xuan Wang. Medvistagym: A scalable training environment for thinking with medical images via tool-integrated reinforcement learning, 2026. [29] Ming Y. Lu, Drew F. K. Williamson, Tiffany Y. Chen, Richard J. Chen, Matteo Barbieri, and Faisal Mahmood. Data-efficient and weakly supervised computational pathology on whole-slide images. Nature Biomedical Engineering , 5(6):555–570, 2021. [30] Ming Y. Lu, Bowen Chen, Drew F. K. Williamson, Richard J. Chen, Ivy Liang, Tong Ding, Guillaume Jaume, Igor Odintsov, Long Phi Le, Georg Gerber, Anil V. Parwani, Andrew Zhang, and Faisal Mahmood. A visual-language foundation model for computational pathology. Nature Medicine , 30(3):863–874, 2024. [31] Ming Y. Lu, Bowen Chen, Drew F. K. Williamson, Richard J. Chen, Melissa Zhao, Aaron K. Chow, Kenji Ikemura, Ahrong Kim, Dimitra Pouli, Ankush Patel, Amr Soliman, Chengkuan Chen, Tong Ding, Judy J. Wang, Georg Gerber, Ivy Liang, Long Phi Le, Anil V. Parwani, Luca L. Weishaupt, and Faisal Mahmood. A multimodal generative ai copilot for human pathology. Nature , 634(8033):466–473, 2024. 11 [32] Chi Phan, Tianyi Zhang, Yufeng Wu, Qiaochu Xue, Jiajie Zhang, Linghan Cai, Zeyu Liu, Sudong Wang, Yueming Jin, and Dan Hu. Pathscale-r1: Cross-scale reasoning for pathological image analysis, 2026. [33] Qwen Team. Qwen3.5: Towards native multimodal agents, 2026. [34] Timo Schick, Jane Dwivedi-Yu, Roberto Dessi, Roberta Raileanu, Maria Lomeli, Eric Hambro, Luke Zettlemoyer, Nicola Cancedda, and Thomas Scialom. Toolformer: Language models can teach themselves to use tools. In 
+
+Advances in Neural Information Processing Systems , pages 68539–68551. Curran Associates, Inc., 2023. [35] Mehmet Saygin Seyfioglu, Wisdom O. Ikezogwo, Fatemeh Ghezloo, Ranjay Krishna, and Linda Shapiro. Quilt-llava: Visual instruction tuning by extracting localized narratives from open-source histopathology videos. In 
+
+Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 13183– 13192, 2024. [36] Zhuchen Shao, Hao Bian, Yang Chen, Yifeng Wang, Jian Zhang, Xiangyang Ji, and yongbing zhang. Transmil: Transformer based correlated multiple instance learning for whole slide image classification. In Advances in Neural Information Processing Systems , pages 2136–2147. Curran Associates, Inc., 2021. [37] Alex Su, Haozhe Wang, Weiming Ren, Fangzhen Lin, and Wenhu Chen. Pixel reasoner: Incentivizing pixel space reasoning via curiosity-driven reinforcement learning. In Advances in Neural Information Processing Systems ,pages 8222–8251. Curran Associates, Inc., 2025. [38] Zhaochen Su, Linjie Li, Mingyang Song, Yunzhuo Hao, Zhengyuan Yang, Jun Zhang, Guanjie Chen, Jiawei Gu, Juntao Li, Xiaoye Qu, and Yu Cheng. Openthinkimg: Learning to think with images via visual tool reinforcement learning, 2025. [39] YUXUAN SUN, Yixuan Si, Chenglu Zhu, Kai Zhang, Zhongyi Shui, Bowen Ding, Tao Lin, and Lin Yang. Cpatha-gent: An agent-based foundation model for interpretable high-resolution pathology image analysis mimicking pathologists'diagnostic logic. In Advances in Neural Information Processing Systems , pages 101673–101731. Curran Associates, Inc., 2025. [40] Yuxuan Sun, Yunlong Zhang, Yixuan Si, Chenglu Zhu, Kai Zhang, Zhongyi Shui, Jingxiong Li, Xuan Gong, XINHENG LYU, Tao Lin, and Lin Yang. Pathgen-1.6m: 1.6 million pathology image-text pairs generation through multi-agent collaboration. In International Conference on Learning Representations , pages 94611–94653, 2025. [41] Eugene Vorontsov, Alican Bozkurt, Adam Casson, George Shaikovski, Michal Zelechowski, Kristen Severson, Eric Zimmermann, James Hall, Neil Tenenholtz, Nicolo Fusi, Ellen Yang, Philippe Mathieu, Alexander van Eck, Donghun Lee, Julian Viret, Eric Robert, Yi Kan Wang, Jeremy D. Kunz, Matthew C. H. Lee, Jan H. Bernhard, Ran A. Godrich, Gerard Oakley, Ewan Millar, Matthew Hanna, Hannah Wen, Juan A. Retamero, William A. Moye, Razik Yousfi, Christopher Kanan, David S. Klimstra, Brandon Rothrock, Siqi Liu, and Thomas J. Fuchs. A foundation model for clinical-grade computational pathology and rare cancers detection. Nature Medicine , 30(10): 2924–2935, 2024. [42] Sheng Wang, Ruiming Wu, Charles Herndon, Songhao Li, Yihang Liu, Shunsuke Koga, Xiaowei Xu, David E. Elder, Jonathan Alex Miles, Annie Jin, Ikuko Hirai, Meaghan Dougher, Jeanne Shen, and Zhi Huang. Pathology-cot: learning visual chain-of-thought agents from expert whole-slide image diagnosis behaviour. Nature Biomedical Engineering , 2026. [43] John N Weinstein, Eric A Collisson, Gordon B Mills, Kenna R Shaw, Brad A Ozenberger, Kyle Ellrott, Ilya Shmulevich, Chris Sander, and Joshua M Stuart. The cancer genome atlas pan-cancer analysis project. Nature genetics , 45(10):1113–1120, 2013. [44] Luca L. Weishaupt, Chengkuan Chen, Drew F. K. Williamson, Richard J. Chen, Guillaume Jaume, Tong Ding, Bowen Chen, Anurag Vaidya, Long Phi Le, Guillaume Jaume, Ming Y. Lu, and Faisal Mahmood. Evidence-based diagnostic reasoning with multi-agent copilot for human pathology, 2026. [45] Bryan Wong, Xun Xu, Huazhu Fu, Nancy F. Chen, and Mun Yong Yi. Beyond relevance: Bayesian evidence acquisition for agentic whole-slide image reasoning, 2026. [46] Penghao Wu and Saining Xie. V*: Guided visual search as a core mechanism in multimodal llms, 2023. [47] Hanwen Xu, Naoto Usuyama, Jaspreet Bagga, Sheng Zhang, Rajesh Rao, Tristan Naumann, Cliff Wong, Zelalem Gero, Javier González, Yu Gu, Yanbo Xu, Mu Wei, Wenhui Wang, Shuming Ma, Furu Wei, Jianwei Yang, Chunyuan Li, Jianfeng Gao, Jaylen Rosemon, Tucker Bower, Soohee Lee, Roshanthi Weerasinghe, Bill J. Wright, Ari Robicsek, Brian Piening, Carlo Bifulco, Sheng Wang, and Hoifung Poon. A whole-slide foundation model for digital pathology from real-world data. Nature , 630(8015):181–188, 2024. 12 [48] Chunze Yang, Qidong Liu, Wenjie Zhao, Yue Tang, Jiusong Ge, Di Zhang, Jiashuai Liu, Lei Wu, Junbo Lu, Ni Zhang, Xian Wu, Zeyu Gao, and Chen Li. Pathnavigate: A training-free pathology agent with surprise-guided scan and shared slide memory for whole-slide image vqa, 2026. [49] Yuzhe Yang, Haoran Zhang, Judy W. Gichoya, Dina Katabi, and Marzyeh Ghassemi. The limits of fair medical imaging ai in real-world generalization. Nature Medicine , 30:2838–2848, 2024. [50] Shunyu Yao, Jeffrey Zhao, Dian Yu, Nan Du, Izhak Shafran, Karthik Narasimhan, and Yuan Cao. React: Synergizing reasoning and acting in language models, 2023. [51] Qiying Yu, Zheng Zhang, Ruofei Zhu, Yufeng Yuan, Xiaochen Zuo, Yu Yue, Weinan Dai, Tiantian Fan, Gaohong Liu, juncai liu, LingJun Liu, Xin Liu, Haibin Lin, Zhiqi Lin, Bole Ma, Guangming Sheng, Yuxuan Tong, Chi Zhang, Mofan Zhang, Ru Zhang, Wang Zhang, Hang Zhu, Jinhua Zhu, Jiaze Chen, Jiangjie Chen, Chengyi Wang, Hongli Yu, Yuxuan Song, Xiangpeng Wei, Hao Zhou, Jingjing Liu, Wei-Ying Ma, Ya-Qin Zhang, Lin Yan, Yonghui Wu, and Mingxuan Wang. Dapo: An open-source llm reinforcement learning system at scale. In 
+
+Advances in Neural Information Processing Systems , pages 113222–113244. Curran Associates, Inc., 2025. [52] Wenchuan Zhang, Penghao Zhang, Jingru Guo, Tao Cheng, Jie Chen, Shuwan Zhang, Zhang Zhang, Yuhao Yi, and Hong Bu. Patho-r1: A multimodal reinforcement learning-based pathology expert reasoner. Proceedings of the AAAI Conference on Artificial Intelligence , 40(33), 2026. [53] Ziwei Zheng, Minghao Yang, Jack Hong, Chenxiao Zhao, Guohai Xu, Le Yang, Chao Shen, and XingYu. Deepeyes: Incentivizing "thinking with images" via reinforcement learning. In International Conference on Learning Representations , pages 126775–126798, 2026. [54] Xiao Zhou, Luoyi Sun, Dexuan He, Wenbin Guan, Ge Wang, Ruifen Wang, Lifeng Wang, Xiaojun Yuan, Xin Sun, Ya Zhang, et al. Knowledge-enhanced pretraining for vision-language pathology foundation model on cancer diagnosis. Cancer Cell , 44(4):777–791, 2026. 13 Appendix A WSI Environment and Visual Access 
+
+Precomputed tissue patch features. Before interaction, we extract non-overlapping 256 × 256 tissue patches at 20 ×
+
+on a regular grid. KEEP [54] encodes each patch into a feature vector with 768 dimensions. We store each vector with the patch coordinates and dimensions in the original slide image, denoted level 0, along with the slide dimensions. The coordinates identify neighboring patches even where background regions leave gaps in the grid. KEEP remains fixed during policy training. Patch features are computed once and reused for Search on that slide. 
+
+From pathology keywords to patch scores. Search receives pathology keywords and the requested number of coarse views. Each returned coarse view depicts one selected candidate region. The KEEP text encoder embeds each keyword separately. Each embedding is normalized to unit length; their mean is then normalized again to obtain the retrieval query. Let tj be the normalized embedding of keyword j and fi the normalized feature of tissue patch i. For m
+
+keywords, the query and patch scores are 
+
+z =∑︁  
+
+> mj=1
+
+tj⃦⃦⃦∑︁  
+
+> mj=1
+
+tj⃦⃦⃦ 2
+
+, si = f T 
+
+> i
+
+z. (4) The keyword and patch embeddings share the KEEP feature space. We compute their cosine similarities in batches and place each score at its patch position on the grid. The resulting map records keyword similarity across the slide. 
+
+Retrieval encoder choice. KEEP provides the text and image embedding space used by the main WholeSight experiments. We replace it with PLIP or CONCH at evaluation time while keeping the WholeSight policy and WSI harness protocol fixed. This changes the similarity scores used to rank candidate regions before returning coarse views. KEEP yields 54.13% overall accuracy, compared with 51.29% for PLIP and 50.00% for CONCH (Table 7). KEEP gives the highest overall accuracy, leading PLIP by 2.84 points and CONCH by 4.13 points. Its advantage is largest on BRACS, at 39.85% compared with 25.41% and 27.24%. It also gives higher accuracy on PANDA and WSI-VQA than either alternative. Some tasks favor another encoder, but KEEP provides the strongest aggregate performance for the trained policy. The training comparison in Table 2 holds this encoder fixed throughout. 
+
+From patch scores to candidate regions. The WSI harness evaluates every 16 × 16 window on the patch grid, moving by one patch between neighboring windows. Each window covers a candidate region of 4096 × 4096 pixels at 
+
+20 ×. The same tissue area occupies 1024 × 1024 pixels at 5×, or 8192 × 8192 level 0 pixels on a slide scanned at 
+
+40 ×. The conversion uses the stored patch coordinates and dimensions. A candidate must contain tissue patches with stored features in at least 10% of its 256 grid positions, or at least 26 patches. Its score is the mean similarity over those tissue patches, 
+
+R(W ) = 1
+
+nW∑︂ i∈I (W )
+
+si, nW = |I (W )| ≥ 26 , (5) where I(W ) contains the tissue patches with stored features in window W . Grid positions without a tissue feature do not enter the denominator. Summed area tables compute the similarity sum and patch count for the overlapping windows. Windows are ranked by R(W ). Ties favor windows with more tissue patches, then more patches whose scores are at or above the slide’s 95th percentile. Remaining ties are resolved by ascending vertical and horizontal position. Greedy nonmaximum suppression limits overlap among selected regions. A window is skipped when its intersection over union with an already selected window exceeds 0.25. Selection stops at the requested candidate count, which is five in the default setting. The returned set can be smaller when fewer windows satisfy these conditions. 
+
+Rendering the coarse views. For each selected window, the WSI harness reads the corresponding tissue from the slide pyramid and renders a 1024 × 1024 RGB image at 5×. The pyramid stores the slide at multiple sampling resolutions. OpenSlide selects the coarsest available level whose sampling is at least as fine as the requested output. The image is resampled to the output grid, with white padding for any area outside the slide. Each coarse view depicts one continuous candidate region. The policy receives these views together with their ranks and identifiers. The map of patch similarity scores is used only by the WSI harness. 14 Table 7: Retrieval encoder ablation. Accuracy (%) with the WholeSight policy and interaction protocol fixed.                                                             
+
+> Encoder OOD (WSI /∈TCGA) IND (WSI ∈TCGA) Overall ∆
+> BRACS C16 C17 CPTAC GTEx †PANDA †TCGA †Expert †Slide †WQ
+> KEEP (default) 39.85 79.70 65.80 53.33 57.38 30.46 35.29 56.25 56.85 52.33 54.13 0.00
+> PLIP 25.41 79.20 63.60 54.58 58.47 26.90 35.29 65.63 58.38 50.87 51.29 -2.84 CONCH 27.24 77.94 64.20 47.92 55.19 27.41 30.32 54.69 61.42 49.13 50.00 -4.13
+> †Subsets of MultiPathQA .C16/C17 : CAMELYON16/17; Expert/Slide : Expert-VQA/SlideBenchVQA; WQ : WSI-VQA choice subset. ∆is the change in Overall accuracy relative to KEEP, in percentage points. All encoders are evaluated on the same 2,956 questions. Bold values mark column maxima, including ties; the bold row label identifies the default KEEP setting.
+
+Each view stores its level 0 bounding box and the coordinate transform between the rendered image and the slide. For a view covering [X0, Y 0, X 1, Y 1), a point (u, v ) in its 1024 × 1024 image maps to 
+
+X = X0 + u
+
+1024 (X1 − X0), Y = Y0 + v
+
+1024 (Y1 − Y0). (6) The same transform maps the corners of a local crop request. Coordinates refer to pixel edges, with the upper bounds excluded. 
+
+Reading a detailed observation. Crop_view takes a coarse view identifier and a bounding box in its 1024 × 1024 
+
+image at 5×. The backend maps the selection to level 0 and reads the corresponding tissue at 20 ×, subject to the tool’s output-size and slide-boundary constraints. The observation records the requested box, effective box, parent view, and any size or position adjustment. Fixing local inspection at 20 × maintains a consistent physical scale across multi-source cohorts with varying native scan magnifications. 
+
+Episode state and visual history. Default training and evaluation retain the full image sequence, beginning with the 
+
+Search views and appending each successful crop. In the visual history ablation, the model context contains only the latest N images from this sequence, with N set to 4, 6, or 10. This limit applies to all returned images, so older coarse views and crops leave the visual context as new observations arrive. Table 6 keeps the model and interaction rules fixed while changing this image limit. Message formats and tool arguments are described in Appendix G. 
+
+Policy and harness boundary. WholeSight trains the agent’s policy to generate Search requests, select local inspections, interpret returned observations, and decide when to answer. Patch encoding, region ranking, rendering, and coordinate conversion are fixed operations of the WSI harness. Joint visual search and reasoning refers to reasoning and executable visual actions being produced by the same learned policy from the same evolving interaction history. 
+
+A.1 Offline WSI preprocessing 
+
+WSI preprocessing uses TRIDENT with OpenSlide for image reading and HEST for tissue segmentation at 10 × with confidence threshold 0.5. Artifact removal is enabled, holes are retained as tissue, and explicit pen-mark removal is disabled. Coordinates are generated at 20 × with 256 × 256 patches and zero overlap within the segmented tissue region. Within this segmented region, the minimum required tissue proportion per patch is 0.0. KEEP [54] remains frozen. Its input transform uses bicubic resize to 224 pixels, a 224 × 224 center crop, conversion to a tensor, and channel normalization with mean (0 .485 , 0.456 , 0.406) and standard deviation (0 .229 , 0.224 , 0.225) . Feature extraction uses FP16 with batch size 64. HDF5 files store patch coordinates and 768-dimensional FP16 feature vectors (1.5 KB per patch excluding coordinate metadata). Features are computed once per slide and reused across training rollouts or evaluation queries. The tissue threshold used for the MMD analysis in Appendix D.1 is an analysis-specific filter. These offline encoder inputs are distinct from the rendered images supplied to the MLLM during interaction. 
+
+B Training Data and Trajectory Construction 
+
+SFT trajectory collection and filtering. Training questions come from PathGen-Instruct [40] and WSI-Bench [23], whose associated WSIs are derived from TCGA [43]. SFT uses complete interaction trajectories to initialize reasoning followed by valid tool calls and continued interpretation of the returned observations. The teacher MLLM (GPT-5.6-Sol-Medium) uses the same Search /Crop_view interface as WholeSight. It requests coarse views, may acquire detailed observations, and ends with a final answer. We sample 55,000 interaction trajectories covering 5,000 WSIs. 15 Reference answers are absent from the collection prompt and are introduced only after generation for checking and filtering. We check each trajectory for executable tool calls, valid state transitions, and correct pairing between requests and returned observations. Closed questions are also checked against their reference labels. A judge (GPT-5.6-Luna-Max) that reads only text reviews the recorded trajectory for semantic quality and evaluates open answers against the references supplied by the source datasets. The judge reads the recorded trajectory and does not acquire new WSI observations. Because this text-only filter does not inspect tissue pixels, it screens for protocol consistency and textual support rather than pixel-level visual fidelity; multimodal verification or expert review would further tighten SFT filtering. After filtering, 24,200 complete trajectories are used for SFT. 
+
+Role of the SFT stage. The retained trajectories provide an interaction cold start for the student policy. Supervision follows the same reasoning, action, observation, and answer order used during rollout, including continued reasoning after tool returns. The teacher constructs the training trajectories and is not part of the test-time WSI agent. SFT provides a modest cold-start gain (+3.21 points overall; Table 2) with limited change in local lesion overlap, whereas subsequent online RL—optimizing directly from real WSI observations and task accuracy without the teacher or text judge—accounts for the remaining +8.80-point gain (73.3% of the total improvement) and drives the observed gains in crop ROI overlap and Search -hit accuracy (Tables 18 and 19). 
+
+Multimodal sequence construction. Each selected trajectory becomes one multimodal training sequence. Actions, returned tissue observations, intermediate reasoning, and the terminal answer keep their original order. At every assistant turn, the sequence contains the visual evidence acquired up to that point. Supervision covers assistant reasoning, tool requests, interpretation of observations, and the terminal answer; returned images and structured environment observations remain conditioning input. At each assistant turn, only the observations acquired up to that point are available. The SFT loss covers reasoning, Search /Crop_view requests, interpretation of returned observations, and the terminal answer. System and user tokens, tool observations, and image content are used as conditioning input. Padding is excluded from the loss. Appendix G shows how these messages are rendered for the model. Let D denote the retained trajectory dataset and A(τ ) the assistant spans in trajectory τ . We optimize 
+
+LSFT (θ) = −Eτ ∼D ∑︂  
+
+> m∈A (τ)
+
+∑︂ u∈m
+
+log πθ (xu | x<u , I <u ), (7) where I<u contains the tissue observations acquired before token u. Actions and observations retain their original order. 
+
+C Online Rollout and Training Configuration 
+
+Online training begins from the SFT initialization. The rollout set contains 5,000 closed QA pairs associated with 3,000 distinct WSIs. For each question, the policy samples eight rollouts. Model generation alternates with tool execution, and each returned observation is inserted before the next model turn. A rollout interleaves model turns and environment observations. Let yt = ( rt, a t) denote the reasoning and visual request or terminal answer generated at step t. The trajectory probability is 
+
+pθ (y1: T | q, S ) = 
+
+> T
+
+∏︂ 
+
+> t=1
+
+πθ (yt | C ρ(q, y <t , o ≤t)) ,
+
+(st+1 , o t+1 ) = E(S, s t, a t).
+
+(8) The environment supplies ot+1 after each executable visual action. It enters the context before the next policy decision. 
+
+Reward and relative advantage. Each trajectory receives the reward in Equation 3. Racc is binary final answer correctness. Rfmt combines a bounded tool protocol score with penalties. The protocol score evaluates successful tool calls, argument validity, schema validity, and final answer validity. Process penalties apply to malformed, invalid, or duplicate actions. 
+
+Format reward. The format term in Equation 3 is 
+
+Rfmt = 0 .20 P +∑︂ 
+
+> t
+
+pt, (9) 16 Table 8: Penalties for invalid actions and truncated sequences. A trajectory may incur multiple penalties, which are added together.          
+
+> Penalty Trigger
+> −0.50 Truncated generation; malformed tool XML; invalid parameter JSON; duplicate parameter; unexpected parameter text; empty tool arguments; first action is not a tool call; first tool is not Search ; unknown tool.
+> −0.35 Invalid tool schema, view identifier, or bounding box.
+> −0.25 Default penalty for other failed tools; invalid non-tool actions, applicable nonterminal format errors, or absence of a valid terminal answer. Additional −0.10 Repeated step. Additional −0.50 Truncated training sequence; this penalty is added to any penalties incurred before truncation.
+
+where 
+
+P = 0 .30 Isearch + 0 .30 Itool format 
+
++ 0 .25 Ischema /state + 0 .15 Iterminal . (10) The indicators require a valid Search call, valid format for every tool action, valid schema and state for every tool action, and a valid terminal format, respectively. Both tool-wide indicators additionally require at least one tool action. The positive protocol contribution is at most 0.20; the process terms pt are nonpositive. Strict terminal-format validation requires the complete <think>...</think><answer>...</answer> envelope, with each opening and closing tag appearing once, nonempty contents, no XML-like tags inside the reasoning, and a legal option label in the answer. Answer correctness is scored separately by recovering the legal answer after the closing reasoning tag and comparing it with the reference label. For the eight rollouts generated from one question, let Ri denote the trajectory rewards. We compute 
+
+Ai = Ri − ¯RsR + ϵ , ¯R = 18
+
+> 8
+
+∑︂ 
+
+> j=1
+
+Rj , (11) where sR is the sample standard deviation within the group. A group with no reward variance contributes zero relative advantage. The same Ai is assigned to the assistant spans generated by the model in trajectory i, including reasoning, tool requests, and the terminal answer. System and user messages, tool observations, and returned images remain conditioning context. We use asymmetric clipped policy optimization based on DAPO [51]. 
+
+Role of policy optimization. Online RL is the optimization stage used after the SFT cold start. The answer and protocol rewards, group-relative advantage, and DAPO-based clipping are implementation choices for training the WSI interaction policy. Table 9: Online training configuration.                 
+
+> Setting Value Rollouts per question 8Training batch 18 prompts Actor learning rate 10 −6, constant Weight decay 0.01 Policy epochs per update 1Loss reduction Mean over optimized assistant tokens Lower / upper ratio clipping 0.20 / 0.28 Dual clip parameter 10 KL reward / actor KL loss Disabled / disabled Entropy coefficient 0Critic Disabled Maximum response length 32,768 tokens Maximum assistant turns 12 Parallel tool calls 1Visual history All returned images are retained
+
+The training-stage comparison is reported in Table 2 and Figure 3. The original model, SFT initialization, and RL checkpoints use the same questions and WSI harness. The trained WholeSight policy is held fixed for the local evidence, interaction budget, candidate count, and visual history comparisons in Tables 5 and 6. 17 Table 10: Evaluation sources and question counts.                                       
+
+> Evaluation source Domain Questions Task / question source BRACS OOD 547 Diagnosis among seven categories [2] CAMELYON16 OOD 399 Metastasis presence [25] CAMELYON17 OOD 500 Slide-level metastasis category [1] CPTAC OOD 240 SlideBench-CPTAC questions [11] GTEx †[5] OOD 183 Organ recognition [3] PANDA †[4] OOD 197 ISUP/Gleason grading [3] MultiPathQA-TCGA †IND 221 TCGA component of MultiPathQA [3] Expert-VQA †IND 128 Questions written by experts [3] SlideBenchVQA †IND 197 SlideBench [11] questions in MultiPathQA [3] WSI-VQA IND 344 Choice questions [8] Total 2,956
+> †Subsets of MultiPathQA. OOD and IND refer to slide source, following Section 4. Evaluation is disjoint from training: every question and WSI slide from a patient represented in the training dataset is excluded.
+
+D Evaluation Suite and Comparison Protocols 
+
+Evaluation suite. The evaluation suite contains 2,956 questions. Evaluation sources using slides from outside TCGA account for 2,066 questions, and sources using TCGA slides account for 890 questions. Table 10 lists the evaluation sources and their question counts, following the OOD/IND grouping and MultiPathQA markers in the main results. 
+
+Scope of the source grouping. OOD and IND describe slide origin only: outside TCGA versus TCGA. Evaluation is disjoint from training, and the exclusion applies to the TCGA-based evaluation components as well. The analysis therefore measures generalization across the reported slide collections and pathology tasks; the labels are not a broader semantic OOD taxonomy. 
+
+D.1 Distribution of WSI representations 
+
+Following the representation-distribution analysis in Extended Data Table 3b of Yang et al. [49], we compare six external WSI cohorts with TCGA Train and include a self-comparison within TCGA as a reference. After image quality control and patient deduplication, we sampled 100 observations per cohort without replacement (seed 42), retaining one WSI per patient where identifiers were available. For CAMELYON16 and PANDA, patient identifiers were unavailable and deduplicated WSIs served as the sampling units. Cohort selection used 512-pixel patches with an 80% tissue threshold. Each WSI was represented by the mean of up to 64 frozen KEEP tissue-patch embeddings sampled uniformly without replacement from the TRIDENT tissue coordinates, with patch-level and subsequent WSI-level L2 normalization. Patch sampling used seed 20261110; cohort sampling and label permutation used seed 42. Feature patches were read as 256 × 256 pixels at a target 0.5 μm/pixel and required at least 50% tissue. We used biased empirical Gaussian-kernel MMD, including diagonal terms, with one bandwidth equal to the pooled median non-diagonal Euclidean distance. Significance was assessed using 49,999 observation-level label permutations and add-one upper-tail p values. Reported p values are Bonferroni-adjusted. For normalized slide features xi and yj , the reported distance is the square root of the biased estimate ˆ︂ 
+
+MMD 2
+
+= 1
+
+n2∑︂ i,i ′
+
+k(xi, x i′ ) + 1
+
+m2∑︂ j,j ′
+
+k(yj , y j′ )
+
+− 2
+
+nm ∑︂ i,j 
+
+k(xi, y j ),
+
+(12) where k(x, y ) = exp( −∥ x − y∥22/(2 σ2)) and the pooled bandwidth is σ = 1 .080287 . The cohort sampling units are patients where available and deduplicated slides otherwise; they are distinct from the question counts used for answer accuracy. In the frozen KEEP representation space, all six external WSI cohorts of OOD evaluation subsets differed from TCGA Train (MMD 0.232–0.583; Bonferroni-adjusted p < 0.001 for each; Table 11). 18 Table 11: WSI representation distributions relative to TCGA Train. Each cohort contains 100 observations.                    
+
+> Comparison cohort MMD Adjusted p
+> TCGA self-comparison 0.099 n.s. BRACS 0.446 *** CAMELYON16 0.532 *** CAMELYON17 0.472 *** CPTAC 0.232 *** GTEx 0.385 *** PANDA 0.583 *** Gaussian-kernel MMD in frozen KEEP features. Reported pvalues are Bonferroni-adjusted, with 49,999 label permutations per test.
+
+D.2 Baseline Inputs and Scoring 
+
+SlideChat [11], WSI-LLaVA [23], HistoSelect [16], PathAgent [6], and PathNavigate [48] use their original WSI inputs and inference procedures. BEACON [45] also uses its original inference configuration. Table 12 summarizes the visual input used for each comparison group. Table 12: Visual input for the compared systems.            
+
+> System Visual input and inference SlideChat; WSI-LLaVA Original WSI representation and slide-level inference HistoSelect Original tissue selection followed by SlideChat PathAgent; PathNavigate Original WSI agent procedure BEACON Original inference configuration Lingshu-7B; MedGemma-1.5-4B-it; Patho-R1-7B Five complete candidate regions read at 20 ×; one answer without further
+> Crop_view
+> Qwen2.5-VL-7B; Qwen3-VL-8B; original Qwen3.5-9B The Search /Crop_view interface used by WholeSight
+
+Coupling of visual access and reasoning. CPathAgent [39] uses staged supervised training within a unified pathol-ogy model, while AdaptivePath [7] trains a Navigator separately from downstream interpretation and deliberation. PathAgent [6] and PathNavigate [48] organize iterative visual access through modular or inference-time procedures. WholeSight uses one MLLM policy for reasoning, executable visual actions, follow-up inspection, stopping, and the final answer. Retrieval and rendering remain fixed WSI harness operations. For Lingshu, MedGemma, and Patho-R1, Qwen3.5 generates the pathology keywords used to retrieve five candidate regions. Each region is read from the WSI at 20 × over the same tissue area shown in its 5× coarse view. The model receives all five images before answering. In adaptive inspection, the policy reviews the coarse views before choosing local regions. Because these medical MLLMs operate in a single pass without native multi-turn WSI tool interfaces, providing full candidate regions at 20 × preserves high-magnification coverage across the retrieved areas rather than discarding peripheral tissue via arbitrary sub-crops. For each evaluation source, accuracy uses all questions as its denominator. For Lingshu, MedGemma, and Patho-R1, answer recovery maps the generated text to the available choices using only that text and the choice descriptions. The recovered choice is then compared with the gold label. Unrecoverable predictions count as incorrect. The other systems use the benchmark answer parser. Overall accuracy is the number of correct answers divided by the full set of 2,956 questions. 
+
+Confidence intervals. We use a question-level stratified bootstrap, resampling within each evaluation subset at its original sample size and micro-averaging over the resulting questions. The bootstrap distribution is computed exactly by convolving Binomial( ns, k s/n s) correct-count distributions across subsets, where ks of ns answers are correct; the 2.5th and 97.5th percentiles give the 95% interval. These intervals reflect question-sampling uncertainty, excluding within-patient or within-WSI dependence and training-seed variation. Table 13 covers all full-test settings ( n = 2 , 956 ); Table 14 applies the same calculation within OOD and IND. 
+
+Inspection planning. The three alternative policies in Table 4 are trained separately with the same training con-figuration and hyperparameters as WholeSight (Table 9). Only the prompts and context inputs change to implement 19 Table 13: Accuracy with 95% confidence intervals. Each setting is evaluated on the full set of 2,956 questions. Values are percentages. 
+
+Model / setting Overall accuracy 95% CI 
+
+Compared models (Table 1) 
+
+SlideChat 27.88 [26.42, 29.33] WSI-LLaVA 39.88 [38.19, 41.58] HistoSelect 43.03 [41.44, 44.62] PathAgent 29.26 [27.77, 30.75] PathNavigate 36.91 [35.32, 38.53] BEACON 30.04 [28.52, 31.60] Lingshu-7B 35.05 [33.46, 36.64] MedGemma-1.5-4B 37.42 [35.83, 39.01] Patho-R1-7B 39.41 [37.79, 41.04] Qwen2.5-VL-7B 32.51 [30.99, 34.07] Qwen3-VL-8B 34.91 [33.29, 36.54] Original Qwen3.5-9B + WSI harness 42.12 [40.46, 43.78] WholeSight (default, RL-272) 54.13 [52.40, 55.85] 
+
+Training and evidence controls (Tables 2, 3, and 16) 
+
+SFT (step 378) 45.33 [43.64, 47.02] RL-104 46.08 [44.38, 47.77] RL-192 51.32 [49.63, 53.01] Fixed Qwen3.5 history; WholeSight answer 47.90 [46.21, 49.63] Original Qwen3.5-9B; Search only 41.37 [39.68, 43.06] WholeSight; Search only (one call) 50.61 [48.92, 52.30] 
+
+Inspection strategies (Tables 4 and 5) 
+
+Thumbnail; advance planning 44.76 [43.06, 46.45] 
+
+5× views; advance planning 48.07 [46.38, 49.76] Thumbnail; adaptive inspection 46.45 [44.72, 48.17] Full candidate regions at 20 × 47.56 [45.91, 49.22] Crops at fixed centers 50.07 [48.38, 51.76] 
+
+Interaction budget and visual context (Table 6) 
+
+At most 3 tool calls 52.98 [51.29, 54.67] At most 6 tool calls 54.36 [52.64, 56.09] At most 8 tool calls 54.26 [52.57, 55.95] 3 coarse views 51.96 [50.27, 53.65] 8 coarse views 53.42 [51.69, 55.14] Latest 4 images 53.08 [51.39, 54.77] Latest 6 images 53.82 [52.10, 55.55] Latest 10 images 54.33 [52.64, 56.02] 
+
+Retrieval encoder and query controls (Tables 7 and 17) 
+
+PLIP 51.29 [49.59, 52.98] CONCH 50.00 [48.31, 51.69] KEEP input: full question 50.88 [49.15, 52.60] KEEP input: fixed pathology text 50.85 [49.12, 52.57] The default WholeSight row also applies to five coarse views, full visual history, adaptive inspection, KEEP, and model-generated search keywords. Tool-call limits include the initial Search .
+
+Table 14: Accuracy by slide source with 95% confidence intervals. Values are percentages, micro-averaged within each source group. 
+
+Model OOD ( n = 2 , 066 ) IND ( n = 890 )Accuracy 95% CI Accuracy 95% CI Original Qwen3.5-9B 44.19 [42.21, 46.18] 37.30 [34.16, 40.45] WholeSight 56.05 [54.02, 58.08] 49.66 [46.40, 52.92] 
+
+20 the inspection protocols below, which are used consistently for trajectory collection, training rollouts, and evaluation. Training and evaluation share the default interaction bounds and visual history in Table 9 and the 20 × crop rendering settings in Appendix A. The thumbnail variants omit Search and start from a whole-slide thumbnail generated with OpenSlide’s get_thumbnail((2560, 2560)) during both training and testing, preserving the slide’s aspect ratio with neither dimension exceeding 2560 pixels. The two advance-planning variants generate their complete crop plans from the thumbnail or the 5× views returned by Search , respectively. All crop locations are fixed before any detailed observations are returned; the model then uses the collected crops to reason and answer. The adaptive thumbnail variant instead decides whether and where to inspect next after each returned observation, as WholeSight does with its 5×
+
+views. The initial Search or thumbnail acquisition counts as one tool call. For advance planning, each 20 × image returned from the plan counts as one additional tool call. 
+
+Controlled interaction settings. The fixed-policy interaction controls keep the trained WholeSight weights unchanged. The local evidence comparison changes how tissue at high magnification is presented after Search . The full region control reads the entire tissue area of each candidate at 20 ×. The fixed-center control receives five candidate views from Search and takes one center crop from each of the views ranked 1–4, yielding four crops in total. Each crop requests [256 , 256 , 768 , 768] in its parent 5× coarse-view coordinate system. The tool’s output-size limit reduces the effective region to the central 256 × 256 pixels ( [384 , 384 , 640 , 640] in that view), returned as a 1024 × 1024 image at 
+
+20 ×. The harness supplies all four crops before the model answers, without model decisions between crops. Adaptive inspection chooses its local boxes from the evolving context. The call budget comparison limits the total number of tool calls, including the initial Search . A limit of one requires an answer from the coarse views. Default evaluation matches the training protocol and episode bounds in Table 9 (up to 12 assistant turns with single-tool turns); it imposes no additional evaluation cap. The policy can answer before reaching a limit. Once the imposed call limit is reached, the next turn is restricted to a terminal answer. The remaining comparisons change the candidate count or retain only the latest N images in context. Full history keeps all returned images, as in training. Search-only inference removes local inspection. The full-region and fixed-center settings supply high-magnification tissue without policy-selected locations; adaptive inspection lets the policy choose local observations from its current context. Table 15: Visual input and tool use per question. The initial Search or thumbnail acquisition counts as one tool call; each subsequent 20 × image counts as another, including in advance planning.                                       
+
+> Setting Coarse views Tool calls New visual tokens Mean Median Qwen3.5-9B; Search +
+> Crop_view 54.02 48,151.50 WholeSight; adaptive inspection 53.49 37,465.24 WholeSight; fixed centers 55.00 59,202.49 WholeSight; Search only 51.00 15,104.41
+> Separately trained policies (Baselines in Table 4)
+> 5×views; advance planning 53.92 47,864.39 Thumbnail; advance planning —4.33 47,915.62 Thumbnail; adaptive inspection —4.64 48,575.38 Coarse views denotes the candidate count requested through Search ; — denotes thumbnail initialization without Search . Visual tokens count each newly supplied image once, including the initial images and detailed observations; repeated use of an image in later turns is not counted again.
+
+Table 15 reports visual input and tool use per question. WholeSight uses an average of 3.49 tool calls, compared with 4.02 for the original backbone and 5.00 for fixed centers. Its 7,465.24 new visual tokens per question are 8.42% fewer than the original backbone and 18.88% fewer than fixed centers. The table also reports the three separately trained policies from Table 4. With five coarse views, advance planning averages 3.92 tool calls and 7,864.39 new visual tokens per question. Starting from a thumbnail, advance planning and adaptive inspection average 4.33 and 4.64 calls and 7,915.62 and 8,575.38 new visual tokens, respectively. 
+
+Training comparison. RL-272 is the terminal checkpoint of the completed run; RL-104 and RL-192 are intermediate snapshots. The checkpoints were not selected by test performance. The 8.80-point gain from SFT to RL measures 21 Table 16: Per-dataset results for training controls. Accuracy (%) for original-model Search-only inference and WholeSight answering from the original model’s interaction history.                 
+
+> Control OOD (WSI /∈TCGA) IND (WSI ∈TCGA) Overall BRACS C16 C17 CPTAC GTEx †PANDA †TCGA †Expert †Slide †WQ
+
+Original Qwen3.5-9B; Search only 21.21 57.14 60.60 42.50 50.27 21.32 21.72 39.84 47.72 42.73 41.37 Qwen3.5 prefix + WholeSight answer 29.25 75.44 58.80 46.25 54.64 24.87 30.77 53.13 49.75 48.55 47.90      
+
+> †Subsets of MultiPathQA .C16/C17 : CAMELYON16/17; Expert/Slide : Expert-VQA/SlideBenchVQA; WQ : WSI-VQA choice subset. All models use existing checkpoints without retraining.
+
+Table 17: Text input to KEEP. Accuracy (%) with the trained WholeSight policy and all other evaluation settings fixed.                                                   
+
+> KEEP input OOD IND Overall BRACS C16 C17 CPTAC GTEx †PANDA †TCGA †Expert †Slide †WQ
+> Full question 37.11 74.69 63.40 51.67 54.64 22.34 32.58 53.91 53.30 50.00 50.88 Fixed pathology text 39.49 76.94 64.40 52.08 48.09 23.86 25.34 53.91 55.84 47.38 50.85
+> Generated keywords (default) 39.85 79.70 65.80 53.33 57.38 30.46 35.29 56.25 56.85 52.33 54.13
+> †Subsets of MultiPathQA .C16/C17 : CAMELYON16/17; Expert/Slide : Expert-VQA/SlideBenchVQA; WQ : WSI-VQA choice subset. Bold values mark each column’s maximum.
+
+the effect of the training stage on the complete policy. It does not separate the contributions of Search , Crop_view ,trainable modules, reward components, or additional training compute. The checkpoints trace a single training run. 
+
+Evaluation scope. The Qwen baselines share WholeSight’s visual interface and test the effect of policy training; systems with their own WSI procedures provide comparisons between complete systems. The ROI analysis in Appendix E.3 measures overlap with dataset annotations. Neither answer accuracy nor annotation overlap establishes complete lesion recall or performance against an oracle retrieval policy. The tool-call study measures how accuracy changes with the available number of actions, without identifying a latency or accuracy–cost optimum. The reported experiments do not establish prospective clinical utility or expert-level localization. 
+
+E Evidence Acquisition and Additional Controls 
+
+E.1 Per-dataset results for training controls 
+
+Table 16 reports the per-dataset results underlying the compact comparisons in Table 3. The Search-only control removes local inspection from the original Qwen3.5-9B model. The answer-continuation control transfers that model’s reasoning prefix and acquired observations to WholeSight for the terminal answer, without further evidence acquisition. Full-interface reference results are in Table 1; WholeSight’s Search-only results are in Table 6. 
+
+E.2 Search-query formulation 
+
+The default Search call uses the policy’s keyword list, whose items are encoded separately by KEEP and fused as described in Appendix A. The controls in Table 17 change only the text supplied to the Search tool, keeping the trained policy and all other evaluation settings fixed. The full-question control uses the original question text verbatim, preserving punctuation and spacing, with no appended answer choices. The fixed-text control uses "histopathology, tissue architecture, cellular morphology, nuclear atypia, tumor, stroma, necrosis, inflammation" for every question and every call. Both controls encode one complete string, without splitting sentences or comma-separated terms. Generated keywords yield 54.13% overall accuracy, compared with 50.85% for the fixed pathology text and 50.88% for the full question, corresponding to gains of 3.28 and 3.25 percentage points, respectively. 22 Table 18: Annotated-region hits and answer accuracy. Percentages are followed by case counts ( n/N ). Hit and Miss accuracy are conditioned on whether a coarse view returned by Search overlaps an annotated region.                                                                        
+
+> Eligible subset nAnnotated-region hit rate Answer accuracy Any Search view At least one crop Search Hit Search Miss
+> WholeSight
+> CAMELYON16 139 58.27 (81/139) 33.09 (46/139) 93.83 (76/81) 48.28 (28/58) CAMELYON17 micro/macro 34 64.71 (22/34) 35.29 (12/34) 68.18 (15/22) 16.67 (2/12) BRACS 386 53.11 (205/386) 17.88 (69/386) 50.73 (104/205) 29.28 (53/181) PANDA 137 98.54 (135/137) 96.35 (132/137) 24.44 (33/135) 0.00 (0/2)
+> SFT
+> CAMELYON16 139 48.20 (67/139) 18.71 (26/139) 65.67 (44/67) 44.44 (32/72) CAMELYON17 micro/macro 34 55.88 (19/34) 5.88 (2/34) 42.11 (8/19) 13.33 (2/15) BRACS 386 50.00 (193/386) 5.44 (21/386) 30.05 (58/193) 24.87 (48/193) PANDA 137 92.70 (127/137) 42.34 (58/137) 14.17 (18/127) 20.00 (2/10)
+> Original Qwen3.5-9B + WSI harness
+> CAMELYON16 139 46.04 (64/139) 17.27 (24/139) 64.06 (41/64) 37.33 (28/75) CAMELYON17 micro/macro 34 47.06 (16/34) 8.82 (3/34) 43.75 (7/16) 22.22 (4/18) BRACS 386 36.27 (140/386) 2.59 (10/386) 32.86 (46/140) 23.17 (57/246) PANDA 137 91.24 (125/137) 39.42 (54/137) 15.20 (19/125) 8.33 (1/12)
+> A hit requires positive-area intersection with a target annotation. Rates count cases with any hit; cases without a crop remain in the crop denominator. The WholeSight PANDA Search -Miss group contains two cases.
+
+E.3 Overlap with annotated diagnostic regions 
+
+In this study, diagnostic-region annotations are available only for four evaluation subsets and are used here to assess the policy’s inspections. 
+
+Metric and eligible cases. For each eligible case, a hit means that at least one inspected view has positive-area intersection with a target reference region. The Search hit rate uses all coarse views returned by Search and consumed by the policy; the crop rate uses only consumed crops. These are case-level any-hit rates, not the fraction of annotated area covered and not IoU-thresholded detection rates. An eligible case with no crop remains in the crop denominator and counts as a miss. Cases with unavailable reference geometry are excluded from the eligible set. The analysis uses candidate-region boxes returned by Search and effective crop boxes in slide coordinates, removes padding outside the slide, and measures the enclosed annotation areas. The same eligible sets and geometric rules are used for all three models. Table 18 reports the hit rates and answer accuracy conditioned on overlap between the Search views and the annotated regions. WholeSight has higher Search and crop hit rates than both SFT and the original model on all four subsets. Relative to SFT, crop hit rates increase by 14.39 points on CAMELYON16, 29.41 on CAMELYON17 micro/macro, 12.44 on BRACS, and 54.01 on PANDA; Search hit rates increase by 3.11–10.07 points. Differences are computed from the underlying counts before rounding. Because the metric counts any hit per case, it can reflect both whether the policy crops and where it crops; it does not isolate coordinate quality at a matched number of inspections. On CAMELYON16, WholeSight answers 93.83% of Search -hit cases and 48.28% of Search -miss cases correctly. Table 19 summarizes answer accuracy and confidence intervals for all three models across the 696 eligible cases, with separate aggregates for 
+
+Search Hit and Miss. 
+
+CAMELYON16. The references are expert-reviewed tumor regions, with exclusion regions removed [25]. Of 160 positive slides with XML annotations, the primary set retains 139 with complete annotations and excludes 21 slides documented as non-exhaustively annotated. 
+
+CAMELYON17. The release provides annotations for 50 positive slides. The primary analysis uses the 34 slides with micro- or macrometastases, 17 of each, and excludes the 16 cases with isolated tumor cells (ITCs) [1]. The micro/macro annotations are intended to be exhaustive; ITC annotations are non-exhaustive. 
+
+BRACS. The references are selected diagnostic ROIs labeled by histological category [2]. They are not an exhaustive mask of every diagnostically relevant region in the WSI, and the target categories include normal and benign tissue as 23 Table 19: Answer accuracy across the four ROI subsets with 95% confidence intervals. Accuracy is micro-averaged over the eligible cases in Table 18; Hit and Miss refer to Search overlap with the target annotations. 
+
+Model Cases Correct / total Accuracy (%) 95% CI (%) WholeSight All eligible 311/696 44.68 [41.24, 48.13] 
+
+Search Hit 228/443 51.47 [47.40, 55.53] 
+
+Search Miss 83/253 32.81 [27.27, 38.34] SFT All eligible 212/696 30.46 [27.16, 33.76] 
+
+Search Hit 128/406 31.53 [27.34, 35.71] 
+
+Search Miss 84/290 28.97 [23.79, 34.14] Original Qwen3.5-9B + WSI harness All eligible 203/696 29.17 [25.86, 32.47] 
+
+Search Hit 113/345 32.75 [28.12, 37.39] 
+
+Search Miss 90/351 25.64 [21.08, 30.20] Intervals use the same stratified bootstrap calculation, fixing the number of eligible cases within each dataset and each reported group. r1 r2 r3 r4 r5     
+
+> c1 · r1 · 20× c2 · r2 · 20× c3 · r3 · 20× c4 · r4 · 20× c5 · r5 · 20×
+
+Full WSI overview · level-0 97792 × 220672 px   
+
+> 5 tissue-rich high-power crops shown · 5 total crop_view calls mean similarity
+> r1: 0.499 r2: 0.486 r3: 0.467 r4: 0.449 r5: 0.447
+> 1User
+
+Does this axillary lymph node contain metastatic breast carcinoma?                         
+
+> 2System Agent Search · 5 tissue-rich views
+> r1 · 5× r2 · 5× r3 · 5× r4 · 5× r5 · 5×
+> Five tissue-bearing windows sample nodal parenchyma, capsule, and perinodal tissue.
+> crop_view(r1)
+> 3System Agent crop_view · c1 · r1
+> c1 · 20×
+> Dense lymphoid tissue requires comparison with epithelial-appearing cells. crop_view(r2) · Compare another focus
+> 4System Agent crop_view · c2 · r2
+> c2 · 20×
+> Capsular and fibrous tissue contains no definite carcinoma in this field. crop_view(r3) · Inspect viable nodal tissue
+> 5System Agent crop_view · c3 · r3
+> c3 · 20×
+> A second cellular focus remains equivocal and warrants broader sampling. crop_view(r4) · Sample a distant region
+> 6System Agent crop_view · c4 · r4
+> c4 · 20×
+> Another tissue-rich region shows atypical cells among lymphoid tissue. crop_view(r5) · Seek epithelial clusters
+> 7System Agent crop_view · c5 · r5
+> c5 · 20×
+> Large cohesive atypical cells near adipose tissue support metastatic carcinoma. final_answer · Integrate metastatic evidence
+> 8Agent Final answer
+
+B · Metastatic carcinoma present 
+
+Figure 5: Sampling nodal and perinodal tissue (CAMELYON16). 
+
+well as malignancy. The primary set contains 386 slides with a reference ROI matching the question’s target category; one additional annotated slide has no ROI of that category and is excluded. 
+
+PANDA. The references are semi-automated masks whose labels and granularity differ by contributing center [4]. The cancer classes are labels 3–5 for Radboud and label 2 for Karolinska; the masks have varying precision and do not constitute uniform manual pixel-level ground truth. Masks were available for 192 of the 197 evaluation slides. The primary set uses the 137 slides with positive ISUP grade and a nonempty cancer mask; 54 negative slides and one positive slide with an empty cancer reference are excluded, as are the five slides without masks. Geometry uses the finest stored mask level containing at most 32 million pixels, with fractional boundary-area integration and no label interpolation. 
+
+Annotation scope. The selected BRACS ROIs and PANDA masks need not include every diagnostically informative region. A low hit rate on these references does not by itself show that the model found no useful evidence. Diagnostic cues outside the supplied reference regions may also contribute to correct answers. We report changes within each dataset under the same annotation protocol, since the absolute rates use references with different purposes and completeness. 24 E.4 Answering versus evidence acquisition Separating answering from visual access. A central question is whether interaction training merely improves answer generation or also teaches the policy to acquire more informative visual evidence. Rather than inferring acquisition quality from overall accuracy alone, complementary controls separate these effects. First, Table 3a fixes the original Qwen3.5-9B interaction history (acquired observations and preceding reasoning) and replaces only the terminal answerer, raising accuracy from 42.12% to 47.90%; allowing WholeSight to generate its own trajectory adds a further +6.23 points to 54.13%. Second, Table 3b isolates local inspection: adding Crop_view yields +3.52 points for WholeSight (50.61% to 54.13%), versus +0.75 points for the original backbone (41.37% to 42.12%). In a separate comparison using the full Search and Crop_view policy, replacing model-generated keywords with the full question or fixed pathology text lowers accuracy by 3.25 and 3.28 points, respectively (Table 17). 
+
+Convergent evidence for observation-conditioned inspection. Additional controls verify that the policy adapts where to look based on newly acquired observations. Under identical training settings and 5× initial views, separately trained adaptive inspection outperforms advance planning by +6.06 points (54.13% versus 48.07%; Table 4). Holding WholeSight fixed at inference, policy-selected crops exceed fixed-center crops by +4.06 points (Table 5) while using fewer tool calls (3.49 versus 5.00; 3.92 for 5× advance planning) and fewer new visual tokens (7,465.24 versus 9,202.49 and 7,864.39; Table 15). Independently of accuracy, spatial evaluation against diagnostic annotations (Table 18) confirms that online RL raises both Search and crop hit rates over both the original backbone and SFT on all four annotated subsets, with Search -hit accuracy rising from 31.53% after SFT to 51.47% (Table 19). Although no single comparison isolates every factor in full causal separation, these six lines of evidence—fixed-history answering, 
+
+Crop_view marginal gain, learned Search queries, advance-planning controls, budget-favorable local selection, and spatial ROI overlap—converge on a clear conclusion: the gains cannot be reduced to improved terminal answering, and reflect learned, observation-conditioned evidence acquisition coupled with reasoning. 
+
+F Interaction Examples 
+
+Figure 4 presents one test-time PANDA interaction in the main paper. Here we show five additional visual summaries of WholeSight interactions on test WSIs from the evaluation suite of 2,956 questions. The plates link 5× coarse views to 20 × detailed observations and retain the recorded final answers. Their annotations summarize the observations and actions. Each plate includes every crop observation in its episode; the CAMELYON16 example contains five local inspections. r1 r2 r3 r4 r5                       
+
+> c1 · r4 · 20× c2 · r3 · 20× c3 · r5 · 20×
+> Full WSI overview · level-0 97843 × 81593 px
+> 3 tissue-rich high-power crops shown · 3 total crop_view calls mean similarity
+> r1: 0.461 r2: 0.459 r3: 0.457 r4: 0.456 r5: 0.456
+> 1User Which histological feature concerning tissue spatial organization indicates malignancy in this case?
+> 2System Agent Search · 5 tissue-rich views
+> r1 · 5× r2 · 5× r3 · 5× r4 · 5× r5 · 5×
+> A neural-appearing structure beside infiltrative glands warrants high-power evaluation.
+> crop_view(r4)
+> 3System Agent crop_view · c1 · r4
+> c1 · 20×
+> Malignant small glands infiltrate fibromuscular stroma immediately adjacent to a neural fascicle.
+> crop_view(r3) · Check another tumor region
+> 4System Agent crop_view · c2 · r3
+> c2 · 20×
+> A separate region confirms broadly infiltrative atypical glands.
+> crop_view(r5) · Inspect a third interface
+> 5System Agent crop_view · c3 · r5
+> c3 · 20×
+> Multi-region review retains a nerve-associated tumor interface and supports perineural invasion.
+> final_answer · Integrate PNI evidence
+> 6Agent Final answer
+> B · Extensive perineural invasion
+
+Figure 6: Inspection of the interface between a nerve and tumor (SlideBench). 
+
+25 r1 r2 r3 r4 r5 
+
+c1 · r1 · 20× c2 · r2 · 20× c3 · r5 · 20× c4 · r3 · 20× 
+
+Full WSI overview · level-0 4352 × 22016 px 
+
+4 tissue-rich high-power crops shown · 4 total crop_view calls mean similarity 
+
+r1: 0.511 r2: 0.487 r3: 0.474 r4: 0.464 r5: 0.456 
+
+1 User What is the ISUP grade group of this prostate biopsy whole-slide image? 
+
+2 System Agent Search · 5 tissue-rich views 
+
+r1 · 5× r2 · 5× r3 · 5× r4 · 5× r5 · 5× 
+
+A broad infiltrative focus of small glands requires distinction between Gleason patterns 3, 4, and 5. 
+
+crop_view(r1) 
+
+3 System Agent crop_view · c1 · r1 
+
+> c1 · 20×
+
+Numerous angulated, very small, and poorly formed glands support pattern 4. 
+
+crop_view(r2) · Check pattern distribution 
+
+4 System Agent crop_view · c2 · r2 
+
+> c2 · 20×
+
+A second region again shows extensive poorly formed glands without definite pattern 5. 
+
+crop_view(r5) · Test for pattern 5 
+
+5 System Agent crop_view · c3 · r5 
+
+> c3 · 20×
+
+Irregular nests and poorly formed acini persist, without solid sheets or comedonecrosis. 
+
+crop_view(r3) · Sample another level 
+
+6 System Agent crop_view · c4 · r3 
+
+> c4 · 20×
+
+Across four regions, pattern 4 predominates and definite pattern 5 is not established. 
+
+final_answer · Integrate 4+4 evidence 
+
+7 Agent Final answer 
+
+E · ISUP grade group 4 Figure 7: Comparison of glandular architecture (PANDA). r1 r2 r3 r4 r5 
+
+c1 · r2 · 20× c2 · r5 · 20× c3 · r4 · 20× 
+
+Full WSI overview · level-0 81672 × 30728 px 
+
+3 tissue-rich high-power crops shown · 3 total crop_view calls mean similarity 
+
+r1: 0.402 r2: 0.400 r3: 0.393 r4: 0.390 r5: 0.388 
+
+1 User As an experienced pathologist proficient in histopathological slide analysis, which histological tumor subtype is shown in the image? 
+
+2 System Agent Search · 5 tissue-rich views 
+
+r1 · 5× r2 · 5× r3 · 5× r4 · 5× r5 · 5× 
+
+> Separated windows contain solid epithelial nests and lumen-like areas requiring squamous-versus-glandular review.
+
+crop_view(r2) 
+
+3 System Agent crop_view · c1 · r2 
+
+> c1 · 20×
+
+Atypical eosinophilic polygonal cells form invasive nests with necrosis. 
+
+crop_view(r5) · Inspect overt maturation 
+
+4 System Agent crop_view · c2 · r5 
+
+> c2 · 20×
+
+A second region shows intercellular bridges and unequivocal squamous differentiation. 
+
+crop_view(r4) · Exclude adenosquamous tumor 
+
+5 System Agent crop_view · c3 · r4 
+
+> c3 · 20×
+
+Across three regions, apparent spaces are necrotic or artifactual rather than malignant glands. 
+
+final_answer · Integrate subtype evidence 
+
+6 Agent Final answer 
+
+D · Squamous cell carcinoma 
+
+Figure 8: Assessment of squamous differentiation (CPTAC-LSCC). 
+
+26 r1 r2 r3 r4 r5   
+
+> c1 · r1 · 20× c2 · r5 · 20× c3 · r3 · 20×
+
+Full WSI overview · level-0 49799 × 44347 px 
+
+3 tissue-rich high-power crops shown · 3 total crop_view calls mean similarity 
+
+> r1: 0.431 r2: 0.427 r3: 0.426 r4: 0.423 r5: 0.420
+
+1 User As an expert pathologist with significant experience in examining histopathological slides, can you identify the histological subtype of the tumor shown in the image? 
+
+2 System Agent Search · 5 tissue-rich views     
+
+> r1 · 5× r2 · 5× r3 · 5× r4 · 5× r5 · 5×
+> Ranked fields contain recurrent gland-forming tumor with rounded acinar and cribriform spaces.
+> crop_view(r1)
+
+3 System Agent crop_view · c1 · r1 
+
+> c1 · 20×
+> Multiple true small lumina support glandular and acinar differentiation.
+> crop_view(r5) · Compare a second region
+
+4 System Agent crop_view · c2 · r5 
+
+> c2 · 20×
+> A second region remains gland-forming without keratinization or mucin pools.
+> crop_view(r3) · Test a third region
+
+5 System Agent crop_view · c3 · r3 
+
+> c3 · 20×
+> True acinar and cribriform spaces recur across three regions without predominantly lumen-free solid sheets.
+> final_answer · Integrate subtype evidence
+
+6 Agent Final answer 
+
+B · Acinar adenocarcinoma Figure 9: Assessment of gland formation (CPTAC-LUAD). 
+
+G Prompt and Interface Reference 
+
+This section explains the messages used for WSI interaction and training. The examples are formatted for readability while preserving the action names, fields, and output formats used by the system. The prompt templates and checker schemas are summarized below. 
+
+G.1 Policy Prompt and User Task 
+
+The default policy is asked to begin with regional search, review the returned coarse views, inspect local tissue when finer morphology is useful, and answer when the available evidence is sufficient. A compact version of the instructions is: 
+
+You are a pathology visual reasoning agent operating on a whole-slide image. 1. Start with navigate_with_keep. Provide 1-8 pathology keywords derived from the question and request up to five candidate views. 2. Review the returned coarse views. 3. If finer morphology is useful, call crop_view with a returned view_id and a bounding box in that view. 4. You may inspect additional regions or answer from the evidence already available. 5. Use only returned view identifiers and observed tissue evidence. 6. For a choice question, place one allowed option label in <answer>. 
+
+The first function corresponds to Search , and crop_view corresponds to Crop_view . In the prompt, "candidate views" denotes the 5× coarse views of candidate regions. The diagram’s selected view identifier and bounding box correspond to the view_id and bbox_2d fields below. The policy can answer directly after Search when the coarse views are sufficient; local inspection is optional. For a choice question, the user message provides the case identifier, question, and answer options: 
+
+Case {case_id} Question: {question} Question kind: choice 
+
+27 Options: A) {option_1} B) {option_2} ... Allowed option letters: A, B, ... 
+
+Option labels extend beyond Z when needed. Open questions used during trajectory construction provide the question without a fixed option set. 
+
+G.2 Tool Arguments and Observations 
+
+Table 20 gives the arguments visible to the model for the two actions. Table 20: Search and Crop_view function arguments.            
+
+> Tool Arguments Interpretation
+> Search keywords : 1–8 strings; max_views : integer 1–8 The keywords describe tissue evidence to retrieve. We use five views by default.
+> Crop_view view_id ;bbox_2d =[x0, y 0, x 1, y 1]
+> The view is one coarse view returned in the current episode. The box is expressed in that 1024 ×1024 view.
+
+The runtime names are navigate_with_keep and crop_view . A crop request is rendered in the model’s function call format, for example: 
+
+> <tool_call> <function=crop_view> <parameter=view_id>{returned_view_id}</parameter> <parameter=bbox_2d>[x0, y0, x1, y1]</parameter> </function> </tool_call>
+
+A Search observation records the query and ranked coarse views, including their identifiers and coordinates on the slide. A Crop_view observation records the coarse view and location from which the tissue was read. Each returned image is inserted into the next model context alongside its observation record. 
+
+G.3 Assistant Messages and SFT Supervision 
+
+An assistant turn contains reasoning followed by a tool request or the terminal answer. The Qwen3.5 chat template renders reasoning inside a thinking block and tool calls in the structured representation above. SFT supervises the reasoning, tool requests, interpretation of returned observations, and terminal answer. Tool observations and returned images become input to later turns. The same message order is used during online rollout. A Search action may be followed by zero or more Crop_view 
+
+actions before the answer. Default evaluation uses the same interaction limits as training. In the call budget ablation, reaching the imposed limit restricts the next model turn to a terminal response. 
+
+G.4 Trajectory Quality Checking 
+
+The trajectory checker reads the question, reference answer, candidate answer, and the textual record of 
+
+Search /Crop_view interactions. It assesses semantic support in this record without inspecting tissue images. It scores three aspects of the interaction: Correctness, completeness, and grounding use integer scores from 1 to 3. A concise answer can receive full completeness when the question does not require an explanation. The checker assesses whether the recorded text supports the answer and the stated reasons for further inspection. For structured choice questions, the final option label is also checked deterministically against the gold answer. Tool validity is checked separately from semantic quality. These checks cover action order, call/observation pairing, view identifiers, bounding boxes, and the presence of returned images. 28 Table 21: Trajectory quality rubric. 
+
+Field Meaning Correctness Whether the final conclusion agrees with the reference answer Completeness Whether the response covers the information requested by the question Grounding Whether factual and visual claims are supported by the question and recorded observations Unsupported claims Material claims that are not supported by the available evidence Explanation A short comparison of the candidate answer, reference, and evidence 
+
+G.5 Terminal Answers 
+
+A terminal response uses a short reasoning block followed by the answer: 
+
+<think> brief evidence synthesis </think> <answer>answer only</answer> 
+
+For choice questions, the answer block contains one allowed option label. The evaluation parser checks the response format and then compares the predicted label with the gold label. 
+
+G.6 Fixed Question Templates 
+
+BRACS, CAMELYON16, and CAMELYON17 use fixed question and option templates. Dataset labels map directly to the corresponding answer choices. Table 22: Fixed questions for BRACS, CAMELYON16, and CAMELYON17. 
+
+Dataset Question Answer space BRACS Which BRACS diagnostic category best describes this breast whole-slide image? Normal; pathological benign lesion; UDH; FEA; ADH; DCIS; invasive carcinoma CAMELYON16 Does this axillary lymph node whole-slide image contain metastatic breast car-cinoma? No metastatic carcinoma; metastatic carcinoma CAMELYON17 What is the metastasis category in this ax-illary lymph node whole-slide image? Negative; isolated tumor cells; micrometastasis; macrometastasis 
+
+G.7 Prompt Templates 
+
+The following condensed templates describe the policy instructions, trajectory collection format, and scoring criteria. 
+
+G.7.1 Policy system prompt 
+
+> You are a pathology visual reasoning agent operating on a whole-slide image. Use the provided tools to gather evidence from the slide. 1. Begin with navigate_with_keep. Generate 1-8 pathology keywords from the question and request up to five candidate views. 2. Review the returned coarse views. 3. When finer morphology is useful, call crop_view with a returned view_id and a bounding box in that view. 4. You may inspect more than one region, or answer directly if the current evidence is sufficient. 5. Base the final answer on the tissue evidence observed during the interaction. 6. For a choice question, return one allowed option label inside <answer>...</answer>. Intermediate actions use the normal function-call format. A terminal response uses: <think> brief evidence synthesis </think> <answer>answer only</answer>
+
+29 G.7.2 Trajectory collection prompt 
+
+Trajectory collection before SFT uses the same visual actions and records each step as a compact JSON object: 
+
+You are a pathology visual reasoning agent operating on a whole-slide image. Return one JSON object: {"thought": "brief evidence summary", "action": { "tool": "navigate_with_keep | crop_view | final_answer", "param": {} }, "plan": ["next intended step"] }Interaction: - Start with navigate_with_keep using 1-8 pathology keywords. - Use crop_view with a returned view_id and bbox_2d when local detail is useful. - You may inspect several returned views. - Use final_answer when the available evidence is sufficient. - For a choice question, the answer is one allowed option label. 
+
+The JSON representation is used during SFT trajectory collection. During training and inference, the policy uses the function call format described above. 
+
+G.7.3 User task and terminal message 
+
+Case {case_id} Question: {question} Question kind: choice Options: A) {option_1} B) {option_2} ... Allowed option letters: A, B, ... No further tool calls are available. Answer using the evidence already collected. <think> brief evidence synthesis </think> <answer>answer only</answer> 
+
+G.7.4 Trajectory quality checker 
+
+The checker reads the question, reference, prediction, and the recorded interaction evidence. A compact version of the scoring prompt is: 
+
+Evaluate one pathology VQA answer. Question: {question} Options: {lettered_options_or_none} Reference answer: {reference_answer} Candidate answer: {prediction} Recorded tool evidence: {compact_json_evidence_log} Score each item from 1 to 3: - correctness: agreement with the reference answer - completeness: whether the requested information is covered - grounding: whether claims are supported by the question and recorded observations Also list any material unsupported claims and give a short explanation. A concise answer may be complete when the question only asks for a label or short response. A crop is not required when the coarse 
+
+30 views already provide sufficient evidence. Return JSON with: correctness, completeness, grounding, unsupported_claims, explanation. 
+
+For closed questions, the predicted option label is also checked directly against the gold label. The semantic checker is mainly used to assess the quality of the recorded trajectory and to evaluate open answers. 
+
+G.7.5 Answer correctness checker 
+
+Open answers can also be evaluated with a smaller correctness prompt: 
+
+Judge whether the candidate answer correctly answers the reference. Question: {question} Reference answer: {reference_answer} Candidate answer: {prediction} Return: - correctness: 3 for correct, 2 for mostly correct or an acceptable paraphrase, 1 for incorrect - explanation: a short justification 
+
+G.7.6 Checker output schemas 
+
+The trajectory quality checker’s JSON output follows this schema: 
+
+{"type": "object", "additionalProperties": false, "required": [ "correctness", "completeness", "grounding", "unsupported_claims", "explanation" ], "properties": { "correctness": {"type": "integer", "minimum": 1, "maximum": 3}, "completeness": {"type": "integer", "minimum": 1, "maximum": 3}, "grounding": {"type": "integer", "minimum": 1, "maximum": 3}, "unsupported_claims": { "type": "array", "maxItems": 32, "items": {"type": "string"} }, "explanation": { "type": "string", "minLength": 1, "maxLength": 4000 }}}
+
+The answer correctness checker uses a smaller schema: 
+
+{"type": "object", "additionalProperties": false, "required": ["correctness", "explanation"], "properties": { "correctness": { "type": "integer", "minimum": 1, "maximum": 3 }, "explanation": { "type": "string", "minLength": 1, "maxLength": 4000 }}}
+
+31
