@@ -54,11 +54,11 @@
     <strong class="dpr-home-dashboard-count">共 11 篇</strong>
   </div>
   <dl class="dpr-home-dashboard-stats">
-    <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>1 次</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>2 次</dd></div>
     <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>3</dd></div>
     <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>8</dd></div>
   </dl>
-  <p class="dpr-home-dashboard-body">最近更新：2026-12-25 01:24:21 UTC<br>状态：成功</p>
+  <p class="dpr-home-dashboard-body">最近更新：2026-12-25 03:44:07 UTC<br>状态：成功</p>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-brief-card">
   <div class="dpr-home-dashboard-header">
@@ -69,7 +69,9 @@
     <strong class="dpr-home-dashboard-count">AI</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p>本期日报筛选11篇论文（精读3、速读8），聚焦多模态模型与长视频/网页Agent的视觉定位与推理。最值得看的是《Look Where, Not Again》对测试时Zoom收益与边界的拆解（10分），以及《NodeSnap》用指针先验和元素Token提升小网页Agent定位（9分）。普通读者可优先读这两篇，抓住“先定位、再推理”这一提升多模态Agent效率的关键思路。</p>
+<p>今日盘点11篇论文（精读3、速读8），聚焦多模态模型与智能体的“视觉定位与缩放”能力。</p>
+<p>最值得关注的是满分精读《Look Where, Not Again》揭示测试时缩放在多模态模型与Zoom Agent中的实际收益，以及9分《NodeSnap》用指向先验和元素令牌提升小型网页智能体。</p>
+<p>普通读者可优先看这两篇的精读，并留意速读中《Think Silently, Zoom-In Out Loud》的混合隐式推理思路，判断缩放式推理是否适用于自己的场景。</p>
   </div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-deep-card">

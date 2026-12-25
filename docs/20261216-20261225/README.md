@@ -1,13 +1,15 @@
 # 日报 · 2026-12-16 ~ 2026-12-25
 
-- 最近生成时间：2026-12-25 01:24:21 UTC
-- 今日累计更新：1 次
+- 最近生成时间：2026-12-25 03:44:07 UTC
+- 今日累计更新：2 次
 - 今日累计推荐总数：11
 - 精读区：3
 - 速读区：8
 
 ## 今日简报（AI）
-本期日报筛选11篇论文（精读3、速读8），聚焦多模态模型与长视频/网页Agent的视觉定位与推理。最值得看的是《Look Where, Not Again》对测试时Zoom收益与边界的拆解（10分），以及《NodeSnap》用指针先验和元素Token提升小网页Agent定位（9分）。普通读者可优先读这两篇，抓住“先定位、再推理”这一提升多模态Agent效率的关键思路。
+今日盘点11篇论文（精读3、速读8），聚焦多模态模型与智能体的“视觉定位与缩放”能力。
+最值得关注的是满分精读《Look Where, Not Again》揭示测试时缩放在多模态模型与Zoom Agent中的实际收益，以及9分《NodeSnap》用指向先验和元素令牌提升小型网页智能体。
+普通读者可优先看这两篇的精读，并留意速读中《Think Silently, Zoom-In Out Loud》的混合隐式推理思路，判断缩放式推理是否适用于自己的场景。
 
 ## 精读区
 1. [Look Where, Not Again: What Test-Time Zoom Buys Multimodal Models and Zoom Agents](/20261216-20261225/2612.32742v1-look-where-not-again-what-test-time-zoom-buys-multimodal-models-and-zoom-agents) （10.0/10）
