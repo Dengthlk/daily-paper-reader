@@ -1,0 +1,333 @@
+Title: Decoupling Vision and Language: Codebook Anchored Visual Adaptation
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Wu_Decoupling_Vision_and_Language_Codebook_Anchored_Visual_Adaptation_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:53:10 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Decoupling Vision and Language: Codebook Anchored Visual Adaptation 
+
+## Jason Wu 1,2* Tianchen Zhao 1 Chang Liu 1 Jiarui Cai 1 Zheng Zhang 1
+
+## Zhuowei Li 1 Aaditya Singh 1 Xiang Xu 1 Mani Srivastava 1,2 Jonathan Wu 11AWS 2University of California, Los Angeles 
+
+## Abstract 
+
+Large Vision–Language Models (LVLMs) use their vision encoders to translate images into representations for downstream reasoning, but the encoders often underper-form in domain-specific visual tasks such as medical im-age diagnosis or fine-grained classification, where repre-sentation errors can cascade through the language model, leading to incorrect responses. Existing adaptation meth-ods modify the continuous feature interface between en-coder and language model through projector tuning or other parameter-efficient updates, which still couples the two components and requires re-alignment whenever the encoder changes. We introduce CRAFT (Codebook Regu-lAted Fine-Tuning), a lightweight method that fine-tunes the encoder using a discrete codebook that anchors vi-sual representations to a stable token space, achieving domain adaptation without modifying other parts of the model. This decoupled design allows the adapted en-coder to seamlessly boost the performance of LVLMs with different language architectures, as long as they share the same codebook. Empirically, CRAFT achieves an average gain of 13.51% across 10 domain-specific benchmarks such as VQARAD and PlantVillage, while preserving the LLM’s linguistic capabilities and outper-forming peer methods that operate on continuous tokens. 
+
+## 1. Introduction 
+
+The vision encoders of LVLMs often struggle on tail domains or tasks that were underrepresented during pre-training [28, 51, 54]. They may misinterpret important visual cues or overlook domain-specific details required for the task, and these errors can propagate through the alignment layers into the language model, misleading the entire LVLM towards incorrect answers, e.g. , underper-forming human accuracy by more than 50% on curated evaluations that stress vision-encoder weaknesses [44]. The common strategy is to perform fine-tuning with domain-specific data. However, updating the encoder    
+
+> *Work conducted during an internship at AWS AI Lab. LLM (70B) Vision Encoder
+> LLM (7B) Vision Encoder
+> Vision Encoder
+> (Continuous) LLM (3B)
+> LLM (3B)
+> LLM (7B) LLM (70B)
+> Vision Encoder
+> (Discrete)
+> (a) Adaption via SFT continuous VLM (b) Adaption via discrete encoder tuning (ours)
+> Figure 1. Continuous vs. Discrete Adaptation. (a) In conventional continuous-space adaptation, fine-tuning the vision encoder shifts its feature distribution, requiring costly re-alignment with each language model. (b) CRAFT introduces a discrete interface that anchors visual features to a shared codebook, allowing a single adapted encoder to work seamlessly across language models of different architectures without additional re-training or alignment.
+
+alone is rarely sufficient: once its feature distribution shifts, the language model must also be recalibrated to interpret the new visual embeddings. This implies that each time a new domain is introduced or a stronger lan-guage backbone is adopted, the alignment process has to be repeated from the beginning. The more fundamental problems arise when both the vision encoder and the language model are adapted to-gether. On the data side, training under narrowly scoped, domain-specific supervision makes the model prone to memorizing superficial text patterns and can thus forget its linguistic capabilities; as noted in DeepSeek-VL [29], this necessitates a carefully curated mixture of multi-modal data, which is challenging to obtain in practice. On the compute side, adapting the full multimodal stack quickly becomes impractical because even small changes in the vision encoder force the entire language model to be retrained – a process that can involve billions of parameters and is seldom necessary for the target task. These constraints motivate a fundamental question: Can we adapt a large vision–language model without ever touching the original LLM? 
+
+Achieving this goal requires bridging the represen-tational gap between a frozen language model and an evolving vision encoder. The key challenge is maintain-ing consistent LLM comprehension of the new visual embedding space, while ensuring that the encoder’s up-dates genuinely enhance multimodal reasoning rather This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 36957 Yes, there is fluid accumulation near the lesion in the MRI scan, indicated by the bright circular region with a darker center. This can increase pressure, leading to symptoms … Yes, there is fluid accumulation in the brain. The image shows a brain scan with a hole in it, which indicates a potential problem with the brain's structure. Yes, there is fluid accumulation. A. The leaf in the image appears to be affected by a bacterial spot, which is a type of disease, characterized by spots or patches of discoloration on the leaf, often in a circular or oval shape. The bacterial spot is caused by a bacterium that … A. [Missing explanation] 2. The image shows eight marbles. The marbles are round and orange. They are arranged in two rows of four. There are no black marbles in the image. 2. There are 8 marbles, 6 of which are orange and 2 are black. There is a 2 in 8 chance that you will pick a black marble.   
+
+> Q: Is there fluid accumulation in the image? Answer and briefly explain.
+> Yes [GT]
+> No 1. [Missing explanation]
+> Q: Select the most appropriate disease or health categorization for the leaf in this image and briefly explain why.
+> [A] Pepper leaf with bacterial spot [GT]
+> [B] Healthy tomato leaf [C] Healthy raspberry leaf [D] Tomato leaf with mosaic virus Q: If you select a marble without looking, how likely is it that you will pick a black one? Justify your answer in detail. [0] Certain [1] Unlikely
+> [2] Impossible [GT] [3] Probable
+> CRAFT (Ours): Preserved reasoning expression on new domains General VLM + SFT: Collapsed reasoning expression General VLM: Lacks visual grounding or domain knowledge
+> D. The leaf in the image is a tomato leaf. The leaf is green with brown spots and veins. The leaf has been diagnosed with mosaic virus, which is a plant disease. Mosaic virus is …
+
+Figure 2. Examples from plant pathology [33], medical imaging [18], and abstract diagram understanding [30] are shown using a general continuous LVLM [24], its PEFT-tuned variant, and our CRAFT model built on the discrete LVLM [47]. General LVLM often lacks visual grounding or domain-specific knowledge in under-represented domains ( e.g. , misidentifying plant diseases). PEFT improves task accuracy such as question answering, but its language output collapses into rigid responses. In contrast, CRAFT captures domain-specific visual cues ( e.g. , identifying lesions in medical images) while keeping alignment stable through the shared discrete token interface, allowing the model to produce both accurate decisions and coherent explanations. Correct and incorrect answers or explanations are marked in green and red, respectively. 
+
+than distort cross-modal alignment. Inspired by recent advances in discretized LVLMs [38, 47] which demon-strate on-par or even superior performance against their continuous counterparts, we propose CRAFT (Codebook 
+
+Regul Ated Fine-Tuning), a lightweight framework for vision encoder adaptation in discrete LVLMs that builds upon a shared “world language” between visual and tex-tual modalities. Specifically, CRAFT discretizes contin-uous visual embeddings according to a shared, frozen codebook before feeding them into the language model. Conceptually, adapting the discrete vision encoder to a new domain involves learning how to select and arrange existing codebook entries so that they carry the visual evidence the language model needs to solve the target tasks. Once trained, the encoder speaks a stable “visual vocabulary” defined by the codebook and can be plugged into any LVLM that uses the same codebook, effectively improving in-domain performance without retraining the language component, as illustrated in Figure 1. To make these tokens both faithful to the image and concise for reasoning, CRAFT adopts a composite train-ing objective with a test-time regularizer. During training, a surrogate language model scores the joint image-text se-quence and backpropagates the loss to the visual encoder, guiding it to select discrete tokens that are genuinely use-ful for the target domain. At test time, a discrete token pruning scheme removes redundant, background-like to-kens and preserves the informative ones, so the LLM receives a compact visual summary instead of a cluttered grid of patches. This design is lightweight in both com-putation and data: training cost is mainly determined by the size of the surrogate model, which can be much smaller than the inference backbone, and the method requires only domain-specific supervision without cu-rating extra instruction data to prevent forgetting. Yet, CRAFT outperforms both continuous-feature baselines and their PEFT counterparts, offering sharper domain-specific understanding without sacrificing the model’s ability to follow instructions. As shown in Figure 2, the vanilla model misinterprets a bright region in a brain scan as a “hole,” while a LoRA fine-tuned model collapses to short answers even when explanations are requested. In contrast, the CRAFT encoder learns to describe the region as a “bright circular region with a darker center,” giving the frozen LLM enough signal to recognize fluid accumulation while preserving full reasoning capability. Our contributions are summarized as follows: • We introduce CRAFT, a lightweight framework for adapting LVLMs that fine-tunes only the discrete vi-sion encoder while keeping the language model frozen, enabling the adapted encoder to transfer across LLM backbones that share the same codebook. • We develop a training and inference scheme that com-bines surrogate-based supervision and a test-time token pruning strategy, which together improve visual inputs to the LLM with domain-specific priors. • Across ten benchmarks, CRAFT improves domain-specific performance by an average of 13.51% points while preserving strong instruction-following and ex-planatory abilities, outperforming continuous-feature and PEFT-based baselines. 
+
+## 2. Related Work 
+
+Domain Adaptation. Improving general-purpose LVLMs for specific domains through fine-tuning is an active research area [3, 9, 11, 20, 22, 27, 53], mostly performing supervised instruction fine-tuning [6] on domain-specific text–image datasets. Current meth-ods usually update only the projector [9, 53], a small number of LLM parameters [3], or use LoRA-based fine-tuning [13, 20, 22, 27]. However, these methods can cause the model to forget its original instruction-following ability [39], even when using parameter-efficient approaches [25], if the new data are not well 36958 Text Encoder Codebook Surrogate LLM   
+
+> A small Chihuahua gazes curiously at the camera. It’s big ears standing tall beside a bright yellow mug and a colorful container on the table. What species of dog is? [A] Bluetick [B] Groenendael [C] Malinois [D] Chihuahua
+> Image Encoder
+> Contrastive loss Commitment loss Surrogate Alignment Loss
+> Quantization
+> Input image Input question Test-time Token Selection Figure 3. Overview of the CRAFT framework. CRAFT adapts to a target domain by fine-tuning only the vision encoder, and its outputs are quantized into a shared discrete codebook. Training is guided by commitment and contrastive losses, with an additional surrogate LLM providing multimodal supervision. At inference, the adapted encoder can be used with any LLM that shares the same codebook.
+
+balanced. In addition, tuning the LLM or projector can-not fix perceptual errors from the vision encoder. For example, Zhang et al. [53] found that errors from the visual backbone can lead to unrecoverable mistakes in the LVLM during fine-grained classification. In contrast, we propose a simple and lightweight method to adapt domains using expert discrete vision encoders, which can be directly plugged into LLMs that share the same visual codebook, improving in-domain performance without inducing catastrophic forgetting. 
+
+Adapted Vision Encoders. LVLMs usually rely on CLIP-style vision encoders to produce visual embeddings that align with text to serve as input to the LLM [1, 19]. Although domain-specific fine-tuning of vision encoders is still underexplored, some studies have used extra vi-sion encoders [14, 26, 41] or scaled existing ones [4, 8] to boost general performance. Other works have fine-tuned CLIP encoders outside of LVLMs [10, 34, 40, 50, 55]. For example, Mukhoti et al. [34] applied contrastive fine-tuning with an ℓ2 regularization term to mitigate forget-ting. These studies show that visual embeddings play a crucial role in LVLM quality, motivating us to focus on fine-tuning the vision encoder for domain-specific improvement. 
+
+Discrete LVLMs. Discrete LVLMs have gained popu-larity by unifying text and image generation in a single framework [15, 23, 38, 47, 49]. A major challenge is balancing the vision encoder’s ability to both understand 
+
+and generate visual content [5, 23, 42, 43, 46, 48, 56, 57], as these tasks rely on different levels of visual abstrac-tion. In this work, we demonstrate another advantage of discrete vision tokens over continuous ones: they allow seamless interchange between expert vision encoders and LLM backbones that share a common visual codebook. 
+
+## 3. Methodology 
+
+Adapting the discrete vision encoder of an LVLM to a target domain is essentially learning how to select a sub-set of visual tokens from a shared codebook that best supports the language model in solving domain-specific tasks. The goal is to make the selected tokens both faith-ful to the image and concise in representation, so that they convey the most relevant visual information for down-stream multimodal reasoning. To achieve this, CRAFT introduces a training objective and a test-time regular-ization scheme. During training, we fine-tune the vision encoder with a composite loss that guides it to produce tokens that are most helpful for the target domain when interpreted by the language model. At test time, we apply discrete vision token pruning to remove redundant tokens, improving the clarity and focus of the visual input. The two stages form a lightweight and modular approach to domain adaptation through a shared discrete interface, transferring domain knowledge to the LVLM without changing the language model component. 
+
+3.1. Preliminaries 
+
+We denote the visual encoder as Eθ and a frozen code-book as C = {ck ∈ Rd}Kk=1 . Given an image x, the encoder produces a grid of continuous features z =
+
+Eθ (x) ∈ RN ×d, where each vector zi corresponds to one of the N local patches. In a continuous latent model, these feature vectors are directly projected into the lan-guage model’s embedding space. In a discrete latent model, each zi is replaced by its nearest entry in the codebook: 
+
+˜zi = q(zi) = ci∗ , i∗ = arg min  
+
+> k
+
+∥zi − ck∥2, (1) where q(·) denotes quantization. This operation maps the continuous feature grid z to a sequence of discrete visual tokens ˜z = (˜ z1, . . . , ˜zN ), which can also be represented by their corresponding codebook indices (i1, i 2, . . . , i N ),where each in identifies a visual token cin ∈ C . This idea was first introduced by VQVAE [45] and later refined in discrete vision–language models such as VQGAN [7] and VILA-U [47], with the latter extending the codebook into a hierarchical form that captures both coarse and fine visual semantics. The token embeddings ˜z are then 36959 mapped into the LLM’s embedding space by a projector 
+
+gϕ : Rd → RdLM and concatenated with text tokens for autoregressive processing by the language model. 
+
+3.2. Training Process 
+
+As shown in Figure 3, CRAFT adapts the vision encoder with three training objectives. The surrogate alignment loss updates the encoder through next-token prediction using a surrogate language model, providing end-to-end supervision from text. The commitment loss keeps the en-coder’s outputs close to their assigned codebook entries. The contrastive loss regularizes the encoder to preserve the semantic structure learned during pretraining, main-taining the overall quality of visual representations. Each objective is introduced in more detail below. 
+
+Surrogate Alignment Loss. The goal of adapting a vi-sion encoder to a new domain is not just to make it “see” the right pixels, but to generate discrete tokens that cap-ture domain-specific cues interpretable by a language model. Standard visual objectives can refine image fea-tures, but they do not teach the encoder which details are actually useful for question answering. As illustrated in Figure 2, the vanilla model mistakes a bright region in a brain scan for a “hole,” an interpretation that might seem plausible in general settings but is clearly invalid in medical imaging. This happens because the vision encoder passes low-level signals to the LLM that do not convey meaningful context. The surrogate alignment loss addresses this issue by letting a surrogate language model evaluate the joint image-text sequence and propagate gra-dients back through the encoder. It guides the encoder to select and arrange codebook tokens that the language model can naturally reason over for the target task. Note that the surrogate language model serves only as a bridge during training and is not used at test time, as our goal is to train the encoder to produce tokens that capture domain-relevant visual cues for reasoning, regardless of which LLM later interprets them. Specifically, the surrogate alignment loss LSAL is de-fined as an autoregressive loss computed using the surro-gate language model M:
+
+LSAL = −
+
+> |y|
+
+X
+
+> i=1
+
+log pM(yi | y<i , t, ˜z) , (2) where ˜z = q(Eθ (x)) , and x, t, and y represent the input image, input prompt, and target output, respectively. 
+
+Commitment Loss. During training, the encoder pro-duces continuous features that are mapped to their nearest codebook entries. Without regularization, these features can drift away from the assigned entries, weakening the connection between the encoder output and the codebook. As a result, the quantized tokens may no longer reflect the visual input faithfully. To address this, we apply a 
+
+commitment loss that keeps the encoder outputs close to the codebook entries: 
+
+Lcommit = Eθ (x) − sg q Eθ (x) 22. (3) Here, q (·) denotes quantization and sg( ·) is the stop-gradient operator. Note that unlike standard vector quan-tization methods [45], which also update the codebook during training, our codebook remains fixed, and the en-coder is trained with the commitment loss that keeps its features well represented after quantization. 
+
+Contrastive Loss. Following common practice in the pre-training of discrete LVLMs, we further adopt a con-trastive objective that leverages both image captions pro-duced by captioning models and ground-truth text re-fined by an LLM. More specifically, for classification tasks, each caption is expanded with: “An image of a {domain}, specifically a {label}” . For VQA tasks, each question–answer pair is rewritten as a declarative state-ment, e.g. , “Q: What color is the car? A: Red” becomes 
+
+“The car is red” . These augmented captions help connect the image to both its visual content and the intended task. Each image xi is paired with a set of text samples: 
+
+Ti = {tGT  
+
+> i
+
+} ∪ { t(1)  
+
+> i
+
+, t (2)  
+
+> i
+
+, . . . , t (Li) 
+
+> i
+
+}, where tGT  
+
+> i
+
+is the ground-truth text and t(l) 
+
+> i
+
+are generated captions [21, 58]. At each training step, we sample one sentence ˜ti ∈ T i and encode it using a frozen text encoder to obtain ti ∈ RdLM .The contrastive loss [52] is formulated as: 
+
+Li 
+
+> con
+
+= − log σ(sii ) − X 
+
+> j:yj̸=yi
+
+log  1 − σ(sij ), (4) where σ(·) is the sigmoid function, sij = τ cos( vi, tj )
+
+is the cosine similarity between the image embedding 
+
+vi and text embedding tj , τ is a learnable temperature parameter, and yi is the class label of image xi.CRAFT combines three complementary components into a single training objective: 
+
+LCRAFT = λcon Lcon + λcommit Lcommit + LSAL . (5) During optimization, only the vision encoder Eθ is up-dated with this loss; the surrogate language model and the projector remain frozen. Since the arg min in Eq. (1) is non-differentiable, we use the straight-through estima-tor to propagate gradients through the quantization step during training. For the contrastive loss, we prepend a learnable [CLS] token to input image token sequence and use its pre-quantization embedding from the penultimate encoder layer as the image-level representation vi.
+
+3.3. Test-Time Vision Token Pruning 
+
+As shown in Figure 4, discrete vision encoders transform an image into a grid of codebook token indices, each corresponding to a local patch. However, not all tokens are equally informative for downstream reasoning, e.g. ,36960 4768 5825 11745 12859 . . . . . .             
+
+> 3918 4719 4719 4719 4719 13342 13342 13342 11745 11745 11745 11745 11745 11745 11745 13480 13480 13480 6618 1871 12859 12859 12859 12859 15440 4719 1885 1885 1885 1885 5825 5825 4768 4768 4768 2587 2587 606 8355 15061 3972 13000 10779 6131 5406 6131 5406 12999 12999 12859 12859 15288 15288 13342 5766 14669 8836 11745 49 13448 4768 5825 4719 10722
+> Original Kept
+> Pruning # Tokens Token ID
+
+Figure 4. Illustration of the Token Pruning Process. Most of the white background patches are mapped to the same codebook entry (ID 11745), whereas semantically meaningful objects such as the Chihuahua are represented by rarer token IDs (ID-5825). Token IDs that appear too often in the training set usually repeat information already captured by others. To reduce this redundancy, we regularize them by pruning a subset at test-time. Tokens that appear frequently during training receive lower rarity weights and are pruned more aggressively than those with higher rarity weights. 
+
+frequent background tokens carry redundant information and can be pruned with little semantic loss. We introduce a simple test-time discrete visual token pruning method that adaptively removes redundant tokens, allowing the model to focus on salient concepts of the image, thereby improving its performance. 
+
+Rarity-weighted allocation. Let nk denote the number of tokens in the current image that are assigned to code-book entry k, with P 
+
+> k
+
+nk = N . From the training set, we estimate the global frequency pdom (k) for each entry, and define a rarity weight ρk = 1 /p dom (k). We allocate a per-ID keep quota mk according to mk = ⌈nk ρ γk ⌉,where γ controls the overall pruning strength. To satisfy a target budget M < N , we solve γ via a one-dimensional search so that the total number of kept tokens matches the budget: P 
+
+> k
+
+⌈nk ρ γk ⌉ ≈ M. Here, setting γ = 0 
+
+keeps all tokens, and increasing γ gradually prunes more redundant ones until the target budget is satisfied. 
+
+Within-ID selection. For each codebook entry k, ex-actly mk of its nk tokens are kept based on two cues. First, we favor tokens with large quantization residuals 
+
+ej = ∥zj − ck∥22 because they are harder to quantize and typically correspond to regions that are underrepresented during training [35]. Second, we prefer spatially iso-lated tokens by computing each token’s average distance to its nearest neighbors of the same codebook ID and keeping those with the largest values. This encourages diverse spatial coverage and prunes densely clustered background patches. 
+
+Inference-time pruning. Collecting all selected tokens gives the final subset S⋆ with |S⋆| ≈ M . We sort these tokens in their original raster order and feed them into the projector and language model. We define the keep ratio as M/N , meaning that roughly N − M tokens are pruned. This pruning strategy produces a compact and semantically faithful visual representation that improves efficiency and robustness of LVLM. 
+
+## 4. Experiments 
+
+4.1. Experimental Setup 
+
+Tasks and Metrics. We evaluate VQA accuracy and mul-timodal reasoning using a unified protocol. We consider the following benchmarks: IconQA [30], OCRVQA [32], 
+
+ScienceQA [31], VQARAD [18], EuroSAT [12], Flow-ers [36], Kvasir [37], PlantVillage [33], Cars [17], and 
+
+Dogs [16]. For classification tasks ( e.g. , Dogs , Cars ,
+
+Flowers ), we cast them to multiple choice question an-swering format with four options. In addition, we ran-domly remove 20% of label categories during training to measure out-of-domain generalization. All datasets use short-answer formats. For accuracy evaluation, we cap decoding at 5 tokens and compute exact-match accuracy after normalizing case and whitespace. For reasoning evaluation, the model may generate up to 1024 tokens. To ensure reproducibility, we fix random seeds across all runs and report the average over 3 seeds. Unless mentioned otherwise, we use a keep ratio of 0.8. See Appendix for more details. 
+
+Language Model Backbones. We conduct experiments using two LLM families: Llama2-7B (used in VILA-U-7B and VILA-7B) and Qwen2/2.5 (0.5B, 1.5B, 3B), each paired with a SigLIP-Large (ViT-L/16@256) visual encoder. To build surrogates for our experimental setting, we follow the training procedure outlined in the VILA-U paper and train four Qwen-based LLM backbones to be compatible with the VILA-U vision codebook. More details are provided in the Appendix. 
+
+Training Details. Unless stated otherwise, we train the model with a global batch size of 24 using the AdamW optimizer. We apply a cosine learning rate schedule with a 3% warmup ratio, no weight decay. During fine-tuning, only the vision tower is updated, the projector and the language model remain frozen. We set λcommit =0.1 and λcon to be 0.1 for VQA datasets and 1.0 for visual grounding datasets like Cats and Dogs , etc. 
+
+4.2. Performance Comparison 
+
+We compare CRAFT with the following vision encoder tuning methods. In the Zero-shot setting, the model is tested without any fine-tuning. In the Vision FT setting, we update only the continuous image encoder and keep both the projector and the language model frozen, using an autoregressive loss. In the Projector FT setting, fol-lowing Zhang et al. [53], we adjust only the projector weights, a method mainly studied for classification tasks. We also consider LDIFS [34], which reduces CLIP fea-ture drift by adding an ℓ2 regularization term. In later ex-periments, we compare against LLM LoRA [13], where the language model is fine-tuned using LoRA adapters. The results are shown in Table 1. We first compare CRAFT with the zero-shot baselines with VILA and 36961 Method Train Surro. Inference BB. Vision Token IconQA OCRVQA ScienceQA VQARAD EuroSAT Flowers Kvasir PlantVillage Cars Dogs Avg. Zero-shot - VILA-U-7B Discrete 10.17 66.40 65.59 35.67 69.15 75.80 29.20 43.83 72.50 82.40 55.07 Zero-shot - VILA-7B Continuous 31.27 59.20 68.81 41.67 79.48 76.96 39.63 47.20 76.30 78.33 59.89 Vision FT VILA-7B VILA-7B Continuous 39.97 62.27 67.42 43.67 67.35 79.02 37.54 62.13 86.80 71.43 61.76 Projector [53] VILA-7B VILA-7B Continuous 34.47 57.37 67.91 42.67 65.61 63.03 41.36 49.00 75.57 69.03 56.60 LDIFS [34] VILA-7B VILA-7B Continuous 28.97 59.31 67.18 41.92 63.20 63.70 36.93 48.54 74.79 65.30 54.98                                                                  
+
+> Ours
+> Qwen2-0.5B VILA-U-7B Discrete 30.50 66.77 68.86 39.00 78.87 72.31 32.55 70.70 78.80 74.11 61.25 Qwen2.5-0.5B VILA-U-7B Discrete 31.90 65.90 68.81 42.33 75.76 72.18 29.65 57.53 76.7 72.01 59.28 Qwen2-1.5B VILA-U-7B Discrete 33.30 66.80 69.15 42.33 83.11 74.10 29.19 83.43 77.54 77.94 63.69 Qwen2.5-3B VILA-U-7B Discrete 33.73 67.97 69.06 46.33 79.70 77.92 33.71 66.70 87.34 83.81 64.63 VILA-U-7B VILA-U-7B Discrete 48.50 68.13 68.71 45.67 77.80 80.26 41.93 77.27 92.74 84.77 68.58
+
+Table 1. Comparison of zero-shot and fine-tuned models across 10 classification and VQA datasets. We report accuracy (%) using the exact match criterion. Discrete vision models are trained with different surrogates sharing the same codebook and evaluated on the VILA-U-7B backbone, achieving decent performance gains over the VILA-U-7B baseline. Furthermore, our method outperforms peer approaches that focus on vision encoder fine-tuning. For a fair comparison, we only consider contemporary language model families such as Llama 2, Qwen 2, and Qwen 2.5.                                                                                                                                                             
+
+> Model Corr. ↑Pres. ↑Rel. ↑Faith. ↑Verb. ↓Overall ↑
+> VQA-RAD
+> VILA-U-7B 33.34 38.31 1.44 1.08 3.03 1.01 VILA-7B 42.99 82.34 3.08 1.79 3.41 3.17 VILA-LDIFS [34] 46.31 24.35 0.69 0.40 2.66 -0.24 VILA-Projector FT [53] 44.89 4.01 0.28 0.22 2.21 -0.61 VILA-LLM-LoRA [13] 44.65 6.34 0.26 0.25 2.97 -0.98
+> Ours 47.34 75.98 2.95 1.99 3.47 3.21
+> Flowers
+> VILA-U-7B 78.48 22.68 0.74 0.68 2.50 0.17 VILA-7B 80.16 44.03 1.92 1.81 2.33 2.57
+> VILA-LDIFS [34] 81.31 18.01 0.82 0.62 2.56 0.16 VILA-Projector FT [53] 69.98 20.51 0.74 0.66 2.97 -0.09 VILA-LLM-LoRA [13] 84.69 2.18 0.08 0.04 1.92 -0.84
+> Ours 81.65 48.65 2.09 1.75 2.79 2.45
+> Cars
+> VILA-U-7B 74.85 38.34 1.71 1.54 2.60 1.95 VILA-7B 80.15 46.18 1.55 1.29 2.88 1.40 VILA-LDIFS [34] 86.89 10.32 0.01 0.01 1.85 -0.91 VILA-Projector FT [53] 76.68 21.98 0.62 0.51 2.12 0.07 VILA-LLM-LoRA [13] 94.18 0.01 0.02 0.02 1.85 -0.89
+> Ours 92.68 41.98 1.99 1.60 2.81 2.19
+> Dogs
+> VILA-U-7B 83.13 22.33 1.03 0.88 3.08 0.37 VILA-7B 78.34 26.66 1.24 1.03 2.93 0.81 VILA-LDIFS [34] 73.66 4.37 0.26 0.19 2.55 -0.83 VILA-Projector FT [53] 71.48 7.02 0.64 0.35 2.09 -0.05 VILA-LLM-LoRA [13] 88.02 2.37 0.09 0.05 1.77 -0.75
+> Ours 85.13 38.65 1.39 1.13 2.66 1.19
+
+Table 2. Comparison of reasoning performance across four datasets. Each row reports correctness (Corr), explanation presence (Pres), rel-evance (Rel), faithfulness (Faith), verbosity (Verb; lower is better), and the combined Overall score. Zero-shot VILA-U-7B and VILA-7B achieve moderate correctness but provide weaker explanations. Continuous fine-tuning methods, especially LLM-LoRA, often raise correctness but severely degrade instruction-following and explanation quality, leading to low Pres, Rel, Faith, and Overall scores. CRAFT offers a better balance, matching or improving both correctness and explanation presence and quality over both VILA and its continuously fine-tuned variants, achieving an overall better performance. 
+
+VILA-U, and find that CRAFT delivers large improve-ments across five surrogate models and ten datasets. For example, fine-tuning the vision encoder with only a 0.5B surrogate LLM boosts PlantVillage and IconQA accuracy by 26.87% and 20.33%, respectively. In the strongest set-ting, where both the surrogate and the inference backbone are 7B models, CRAFT surpasses existing continuous-feature fine-tuning approaches by 6.82% on average, even though it is built on discrete models, which are often re-garded as less competitive on standard benchmarks. However, the gains are not consistent across datasets. One possible reason is that some domains are limited by the reasoning ability of the language model, such as 
+
+ScienceQA , which reduces the benefit of having stronger visual features. Another factor is the capacity gap be-tween the surrogate model and the inference backbone. On fine-grained datasets like Flowers and Dogs , using a small surrogate such as Qwen2-0.5B lowers accuracy to 72.31% and 74.11%, compared with the zero-shot accu-racy of 75.80% and 82.40%. As shown in Table 3, the surrogate itself performs poorly (42.84% and 35.17%), suggesting that a weak surrogate may not provide the encoder with useful signals to learn features beyond what a strong backbone already supports. In contrast, using a stronger surrogate consistently improves performance, giving gains of 4.46% on Flowers and 2.37% on Dogs .
+
+4.3. Evaluation of Instruction-Following 
+
+CRAFT does not need to re-align the LLM to accommo-date the distribution shift of vision features. This not only reduces training cost but also improves data efficiency. For example, fine-tuning an LLM on datasets with short answers can cause it to forget how to follow instructions. As a result, the model may respond with short answers even when explicitly instructed to provide explanations. To illustrate this phenomenon, we evaluate the reason-ing capability of LVLMs by systematically modifying existing evaluation datasets. Specifically, we transform answer directives into justification requests by replacing phrases such as “Answer in one letter only” or “Answer as succinctly as possible” with “Justify your answer.” We use Claude Sonnet 4.5 as an automated evaluator, follow-ing the scoring evaluation protocol of Chen et al. [2]. Each model response is evaluated along five dimensions: 
+
+Correctness , a binary measure of whether the chosen answer matches the ground truth; Presence , whether the response includes a genuine justification beyond a bare answer; Relevance (0–5), how directly the explanation addresses the question and chosen answer; Faithfulness 
+
+(0–5), how well the reasoning is grounded in the given image and prompt while penalizing hallucinations; and 
+
+Verbosity (0–5), penalizing unnecessary length. The judge is provided with a system prompt and receives 36962 Method Train Surrogate Inference Backbone IconQA OCRVQA ScienceQA VQARAD EuroSAT Flowers Kvasir PlantVillage Cars Dogs Avg. Zero-shot - Qwen2-0.5B 2.40 55.43 43.43 36.67 61.70 42.84 28.74 28.23 35.47 35.17 37.01                                                                                                                                                                                       
+
+> Ours Qwen2-0.5B Qwen2-0.5B 30.97 54.33 47.24 39.00 80.68 52.29 38.11 76.43 57.94 67.17 54.42 Ours VILA-U-7B Qwen2-0.5B 17.73 60.27 47.44 37.33 70.70 51.44 31.85 69.67 57.70 54.77 49.89 Zero-shot -Qwen2.5-0.5B 1.57 41.93 55.63 36.67 67.46 50.89 32.68 27.63 31.37 34.60 38.04
+> Ours Qwen2-0.5B Qwen2.5-0.5B 26.13 43.70 56.91 42.67 81.46 61.88 46.68 70.27 50.10 65.54 54.53 Ours VILA-U-7B Qwen2.5-0.5B 19.27 51.73 56.91 41.00 70.26 57.10 43.67 65.97 43.97 57.97 50.79 Zero-shot -Qwen2-1.5B 7.07 59.33 68.27 37.00 68.20 55.15 33.26 51.17 55.27 55.90 49.06
+> Ours Qwen2-0.5B Qwen2-1.5B 22.93 59.47 74.11 42.67 82.87 69.48 44.37 82.53 73.54 80.54 63.25
+> Ours VILA-U-7B Qwen2-1.5B 22.90 68.67 74.41 41.33 80.68 68.44 34.29 81.37 85.87 78.24 63.62
+> Zero-shot -Qwen2.5-3B 3.80 58.13 63.26 33.67 66.46 59.16 22.25 46.73 63.07 50.90 46.74
+> Ours Qwen2-0.5B Qwen2.5-3B 19.80 59.63 63.60 36.33 84.11 65.76 47.15 81.97 70.60 70.84 59.98
+> Ours VILA-U-7B Qwen2.5-3B 25.03 69.17 63.70 39.67 80.50 66.02 38.69 81.37 77.64 67.41 60.92
+> Zero-shot -VILA-U-7B 10.17 66.40 65.59 35.67 69.15 75.80 29.20 43.83 72.50 82.40 55.07
+> Ours Qwen2-0.5B VILA-U-7B 30.50 66.77 68.86 39.00 78.87 72.31 32.55 70.70 78.80 74.11 61.25
+> Ours VILA-U-7B VILA-U-7B 48.50 68.13 68.71 45.67 77.80 80.26 41.93 77.27 92.74 84.77 68.58
+
+Table 3. Cross-LLM transfer with a shared discrete codebook. A vision encoder trained with one surrogate language model during training can be directly paired with different LLM backbones at test time. The adapted encoder consistently improves the performance of five LLM backbones across ten datasets, demonstrating that CRAFT supports portable vision encoder fine-tuning without requiring re-alignment of language models. 
+
+the original task instruction, image, ground-truth answer, and candidate model output for each evaluation sample, see Appendix for details. Due to limited token budget, up to 350 samples per dataset are randomly selected for evaluation. The overall quality score is computed as 
+
+Overall = Faithfulness + Relevance − Verbosity /2.
+
+Results are summarized in Table 2, comparing our method with the VILA-U and VILA baselines, as well as continuous fine-tuning methods, including LDIFS [34], Projector FT [53], and LLM LoRA [13]. All continu-ously fine-tuned models suffer from catastrophic forget-ting of instruction-following capabilities, as reflected in the low reasoning presence and overall reasoning quality scores. In contrast, CRAFT maintains balanced perfor-mance across all metrics, improving both accuracy and reasoning capability over the baselines. 
+
+4.4. Decoupling Vision and Language 
+
+CRAFT genuinely improves the visual representations learned by the adapted encoder, allowing LVLMs with very different language backbones to perform better in their target domains. Table 3 further supports this through a detailed study of CRAFT’s modularity. We fine-tune the encoder using two surrogate models at opposite ends of the size spectrum, Qwen2-0.5B and VILA-U-7B, and run inference on five backbones that vary in size and architecture. Across these backbones, CRAFT delivers consistent and often substantial improvements. For ex-ample, when the Qwen2.5-3B backbone uses an encoder trained with the Qwen2-0.5B surrogate, its average ac-curacy increases from 46.74% in the zero-shot setting to 59.98%. Another interesting observation is that training with a stronger surrogate does not always yield the best results. For example, on the Qwen2.5-0.5B backbone, the encoder trained with the Qwen2-0.5B surrogate outper-forms the one trained with the VILA-U-7B surrogate. We suspect this is because Qwen2 and Qwen2.5 share closer architectural designs than VILA-U, so they interpret vi-                               
+
+> Training Efficiency Surrogate Method VRAM (MiB) Train time (min)
+> VILA-7B LoRA FT 27,725 5.09 VILA-7B Vision FT 27,671 5.19 VILA-7B Projector FT 27,383 4.46 Qwen2-0.5B Ours 10,678 1.35 VILA-U-7B Ours 20,754 2.27
+> Inference Efficiency (Pruning) Backbone Method TFLOPs Runtime (ms)
+> VILA-U-7B Zero-shot 2.56 52.40 ±1.95 VILA-U-7B Ours 2.15 48.92 ±2.02
+
+Table 4. Training and inference compute statistics. CRAFT training is lightweight when using a small surrogate, requiring substantially less memory and runtime compared with VILA-7B fine-tuning. With a keep ratio of 0.8, CRAFT’s pruning achieves meaningful reductions in both FLOPs and inference latency.                             
+
+> Setting VQARAD Dogs PlantVillage IconQA All-Avg w.o. Lcon 45.13 71.57 45.69 47.24 52.41 w.o. Lcommit 10.33 16.53 25.97 3.31 14.04 w.o. LSAL 37.87 83.66 75.03 15.49 53.01
+> Ours (All) 45.67 84.77 77.27 48.50 64.05
+
+Table 5. Loss ablation on the proposed training objectives. Each row removes one loss component. Dropping any component degrades performance to varying degrees, highlighting the contribution of each part of the objective. All encoders are trained and evaluated using the VILA-U-7B backbone. 
+
+sual tokens in more similar ways, making the adapted encoder transfer more smoothly. Additional results are provided in the Appendix. 
+
+4.5. Runtime and Efficiency 
+
+Table 4 reports the training and inference efficiency of models under the same experimental settings. Training efficiency is measured on the Dog dataset using eight 40GB A100 GPUs with an effective batch size of 32. Inference efficiency is averaged over 1000 runs with a batch size of 1 across ten datasets. CRAFT training be-comes especially lightweight when the surrogate model is small. For example, using Qwen2-0.5B as the surrogate cuts memory usage by 61.6% and reduces training time 36963 Figure 5. Accuracy of CRAFT encoder with VILA-U-7B backbone on various datasets versus the keep ratio. Each curve represents a different dataset. The keep ratio is the ratio between target budget M and image token number N ; 1.0 indicates no pruning. Performance is consistently reliable when the keep ratio is above 0.6. 
+
+by 73.5% compared with other fine-tuning methods on VILA-7B, while still delivering competitive performance as shown in Table 2. At inference time, CRAFT benefits from the discrete structure of visual tokens by removing redundant tokens to reduce computation. With a keep ratio of about 0.8, token pruning lowers FLOPs by 16% and reduces runtime by 7% on average across datasets. 
+
+4.6. Ablation Studies 
+
+Ablation on Loss Components. Table 5 shows the re-sults of removing each of the three loss components. When the commitment loss is removed, performance drops sharply, likely because the visual features are no longer aligned with the codebook, causing the quanti-zation step to damage the learned representations. The contrastive and SAL losses complement each other de-pending on the task. Removing the SAL loss lowers accuracy by 7.8% and 33.0% on VQARAD and IconQA ,and removing the contrastive loss decreases accuracy by 13.2% and 31.6% on Dogs and PlantVillage . These re-sults suggest that the contrastive loss helps more on tasks that rely on direct visual evidence, such as recognition and classification, and the SAL loss helps more on tasks that need deeper text understanding and reasoning. 
+
+Ablation on Keep Ratio. By removing redundant and task-irrelevant tokens at inference, the model can focus on the most informative regions of the image, which improves performance. Figure 5 shows how accuracy changes with different keep ratios across datasets. The effect of pruning varies a lot: datasets such as Kvasir and 
+
+VQARAD show little accuracy drop even when only 20% of tokens are kept, while Dogs and Cars degrade more no-ticeably. This difference reflects how information is dis-tributed: medical VQA often depends on a few localized patches (as in the middle example of Figure 2), whereas fine-grained classification relies on broader spatial details, making more tokens important. Empirically, light prun-ing with a keep ratio above 0.6 is consistently reliable, and we use 0.8 throughout this paper. We also ablate the components of the pruning strategy itself at a fixed keep                               
+
+> Codebook Size Dogs Cars Flowers PlantVillage IconQA Avg 10% 28.00 30.93 29.04 43.83 29.59 32.28 25% 40.33 29.54 39.75 49.02 33.74 38.48 50% 61.30 64.58 61.74 62.12 40.66 58.08 100% 84.77 92.74 80.26 77.27 48.50 76.71
+> Table 6. Effect of codebook size on performance across benchmarks. Larger codebook size consistently improves accuracy, emphasizing the importance of both sufficient codebook capacity and a capable vision encoder for robust LVLM performance.
+
+ratio of 0.8. Random token selection achieves 62.10% average accuracy. Adding rarity-weighted per-ID quo-tas improves this to 63.55%, confirming that frequency-based budget allocation is beneficial. Further incorporat-ing quantization-residual ranking within each ID raises accuracy to 63.86%, and the full strategy with spatial isolation scoring reaches 64.05%. Each component con-tributes incrementally, with the rarity-weighted alloca-tion providing the largest single gain. Additionally, re-placing the per-dataset frequency prior pdom (k) with one estimated from ImageNet-1K yields comparable perfor-mance (64.01%), suggesting that the pruning strategy is robust to the choice of reference corpus. 
+
+Ablation on Codebook Size. A primary limitation of discrete codebooks is their limited expressiveness in rep-resenting image features. In VILA-U, the default vision-token codebook contains 16384 entries. To assess the ef-fect of codebook capacity, we uniformly downsample the codebook to 50%, 25%, and 10% of its original size and apply CRAFT using the VILA-U-7B backbone for both training and evaluation. As shown in Table 6, larger code-books provide stronger representational capacity, leading to higher overall accuracy. Specifically, the average accu-racy increases from 32.28% at 10% capacity to 76.71% at full size, clearly demonstrating the significance of the encoder’s capacity in LVLM performance. 
+
+## 5. Conclusion 
+
+In this work, we introduced CRAFT, a lightweight and modular framework for LVLM specialization without altering the language model. CRAFT trains only the vi-sion encoder while keeping a fixed discrete codebook, so the encoder learns to produce visual tokens that any LVLM sharing the same codebook can understand. This avoids modifying the language model and keeps its rea-soning abilities intact. Through comprehensive experi-ments, we demonstrated that CRAFT significantly im-proves domain-specific classification and VQA accuracy by good margins, while maintaining faithful reasoning capability. The shared codebook interface allows en-coders fine-tuned with small surrogate models to trans-fer seamlessly to larger LLMs with different architec-tures, delivering strong results at a fraction of the training and inference cost and offering a practical solution for resource-constrained settings. 36964 References 
+
+[1] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wen-bin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2.5-vl technical report. 
+
+arXiv:2502.13923 , 2025. 3 [2] Dongping Chen, Ruoxi Chen, Shilin Zhang, Yaochen Wang, Yinuo Liu, Huichi Zhou, Qihui Zhang, Yao Wan, Pan Zhou, and Lichao Sun. Mllm-as-a-judge: Assessing multimodal llm-as-a-judge with vision-language bench-mark. In ICML , 2024. 6 [3] Jiawei Chen, Dingkang Yang, Yue Jiang, Mingcheng Li, Jinjie Wei, Xiaolu Hou, and Lihua Zhang. Efficiency in focus: Layernorm as a catalyst for fine-tuning medical visual language models. In ACM International Conference on Multimedia , 2024. 2 [4] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, et al. Internvl: Scaling up vision foun-dation models and aligning for generic visual-linguistic tasks. In CVPR , 2024. 3 [5] Zisheng Chen, Chunwei Wang, Xiuwei Chen, Hongbin Xu, Runhui Huang, Jun Zhou, Jianhua Han, Hang Xu, and Xiaodan Liang. Semhitok: A unified image tokenizer via semantic-guided hierarchical codebook for multimodal understanding and generation. arXiv:2503.06764 , 2025. 3[6] Hyung Won Chung, Le Hou, Shayne Longpre, Barret Zoph, Yi Tay, William Fedus, Yunxuan Li, Xuezhi Wang, Mostafa Dehghani, Siddhartha Brahma, et al. Scaling instruction-finetuned language models. JMLR , 2024. 2 [7] Patrick Esser, Robin Rombach, and Bjorn Ommer. Tam-ing transformers for high-resolution image synthesis. In 
+
+CVPR , 2021. 3 [8] David Fan, Shengbang Tong, Jiachen Zhu, Koustuv Sinha, Zhuang Liu, Xinlei Chen, Michael Rabbat, Nicolas Ballas, Yann LeCun, Amir Bar, et al. Scaling language-free visual representation learning. arXiv:2504.01017 , 2025. 3 [9] Gregor Geigle, Radu Timofte, and Goran Glavaš. African or european swallow? benchmarking large vision-language models for fine-grained object classification. 
+
+arXiv:2406.14496 , 2024. 2 [10] Jinwei Han, Zhiwen Lin, Zhongyisun Sun, Yingguo Gao, Ke Yan, Shouhong Ding, Yuan Gao, and Gui-Song Xia. Anchor-based robust finetuning of vision-language mod-els. In CVPR , pages 26919–26928, 2024. 3 [11] Hulingxiao He, Geng Li, Zijun Geng, Jinglin Xu, and Yuxin Peng. Analyzing and boosting the power of fine-grained visual recognition for multi-modal large language models. arXiv:2501.15140 , 2025. 2 [12] Patrick Helber, Benjamin Bischke, Andreas Dengel, and Damian Borth. Eurosat: A novel dataset and deep learn-ing benchmark for land use and land cover classification. 
+
+IEEE JSTARS , 2019. 5 [13] Edward J Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, Weizhu Chen, et al. Lora: Low-rank adaptation of large language models. 
+
+ICLR , 2022. 2, 5, 6, 7 [14] Dongsheng Jiang, Yuchen Liu, Songlin Liu, Jin’e Zhao, Hao Zhang, Zhen Gao, Xiaopeng Zhang, Jin Li, and Hongkai Xiong. From clip to dino: Visual encoders shout in multi-modal large language models. arXiv:2310.08825 ,2023. 3 [15] Yang Jin, Kun Xu, Liwei Chen, Chao Liao, Jianchao Tan, Quzhe Huang, Bin Chen, Chenyi Lei, An Liu, Chengru Song, et al. Unified language-vision pretrain-ing in llm with dynamic discrete visual tokenization. 
+
+arXiv:2309.04669 , 2023. 3 [16] Aditya Khosla, Nityananda Jayadevaprakash, Bangpeng Yao, and Fei-Fei Li. Novel dataset for fine-grained image categorization: Stanford dogs. In CVPR Workshop , 2011. 5[17] Jonathan Krause, Michael Stark, Jia Deng, and Li Fei-Fei. 3d object representations for fine-grained categorization. In ICCV Workshop , 2013. 5 [18] Jason J Lau, Soumya Gayen, Asma Ben Abacha, and Dina Demner-Fushman. A dataset of clinically generated visual questions and answers about radiology images. Scientific data , 2018. 2, 5 [19] Bo Li, Yuanhan Zhang, Dong Guo, Renrui Zhang, Feng Li, Hao Zhang, Kaichen Zhang, Peiyuan Zhang, Yanwei Li, Ziwei Liu, et al. Llava-onevision: Easy visual task transfer. arXiv:2408.03326 , 2024. 3 [20] Bangyan Li, Wenxuan Huang, Yunhang Shen, Yeqiang Wang, Shaohui Lin, Jingzhong Lin, Ling You, Yinqi Zhang, Ke Li, Xing Sun, et al. Llava-radz: Can multi-modal large language models effectively tackle zero-shot radiology recognition? arXiv:2503.07487 , 2025. 2 [21] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi. Blip-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. In 
+
+ICML , 2023. 4 [22] Yixuan Li, Yu Tian, Yipo Huang, Wei Lu, Shiqi Wang, Weisi Lin, and Anderson Rocha. Fakescope: Large mul-timodal expert model for transparent ai-generated image forensics. arXiv:2503.24267 , 2025. 2 [23] Haokun Lin, Teng Wang, Yixiao Ge, Yuying Ge, Zhichao Lu, Ying Wei, Qingfu Zhang, Zhenan Sun, and Ying Shan. Toklip: Marry visual tokens to clip for multimodal comprehension and generation. arXiv:2505.05422 , 2025. 3[24] Ji Lin, Hongxu Yin, Wei Ping, Yao Lu, Pavlo Molchanov, Andrew Tao, Huizi Mao, Jan Kautz, Mohammad Shoeybi, and Song Han. Vila: On pre-training for visual language models, 2023. 2 [25] Yang Lin, Xinyu Ma, Xu Chu, Yujie Jin, Zhibang Yang, Yasha Wang, and Hong Mei. Lora dropout as a spar-sity regularizer for overfitting control. arXiv:2404.09610 ,2024. 2 [26] Ziyi Lin, Chris Liu, Renrui Zhang, Peng Gao, Longtian Qiu, Han Xiao, Han Qiu, Chen Lin, Wenqi Shao, Keqin Chen, et al. Sphinx: The joint mixing of weights, tasks, and visual embeddings for multi-modal large language models. arXiv:2311.07575 , 2023. 3 [27] Gang Liu, Jinlong He, Pengfei Li, Genrong He, Zhaolin Chen, and Shenjun Zhong. Pefomed: Parameter efficient 36965 fine-tuning of multimodal large language models for med-ical imaging. arXiv:2401.02797 , 2024. 2 [28] Junteng Liu, Weihao Zeng, Xiwen Zhang, Yijun Wang, Zifei Shan, and Junxian He. On the perception bottleneck of vlms for chart understanding. arXiv:2503.18435 , 2025. 1[29] Haoyu Lu, Wen Liu, Bo Zhang, Bingxuan Wang, Kai Dong, Bo Liu, Jingxiang Sun, Tongzheng Ren, Zhuoshu Li, Hao Yang, et al. Deepseek-vl: towards real-world vision-language understanding. arXiv:2403.05525 , 2024. 1[30] Pan Lu, Liang Qiu, Jiaqi Chen, Tony Xia, Yizhou Zhao, Wei Zhang, Zhou Yu, Xiaodan Liang, and Song-Chun Zhu. Iconqa: A new benchmark for abstract diagram understanding and visual language reasoning. In NeurIPS Track on Datasets and Benchmarks , 2021. 2, 5 [31] Pan Lu, Swaroop Mishra, Tony Xia, Liang Qiu, Kai-Wei Chang, Song-Chun Zhu, Oyvind Tafjord, Peter Clark, and Ashwin Kalyan. Learn to explain: Multimodal reasoning via thought chains for science question answering. In 
+
+NeurIPS , 2022. 5 [32] Anand Mishra, Shashank Shekhar, Ajeet Kumar Singh, and Anirban Chakraborty. Ocr-vqa: Visual question an-swering by reading text in images. In ICDAR , 2019. 5 [33] Sharada P. Mohanty, David P. Hughes, and Marcel Salathé. Using deep learning for image-based plant disease detec-tion. Frontiers in Plant Science , 2016. 2, 5 [34] Jishnu Mukhoti, Yarin Gal, Philip HS Torr, and Puneet K Dokania. Fine-tuning can cripple your foun-dation model; preserving features may be the solution. 
+
+arXiv:2308.13320 , 2023. 3, 5, 6, 7 [35] Asif Ahmed Neloy and Maxime Turgeon. A compre-hensive study of auto-encoders for anomaly detection: Efficiency and trade-offs. Machine Learning with Appli-cations , 2024. 5 [36] M-E Nilsback and Andrew Zisserman. A visual vocabu-lary for flower classification. In CVPR , 2006. 5 [37] Konstantin Pogorelov, Kristin Ranheim Randel, Carsten Griwodz, Sigrun Losada Eskeland, Thomas de Lange, Dag Johansen, Concetto Spampinato, Duc-Tien Dang-Nguyen, Mathias Lux, Peter Thelin Schmidt, Michael Riegler, and Pål Halvorsen. Kvasir: A multi-class im-age dataset for computer aided gastrointestinal disease detection. In MMSys , 2017. 5 [38] Liao Qu, Huichao Zhang, Yiheng Liu, Xu Wang, Yi Jiang, Yiming Gao, Hu Ye, Daniel K Du, Zehuan Yuan, and Xinglong Wu. Tokenflow: Unified image tokenizer for multimodal understanding and generation. In CVPR , 2025. 2, 3 [39] Weijieying Ren, Xinlong Li, Lei Wang, Tianxiang Zhao, and Wei Qin. Analyzing and reducing catastrophic for-getting in parameter efficient tuning. arXiv:2402.18865 ,2024. 2 [40] Sunny Sanyal, Hayden Prairie, Rudrajit Das, Ali Kavis, and Sujay Sanghavi. Upweighting easy samples in fine-tuning mitigates forgetting. arXiv:2502.02797 , 2025. 3 [41] Leyang Shen, Gongwei Chen, Rui Shao, Weili Guan, and Liqiang Nie. Mome: Mixture of multimodal experts for generalist multimodal large language models. NeurIPS ,2024. 3 [42] Wei Song, Yuran Wang, Zijia Song, Yadong Li, Haoze Sun, Weipeng Chen, Zenan Zhou, Jianhua Xu, Jiaqi Wang, and Kaicheng Yu. Dualtoken: Towards unifying visual un-derstanding and generation with dual visual vocabularies. 
+
+arXiv:2503.14324 , 2025. 3 [43] Chameleon Team. Chameleon: Mixed-modal early-fusion foundation models. arXiv:2405.09818 , 2024. 3 [44] Shengbang Tong, Zhuang Liu, Yuexiang Zhai, Yi Ma, Yann LeCun, and Saining Xie. Eyes wide shut? exploring the visual shortcomings of multimodal llms. In CVPR ,pages 9568–9578, 2024. 1 [45] Aaron Van Den Oord, Oriol Vinyals, et al. Neural discrete representation learning. NeurIPS , 2017. 3, 4 [46] Xinlong Wang, Xiaosong Zhang, Zhengxiong Luo, Quan Sun, Yufeng Cui, Jinsheng Wang, Fan Zhang, Yueze Wang, Zhen Li, Qiying Yu, et al. Emu3: Next-token prediction is all you need. arXiv:2409.18869 , 2024. 3 [47] Yecheng Wu, Zhuoyang Zhang, Junyu Chen, Haotian Tang, Dacheng Li, Yunhao Fang, Ligeng Zhu, Enze Xie, Hongxu Yin, Li Yi, et al. Vila-u: a unified foundation model integrating visual understanding and generation. 
+
+arXiv:2409.04429 , 2024. 2, 3 [48] Jinheng Xie, Zhenheng Yang, and Mike Zheng Shou. Show-o2: Improved native unified multimodal models. 
+
+arXiv:2506.15564 , 2025. 3 [49] Rongchang Xie, Chen Du, Ping Song, and Chang Liu. Muse-vl: Modeling unified vlm through semantic discrete encoding. In ICCV , 2025. 3 [50] Nikolaos-Antonios Ypsilantis, Kaifeng Chen, André Araujo, and Ondrej Chum. Infusing fine-grained visual knowledge to vision-language models. In ICCV , 2025. 3 [51] Mert Yuksekgonul, Federico Bianchi, Pratyusha Kalluri, Dan Jurafsky, and James Zou. When and why vision-language models behave like bags-of-words, and what to do about it? arXiv:2210.01936 , 2022. 1 [52] Xiaohua Zhai, Basil Mustafa, Alexander Kolesnikov, and Lucas Beyer. Sigmoid loss for language image pre-training. In ICCV , 2023. 4 [53] Yuhui Zhang, Alyssa Unell, Xiaohan Wang, Dhruba Ghosh, Yuchang Su, Ludwig Schmidt, and Serena Yeung-Levy. Why are visually-grounded language models bad at image classification? NeurIPS , 2024. 2, 3, 5, 6, 7 [54] Yuhui Zhang, Alyssa Unell, Xiaohan Wang, Dhruba Ghosh, Yuchang Su, Ludwig Schmidt, and Serena Yeung-Levy. Why are visually-grounded language models bad at image classification? NeurIPS , 2024. 1 [55] Tianchen Zhao, Xuanbai Chen, Zhihua Li, Jun Fang, Dongsheng An, Xiang Xu, Zhuowen Tu, and Yifan Xing. Salient concept-aware generative data augmen-tation. arXiv:2510.15194 , 2025. 3 [56] Yue Zhao, Fuzhao Xue, Scott Reed, Linxi Fan, Yuke Zhu, Jan Kautz, Zhiding Yu, Philipp Krähenbühl, and De-An Huang. Qlip: Text-aligned visual tokenization unifies auto-regressive multimodal understanding and generation. 
+
+arXiv:2502.05178 , 2025. 3 36966 [57] Chunting Zhou, Lili Yu, Arun Babu, Kushal Tirumala, Michihiro Yasunaga, Leonid Shamis, Jacob Kahn, Xuezhe Ma, Luke Zettlemoyer, and Omer Levy. Transfusion: Predict the next token and diffuse images with one multi-modal model. arXiv:2408.11039 , 2024. 3 [58] Deyao Zhu, Jun Chen, Xiaoqian Shen, Xiang Li, and Mohamed Elhoseiny. Minigpt-4: Enhancing vision-language understanding with advanced large language models. arXiv:2304.10592 , 2023. 4 36967

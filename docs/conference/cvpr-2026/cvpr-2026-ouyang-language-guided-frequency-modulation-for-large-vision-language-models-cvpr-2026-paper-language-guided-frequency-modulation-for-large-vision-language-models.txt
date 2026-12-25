@@ -1,0 +1,333 @@
+Title: Language-guided Frequency Modulation for Large Vision-Language Models
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Ouyang_Language-guided_Frequency_Modulation_for_Large_Vision-Language_Models_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:53:43 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Language-guided Frequency Modulation for Large Vision-Language Models 
+
+## Shuyi Ouyang 1,2 Gongfan Fang 2 Xinyin Ma 2 Yen-Wei Chen 3 Lanfen Lin 1* Xinchao Wang 2* 1Zhejiang University, China  
+
+> 2
+
+## National University of Singapore, Singapore 
+
+> 3
+
+## Ritsumeikan University, Japan 
+
+{oysy,llf }@zju.edu.cn, xinchao@nus.edu.sg 
+
+## Abstract 
+
+Large Vision-Language Models (LVLMs) have demon-strated remarkable capabilities in visual reasoning across diverse tasks. These tasks place different demands on visual representations: some prioritize high-level global context, while others emphasize fine-grained local details. However, most existing methods operate on visual representations primarily in the spatial domain, lacking an explicit mech-anism for distinguishing between high-frequency local de-tails and low-frequency global context. This limitation hin-ders fine-grained control of visual representations and com-plicates their hierarchical alignment with language. To ad-dress this issue, we introduce Language-guided Frequency Modulation (LFM), a plug-and-play approach that adap-tively refines visual signals in the frequency domain under linguistic guidance. By selectively enhancing critical re-gions and details, LFM enables more structured and precise visual processing. Crucially, it adds no extra training pa-rameters, relying solely on a lightweight learnable projec-tor to refine visual tokens before integration into the LLM, thereby ensuring minimal computational overhead. Ex-tensive experiments across diverse vision-language bench-marks highlight LFM’s scalability, effectiveness, and broad applicability to LVLMs. 
+
+## 1. Introduction 
+
+Large Language Models (LLMs) have advanced text com-prehension and generation, boosting tasks of conversational agents and text generation [1, 51, 52]. Currently, the rise of Large Vision-Language Models (LVLMs) has considerably expanded the scope of LLMs, facilitating the integration of visual understanding into these models. The rapid evolu-tion of LVLMs has enabled these models to tackle a wide range of complex tasks that require the integration of visual and linguistic knowledge, including referring segmentation [69, 71], localization [69], caption generation [55], open-
+
+> *Corresponding Authors Spectrum Bias Map Spectrum Bias Map
+
+(a) Bias Towards Global Signals 
+
+“how many players are shown?” “what is the year on the calendar?” Answer: 2010 Answer: 4 
+
+(b) Bias Towards Local Signals 
+
+(a) Tasks emphasizing global signals 
+
+“how many players are shown?” “what is the year on the calendar?” 
+
+Answer: 2010 Answer: 4 (b) Tasks emphasizing local signals 
+
+> Spectrum Emphasis Map Spectrum Emphasis Map
+
+Figure 1. Understanding LFM. In (a) and (b), the figure showcases typical task paradigms. The spectrum is the visual representation in the frequency domain, while the corresponding emphasis map models the correlation between the visual representation and lin-guistic cues. In the emphasis maps, the color gradient from red to blue indicates a transition from strong to weak signal intensity. Low-frequency signals reside at the center and high-frequency sig-nals at the edges, with consistent spatial positions in both maps. 
+
+world 2D/3D understanding [49, 56, 60, 74]. Many studies focus on refining visual representations prior to inputting them into LLMs, serving as a bridge be-tween the vision and language modalities to better address complex vision-language downstream tasks [20, 49, 58]. This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 39175 Layer 6 Layer 12 Layer 18 Layer 24 
+
+> (a) Attention Map and Amplitude Spectrum in ViT-L Figure 2. Attention Map and Frequency Spectrum in ViT-L.
+
+Methods such as linear projection [33, 35] and the Dense Connector [61] effectively connect vision encoders with LLMs. Recent API [66] generate visual prompts based on textual queries. Other techniques introduce a large number of parameters through attention mechanisms to associate and compress visual and linguistic tokens [2, 26]. Most existing methods perform visual refinement in the spatial domain, where models implicitly acquire both fine-grained local details and high-level global context. How-ever, diverse vision-language tasks often emphasize differ-ent frequency components, and spatial-domain processing fails to explicitly prioritize these signals. This limitation hinders fine-grained control of visual representations and complicates their alignment with language. In contrast, conducting visual refinement in the frequency domain un-der linguistic guidance introduces a novel perspective, al-lowing for explicit modulation of visual signals. Language inherently exhibits a hierarchical structure, ranging from global semantics to local refinements. This hierarchy is ex-emplified by the description “a yellow cup with patterns,” where “cup” represents the overall scene object, while “pat-terns” and “color” serve as modifiers [23]. In the fre-quency domain, high-frequency components naturally map to local details, while low-frequency components represent broader shapes or regions [43, 65]. This mapping provides a straightforward alignment between linguistic hierarchies and distinct frequency bands. To demonstrate the hierarchical vision-language align-ment in the frequency domain, we present two examples in Figure 1. In Figure 1(a), the text instructs the model to count the number of players globally. Accordingly, the emphasis map, derived from the correlation between visual representations in the frequency domain and linguistic cues, converges toward the central low-frequency region. This emphasis map could guide the model to attend to the corre-sponding global signals. In Figure 1(b), the text focuses on a relatively small calendar. As a result, the emphasis map concentrates on the high-frequency regions near the bound-ary, which may help the model better align with the relevant local signals. Using such emphasis maps modulating vi-sual signals in frequency domain enables selective enhance-ment of critical regions and details, resulting in more struc-tured and precise visual processing. Furthermore, point-wise multiplication in the frequency domain enables global operations over the entire image while reducing redundant computations typically required in the spatial domain. Building upon the previous analysis, we introduce the Language-guided Frequency Modulation (LFM). Specifi-cally, we utilize vision and language encoders for the initial feature encoding, and then apply LFM to perform language-guided modulation of visual signals in frequency domain. Figure 2 shows that different layers of the vision encoder emphasize distinct signals. To fully leverage the vision en-coders, LFM partitions these layers into multiple groups for frequency-domain modulation. Each group’s aggregated features is Fourier-transformed to obtain its frequency spec-trum, which is then modulated by an emphasis map derived from the correlation between the spectrum and linguistic features. An inverse Fourier transform maps the enhanced signals back to the spatial domain. Crucially, processes re-lated to the frequency domain do not require additional pa-rameters or training. Finally, the enriched tokens are passed through a trainable MLP-based projector into the language space and are subsequently fed into the LLM for down-stream tasks. Furthermore, we conducted extensive exper-iments to validate the scalability and compatibility of our approach across a range of commonly used vision-language benchmarks. Our contributions are summarized as follows: • We introduce LFM, a plug-and-play method that per-forms language-guided modulation of visual signals in the frequency domain. LFM achieves hierarchical align-ment between visual and linguistic representations with minimal computational overhead. • We group the layers of the vision encoder and apply flexible signal modulation at different depths, effectively leveraging the distinct signal characteristics. • Extensive experiments across diverse vision-language benchmarks highlight LFM’s scalability, effectiveness, and broad applicability to LVLMs. 
+
+## 2. Related Works 
+
+2.1. Vision-Language Models 
+
+Vision Language Models (VLMs) combine computer vision and Natural Language Processing (NLP) to enable multi-modal understanding and reasoning. Initially, vision and language were handled by separate models, but the need for models capable of both visual and linguistic tasks led to the development of VLMs [21]. Early models like CLIP [45] demonstrated the potential of aligning images and text, fa-cilitating tasks such as zero-shot image classification. The rise of Large Language Models (LLMs) such as GPT-3 and T5 has significantly influenced VLM develop-ment [5, 14, 46]. By leveraging pre-trained language mod-els, VLMs can benefit from the vast knowledge embedded 39176 LLM      
+
+> 𝑇
+> Image Text
+> LE VE
+> MLP Concat Grouped Feature Transform
+> LFM
+> [𝑉 !, $ 𝑉 !]
+> Modulation for Each Group
+> …𝐹 "𝐹 #𝐹 $
+> …𝑉 "%
+> 𝑉 #%
+> 𝑉 $%
+> Vision Layer MHSA Feed Forward Add & Norm Add & Norm
+> 𝑉 &'$
+> 𝑉 &
+> …
+> 𝑇
+> IFFT
+> 𝑉 (%
+> Cos Sim Add
+> 𝐹 (
+> Emphasizing
+> $𝑉 &
+> (a) Overall Architecture
+> 𝑁 ( Vision Layers in  𝑘 -th Group
+> (b) Grouped Feature Transform
+> Vision Layer Vision Layer Vision Layer Vision Layer Vision Layer Vision Layer ……… …
+> 𝐹 "
+> 𝐹 #
+> FFT FFT FFT 𝐹 $
+> …
+> 𝑁 ! 𝑁 " 𝑁 #
+> Grouped Vision Encoder Layers
+> (c) Modulation for the 𝑘 -th Group
+
+Figure 3. An illustration of LFM. (a) illustrates the overall architecture of the model, while (b) and (c) provide detailed components of the LFM in (a). [Vl, ˆVl] in (a) are intermediate features from all layers of the vison encoder. 
+
+in LLMs, improving performance in tasks that involve both vision and language modalities. The integration of LLMs into vision tasks has led to the emergence of Large Vision Language Models (LVLMs), which combine the powerful reasoning and generative capabilities of LLMs with visual processing. Models like Flamingo [2] and BLIP-2 [26] have shown that training on large image-text datasets enhances the alignment between modalities, boosting learning effi-ciency. Recent innovations such as LLaVA [33, 35], Qwen-VL [3, 4], and InternVL series [13] focus on aligning image and text spaces, achieving high performance effectively. By introducing larger-scale and higher-quality datasets, stud-ies such as [3, 10, 28, 34] have significantly enhanced the visual understanding and reasoning capabilities of LVLMs. The development of LVLMs marks a significant step for-ward, enabling more powerful models for complex multi-modal applications. 
+
+2.2. Visual Refinement in LVLMs 
+
+In LVLMs, refining visual representations before integrat-ing them into LLMs has been shown to improve visual un-derstanding, thereby boosting performance on downstream tasks. Previous studies have proposed compressing visual embeddings into query embeddings using Q-former [26], which are then transformed into text embeddings via linear projection, or directly employing MLP projection [35] to connect the vision encoder with the LLM. Dense Connec-tors [61] proposed a method to fully exploit the capabilities of vision encoders. Furthermore, some studies have intro-duced additional vision encoders [22, 50] or utilized higher-resolution images [3, 28, 34] to enrich visual understanding. The integration of visual prompting into LVLMs further elevates the potential of multimodal systems by combining the strengths of vision and language models. Techniques such as CPT [63] and RedCircle [47] leverage visual mark-ers to guide model attention during vision tasks. Recent API [66] generate visual prompts based on textual queries. Additionally, numerous works [30, 39, 70] have extended these image-based methods to video conversational mod-els by leveraging video instruction-tuning datasets. Ex-isting approaches predominantly refine visual representa-tions in the spatial domain, making it challenging to ex-plicitly distinguish different frequency bands of visual sig-nals. In contrast, we propose visual signal modulation in the frequency domain, which effectively disentangles sig-nals across different frequency bands, enabling hierarchical alignment with the linguistic cues. 
+
+## 3. Method 
+
+3.1. Interpreting Modulation in Frequency Domain 
+
+The Fourier transform, as a mathematical tool, en-ables the conversion of spatial-domain representations into frequency-domain representations, facilitating the decom-position of visual features into interpretable components. For a single-channel visual feature map X(h, w ) with di-mensions H × W , its Fourier transform can be defined as: 
+
+ˆX(u, v ) = 1
+
+√HW 
+
+> H−1
+
+X 
+
+> h=0
+> W−1
+
+X
+
+> w=0
+
+X(h, w )e−2jπ ( hH u+ wW v),
+
+(1) where (u, v ) denotes the frequency indices. In frequency domain, high- and low-frequency components are explicit and directly controllable. To incorporate linguistic guidance, we introduce a fil-ter M (u, v ) that is dynamically generated based on both 
+
+ˆX(u, v ) and the linguistic feature T. Formally, 
+
+M( u, v ) = f   ˆX(u, v ), T, (2) where f (·) denotes the correlation modeling between the frequency-domain representation and the linguistic feature. We then apply an element-wise product between the frequency-domain representation ˆX(u, v ) and the filter: 
+
+ˆX′(u, v ) = ˆX(u, v ) ⊙ M( u, v ). (3) 
+
+M( ·) acts as an adaptive filter, performing language-guided modulation of visual signals. This modulation emphasizes 39177 Table 1. Comparison with Existing Methods. * indicates that the dataset was used for training, while a † signifies that the dataset is not publicly available. “PT,” “IT,” and “Res.” represent pre-training data, instruction fine-tuning data, and image resolution, respectively.                                                                                                                                                                                                                                                                
+
+> Method PT+IT Res. LLM SQA IMMB MME pMM-Vet MMMU vMath LLAVA WGQA
+> MobileVLM V2 [15] 1.2M+3.6M 336 ML-2.7B 70.0 63.2 1441 –32.1 –67.9 61.1 TinyLLAVA [73] 0.5M+0.6M 384 Phi2-2.7B 69.9 –––36.2 22.2 –61.3 mPLUG-Owl2 [64] 348M+1.2M 336 Llama2-7B 68.7 64.5 1450 –36.2 ––56.1 Qwen-VL-Chat [3] 1.4B+50M 448 Qwen-7B 68.2 60.6 1488 ––––57.5* LLAVA-v1.5 [33] 0.5M+0.6M 336 Vicuna-13B 71.6 67.7 1531 36.1 36.4 27.6 72.5 63.3 ShareGPT4V [10] 1.2M+0.7M 336 Vicuna-13B 71.2 68.5 1619 43.1 ––79.9 64.8 MobileVLM V2 [15] 1.2M+3.6M 336 Vicuna-7B 74.8 70.8 1559 ––––64.6 LLAMA-VID [29] 0.8M+0.7M 336 Vicuna-7B 70.0 66.6 1542 47.9 –36.8 71.7 65.0* SPHINX-Plus [32] 16M 448 Llama2-13B 74.2 71.0 1458 ––36.8 ––LLAVA-LLAMA3 [16] 0.5M+0.6M 336 Llama3-8B 73.3 68.9 1506 –36.8 –73.6 63.5 CuMo [27] 0.5M+0.6M 384 Mistral-7B 71.7 69.6 1429 –34.3 –68.8 63.2 MM1 [27] 3B+1.4M 1344 MM1-7B 72.6 79.0 1529 42.1 37.0 35.9 81.5 –VILA [31] 50M+1M 336 Llama2-13B 73.7 70.3 1570 38.8 –38.1 73.0 63.3* MGM [28] 1.2M+1.5M 336+768 Vicuna-13B 72.6 68.5 1565 46.0 38.1 37.0 87.7 63.4 DC [61] 0.5M+0.6M 384 Llama3-70B LoRA 82.4 79.4 1622 46.1 40.7 32.9 74.5 64.0 DC [61] 1.2M+1.5M 384 Vicuna-13B 77.1 74.4 1579 47.8 37.2 36.5 88.9 64.6
+> Scaling to a wider range of parameter sizes (2B →34B) for LLMs
+> LFM (Ours) 0.5M+0.6M 384 Phi2-2.7B 74.1 74.7 1563 35.8 40.5 30.9 71.0 63.6 LFM (Ours) 0.5M+0.6M 384 Vicuna-7B 73.8 71.7 1605 37.9 39.2 30.3 70.4 70.1 LFM (Ours) 0.5M+0.6M 384 Vicuna-13B 76.2 74.8 1631 43.2 37.6 31.8 76.5 66.8
+> LFM (Ours) 0.5M+0.6M 384 Llama3-8B 78.6 77.0 1630 36.8 44.8 30.6 71.9 66.2 LFM (Ours) 0.5M+0.6M 384 Yi-34B LoRA 83.9 81.1 1669 43.2 50.2 40.4 78.3 65.1 LFM (Ours) 1.2M+1.5M 384 Vicuna-13B 80.7 79.9 1648 50.2 41.6 38.7 89.8 65.7
+
+critical frequencies in accordance with linguistic cues, en-abling adaptive enhancement of regions and details most relevant to the task requirements. We map the modulated representation ˆX′(u, v ) back to the spatial domain via the inverse Fourier transform 
+
+F−1{·} :
+
+X′(h, w ) = F−1{ ˆX′(u, v )}. (4) By the Convolution–Multiplication Theorem [44], Equa-tion (3) is equivalent to convolving X(h, w ) with the inverse transform of M( u, v ):
+
+X′(h, w ) = X(h, w ) ∗ F −1 M( u, v ) . (5) Hence, our frequency-domain modulation can be viewed as 
+
+applying a dynamic convolution kernel in the spatial do-main. Crucially, the kernel is conditioned on language , re-flecting how textual descriptions guide visual features. This design not only offers a clear way to balance global and lo-cal information but also improves interpretability and mod-ulating, as each frequency band can be selectively enhanced or attenuated to align with linguistic demands. 
+
+3.2. Proposed Method 
+
+3.2.1. Overview 
+
+In Figure 3(a), we illustrate the overall architecture of our model using the mainstream LVLM framework as an ex-ample. The architecture comprises the pre-trained vision encoder VE( ·) and language encoder LE( ·), the proposed Language-guided Frequency Modulation LFM( ·), and a Large Language Model LLM( ·). Notably, our LFM can be seamlessly extended to various high-resolution or dual-branch LVLMs, such as MGM [28, 33]. A detailed descrip-tion of each component is provided below. 
+
+3.2.2. Vision and Language Encoder 
+
+We employ pre-trained vision and language encoders. Tak-ing the Vision Transformer (ViT) [17] as an example, the vision encoder consists of L layers and is used to extract vi-sual features. Intermediate features Vl, ˆVl ∈ RP 2×D are uti-lized by the proposed LFM, where l indexes the layers in the vision encoder, P 2 represents the number of patches, and D
+
+denotes the feature dimensionality. They are obtained as the following: 
+
+ˆVl = LN( Vl−1 + MSA( Vl−1)) , (6) 
+
+Vl = LN( ˆVl + FFN( ˆVl)) , (7) where LN( ·), MSA( ·), and FFN( ·) correspond to specific functions applied within the Transformer architecture: layer normalization, multi-head self-attention, and feed forward network, respectively. Meanwhile, the language encoder, implemented as a Transformer [53], encodes inputs text into the linguistic feature T ∈ RD .39178 Table 2. Exploring the Compatibility and Scalability of LFM. * indicates results evaluated using official model. Scaling results on vision encoder (VE), resolution (Res.), pre-training (PT) / instruction tuning (IT) data, and LLM are provided. ”0.5M+0.6M” denotes the training data from LLaVA-1.5 [33], while ”1.2M+1.5M” denotes the data from Mini-Gemini [28].                                                                                         
+
+> Method VE Res. PT+IT LLM GQA SQA IVQA TMMB MMV MMMU VMath
+> Scaling to more powerful vision encoder
+> LLAVA [33] CLIP-L 336 0.5M+0.6M Vicuna-7B 62.0 66.8 58.2 64.3 31.1 35.3* 24.9* LLAVA [33] CLIP-L 336 0.5M+0.6M Vicuna-13B 63.3 71.6 61.3 67.6 36.1 36.4 27.6 LFM (w/ LLAVA) CLIP-L 336 0.5M+0.6M Vicuna-7B 64.6 73.1 61.8 69.9 34.7 37.6 28.0 LFM (w/ LLAVA) SigLIP-SO 384 0.5M+0.6M Vicuna-7B 65.9 73.8 64.9 71.5 37.7 39.2 29.8 LFM (w/ LLAVA) SigLIP-SO 384 0.5M+0.6M Vicuna-13B 66.6 76.3 66.5 74.6 43.4 37.9 31.5
+> Scaling to higher resolution and larger-scale training data
+> MGM [28] CLIP-L +ConvX-L 336+768 1.2M+1.5M Vicuna-7B 62.6* 70.4* 65.2 69.3 40.8 36.1 31.4 LFM (w/ MGM) CLIP-L +ConvX-L 336+768 1.2M+1.5M Vicuna-7B 66.8 73.7 68.6 73.9 44.5 40.4 34.9
+
+3.2.3. Grouped Feature Transform 
+
+To comprehensively leverage the varying focus of visual signals across different layers, we adopt a grouped pro-cessing approach that integrates adjacent layers. This strat-egy ensures low computational overhead while maintaining extensive participation across visual layers. As shown in Figure 3(b), the features from L layers are divided into K
+
+groups, where the k-th group comprises Nk layers of vi-sual features. For the k-th group, the set of layer indices is represented as {l1
+
+> k
+
+, l 2
+
+> k
+
+, . . . , l Nk 
+
+> k
+
+}. The features within k-th group are aggregated via summation, denoted as V group k ∈
+
+RP 2×D , resulting in K fused features: 
+
+V group k = 1
+
+NkNkX
+
+> j=1
+
+( ˆVljk
+
+), (8) where k indexes the layer groups. Subsequently, the fused visual features V group k are transformed into their frequency-domain representations using the Fast Fourier Transform (FFT), as defined by the following equation: 
+
+Fk = FFT( V group k ), (9) where FFT( ·) denotes the FFT operation, and the resulting representations Fk ∈ CP 2×D .
+
+3.2.4. Language-guided Modulation 
+
+The modulation process within each group is illustrated in Figure 3(c). We compute the cosine similarity between the frequency domain representation Fk and the linguistic fea-ture T , denoted as Sim( ·). It constructs an emphasis map for the modulation of the visual signals. The process is de-fined by the following equation: 
+
+Sk = Sim( Fk, T ) = Cos( Fk, T ), (10) where Cos( ·) represents the cosine similarity computation. The constructed emphasis map Sk ∈ CP 2
+
+is utilized to selectively emphasize the original frequency-domain repre-sentation Fk, as defined by the following: 
+
+ˆF pk = F pk · (1 + αkSpk ), (11) where p indexes the patch in ˆFk, αk denotes the modulation coefficient. Subsequently, the modulated frequency-domain representations ˆFk ∈ CP 2×D are transformed back into the spatial domain. These representations are then combined with the features Vl from each layer within the k-th group, preparing them as inputs for the LLM. The process is de-fined as the following: 
+
+V fk = 1
+
+NkNkX
+
+> j=1
+
+(Vljk
+
+) + β · Re(IFFT( ˆFk)) , (12) where β is a hyperparameter, IFFT( ·) denotes Inverse Fast Fourier Transform (IFFT), and Re( ·) denotes the extraction of the real part. 
+
+3.2.5. Inference with LLM 
+
+The visual features V fk ∈ RP 2×D obtained from each group are concatenated along the channel dimension and processed through an MLP to serve as the visual input for the LLM. The process is defined as follows: 
+
+V F = MLP(Concat[ V f 
+
+> 1
+
+, . . . , V fK ]) . (13) where Concat[ ·] denotes the concatenation operation along the channel dimension. The MLP( ·) consists of two linear layers with a GELU [18] activation function in between. The first layer adjusts the visual hidden dimension K · D
+
+to match the LLM’s hidden dimension Dllm , while the sec-ond layer maintains the dimension Dllm . After LFM pro-cessing, the visual embeddings V F ∈ RP 2×Dllm are se-lectively enhanced under linguistic guidance, emphasizing critical regions and details to benefit vision-language tasks. 39179 Table 3. Performance of LFM on general visual question answering and math-related benchmarks when integrated with SoTA LVLMs.                                                                                                    
+
+> Model Name Model Size MME sum MMB EN / CN MMBv1.1 EN MMVet turbo MME-RW EN MMStar MathVista
+> LLaVA-OneVision [25] 0.5B 1438.0 61.6 / 55.5 59.6 32.2 –37.7 34.8 InternVL2 [12] 1B 1794.4 65.4 / 60.7 61.6 32.7 40.2 45.7 –InternVL2.5 [11] 1B 1950.5 70.7 / 66.3 68.4 48.8 44.2 50.1 47.1 LFM (w/ InternVL2.5) 1B 2015.1 73.1 /68.3 71.1 52.3 47.3 54.5 48.7
+> Qwen2-VL [54] 7B 2326.8 83.0 / 80.5 80.7 62.0 56.5 60.7 58.2 MiniCPM-V2.6 [62] 7B 2348.4 81.5 / 79.3 78.0 60.4 –59.6 60.6 InternVL2 [12] 8B 2210.3 81.7 / 81.2 81.2 52.3 53.5 57.6 58.3 InternVL2.5 [11] 8B 2344.1 84.6 / 82.6 83.2 62.8 59.1 60.2 64.4 Qwen2.5-VL [4] 7B 2347.0 83.5 / 83.4 82.6 67.1 68.5 63.9 68.2 LFM (w/ InternVL2.5) 8B 2376.6 85.9 / 84.1 85.0 64.3 63.1 62.7 66.1 LFM (w/ Qwen2.5-VL) 7B 2385.3 85.0 / 84.7 84.2 69.8 70.4 66.1 69.8
+
+The input text is reprocessed using the tokenizer and text embedding module of the LLM, resulting in the generation of text embeddings. We concatenates the text embeddings with the enhanced visual embedding V F , which are then input into the LLM for subsequent predictions. 
+
+## 4. Experiments 
+
+4.1. Implementation Details 
+
+The LFM demonstrates its versatility across different vision encoders and LLM backbones. In the experiments, we im-plemented it on several State-of-The-Art (SoTA) LVLMs of varying sizes. We validated LFM on various LVLMs, including LLaVA-1.5 [33], MGM [28], Qwen2.5-VL [4], and InternVL2.5 [13]. Specifically, Qwen2.5-VL uses a 32-layer ViT [4], while InternVL2.5 employs InternViT-300M [13] as the vision encoder. For CLIP-based vision encoders, the corresponding pretrained text encoder is used to encode textual inputs, whereas for other models, the CLIP text en-coder is employed. In the grouping strategy of LFM, we divide the L layers of the vision encoder into three groups, with each group having a layer count of ⌊L/ 3⌋, ⌊L/ 3⌋, and 
+
+L − 2⌊L/ 3⌋, respectively. All models were trained on Nvidia A6000 GPUs with 48GB VRAM. The vision encoder, language encoder, and LLM are initialized with their respective pretrained weights, while the MLP layers in LFM are randomly initialized. Our training process consisted of two phases: pretraining and instruction fine-tuning. For CLIP-based encoders, the vi-sion encoder, language encoder, and LLM are frozen during the pretraining stage, and only the MLP layers in LFM are updated for 1 epoch with a batch size of 24 per GPU and a learning rate of 5e-4. For non-CLIP encoders, the lan-guage encoder is unfrozen during pretraining to align the feature spaces between encoders. During the instruction-tuning stage, all parameters are optimized for 1 epoch with a batch size of 64 and a learning rate of 1e-5. 
+
+4.2. Dataset and Evaluation 
+
+Our experiments utilize high-quality training datasets: LLaVA-1.5 [33], Mini-Gemini [28] and InternVL-1.2 [13]. The LLaVA-1.5 pre-training dataset consists of 558K image-caption pairs, while its instruction-tuning dataset in-cludes 665K dialogues. Building upon LLaVA-1.5, Mini-Gemini extends this foundation with a larger dataset com-prising 1.2M image-text alignment pairs and 1.5M conver-sations for instruction tuning. InternVL-1.2 SFT dataset consists of 1.2M visual instruction tuning samples in to-tal. The experimental results presented in this section are obtained under the default setting, where the model is pre-trained on the LLaVA-1.5 dataset and instruction-tuned us-ing the InternVL-1.5 dataset. Any deviations from this con-figuration are explicitly stated. Based on previous work [4], we evaluated the com-prehensive performance of LVLMs with LFM across a wide range of benchmarks. The benchmarks we vali-dated include General Visual Question Answering: GQA [19], SQA I [37], TextVQA (VQA T ) [48], MME [7], MM-Bench (MMB) [36], MMBv1.1 [36], MME-RealWorld [72], MMStar [9], MM-Vet (MMV) [67], LLaVA-Bench-In-the-Wild (LBW) [35]; Math-Related Benchmark: Math-Vista (Math)[38], MMMU [68]; and OCR-related Under-standing Tasks: ChartQA [40], TextVQA [48], DocVQA [41], InfoVQA [42], SEED-Bench-2-Plus (SEED-2-Plus) [24], and CharXiv [57]. Additionally, we assess zero-shot performance on open-ended video question-answering benchmarks, such as MSVD-QA [8], ActivityNet-QA [6], and MSRVTT-QA [59], with detailed results provided in the Appendix. Fur-thermore, we evaluate the generative performance on newly proposed benchmarks [39] using metrics including Correct-ness of Information (CI), Detail Orientation (DO), Contex-tual Understanding (CU), Temporal Understanding (TU), and Consistency (CO). 39180 Table 4. Ablation Study on Interaction Strategy.                                            
+
+> Interaction Train MMStar MMB Strategy Free Value Change Value Change w/o Interaction ✓55.36 -78.49 -
+> In Spatial Domain
+> Cross-Attention ✗56.58 (+1.18) 80.02 (+1.53) Dot Product Modulation ✓55.47 (+0.11) 79.24 (+0.75) Cosine Modulation ✓55.76 (+0.40) 79.79 (+1.50)
+> In Frequency Domain
+> Cross-Attention ✗55.50 (+0.14) 78.81 (+0.32) Dot Product Modulation ✓54.93 (+1.57) 80.33 (+1.84) Cosine Modulation ✓57.54 (+2.18) 81.67 (+3.18)
+
+4.3. Results and Analysis 
+
+Comparison with SoTAs. We conduct comparisons un-der the LLaVA framework, and Table 1 provides a detailed summary of the results, highlighting performance differ-ences across various configurations. The comparison covers a range of leading approaches that differ in pretraining and instruction-tuning datasets, image resolutions, and language model backbones. As shown in the table, LFM consistently demonstrates superior performance across diverse settings. 
+
+Compatibility and Scalability. To investigate the com-patibility and scalability of LFM, we conduct a series of experiments examining its performance with different vi-sion encoders, training data scales, and image resolutions. The results, shown in Table 2, demonstrate the adaptabil-ity of LFM across various configurations and its capacity to achieve SoTA results under scalable settings. To further assess the generalization capability of the proposed LFM, we integrate it into a variety of SoTA LVLMs and evalu-ate its performance across general visual question answer-ing and math-related benchmarks. As shown in Table 3, the tested models cover a wide range of parameter scales (from 1B to 8B), and include leading architectures such as InternVL2.5 and Qwen2.5-VL. The results demonstrate that LFM consistently enhances the performance of various LVLMs across all benchmarks. 
+
+4.4. Ablation Studies 
+
+4.4.1. Interaction Strategy 
+
+We replace the language-guided modulation in the LFM framework with various vision-language interaction strate-gies, and evaluate their respective performances to validate the superiority of LFM, as shown in Table 4. We use the Qwen2.5-VL-3B [4] configuration with 32-layer ViT. The baseline (w/o Interaction) directly uses the visual features as input to the LLM without vision-language interaction mechanisms. Methods employing interaction strategies are   
+
+> Figure 4. MMStar performance under different grouping strategies and coefficient selection strategies for αk.
+
+compared against this baseline to assess their impact on per-formance. “In Spatial Domain” refers to interaction strategies where visual features directly interact with linguistic fea-tures. “In Frequency Domain” means transforming the vi-sual features into the frequency domain using FFT before interacting with linguistic features. Cross-Attention em-ploys attention mechanisms to align the two modalities, in-troducing additional trainable parameters. In contrast, Dot Product Modulation and Cosine Modulation compute the similarity between the two modalities, respectively, and use this similarity as an emphasis map to modulate the visual representations. These modulation-based approaches are computationally efficient as they require no additional train-able parameters beyond the similarity computation. From Table 4, all interaction strategies show improve-ments over the baseline, confirming the effectiveness of explicit modality interaction. Notably, interactions in the frequency domain demonstrate significantly better perfor-mance compared to those in the spatial domain, particularly for modulation-based methods. Cosine modulation in fre-quency domain achieves the best results, as the explicit dis-tinction of visual signals in frequency domain facilitates hi-erarchical alignment with linguistic features. Its lightweight design and strong performance make it the optimal choice, and it is adopted as the default interaction strategy in the LFM framework. 
+
+4.4.2. Grouping Strategy and Coefficient Selection 
+
+To investigate the impact of the grouping strategy on the visual encoder, we conducted ablation studies on varying numbers of groups. In addition, we evaluate the effects of different choices of the αk coefficients. As shown in Fig-ure 4, the x-axis represents the grouping strategy, while the y-axis shows the results on MMB (EN). The model config-uration follows that of Section 4.4.1. 
+
+Grouping Strategy. The No-Group configuration serves as the baseline, where LFM only processes the output of 39181 Qwen2.5-VL : To find the length of x in the diagram, we need to use the property of similar triangles. Since triangles ABC and CDE are similar, their corresponding sides are proportional. Given: AB = 3, BC = 5, CD = 3.5, DE = 3. We need to find x , which corresponds to BE. The ratio of the corresponding sides of similar triangles is equal. Therefore, we can set up the following proportion based on the sides AB and CD: AB/CD = BC/DE. Substitute the given values: 3 / 3.5 = 5 / x. …… Simplify the fraction: x = 5.8333… Thus, the length of x is approximately: x ≈ 5.83.      
+
+> LFM: Given that the triangles are similar, the corresponding sides are proportional, which states that for right triangle ABC, the following relation holds: AC / CD = AB / BE. By setting up the proportion 3 / x = 5 / 3.5, we can solve for x to find its length, resulting in x = 2.1.
+> User: What is the length of x in the diagram if the triangles ABC and CDE are similar?
+> User: Identify the people wearing green clothing in the audience.
+> LFM: In the audience, there are three people wearing green clothing. One is seated in the front row on the right-hand side, wearing a bright green shirt. Another is located in the second row near the center, also in green attire. The third person is in the back row on the right-hand side, wearing a green shirt. These individuals stand out among the other spectators due to their green clothing. in the stands, and their green attire stands out against the more varied colors worn by the spectators. To identify them, one would look for consistent patterns or colors that match the description of green clothing. In this case, the individuals wearing green are scattered throughout the audience, and their presence is noted by the uniformity of their clothing color.
+> Qwen2.5-VL: The image shows a tennis player on a clay court, preparing to hit a ball with his racket. In the background, there is an audience seated in the stands. Among the spectators, there are individuals wearing green clothing. Specifically: - One person in the middle row of the audience appears to be wearing a green shirt. - Another individual further back in the audience also seems to be wearing green. These are the only two people in the audience who stand out as wearing green clothing.
+
+(a) Math Solving (b) Detail Reasoning 
+
+> In the image, there is one person in the audience wearing green clothing. They are seated towards the right side of the image, near the center.
+
+Figure 5. Quantitative results of Qwen2.5-VL-7B [4] and our LFM using two multimodal reasoning examples. LFM consistently produces correct answers for both mathematical reasoning and fine-grained visual recognition tasks. 
+
+the last layer of the vision encoder, without any interaction between intermediate layers. In contrast, the grouped con-figuration divides the L layers of the vision encoder into K
+
+subsets, with the number of layers in the first K − 1 groups being ⌊L/K ⌋, and the last group having L−(K −1) ⌊L/K ⌋
+
+layers. For example, with a 32-layer ViT, if the number of groups is set to 3, the first two groups will have 10 layers each, while the third group will have 12 layers. From the line chart, it is observed that LFM achieves optimal perfor-mance with 3 groups, so we set the default grouping strategy to 3 groups. 
+
+Coefficient Selection. We compared three strategies for se-lecting the coefficient α: increasing, constant, and decreas-ing. The baseline value is 0.25, with a step size of 0.03 for both the increasing and decreasing strategies. For ex-ample, under the decreasing strategy in the 2-group setting, 
+
+α1 = 0 .25 and α2 = 0 .22 . The results show that the de-creasing strategy yields the best performance. Thus, we adopt the 3-group decreasing configuration as the default setting for LFM. Additional hyperparameter ex-periment results are provided in the Appendix. 
+
+4.5. Quantitative Results 
+
+As shown in Figure 5, we present the quantitative results of Qwen2.5-VL-7B [4] and our LFM in typical Math Solv-ing and Detail Reasoning scenarios. In the example of Figure 5(a), involving the proportional relationship of tri-angles, LFM accurately computes the length of x = 2 .1,while Qwen2.5-VL erroneously concludes x = 5 .83 . Com-pared to Qwen2.5-VL, LFM demonstrates an accurate un-derstanding of the spatial relationships within the geomet-ric figure, highlighting its ability to enhance the visual comprehension and mathematical reasoning capabilities of LVLMs. In the example depicted in Figure 5(b), the text re-quires identifying individuals wearing green clothing within a complex audience scene. While Qwen2.5-VL identi-fies only two individuals, LFM correctly recognizes three, demonstrating its ability to balance global context and vi-sual details, thereby achieving a more comprehensive un-derstanding of the image. These results underline LFM’s advanced capabilities in handling diverse reasoning challenges, including numerical computation and fine-grained object recognition. Quanti-tative results for additional scenarios can be found in the Appendix. The superior performance of LFM demonstrates its reliability for visual reasoning. 
+
+## 5. Conclusion 
+
+In this work, we propose LFM, a plug-and-play method that enables language-guided modulation of visual signals in the frequency domain, achieving hierarchical vision-language alignment with minimal computational overhead. We group the layers of the vision encoder and apply flexible signal modulation at different depths to leveraging the distinct sig-nal characteristics. Extensive experiments conducted on di-verse datasets demonstrate the effectiveness of LFM across a wide range of visual reasoning tasks, as well as its broad compatibility with various LVLMs. 
+
+## Acknowledgements 
+
+This project is supported by the National Research Foun-dation, Singapore, under its Medium Sized Center for Ad-vanced Robotics Technology Innovation. 39182 References 
+
+[1] Josh Achiam, Steven Adler, Sandhini Agarwal, Lama Ah-mad, Ilge Akkaya, Florencia Leoni Aleman, Diogo Almeida, Janko Altenschmidt, Sam Altman, Shyamal Anadkat, et al. Gpt-4 technical report. arXiv preprint arXiv:2303.08774 ,2023. 1 [2] Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, Antoine Miech, Iain Barr, Yana Hasson, Karel Lenc, Arthur Men-sch, Katherine Millican, Malcolm Reynolds, et al. Flamingo: a visual language model for few-shot learning. Advances in neural information processing systems , 35:23716–23736, 2022. 2, 3 [3] Jinze Bai, Shuai Bai, Yunfei Chu, Zeyu Cui, Kai Dang, Xiaodong Deng, Yang Fan, Wenbin Ge, Yu Han, Fei Huang, et al. Qwen technical report. arXiv preprint arXiv:2309.16609 , 2023. 3, 4 [4] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2. 5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 3, 6, 7, 8 [5] Tom Brown, Benjamin Mann, Nick Ryder, Melanie Sub-biah, Jared D Kaplan, Prafulla Dhariwal, Arvind Neelakan-tan, Pranav Shyam, Girish Sastry, Amanda Askell, et al. Lan-guage models are few-shot learners. Advances in neural in-formation processing systems , 33:1877–1901, 2020. 2 [6] Fabian Caba Heilbron, Victor Escorcia, Bernard Ghanem, and Juan Carlos Niebles. Activitynet: A large-scale video benchmark for human activity understanding. In Proceed-ings of the ieee conference on computer vision and pattern recognition , pages 961–970, 2015. 6 [7] Yunhang Shen Yulei Qin Mengdan Zhang Xu Lin Jinrui Yang Xiawu Zheng Ke Li Xing Sun Yunsheng Wu Ron-grong Ji Chaoyou Fu, Peixian Chen. Mme: A comprehensive evaluation benchmark for multimodal large language mod-els. arXiv preprint arXiv:2306.13394 , 2023. 6 [8] David Chen and William B Dolan. Collecting highly paral-lel data for paraphrase evaluation. In Proceedings of the 49th annual meeting of the association for computational linguis-tics: human language technologies , pages 190–200, 2011. 6[9] Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Yuhang Zang, Zehui Chen, Haodong Duan, Jiaqi Wang, Yu Qiao, Dahua Lin, et al. Are we on the right way for evaluating large vision-language models? arXiv preprint arXiv:2403.20330 ,2024. 6 [10] Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Conghui He, Jiaqi Wang, Feng Zhao, and Dahua Lin. Sharegpt4v: Improving large multi-modal models with better captions. In 
+
+European Conference on Computer Vision , pages 370–387. Springer, 2025. 3, 4 [11] Zhe Chen, Weiyun Wang, Yue Cao, Yangzhou Liu, Zhang-wei Gao, Erfei Cui, Jinguo Zhu, Shenglong Ye, Hao Tian, Zhaoyang Liu, et al. Expanding performance boundaries of open-source multimodal models with model, data, and test-time scaling. arXiv preprint arXiv:2412.05271 , 2024. 6 [12] Zhe Chen, Weiyun Wang, Hao Tian, Shenglong Ye, Zhang-wei Gao, Erfei Cui, Wenwen Tong, Kongzhi Hu, Jiapeng Luo, Zheng Ma, et al. How far are we to gpt-4v? closing the gap to commercial multimodal models with open-source suites. Science China Information Sciences , 67(12):220101, 2024. 6 [13] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, et al. Internvl: Scaling up vision foundation mod-els and aligning for generic visual-linguistic tasks. In Pro-ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 24185–24198, 2024. 3, 6 [14] Zigeng Chen, Gongfan Fang, Xinyin Ma, Ruonan Yu, and Xinchao Wang. dparallel: Learnable parallel decoding for dllms. In International Conference on Learning Representa-tions , 2026. 2 [15] Xiangxiang Chu, Limeng Qiao, Xinyu Zhang, Shuang Xu, Fei Wei, Yang Yang, Xiaofei Sun, Yiming Hu, Xinyang Lin, Bo Zhang, et al. Mobilevlm v2: Faster and stronger baseline for vision language model. arXiv preprint arXiv:2402.03766 , 2024. 4 [16] XTuner Contributors. Xtuner: A toolkit for efficiently fine-tuning llm, 2023. 4 [17] Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov, Dirk Weissenborn, Xiaohua Zhai, Thomas Unterthiner, Mostafa Dehghani, Matthias Minderer, Georg Heigold, Syl-vain Gelly, et al. An image is worth 16x16 words: Trans-formers for image recognition at scale. arXiv preprint arXiv:2010.11929 , 2020. 4 [18] Dan Hendrycks and Kevin Gimpel. Gaussian error linear units (gelus). arXiv preprint arXiv:1606.08415 . 5 [19] Drew A Hudson and Christopher D Manning. Gqa: A new dataset for real-world visual reasoning and compositional question answering. In Proceedings of the IEEE/CVF con-ference on computer vision and pattern recognition , pages 6700–6709, 2019. 6 [20] Aaron Hurst, Adam Lerer, Adam P Goucher, Adam Perel-man, Aditya Ramesh, Aidan Clark, AJ Ostrow, Akila Weli-hinda, Alan Hayes, Alec Radford, et al. Gpt-4o system card. 
+
+arXiv preprint arXiv:2410.21276 , 2024. 1 [21] Chao Jia, Yinfei Yang, Ye Xia, Yi-Ting Chen, Zarana Parekh, Hieu Pham, Quoc Le, Yun-Hsuan Sung, Zhen Li, and Tom Duerig. Scaling up visual and vision-language representa-tion learning with noisy text supervision. In International conference on machine learning , pages 4904–4916. PMLR, 2021. 2 [22] Dongsheng Jiang, Yuchen Liu, Songlin Liu, Jin’e Zhao, Hao Zhang, Zhen Gao, Xiaopeng Zhang, Jin Li, and Hongkai Xiong. From clip to dino: Visual encoders shout in multi-modal large language models. arXiv preprint arXiv:2310.08825 , 2023. 3 [23] Daniel Jurafsky. Speech and language processing, 2000. 2 [24] Bohao Li, Yuying Ge, Yi Chen, Yixiao Ge, Ruimao Zhang, and Ying Shan. Seed-bench-2-plus: Benchmarking multi-modal large language models with text-rich visual compre-hension. arXiv preprint arXiv:2404.16790 , 2024. 6 [25] Bo Li, Yuanhan Zhang, Dong Guo, Renrui Zhang, Feng Li, Hao Zhang, Kaichen Zhang, Peiyuan Zhang, Yanwei Li, Zi-wei Liu, et al. Llava-onevision: Easy visual task transfer. 
+
+arXiv preprint arXiv:2408.03326 , 2024. 6 39183 [26] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi. Blip-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. In In-ternational conference on machine learning , pages 19730– 19742. PMLR, 2023. 2, 3 [27] Jiachen Li, Xinyao Wang, Sijie Zhu, Chia-Wen Kuo, Lu Xu, Fan Chen, Jitesh Jain, Humphrey Shi, and Longyin Wen. Cumo: Scaling multimodal llm with co-upcycled mixture-of-experts. arXiv preprint arXiv:2405.05949 , 2024. 4 [28] Yanwei Li, Yuechen Zhang, Chengyao Wang, Zhisheng Zhong, Yixin Chen, Ruihang Chu, Shaoteng Liu, and Jiaya Jia. Mini-gemini: Mining the potential of multi-modality vision language models. arXiv preprint arXiv:2403.18814 ,2024. 3, 4, 5, 6 [29] Yanwei Li, Chengyao Wang, and Jiaya Jia. Llama-vid: An image is worth 2 tokens in large language models. In 
+
+European Conference on Computer Vision , pages 323–340. Springer, 2025. 4 [30] Bin Lin, Yang Ye, Bin Zhu, Jiaxi Cui, Munan Ning, Peng Jin, and Li Yuan. Video-LLaVA: Learning united visual repre-sentation by alignment before projection. In Proceedings of the 2024 Conference on Empirical Methods in Natural Lan-guage Processing , pages 5971–5984, Miami, Florida, USA, 2024. Association for Computational Linguistics. 3 [31] Ji Lin, Hongxu Yin, Wei Ping, Pavlo Molchanov, Moham-mad Shoeybi, and Song Han. Vila: On pre-training for vi-sual language models. In Proceedings of the IEEE/CVF Con-ference on Computer Vision and Pattern Recognition , pages 26689–26699, 2024. 4 [32] Dongyang Liu, Renrui Zhang, Longtian Qiu, Siyuan Huang, Weifeng Lin, Shitian Zhao, Shijie Geng, Ziyi Lin, Peng Jin, Kaipeng Zhang, et al. Sphinx-x: Scaling data and parameters for a family of multi-modal large language models. arXiv preprint arXiv:2402.05935 , 2024. 4 [33] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 26296–26306, 2024. 2, 3, 4, 5, 6 [34] Haotian Liu, Chunyuan Li, Yuheng Li, Bo Li, Yuanhan Zhang, Sheng Shen, and Yong Jae Lee. Llava-next: Im-proved reasoning, ocr, and world knowledge, 2024. 3 [35] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. Advances in neural information processing systems , 36, 2024. 2, 3, 6 [36] Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang, Conghui He, Ziwei Liu, et al. Mmbench: Is your multi-modal model an all-around player? In European conference on computer vi-sion , pages 216–233. Springer, 2025. 6 [37] Pan Lu, Swaroop Mishra, Tanglin Xia, Liang Qiu, Kai-Wei Chang, Song-Chun Zhu, Oyvind Tafjord, Peter Clark, and Ashwin Kalyan. Learn to explain: Multimodal reasoning via thought chains for science question answering. Advances in Neural Information Processing Systems , 35:2507–2521, 2022. 6 [38] Pan Lu, Hritik Bansal, Tony Xia, Jiacheng Liu, Chunyuan Li, Hannaneh Hajishirzi, Hao Cheng, Kai-Wei Chang, Michel Galley, and Jianfeng Gao. Mathvista: Evaluating mathemat-ical reasoning of foundation models in visual contexts. arXiv preprint arXiv:2310.02255 , 2023. 6 [39] Muhammad Maaz, Hanoona Rasheed, Salman Khan, and Fa-had Shahbaz Khan. Video-chatgpt: Towards detailed video understanding via large vision and language models. arXiv preprint arXiv:2306.05424 , 2023. 3, 6 [40] Ahmed Masry, Do Xuan Long, Jia Qing Tan, Shafiq Joty, and Enamul Hoque. Chartqa: A benchmark for question an-swering about charts with visual and logical reasoning. arXiv preprint arXiv:2203.10244 , 2022. 6 [41] Minesh Mathew, Dimosthenis Karatzas, and CV Jawahar. Docvqa: A dataset for vqa on document images. In Proceed-ings of the IEEE/CVF winter conference on applications of computer vision , pages 2200–2209, 2021. 6 [42] Minesh Mathew, Viraj Bagal, Rub` en Tito, Dimosthenis Karatzas, Ernest Valveny, and CV Jawahar. Infographicvqa. In Proceedings of the IEEE/CVF Winter Conference on Ap-plications of Computer Vision , pages 1697–1706, 2022. 6 [43] Namuk Park and Songkuk Kim. How do vision transform-ers work? In 10th International Conference on Learning Representations, ICLR 2022 , 2022. 2 [44] John G Proakis. Digital signal processing: principles algo-rithms and applications . Pearson Education India, 2001. 4 [45] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from natural language supervi-sion. In International conference on machine learning , pages 8748–8763. PMLR, 2021. 2 [46] Colin Raffel, Noam Shazeer, Adam Roberts, Katherine Lee, Sharan Narang, Michael Matena, Yanqi Zhou, Wei Li, and Peter J Liu. Exploring the limits of transfer learning with a unified text-to-text transformer. Journal of machine learning research , 21(140):1–67, 2020. 2 [47] Aleksandar Shtedritski, Christian Rupprecht, and Andrea Vedaldi. What does clip know about a red circle? vi-sual prompt engineering for vlms. In Proceedings of the IEEE/CVF International Conference on Computer Vision ,pages 11987–11997, 2023. 3 [48] Amanpreet Singh, Vivek Natarajan, Meet Shah, Yu Jiang, Xinlei Chen, Dhruv Batra, Devi Parikh, and Marcus Rohrbach. Towards vqa models that can read. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 8317–8326, 2019. 6 [49] Gemini Team, Rohan Anil, Sebastian Borgeaud, Jean-Baptiste Alayrac, Jiahui Yu, Radu Soricut, Johan Schalkwyk, Andrew M Dai, Anja Hauth, Katie Millican, et al. Gemini: a family of highly capable multimodal models. arXiv preprint arXiv:2312.11805 , 2023. 1 [50] Shengbang Tong, Zhuang Liu, Yuexiang Zhai, Yi Ma, Yann LeCun, and Saining Xie. Eyes wide shut? exploring the visual shortcomings of multimodal llms. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 9568–9578, 2024. 3 [51] Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier Martinet, Marie-Anne Lachaux, Timoth´ ee Lacroix, Bap-tiste Rozi` ere, Naman Goyal, Eric Hambro, Faisal Azhar, 39184 et al. Llama: open and efficient foundation language models. arxiv. arXiv preprint arXiv:2302.13971 , 2023. 1 [52] Hugo Touvron, Louis Martin, Kevin Stone, Peter Albert, Amjad Almahairi, Yasmine Babaei, Nikolay Bashlykov, Soumya Batra, Prajjwal Bhargava, Shruti Bhosale, et al. Llama 2: Open foundation and fine-tuned chat models. arXiv preprint arXiv:2307.09288 , 2023. 1 [53] Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszko-reit, Llion Jones, Aidan N Gomez, Łukasz Kaiser, and Illia Polosukhin. Attention is all you need. In Advances in Neural Information Processing Systems , 2017. 4 [54] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, et al. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution. arXiv preprint arXiv:2409.12191 , 2024. 6 [55] Teng Wang, Jinrui Zhang, Junjie Fei, Hao Zheng, Yunlong Tang, Zhe Li, Mingqi Gao, and Shanshan Zhao. Caption anything: Interactive image description with diverse multi-modal controls. arXiv preprint arXiv:2305.02677 , 2023. 1 [56] Weiyun Wang, Yiming Ren, Haowen Luo, Tiantong Li, Chenxiang Yan, Zhe Chen, Wenhai Wang, Qingyun Li, Lewei Lu, Xizhou Zhu, et al. The all-seeing project v2: To-wards general relation comprehension of the open world. In 
+
+European Conference on Computer Vision , pages 471–490. Springer, 2025. 1 [57] Zirui Wang, Mengzhou Xia, Luxi He, Howard Chen, Yitao Liu, Richard Zhu, Kaiqu Liang, Xindi Wu, Haotian Liu, Sad-hika Malladi, et al. Charxiv: Charting gaps in realistic chart understanding in multimodal llms. Advances in Neural In-formation Processing Systems , 37:113569–113697, 2024. 6 [58] Wenhao Wu, Huanjin Yao, Mengxi Zhang, Yuxin Song, Wanli Ouyang, and Jingdong Wang. Gpt4vis: what can gpt-4 do for zero-shot visual recognition? arXiv preprint arXiv:2311.15732 , 2023. 1 [59] Jun Xu, Tao Mei, Ting Yao, and Yong Rui. Msr-vtt: A large video description dataset for bridging video and language. In 
+
+Proceedings of the IEEE conference on computer vision and pattern recognition , pages 5288–5296, 2016. 6 [60] Zhengyuan Yang, Linjie Li, Kevin Lin, Jianfeng Wang, Chung-Ching Lin, Zicheng Liu, and Lijuan Wang. The dawn of lmms: Preliminary explorations with gpt-4v (ision). arXiv preprint arXiv:2309.17421 , 9(1):1, 2023. 1 [61] Huanjin Yao, Wenhao Wu, Taojiannan Yang, YuXin Song, Mengxi Zhang, Haocheng Feng, Yifan Sun, Zhiheng Li, Wanli Ouyang, and Jingdong Wang. Dense connector for mllms. arXiv preprint arXiv:2405.13800 , 2024. 2, 3, 4 [62] Yuan Yao, Tianyu Yu, Ao Zhang, Chongyi Wang, Junbo Cui, Hongji Zhu, Tianchi Cai, Haoyu Li, Weilin Zhao, Zhihui He, et al. Minicpm-v: A gpt-4v level mllm on your phone. arXiv preprint arXiv:2408.01800 , 2024. 6 [63] Yuan Yao, Ao Zhang, Zhengyan Zhang, Zhiyuan Liu, Tat-Seng Chua, and Maosong Sun. Cpt: Colorful prompt tuning for pre-trained vision-language models. AI Open , 5:30–38, 2024. 3 [64] Qinghao Ye, Haiyang Xu, Jiabo Ye, Ming Yan, Anwen Hu, Haowei Liu, Qi Qian, Ji Zhang, and Fei Huang. mplug-owl2: Revolutionizing multi-modal large language model with modality collaboration. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 13040–13051, 2024. 4 [65] Dong Yin, Raphael Gontijo Lopes, Jon Shlens, Ekin Dogus Cubuk, and Justin Gilmer. A fourier perspective on model robustness in computer vision. Advances in Neural Informa-tion Processing Systems , 32, 2019. 2 [66] Runpeng Yu, Weihao Yu, and Xinchao Wang. Attention prompting on image for large vision-language models. In 
+
+Computer Vision – ECCV 2024 , pages 251–268, Cham, 2025. Springer Nature Switzerland. 2, 3 [67] Weihao Yu, Zhengyuan Yang, Linjie Li, Jianfeng Wang, Kevin Lin, Zicheng Liu, Xinchao Wang, and Lijuan Wang. Mm-vet: Evaluating large multimodal models for integrated capabilities. arXiv preprint arXiv:2308.02490 , 2023. 6 [68] Xiang Yue, Yuansheng Ni, Kai Zhang, Tianyu Zheng, Ruoqi Liu, Ge Zhang, Samuel Stevens, Dongfu Jiang, Weiming Ren, Yuxuan Sun, et al. Mmmu: A massive multi-discipline multimodal understanding and reasoning benchmark for ex-pert agi. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 9556– 9567, 2024. 6 [69] Ao Zhang, Liming Zhao, Chen-Wei Xie, Yun Zheng, Wei Ji, and Tat-Seng Chua. Next-chat: An lmm for chat, detection and segmentation. arXiv preprint arXiv:2311.04498 , 2023. 1[70] Hang Zhang, Xin Li, and Lidong Bing. Video-llama: An instruction-tuned audio-visual language model for video un-derstanding. arXiv preprint arXiv:2306.02858 , 2023. 3 [71] Yichi Zhang, Ziqiao Ma, Xiaofeng Gao, Suhaila Shakiah, Qiaozi Gao, and Joyce Chai. Groundhog: Grounding large language models to holistic segmentation. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 14227–14238, 2024. 1 [72] Yi-Fan Zhang, Huanyu Zhang, Haochen Tian, Chaoyou Fu, Shuangqing Zhang, Junfei Wu, Feng Li, Kun Wang, Qing-song Wen, Zhang Zhang, et al. Mme-realworld: Could your multimodal llm challenge high-resolution real-world scenarios that are difficult for humans? arXiv preprint arXiv:2408.13257 , 2024. 6 [73] Baichuan Zhou, Ying Hu, Xi Weng, Junlong Jia, Jie Luo, Xien Liu, Ji Wu, and Lei Huang. Tinyllava: A frame-work of small-scale large multimodal models. arXiv preprint arXiv:2402.14289 , 2024. 4 [74] Xiangyang Zhu, Renrui Zhang, Bowei He, Ziyao Zeng, Shanghang Zhang, and Peng Gao. Pointclip v2: Adapting clip for powerful 3d open-world learning. arXiv preprint arXiv:2211.11682 , 3(4), 2022. 1 39185

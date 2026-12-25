@@ -1,0 +1,456 @@
+Title: Breaking the Regional Perception Bottleneck of Multimodal Large Language Models via External Reasoning Framework
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Zhang_Breaking_the_Regional_Perception_Bottleneck_of_Multimodal_Large_Language_Models_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:52:32 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Breaking the Regional Perception Bottleneck of Multimodal Large Language Models via External Reasoning Framework 
+
+## Jinrong Zhang 1, Zhaoyang Xu 1, Xusheng He 1, Xinrui Li 1, Na Zheng 2, Jianlong Wu 1,3*
+
+> 1
+
+## Harbin Institute of Technology, Shenzhen, China 2Singapore Management University, Singapore 
+
+> 3
+
+## Shenzhen Loop Area Institute, China 
+
+## Abstract 
+
+High-quality pixel-level responses remain a major bottle-neck for multimodal large language models (MLLMs) in regional perception. Existing approaches generally attach regression decoders to MLLM features, achieving strong grounding performance but compromising end-to-end de-sign and increasing training costs. Researchers have ap-plied parameter and data scaling to improve pure MLLMs’ ability to generate pixel coordinates in natural language, yet the performance gains on grounding tasks remain markedly weaker than those in standard QA tasks. Our analysis shows the primary bottleneck is that conventional scaling fails to effectively enhance the key reasoning stage required for pixel-level regional perception. To address this, we propose R-Ground, a reasoning framework for MLLM-based grounding built upon a multimodal Monte Carlo Tree Search algorithm. R-Ground leverages structured reason-ing actions, multimodal feature alignment scoring, and re-gional feature weighted voting to perform scaling at the designated reasoning stage. Extensive experiments demon-strate that R-Ground achieves effective reasoning scaling, enabling a 7B MLLM to match or even surpass a 72B model on the grounding task. 
+
+## 1. Introduction 
+
+Enhancing perception capability has always been a core goal of multimodal large language models (MLLMs), evolving from QA tasks over whole images to fine-grained regional perception [1, 9, 16, 58]. Pixel-level tasks such as grounding introduce entirely new challenges for region-level MLLMs [13, 35, 40, 56]. To accomplish grounding, most existing methods extract deep features from MLLMs and train a separate regression decoder, leading to com-plex pipelines and additional training costs. Although these approaches achieve reliable performance, they break the end-to-end philosophy of MLLMs and fail to realize truly 
+
+> *Corresponding author: wujianlong@hit.edu.cn.
+> Figure 1. Comparison under pixel-level regional perception. The reasoning process of MLLMs can be divided into the visual per-ception stage and the semantic refinement stage, where the rea-soning process is fixed and struggles to handle complex targets. R-Ground introduces a reasoning framework based on multimodal MCTS, which effectively scales the reasoning process for pixel-level regional perception.
+
+region-level multimodal modeling [15, 30, 32, 54]. In grounding strictly based on region-level MLLMs, the model is required to generate pixel coordinates in natu-ral language [1, 38, 39]. MLLMs typically employ a de-coder based on language model (LM decoder) to convert vision tokens into coordinate text, which remains highly challenging due to the inherent conflict between regression-oriented objectives and the probabilistic nature of genera-tive modeling [36, 43, 47, 52, 56]. Several studies incorpo-rate grounding data into pre-training to enhance overall per-formance, establishing a baseline for MLLM-based ground-ing [1, 38, 39, 53]. Inspired by large a language models (LLM), subsequent works scale up parameters and data on existing grounding frameworks, yet fail to deliver propor-tional performance gains [1, 39, 53]. The unsatisfactory re-sults of conventional scaling indicate that the fundamental bottleneck of regional perception remains unresolved. To conduct an effective exploration, we analyze the regional multimodal representations within MLLMs and identify two typical phenomena (see details in Sec. 3): This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 33531 Perception-to-Semantics Refinement (PSR) and Semantics-Dominated Scaling Gap (SDSG). PSR reveals that as layer depth increases, model’s reasoning process naturally di-vides into a visual perception stage (VPS) and a semantic refinement stage (SRS). Through VPS, multimodal repre-sentations carry sufficient regional information into SRS, where they are transformed into language tokens encod-ing pixel coordinates [18, 44, 49, 55]. The ratio between these two stages varies depending on specific task settings. Furthermore, SDSG reveals that the primary limitation of MLLMs in pixel-level regional perception lies within the semantic refinement stage. Across models of different sizes, the regional information embedded in representations within the visual perception stage remains highly similar, yet a substantial performance gap emerges after the seman-tic refinement stage. It argues that scaling the semantic re-finement stage leads to substantially greater gains for pixel-level regional perception than applying to the visual per-ception stage. Conventional scaling that uniformly enlarges the entire MLLM wastes considerable computation on the visual perception stage while neglecting targeted enhance-ment of the semantic refinement stage. Inspired by the above analysis, we argue that the key to overcoming the limitations of pixel-level regional percep-tion lies in enhancing the SRS within the reasoning pro-cess. As a solution, we propose R-Ground, a reasoning framework for MLLM-based grounding, which performs reasoning scaling specifically for the SRS. The core of R-Ground is a self-evolved reasoning algorithm built upon a multimodal Monte Carlo Tree Search algorithm (MCTS) [8, 28, 34]. First, R-Ground constructs a rich set of reason-ing actions, which are divided into visual perception actions and semantic refinement actions. Benefiting from the rich action design and flexible search rules, R-Ground guides MLLMs to allocate more effective computation to seman-tic refinement during self-exploration. Second, to ensure the proper formation and effective exploration of the multi-modal reasoning tree, R-Ground introduces a node selection strategy based on the multimodal feature alignment score. By integrating the alignment score of each node state into the standard Upper Confidence Bound for Trees (UCT) cal-culation, R-Ground improves the stability of MCTS when reasoning over multimodal data. Moreover, R-Ground in-troduces a regional feature weighted voting mechanism to determine the final solution. Existing MCTS-based reason-ing methods are almost exclusively unimodal [8, 28, 34], where the final solution selection relies on majority voting. In contrast, multimodal data exhibit the potential for more flexible solution selection strategies. By weighting each candidate solution according to the degree of alignment be-tween its region feature and the target semantic, the final weighted voting significantly reduces probability of error. Our contributions can be summarized as follows: • We identify the pixel-level regional perception bottleneck of MLLMs as the lack of effective scaling in the Semantic Refinement Stage. As a solution, we propose R-Ground, a reasoning framework that applies effective scaling to the specific reasoning stage of MLLMs for the grounding task. • To produce more reliable multimodal reasoning, we de-velop a node selection strategy based on multimodal fea-ture alignment scores and a regional feature weighted vot-ing mechanism, which together enable MCTS to perform more stable exploration and produce more reliable deci-sions in multimodal reasoning. • Extensive experiments show that R-Ground enhances the reasoning scale for pixel-level regional perception. On multiple grounding datasets, R-Ground enables a 7B MLLM to achieve performance close to or even beyond a 72B model, while also demonstrating transferability. 
+
+## 2. Related Work 
+
+2.1. MLLMs for Regional Perception 
+
+With the rapid progress of multimodal large language models (MLLMs), fine-grained region-level perception has gained increasing attention for its potential in practical downstream tasks. Early works attach task-specific re-gression decoders to deep MLLM features for pixel-level grounding. LLaVA-Grounding [52] adds a grounding head to LLaVA [19] for explicit regression, while GLaMM [30] stacks multiple fine-grained decoders for diverse region-level responses. DetGPT [27] infers concrete categories from abstract user descriptions and relies on an open-vocabulary detector for localization. Groma [22] strength-ens MLLM features via localized tokenization. Although effective, these designs depart from an end-to-end genera-tive paradigm by depending on external regressors. To achieve truly region-level MLLMs, recent studies enable models to directly generate pixel-level coordinates in natural language. Shikra [5] demonstrates this by ex-pressing coordinates as text, while Ferret [47] and Ferret-v2 [53] combine discrete coordinates with continuous fea-tures. Kosmos-2 [26] unifies linguistic and spatial ground-ing through text-based region links. Large-scale models like Qwen-VL [1, 38] and InternVL [6, 39] extend this direction by scaling parameters and data, introducing structured co-ordinate formats and tailored prompts. Yet, despite such scaling, breakthroughs in fine-grained region perception re-main elusive, indicating unresolved bottlenecks within cur-rent MLLMs. 
+
+2.2. Multimodal Reasoning Frameworks 
+
+Multimodal reasoning frameworks aim to transfer the rea-soning advances of large language models into MLLMs and to more effectively leverage structured inference over mul-33532 Grounding REG  
+
+> Visual Perception Stage Semantic Refinement Stage Visual Perception Stage Semantic Refinement Stage
+> Regional Cosine Similarity Layer
+> Grounding Setting REG Setting
+
+Representation Evolution in 7B MLLM   
+
+> Grounding REG
+> Visual Perception Stage Semantic Refinement Stage Visual Perception Stage Semantic Refinement Stage
+> Grounding Setting REG Setting
+> Layer
+
+Representation Evolution in 72B MLLM 
+
+> Regional Cosine Similarity
+
+Figure 2. Perception-to-Semantics Refinement across MLLMs of different scales. We compute the similarity between the hidden states of each layer in the LM decoder and the target image region under different task settings. When the regional cosine similarity falls below its initial value and continues to decrease, this point is taken as the boundary separating the visual perception stage and the semantic refinement stage. Across different model scales, the Grad-CAMs of MLLMs consistently lose focus on the target region once entering the semantic refinement stage. The ratio between the two stages varies notably with the specific task setting. 
+
+timodal inputs. Mini-o3 [16] scales reasoning trajectories and interactions for visual search via reinforcement learn-ing. V* [41] translates world knowledge into structured queries for step-wise localization. DDCoT [57] separates recognition and reasoning duties to reduce hallucination. V-STaR [10] adds a verifier trained on both correct and in-correct trajectories, refining outputs through internal valida-tion. These frameworks demonstrate that targeted reasoning scaling can deliver substantial domain-specific gains, moti-vating our extension of such reasoning principles to fine-grained region-level perception. 
+
+## 3. Regional Perception of MLLM 
+
+Despite employing vision encoders that have been validated across numerous downstream tasks [3, 25, 42, 50], MLLMs remain inadequate for pixel-level regional perception tasks, which suggests that the limitation may stem from the LM decoder. In this section, we investigate the multimodal rep-resentations in the LM decoder based on the representative MLLM, Qwen2.5-VL [1], aiming to reveal the limitations of current MLLMs in pixel-level regional perception. 
+
+3.1. Perception-to-Semantics Refinement 
+
+We find that the LM decoder’s computation over multi-modal information undergoes a transition from visual per-ception to semantics refinement, defined as Perception-to-Semantics Refinement (PSR). As shown in Fig. 2, we verify PSR by analyzing how multimodal representations evolve across LM decoder layers. We measure the similarity be-tween each layer’s hidden state and the features correspond-ing to the image region of the bounding box under different task settings, averaging results across the RefCOCO [14] validation set. Across both grounding [32, 54] and referring expression generation (REG) [31, 46] task settings, the regional sim-ilarity of MLLMs with different scales initially increases slowly as the layer deepens, indicating that visual informa-tion continues to be strengthened within the LM decoder. Since the LM decoder must complete a mapping from the visual space to the semantic space, the regional similarity subsequently begins to decline, with the onset of this de-cline being determined by the specific task setting. Across MLLMs of different scales, the descending phase for REG consistently occurs earlier than that for grounding. When the regional similarity drops below that of the first layer and continues to decline, the current layer loses attention to the target object, as revealed by the gradient-weighted class activation mapping. Based on this observation, we di-vide the LM decoder into a visual perception stage (VPS) and a semantic refinement stage (SRS) along the layer di-mension. Because the LM decoder ultimately aims to map multimodal representations into natural language, existing studies often regard it as a process of layer-wise semantic refinement only [7, 51], thereby overlooking the visual per-ception stage. It is worth noting that MLLMs of different scales exhibit highly similar proportions between VPS and SRS under the same task setting. Meanwhile, the SRS in the REG setting emerges much earlier than that in the ground-ing setting. This phenomenon suggests that the effective computation of the LM decoder can be directed toward a desired stage through the carefully designed task set-ting. 33533 mAP Relative Layer Depth             
+
+> Detection Performance with REG Setting
+> Best Performance Gap
+> 72.7% 69.8% 2.9%
+> Last Performance Gap
+> 56.1% 45.1% 11.0%
+> mAP Relative Layer Depth
+> Detection Performance with Grounding Setting
+> Best Performance Gap
+> 80.9% 79.3% 1.6%
+> Last Performance Gap
+> 58.0% 44.6% 13.4%
+> 72B MLLM 7B MLLM 72B MLLM 7B MLLM
+
+Figure 3. Semantics-Dominated Scaling Gap under different task settings. Hidden states from various layers are fed into a DETR-based decoder and evaluated on RefCOCO under different task settings. To facilitate comparison across MLLMs of different scales, the horizontal axis represents the relative layer depth, de-fined as the ratio between the current layer index and the total num-ber of layers. 
+
+3.2. Semantics-Dominated Scaling Gap 
+
+We further identify that the main bottleneck of pixel-level regional perception lies in the performance gap that persists within the semantic refinement stage across MLLMs of dif-ferent scales, defined as the Semantics-Dominated Scaling Gap (SDSG). As illustrated in Fig. 3, we extract the hidden states layer by layer in the LM decoder with different scales and feed them into a DETR-based decoder [4] for object detection, where only the decoder is trained. To ensure fair comparison, the horizontal axis in Fig. 3 represents the rela-tive layer depth, which is the ratio of the current layer index to the total number of layers. The detection performance of hidden states declines at a relative depth of 0.6 in the grounding setting and 0.3 in the REG setting, closely align-ing with the VPS–SRS boundary. In the visual perception stage, MLLMs of different scales reach peak regional per-ception with negligible gap, whereas a large performance gap appears in the late semantic refinement stage, directly impacting the final detection results. These findings indicate that MLLMs of different scales have already obtained sufficient regional information during the visual perception stage. In contrast, the effective seman-tic refinement is crucial for producing accurate regional per-ception responses. Conventional parameter or data scaling does not alter the VPS–SRS proportion, leading to consid-erable computational redundancy in the visual perception stage. Therefore, scaling that explicitly emphasizes the semantic refinement stage is key to overcoming the lim-itations of MLLMs in pixel-level regional perception. 
+
+## 4. Method 
+
+Building on the preceding analysis, we identify the main bottleneck of MLLMs in pixel-level regional perception as insufficient scaling for semantic refinement. To address this, we propose R-Ground, a framework that guides MLLMs to perform reasoning scaling focused on the semantic refine-ment stage. We first discuss the use of Monte Carlo Tree Search in reasoning and its potential in multimodal con-texts. Then, we present the reasoning framework for pixel-level regional perception, where reasoning self-evolves to-ward semantic refinement via a multimodal MCTS. Fi-nally, we describe the update of intermediate node selection scores and final solution selection in multimodal MCTS. 
+
+4.1. MCTS for Reasoning 
+
+Unlike purely textual data, the reasoning complexity of multimodal data increases exponentially with the number of modalities, requiring emphasis on specific modality at appropriate stages [17, 21, 33]. Conventional CoT-based frameworks rely on fixed templates, hindering dynamic re-inforcement of key reasoning stages [2, 11, 12, 23]. To over-come this, R-Ground adopts Monte Carlo Tree Search algo-rithm to guide MLLMs toward reasoning scaling in the se-mantic refinement stage for grounding tasks. MCTS builds a search tree T where each reasoning step forms child nodes through specific actions A, and the optimal path P deter-mines the final answer. Benefiting from rich action design and flexible node-generation rules, MCTS enables broader and more effective exploration for multimodal reasoning. MCTS employs the Upper Confidence bound for Trees (UCT) algorithm to update the selection score of each node, thereby facilitating the exploration and exploitation of the reasoning paths: 
+
+U CT (S, A ) = Q(S, A ) + φ ·
+
+s
+
+ln Nparent (S)
+
+N (S) , (1) where S denotes the state generated by the current node through action A; Q(S, A ) is the reward function based on node properties; N (S) indicates the total visit count of the node with state S; Nparent (S) is the visit count of its par-ent node; and φ is a constant balancing exploration and ex-ploitation. In unimodal reasoning, the estimation of Q(·)
+
+incorporates both the probability of the current node con-verging to the correct solution and the consistency among multiple reasoning responses [8, 28, 34]: 
+
+Q(S, A ) = Nc(S)
+
+N (S) + Rmax (S, A )
+
+R(S, A ) , (2) where Nc(S) denotes the number of times the current node has been visited and successfully reached the correct an-swer, which is continuously updated during the tree con-struction process. R(S, A ) represents the total number of 33534 Multimodal Feature Alignment Scoring  
+
+> Text Encoder Image Encoder
+> “The clock closest to 1:45 PM”
+> 𝐶𝑙𝑖𝑝(&) 𝜎(&)
+> Alignment Score
+> Original Question
+> 𝑨 𝒔 𝟒
+> 𝑨 𝒗 𝟏
+> 𝑨 𝒔 𝟓
+> 𝑨 𝒔 𝟒
+> 𝑨 𝒔 𝟓
+> 𝑨 𝒗 𝟏
+> 𝑨 𝒗 𝟐
+> 𝜎 𝜎 𝜎 𝜎
+> Searching Path in Multimodal MCTS
+
+Regional Feature Weighted Voting 
+
+> ……
+
+𝑤 
+
+> Regional Weight
+> 𝐶𝑙𝑖𝑝(&) 𝐶𝑙𝑖𝑝(&)
+> Original
+> Description
+> Refined
+> Description
+
+𝑤 
+
+> Regional Weight
+> 𝐶𝑙𝑖𝑝(&) 𝐶𝑙𝑖𝑝(&)
+> Original
+> Description
+> Refined
+> Description
+> Weighted Voting
+> V
+> Target State Judgment without Positional Information
+> 𝑨 𝒔 𝟒
+> Global Grounding 𝑨 𝒗 𝟏
+> Local Grounding 𝑨 𝒗 𝟐
+> Target State Judgment with Positional Information
+> 𝑨 𝒔 𝟑
+> Target Description Reconstruction 𝑨 𝒔 𝟓
+
+Original Image Original Description             
+
+> Locate the clock closest to 1:45 PM, and output the pixel coordinates of its corresponding detection box.
+> The bbox is as follow:
+> {bbox_2d: [53, 418, 252, 573],
+> label: “yellow clock” }
+> Target description:
+> A yellow triangular clock showing 1:52.
+> Status judgment:
+> No , the target does exist in the image.
+> The bbox is as follow:
+> {bbox_2d: [12, 13, 106, 75],
+> label: yellow clock showing 1:52 }
+> Truncation
+> Target description:
+> There are two clocks showing times close to 1:45: one is a yellow triangular clock, and the other is composed of a black triangle and a yellow circle.
+> Status judgment:
+> Yes , the target exists in the image.
+> The bbox is as follow:
+> {bbox_2d: [49, 423, 453, 591],
+> label: clock closes to 1:45 PM }
+> Reconstructed target description:
+> A clock pointing to 1:45, composed of a black triangle and a yellow circle.
+> The bbox is as follow:
+> {bbox_2d: [12, 13, 106, 75],
+> label: clock closest to 1:45 }
+> The bbox is as follow:
+> {bbox_2d: [53, 418, 252, 573],
+> label: clock in black triangle and yellow circle
+> }
+> Reconstructed target description:
+> A clock composed of a yellow circle and a black triangle, showing 1:46.
+> The bbox is as follow:
+> {bbox_2d: [55, 421, 263, 571],
+> label: clock showing 1:46 }
+
+……Figure 4. Overall architecture of R-Ground. Given an input image and a referring expression, R-Ground performs reasoning and final solution selection through a multimodal MCTS. The designed child-node generation rules ensure smooth reasoning paths and terminate invalid branches when necessary (left). Multimodal feature alignment scoring optimizes the search path generation, while regional feature weighted voting filters and aggregates the final answer from all valid leaf nodes (right). 
+
+states generated at the current node, while Rmax (S, A )
+
+indicates the number of generations achieving the high-est consistency among all results. The ratio between 
+
+Rmax (S, A ) and R(S, A ) reflects the quality of the current node’s state. Repeated calculations under a single node in-troduce substantial computational overhead, which is diffi-cult to avoid in unimodal reasoning. However, this process can be replaced by computing alignment scores between modal features in multimodal scenarios. After tree construction, MCTS performs filtering, voting, and aggregation over all valid leaf-node outputs to obtain the final solution. In unimodal settings, this step typically relies on an auxiliary LLM, making the final result heavily dependent on the performance of this additional model. In contrast, voting can be optimized by weighting each output with its multimodal alignment score in multimodal settings. 
+
+4.2. Reasoning Framework for Regional Perception 
+
+Humans also rely on reasoning and judgment for precise perception. Inspired by this process, R-Ground decomposes the pixel-level regional perception problem X into multi-ple sub-tasks organized as a search tree T . Based on the preceding analysis, a specific task setting can effectively guide an MLLM to perform targeted scaling at a designated stage, yet such coordination requires careful design. Un-like conventional CoT-based frameworks that follow fixed templates, R-Ground employs a self-evolved reasoning al-gorithm built on Monte Carlo Tree Search (MCTS), which autonomously constructs a search tree emphasizing seman-tic refinement and searches for the optimal reasoning trajec-tory. Each node in T represents a state S generated by an action A within a specific setting, and maintains a genera-tion path P = X ⊕ S1 ⊕ S2 ⊕ . . . ⊕ Sc, where c denotes the node index in P .Based on the analysis in Sec. 3, we construct an ac-tion set comprising vision-dominated actions Av under the grounding setting and semantic-dominated actions As un-der the REG setting. The construction details are as follows: 
+
+A1
+
+v Global Grounding. This action instructs the MLLM to locate the target across the entire image using the com-plete node path as context. Unlike conventional ground-ing, it incorporates historical path information to balance VPS–SRS proportions, thereby reinforcing currently insuf-ficient reasoning. 
+
+A2
+
+v Local Grounding. To mitigate hallucination where MLLMs overextend bounding boxes for incomplete ob-jects, this action performs grounding within the region iden-tified by the latest Av operation, guided by the current path 
+
+P . It is triggered only on reasoning paths where Av has been executed. 
+
+A3
+
+s Target State Judgment without Positional Informa-tion. In this action, all pixel-coordinate information in P is masked, and the model judges the target’s existence in the full image purely from textual cues. If confirmed, it gen-erates descriptive content; otherwise, the reasoning path is terminated to avoid subsequent low-quality states. 
+
+A4
+
+s Target State Judgment with Positional Information. 
+
+This action overlays the bounding box from the latest Av
+
+operation onto the image to evaluate its content. If it matches the target, the model generates descriptive infor-mation; otherwise, the reasoning path is terminated. 
+
+A5
+
+s Target Description Reconstruction. This action ag-gregates all textual descriptions and image location infor-mation along the current reasoning path and reconstructs an 33535 updated description of the grounding target. In subsequent steps, earlier descriptions are masked, retaining only the lat-est reconstructed description and the localization from Av .By including more semantic-refinement than vision-dominated actions into the action set, we enhance the se-mantic refinement stage of MLLM reasoning. Meanwhile, we define explicit child-node generation rules in T to ensure the continuity of the reasoning path P , as shown in Fig. 4. Although only vision-dominated actions produce valid leaf nodes, we constrain each path to retain sufficient semantic-refinement actions. 
+
+4.3. Alignment Scoring and Weighted Voting 
+
+Although multimodal data increases the complexity of rea-soning, correlations among modalities provide reinforce-ment for multimodal reasoning. With textual data alone, the node states lack multidimensional cross-references, result-ing in a reliance on inter-response comparisons for scoring and voting. In multimodal settings, we replace the multi-response process with alignment scores computed across modalities corresponding to the same target. Specifically, we leverage a contrastive multimodal alignment paradigm (e.g., CLIP [29]) to quantify cross-modal consistency and enhance both the scoring and voting mechanisms. 
+
+Multimodal Feature Alignment Scoring. To optimize the exploration and exploitation of multimodal MCTS, we incorporate a scoring mechanism based on multimodal fea-ture alignment into the conventional UCT formulation , de-fined as follows: 
+
+U CT ∗(S, A ) = Nc(S)
+
+N (S) + φ ·
+
+s
+
+ln Nparent (S)
+
+N (S) + λ · σ(S),
+
+(3) 
+
+σ(S) = 
+
+
+
+1 − 11 + Clip (v, l ) , 0 < Clip (v, l ) ≤ 1,
+
+ln(1 + Clip (v, l )) , −1 ≤ Clip (v, l ) ≤ 0,
+
+(4) where σ(S) denotes the scoring function based on mul-timodal feature alignment, and Clip (v, l ) represents the CLIP-based computation of the matching degree [29] be-tween the visual data v and textual data l at a specified step within node state S. λ controls the impact of the align-ment score on U CT ∗(S, A ). When the data across different modalities exhibit positive correlation (i.e., Clip (v, l ) > 0), 
+
+σ(S) increases smoothly; otherwise, σ(S) drops sharply toward negative infinity, truncating further path generation and improving efficiency. For vision-dominated actions Av ,the alignment score is computed between the original target description and the image region corresponding to the last bounding box along the path. For semantic-dominated ac-tions As, the alignment score is computed between the im-age region associated with the first bounding box along the path and the latest object description. 
+
+Regional Feature Weighted Voting. In final solution se-lection, we similarly leverage multimodal alignment scores to construct a weighted voting mechanism. Its weight is computed based on the alignment score among the final im-age region vi, the original description li, and the refined description l′
+
+> i
+
+. The specific formulation is as follows: 
+
+wi = α · Clip (vi, l i)
+
+P 
+
+> j
+
+Clip (vj , l j ) + (1 − α) · Clip (vi, l ′
+
+> i
+
+)
+
+P 
+
+> j
+
+Clip (vj , l ′
+
+> i
+
+) , (5) where wi denotes the weight of the i-th solution among all j
+
+candidates, and α ∈ [0 , 1] controls the relative influence of the original description li and the refined description l′ 
+
+> i
+
+on the weight of candidate solution. As some original descrip-tions are overly abstract, increasing the impact of l′ 
+
+> i
+
+helps identify the optimal solution more accurately. In grounding tasks, the weight wi based on regional feature alignment is used as input to the bounding box merging process (e.g., NMS) to produce the final detection result. 
+
+## 5. Experiments 
+
+5.1. Datasets and Setting 
+
+To evaluate the effectiveness of R-Ground in enhancing the pixel-level regional perception of MLLMs, we evalu-ate it on three widely used referring expression grounding benchmarks: RefCOCO [14], RefCOCO+ [48], and Ref-COCOg [24]. Following previous evaluation protocols, we adopt AP@50 as the evaluation metric [1, 5, 39, 53]. These datasets differ in linguistic complexity and visual depen-dency, offering a comprehensive test of model capability. RefCOCO features short expressions with explicit spatial terms, focusing on spatial grounding. RefCOCO+ removes location cues, emphasizing visual–semantic alignment and posing greater challenges for multimodal reasoning. Ref-COCOg contains longer, free-form descriptions, assessing global contextual reasoning. All experiments are conducted on 4 × NVIDIA A100 40G GPUs, with setting the multimodal MCTS depth to 4 and the rollout number to 16. Ablation and configuration analyses are performed on RefCOCO+, given its stricter evaluation of reasoning and alignment without spatial hints. 
+
+5.2. Comparison to Prior Works 
+
+As shown in Tab. 1, we compare R-Ground with three mainstream grounding paradigms: specialist [20, 37, 45], MLLM-based [1, 5, 26, 30, 39, 53], and reasoning-based [2, 12, 23] methods. While surpassing both specialist and 33536 Table 1. Comparison with SOTA results (AP@0.5) on referring expression grounding benchmarks. Bold and underlined numbers indicate the best and second-best results in each column, respectively. Compared with conventional parameter scaling, R-Ground achieves more substantial performance gains on pixel-level regional perception tasks and outperforms other methods based on reasoning scaling. Some methods report results with only one significant digit in their official releases. Methods RefCOCO RefCOCO+ RefCOCOg Average Val TestA TestB Val TestA TestB Val Test Special  Grounding DINO-L [20] 90.6 93.2 88.2 88.2 89.0 75.9 86.1 87.0 87.28 UNINEXT-H [45] 92.6 94.3 91.5 85.2 89.6 79.8 88.7 89.4 88.89 ONE-PEACE [37] 92.6 94.2 89.3 88.8 92.2 83.2 89.2 89.3 89.85 MLLM-Based GLaMM [30] 79.5 83.2 76.9 72.6 78.7 64.6 74.2 74.9 75.58 KOSMOS-2 [26] 52.32 57.42 47.26 45.48 50.73 42.24 60.57 61.65 52.21 Shikra-7B [5] 87.01 90.61 80.24 81.60 87.36 72.12 82.27 82.19 82.93 Shikra-13B [5] 87.83 91.11 81.81 82.89 87.79 74.41 82.64 83.16 83.96 Ferret-v2-7B [53] 92.79 94.68 88.69 87.35 92.75 79.3 89.42 89.27 89.28 Ferret-v2-13B [53] 92.64 94.95 88.86 87.39 92.05 81.36 89.43 89.99 89.58 InternVL3-8B [59] 92.4 94.7 88.7 87.9 92.4 82.4 89.6 89.4 89.69 InternVL3-78B [59] 93.4 95.4 90.3 90.1 93.8 85.3 91.5 91.5 91.41 InternVL3.5-241B [39] 94.1 96.3 91.5 91.6 94.6 86.9 92.0 92.1 92.39 Qwen2.5-VL 7B [1] 90.0 92.5 85.4 84.2 89.1 76.9 87.2 87.2 86.56 Qwen2.5-VL 72B [1] 92.7 94.6 89.7 88.9 92.2 83.7 89.9 90.3 90.25 Reasoning  Rex-Thinker-CoT [12] - - - - - - 81.2 80.3 80.75 Argus-X3 [23] 89.8 92.9 85.4 84.7 90.1 77.1 86.7 85.2 86.49 UniVG-R1 [2] 91.64 93.11 87.16 85.91 90.53 80.04 88.67 88.56 88.20 
+
+R-Ground(Qwen2.5-VL-7B) 95.25 96.76 93.15 91.67 94.14 89.97 91.40 92.93 93.16 
+
+R-Ground(Qwen3-VL-8B) 97.24 97.92 95.47 93.45 95.34 90.03 93.12 93.21 94.47 
+
+Table 2. Comparison of different reasoning frameworks built on Qwen2.5-VL-7B. Bold and underlined numbers indicate the best and second-best results in each column, respectively. w/o Reason-ing is equivalent to directly using Qwen2.5-VL-7B for inference. Framework RefCOCO+ Val TestA TestB Average w/o Reasoning 84.2 89.1 76.9 83.4 Visual-CoT 85.63 90.86 75.45 83.98 Semantic-CoT 89.47 93.03 82.32 88.27 R-Ground 91.67 94.14 89.97 91.93 
+
+reasoning-based approaches, R-Ground achieves improve-ments far exceeding those brought by parameter scaling in MLLM-based methods. In particular, R-Ground delivers a larger improvement to Qwen2.5-VL-7B in pixel-level re-gional perception than scaling the model to 72B, validating our analysis of current MLLM limitations. Notably, R-Ground exhibits effective reasoning scaling on both Qwen2.5-VL-7B and Qwen3-VL-8B. Although these models share the same lineage, their regional percep-tion formats differ significantly, reflecting distinct training strategies. R-Ground’s effective performance across both models suggests its transferability. Furthermore, Qwen3-VL shows stronger semantic refinement than Qwen2.5-VL, yielding higher performance with R-Ground and reinforc-
+
+Table 3. Ablation results of different action combinations in R-Ground. A1 
+
+> v
+
++ A2 
+
+> v
+
+corresponds to Visual-CoT, while A1 
+
+> v
+
++ A3
+
+> s
+
+corresponds to Semantic-CoT. Action Setting RefCOCO+ Val TestA TestB 
+
+A1 
+
+> v
+
++A2 
+
+> v
+
+(i.e., Visual-CoT) 85.63 90.86 75.45 
+
+A1 
+
+> v
+
++A3 
+
+> s
+
+(i.e., Semantic-CoT) 89.47 93.03 82.32 
+
+A1 
+
+> v
+
++A3 
+
+> s
+
++A5 
+
+> s
+
+90.12 94.45 84.98 
+
+A1 
+
+> v
+
++A3 
+
+> s
+
++A4 
+
+> s
+
++A5 
+
+> s
+
+90.68 93.76 87.63 
+
+A1 
+
+> v
+
++A2 
+
+> v
+
++A3 
+
+> s
+
++A4 
+
+> s
+
++A5 
+
+> s
+
+91.67 94.14 89.97 
+
+ing our conclusion that the main bottleneck of MLLMs in regional perception lies in semantic refinement rather than visual perception. 
+
+5.3. Ablation Studies 
+
+Reasoning Framework. To evaluate the effectiveness of R-Ground, we compare it with representative reasoning frame-works built on Qwen2.5-VL-7B, as shown in Tab. 2. Exist-ing frameworks for regional perception can be categorized into vision-dominant and semantic-dominant approaches. Visual-CoT progressively narrows bounding boxes for pre-cise localization, while Semantic-CoT iteratively refines textual descriptions [2, 12, 23]. On the dataset like Ref-COCO+, which demands stronger multimodal alignment, 33537 Table 4. Ablation results of multimodal feature alignment scoring. FLIPs denote the average computational cost across all samples. UCT Calculation RefCOCO+ Val TestA TestB FLOPs(T) w/o Alignment Scoring 90.89 93.55 87.02 87.23 w/ Alignment Scoring 91.67 94.14 89.97 45.89 Table 5. Comparison of different final solution selection strategies. The weighted voting strategy further increases the probability of selecting the correct leaf node as the final output. Final Solution Selection RefCOCO+ Val TestA TestB Average Majority Voting 86.23 90.40 82.45 86.36 Weighted Voting 91.67 94.14 89.97 91.93 
+
+Semantic-CoT outperforms Visual-CoT. However, its linear reasoning structure cannot adaptively balance visual per-ception and semantic refinement. Benefiting from the mul-timodal MCTS framework, R-Ground dynamically adjusts these stages, effectively overcoming the pixel-level regional perception bottleneck of MLLMs. 
+
+Actions of R-Ground. As shown in Tab. 3, each action A is essential to the multimodal MCTS. Introducing semantics-dominant actions As yields better performance than using only vision-dominant actions Av . Moreover, adding finer-grained vision-dominant actions A2 
+
+> v
+
+brings further improve-ments in semantically enhanced reasoning. The strong per-formance of R-Ground thus stems from the completeness of its action set. 
+
+Multimodal Feature Alignment Scoring. Tab. 4 shows the ablation results of the alignment score in UCT. Owing to the alignment scores, the multimodal MCTS can truncate in-correct reasoning paths early, reducing both erroneous can-didate generation and computational cost. This necessary pruning also simplifies the final solution selection, resulting in improved overall performance. 
+
+Region Feature Weighted Voting. Tab. 5 reports the abla-tion results of the weighted voting strategy for final solution selection. As the multimodal MCTS expands, candidate so-lutions increase, and some erroneous outputs remain despite alignment-based truncation. Relying solely on majority vot-ing can be misleading, whereas weighting votes by feature alignment scores effectively reduces incorrect selections. 
+
+Hyperparameters of Multimodal MCTS. The key hyper-parameters of the multimodal MCTS include the tree depth and number of rollouts, with comparisons shown in Fig. 5 and Fig. 6. Regional perception requires much shallower reasoning than complex QA tasks such as mathematical derivation, causing the marginal effects of these parameters to emerge earlier. While greater depth and more rollouts of-  
+
+> Figure 5. Comparison under different numbers of depth in the multimodal MCTS on RefCOCO+.
+> Figure 6. Comparison under different numbers of rollout in the multimodal MCTS on RefCOCO+.
+
+fer slight gains on some subsets, they substantially increase computational cost, even with alignment-based path trunca-tion. Balancing performance and computational efficiency, we set the tree depth to 4 and rollouts to 16. 
+
+## 6. Conclusion 
+
+In this work, we revisit the fundamental bottleneck of pixel-level regional perception in multimodal large language models and reveal that conventional scaling strategies fail to enhance the semantic refinement capability. To address this issue, we propose R-Ground, a reasoning framework that enables effective scaling for the semantic refinement stage. By constructing multimodal reasoning actions and incorpo-rating a node selection strategy based on multimodal feature alignment scores, R-Ground effectively guides MLLMs to allocate more computation toward the semantic refinement stage. Furthermore, the regional feature weighted voting mechanism improves the reliability of final solution se-lection. Extensive experiments across multiple grounding datasets demonstrate that R-Ground significantly enhances regional perception performance, enabling a 7B MLLM to approach or even surpass the performance of much larger models. 33538 Acknowledgements 
+
+This work was supported in part by the National Natural Science Foundation of China under Grant 62376069, and Grant 92570108, in part by Guangdong Basic and Applied Basic Research Foundation under Grant 2024A1515012027, and in part by Jiangsu Science and Technology Major Program under Grant BG2024041. 
+
+## References 
+
+[1] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhao-hai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang, Zhibo Yang, Haiyang Xu, and Jun-yang Lin. Qwen2.5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 1, 2, 3, 6, 7 [2] Sule Bai, Mingxing Li, Yong Liu, Jing Tang, Haoji Zhang, Lei Sun, Xiangxiang Chu, and Yansong Tang. Univg-r1: Reasoning guided universal visual grounding with reinforce-ment learning. arXiv preprint arXiv:2505.14231 , 2025. 4, 6, 7[3] Fan Bao, Shen Nie, Kaiwen Xue, Yue Cao, Chongxuan Li, Hang Su, and Jun Zhu. All are worth words: A vit backbone for diffusion models. In Proceedings of the IEEE/CVF Con-ference on Computer Vision and Pattern Recognition , pages 22669–22679, 2023. 3 [4] Nicolas Carion, Francisco Massa, Gabriel Synnaeve, Nicolas Usunier, Alexander Kirillov, and Sergey Zagoruyko. End-to-end object detection with transformers. In Proceedings of the European Conference on Computer Vision , pages 213–229. Springer, 2020. 4 [5] Keqin Chen, Zhao Zhang, Weili Zeng, Richong Zhang, Feng Zhu, and Rui Zhao. Shikra: Unleashing multi-modal llm’s referential dialogue magic. arXiv preprint arXiv:2306.15195 , 2023. 2, 6, 7 [6] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, Bin Li, Ping Luo, Tong Lu, Yu Qiao, and Jifeng Dai. Internvl: Scaling up vision foundation models and aligning for generic visual-linguistic tasks. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pat-tern Recognition , pages 24185–24198, 2024. 2 [7] Zheyi Chen, Liuchang Xu, Hongting Zheng, Luyao Chen, Amr Tolba, Liang Zhao, Keping Yu, and Hailin Feng. Evo-lution and prospects of foundation models: From large lan-guage models to large multimodal models. Computers, Ma-terials & Continua , 80(2):1753–1808, 2024. 3 [8] Xinyu Guan, Li Lyna Zhang, Yifei Liu, Ning Shang, Youran Sun, Yi Zhu, Fan Yang, and Mao Yang. rstar-math: Small LLMs can master math reasoning with self-evolved deep thinking. In Proceedings of the International Conference on Machine Learning , 2025. 2, 4 [9] Tanmay Gupta and Aniruddha Kembhavi. Visual program-ming: Compositional visual reasoning without training. In 
+
+Proceedings of the IEEE/CVF Conference on Computer Vi-sion and Pattern Recognition , pages 14953–14962, 2023. 1 [10] Arian Hosseini, Xingdi Yuan, Nikolay Malkin, Aaron Courville, Alessandro Sordoni, and Rishabh Agarwal. V-STar: Training verifiers for self-taught reasoners. In Pro-ceedings of the Conference on Language Modeling , 2024. 3 [11] Jingjing Jiang, Chao Ma, Xurui Song, Hanwang Zhang, and Jun Luo. Corvid: Improving multimodal large language models towards chain-of-thought reasoning. In Proceedings of the IEEE/CVF International Conference on Computer Vi-sion , pages 3034–3046, 2025. 4 [12] Qing Jiang, Xingyu Chen, Zhaoyang Zeng, Junzhi Yu, and Lei Zhang. Rex-thinker: Grounded object referring via chain-of-thought reasoning. In Proceedings of the Interna-tional Conference on Learning Representations , 2026. 4, 6, 7[13] Yizhang Jin, Jian Li, Tianjun Gu, Yexin Liu, Bo Zhao, Jinx-iang Lai, Zhenye Gan, Yabiao Wang, Chengjie Wang, Xin Tan, and Lizhuang Ma. Efficient multimodal large language models: A survey. Visual Intelligence , 3(1):27, 2025. 1 [14] Sahar Kazemzadeh, Vicente Ordonez, Mark Matten, and Tamara Berg. ReferItGame: Referring to objects in pho-tographs of natural scenes. In Proceedings of the Confer-ence on Empirical Methods in Natural Language Processing ,pages 787–798, Doha, Qatar, 2014. Association for Compu-tational Linguistics. 3, 6 [15] Xin Lai, Zhuotao Tian, Yukang Chen, Yanwei Li, Yuhui Yuan, Shu Liu, and Jiaya Jia. Lisa: Reasoning segmentation via large language model. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 9579–9589, 2024. 1 [16] Xin Lai, Junyi Li, Wei Li, Tao Liu, Tianjian Li, and Heng-shuang Zhao. Mini-o3: Scaling up reasoning patterns and interaction turns for visual search. In Proceedings of the In-ternational Conference on Learning Representations , 2026. 1, 3 [17] Junlin Lee, Yequan Wang, Jing Li, and Min Zhang. Multi-modal reasoning with multimodal knowledge graph. In Pro-ceedings of the Annual Meeting of the Association for Com-putational Linguistics , pages 10767–10782, Bangkok, Thai-land, 2024. Association for Computational Linguistics. 4 [18] Benlin Liu, Amita Kamath, Madeleine Grunde-McLaughlin, Winson Han, and Ranjay Krishna. Visual representations inside the language model. In Proceedings of the Conference on Language Modeling , 2025. 2 [19] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. In Advances in Neural Information Processing Systems , pages 34892–34916. Curran Associates, Inc., 2023. 2 [20] Shilong Liu, Zhaoyang Zeng, Tianhe Ren, Feng Li, Hao Zhang, Jie Yang, Qing Jiang, Chunyuan Li, Jianwei Yang, Hang Su, Jun Zhu, and Lei Zhang. Grounding dino: Mar-rying dino with grounded pre-training for open-set object detection. In Proceedings of the European Conference on Computer Vision . Springer, 2024. 6, 7 [21] Pan Lu, Swaroop Mishra, Tanglin Xia, Liang Qiu, Kai-Wei Chang, Song-Chun Zhu, Oyvind Tafjord, Peter Clark, 33539 and Ashwin Kalyan. Learn to explain: Multimodal reason-ing via thought chains for science question answering. In 
+
+Advances in Neural Information Processing Systems , pages 2507–2521. Curran Associates, Inc., 2022. 4 [22] Chuofan Ma, Yi Jiang, Jiannan Wu, Zehuan Yuan, and Xiaojuan Qi. Groma: Localized visual tokenization for grounding multimodal large language models. arXiv preprint arXiv:2404.13013 , 2024. 2 [23] Yunze Man, De-An Huang, Guilin Liu, Shiwei Sheng, Shi-long Liu, Liang-Yan Gui, Jan Kautz, Yu-Xiong Wang, and Zhiding Yu. Argus: Vision-centric reasoning with grounded chain-of-thought. In Proceedings of the IEEE/CVF Con-ference on Computer Vision and Pattern Recognition , pages 14268–14280, 2025. 4, 6, 7 [24] Junhua Mao, Jonathan Huang, Alexander Toshev, Oana Camburu, Alan L. Yuille, and Kevin Murphy. Generation and comprehension of unambiguous object descriptions. In 
+
+Proceedings of the IEEE/CVF Conference on Computer Vi-sion and Pattern Recognition , 2016. 6 [25] Duy Kien Nguyen, Mido Assran, Unnat Jain, Martin R. Os-wald, Cees G. M. Snoek, and Xinlei Chen. An image is worth more than 16x16 patches: Exploring transformers on individual pixels. In Proceedings of the International Con-ference on Learning Representations , 2025. 3 [26] Zhiliang Peng, Wenhui Wang, Li Dong, Yaru Hao, Shaohan Huang, Shuming Ma, Qixiang Ye, and Furu Wei. Grounding multimodal large language models to the world. In Proceed-ings of the International Conference on Learning Represen-tations , 2024. 2, 6, 7 [27] Renjie Pi, Jiahui Gao, Shizhe Diao, Rui Pan, Hanze Dong, Jipeng Zhang, Lewei Yao, Jianhua Han, Hang Xu, Ling-peng Kong, and Tong Zhang. DetGPT: Detect what you need via reasoning. In Proceedings of the Conference on Empirical Methods in Natural Language Processing , pages 14172–14189, Singapore, 2023. Association for Computa-tional Linguistics. 2 [28] Zhenting Qi, Mingyuan MA, Jiahang Xu, Li Lyna Zhang, Fan Yang, and Mao Yang. Mutual reasoning makes smaller LLMs stronger problem-solver. In Proceedings of the Inter-national Conference on Learning Representations , 2025. 2, 4[29] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, and Ilya Sutskever. Learning transferable visual models from natural language supervision. In Proceedings of the International Conference on Machine Learning , pages 8748–8763. PMLR, 2021. 6 [30] Hanoona Rasheed, Muhammad Maaz, Sahal Shaji, Abdel-rahman Shaker, Salman Khan, Hisham Cholakkal, Rao M. Anwer, Eric Xing, Ming-Hsuan Yang, and Fahad S. Khan. Glamm: Pixel grounding large multimodal model. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 13009–13018, 2024. 1, 2, 6, 7[31] Simeon Sch¨ uz, Albert Gatt, and Sina Zarrieß. Rethinking symbolic and visual context in referring expression genera-tion. Frontiers in Artificial Intelligence , Volume 6 - 2023, 2023. 3 [32] Yunhang Shen, Chaoyou Fu, Peixian Chen, Mengdan Zhang, Ke Li, Xing Sun, Yunsheng Wu, Shaohui Lin, and Rongrong Ji. Aligning and prompting everything all at once for univer-sal visual perception. In Proceedings of the IEEE/CVF Con-ference on Computer Vision and Pattern Recognition , pages 13193–13203, 2024. 1, 3 [33] Zhaochen Su, Peng Xia, Hangyu Guo, Zhenhua Liu, Yan Ma, Xiaoye Qu, Jiaqi Liu, Yanshu Li, Kaide Zeng, Zhengyuan Yang, et al. Thinking with images for multimodal reasoning: Foundations, methods, and future frontiers. arXiv preprint arXiv:2506.23918 , 2025. 4 [34] Maciej ´ Swiechowski, Konrad Godlewski, Bartosz Sawicki, and Jacek Ma´ ndziuk. Monte carlo tree search: A review of recent modifications and applications. Artificial Intelligence Review , 56(3):2497–2562, 2023. 2, 4 [35] Andrew Szot, Bogdan Mazoure, Harsh Agrawal, R Devon Hjelm, Zsolt Kira, and Alexander T Toshev. Grounding mul-timodal large language models in actions. In Advances in Neural Information Processing Systems , 2024. 1 [36] Jirui Tian, Jinrong Zhang, Shenglan Liu, Luhao Xu, Zhix-iong Huang, and Gao Huang. Dtos: Dynamic time object sensing with large multimodal model. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 13810–13820, 2025. 1 [37] Peng Wang, Shijie Wang, Junyang Lin, Shuai Bai, Xi-aohuan Zhou, Jingren Zhou, Xinggang Wang, and Chang Zhou. One-peace: Exploring one general representa-tion model toward unlimited modalities. arXiv preprint arXiv:2305.11172 , 2023. 6, 7 [38] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Yang Fan, Kai Dang, Mengfei Du, Xuancheng Ren, Rui Men, Dayiheng Liu, Chang Zhou, Jingren Zhou, and Jun-yang Lin. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution. arXiv preprint arXiv:2409.12191 , 2024. 1, 2 [39] Weiyun Wang, Zhangwei Gao, Lixin Gu, Hengjun Pu, Long Cui, Xingguang Wei, Zhaoyang Liu, Linglin Jing, Sheng-long Ye, Jie Shao, et al. Internvl3.5: Advancing open-source multimodal models in versatility, reasoning, and efficiency. 
+
+arXiv preprint arXiv:2508.18265 , 2025. 1, 2, 6, 7 [40] Jianlong Wu, Wei Liu, Ye Liu, Meng Liu, Liqiang Nie, Zhouchen Lin, and Chang Wen Chen. A survey on video temporal grounding with multimodal large language model. 
+
+IEEE Transactions on Pattern Analysis and Machine Intelli-gence , 48(2):1521–1541, 2026. 1 [41] Penghao Wu and Saining Xie. V*: Guided visual search as a core mechanism in multimodal llms. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 13084–13094, 2024. 3 [42] Chunlong Xia, Xinliang Wang, Feng Lv, Xin Hao, and Yifeng Shi. Vit-comer: Vision transformer with convolu-tional multi-scale feature interaction for dense predictions. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 5493–5502, 2024. 3 33540 [43] Zhuofan Xia, Dongchen Han, Yizeng Han, Xuran Pan, Shiji Song, and Gao Huang. Gsva: Generalized segmentation via multimodal large language models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 3858–3869, 2024. 1 [44] Baao Xie, Qiuyu Chen, Yunnan Wang, Zequn Zhang, Xin Jin, and Wenjun Zeng. Graph-based unsupervised disentan-gled representation learning via multimodal large language models. In Advances in Neural Information Processing Sys-tems , 2024. 2 [45] Bin Yan, Yi Jiang, Jiannan Wu, Dong Wang, Ping Luo, Ze-huan Yuan, and Huchuan Lu. Universal instance percep-tion as object discovery and retrieval. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 15325–15336, 2023. 6, 7 [46] Fulong Ye, Yuxing Long, Fangxiang Feng, and Xiaojie Wang. Whether you can locate or not? interactive refer-ring expression generation. In Proceedings of the 31st ACM International Conference on Multimedia , page 4697–4706, New York, NY, USA, 2023. Association for Computing Ma-chinery. 3 [47] Haoxuan You, Haotian Zhang, Zhe Gan, Xianzhi Du, Bowen Zhang, Zirui Wang, Liangliang Cao, Shih-Fu Chang, and Yinfei Yang. Ferret: Refer and ground anything anywhere at any granularity. In Proceedings of the International Con-ference on Learning Representations , pages 57153–57180, 2024. 1, 2 [48] Licheng Yu, Patrick Poirson, Shan Yang, Alexander C. Berg, and Tamara L. Berg. Modeling context in referring expres-sions. In Proceedings of the European Conference on Com-puter Vision , pages 69–85, Cham, 2016. Springer Interna-tional Publishing. 6 [49] Runpeng Yu, Xinyin Ma, and Xinchao Wang. Auto-controlled image perception in mllms via visual perception tokens. In Proceedings of the IEEE/CVF International Con-ference on Computer Vision , pages 21822–21831, 2025. 2 [50] Li Yuan, Yunpeng Chen, Tao Wang, Weihao Yu, Yujun Shi, Zi-Hang Jiang, Francis E.H. Tay, Jiashi Feng, and Shuicheng Yan. Tokens-to-token vit: Training vision transformers from scratch on imagenet. In Proceedings of the IEEE/CVF In-ternational Conference on Computer Vision , pages 558–567, 2021. 3 [51] Chao Zhang, Haoxin Zhang, Shiwei Wu, Di Wu, Tong Xu, Xiangyu Zhao, Yan Gao, Yao Hu, and Enhong Chen. Notellm-2: Multimodal large representation models for rec-ommendation. arXiv preprint arXiv:2405.16789 , 2024. 3 [52] Hao Zhang, Hongyang Li, Feng Li, Tianhe Ren, Xueyan Zou, Shilong Liu, Shijia Huang, Jianfeng Gao, Leizhang, Chunyuan Li, and Jainwei Yang. Llava-grounding: Grounded visual chat with large multimodal models. In Pro-ceedings of the European Conference on Computer Vision ,page 19–35, Berlin, Heidelberg, 2024. Springer-Verlag. 1, 2 [53] Haotian Zhang, Haoxuan You, Philipp Dufter, Bowen Zhang, Chen Chen, Hong-You Chen, Tsu-Jui Fu, William Yang Wang, Shih-Fu Chang, Zhe Gan, et al. Ferret-v2: An improved baseline for referring and grounding with large language models. arXiv preprint arXiv:2404.07973 ,2024. 1, 2, 6, 7 [54] Jinrong Zhang, Penghui Wang, Chunxiao Liu, Wei Liu, Dian Jin, Qiong Zhang, Erli Meng, and Zhengnan Hu. Just a few glances: Open-set visual perception with image prompt paradigm. In Proceedings of the AAAI Conference on Artifi-cial Intelligence , pages 9969–9976, 2025. 1, 3 [55] Pengchuan Zhang, Xiujun Li, Xiaowei Hu, Jianwei Yang, Lei Zhang, Lijuan Wang, Yejin Choi, and Jianfeng Gao. Vinvl: Revisiting visual representations in vision-language models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 5579– 5588, 2021. 2 [56] Yichi Zhang, Ziqiao Ma, Xiaofeng Gao, Suhaila Shakiah, Qiaozi Gao, and Joyce Chai. Groundhog: Grounding large language models to holistic segmentation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 14227–14238, 2024. 1 [57] Ge Zheng, Bin Yang, Jiajin Tang, Hong-Yu Zhou, and Sibei Yang. DDCot: Duty-distinct chain-of-thought prompting for multimodal reasoning in language models. In Advances in Neural Information Processing Systems , 2023. 3 [58] Ziwei Zheng, Michael Yang, Jack Hong, Chenxiao Zhao, Guohai Xu, Le Yang, Chao Shen, and XingYu. Deep-eyes: Incentivizing ”thinking with images” via reinforce-ment learning. In Proceedings of the International Confer-ence on Learning Representations , 2026. 1 [59] Jinguo Zhu, Weiyun Wang, Zhe Chen, Zhaoyang Liu, Shen-glong Ye, Lixin Gu, Hao Tian, Yuchen Duan, Weijie Su, Jie Shao, et al. Internvl3: Exploring advanced training and test-time recipes for open-source multimodal models. arXiv preprint arXiv:2504.10479 , 2025. 7 33541

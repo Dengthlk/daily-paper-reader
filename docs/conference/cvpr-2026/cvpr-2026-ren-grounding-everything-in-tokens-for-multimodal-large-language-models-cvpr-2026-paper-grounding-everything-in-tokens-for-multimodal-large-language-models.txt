@@ -1,0 +1,452 @@
+Title: Grounding Everything in Tokens for Multimodal Large Language Models
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Ren_Grounding_Everything_in_Tokens_for_Multimodal_Large_Language_Models_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:54:14 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Grounding Everything in Tokens for Multimodal Large Language Models 
+
+## Xiangxuan Ren 1 Zhongdao Wang 2 Liping Hou 2 Pin Tang 1 Guoqing Wang 1 Chao Ma 1†
+
+1 MoE Key Lab of Artificial Intelligence, AI Institute, Shanghai Jiao Tong University 
+
+2 Central Research Institute, Huawei 
+
+{bunny renxiangxuan, pin.tang, guoqing.wang, chaoma }@sjtu.edu.cn zhongdwang@gmail.com, houliping1@huawei.com LLM Vocabulary      
+
+> n2<grid i, j >+ m 2<OFF ��, � �> + <DELETE>
+> Grid Tokens Offset Tokens
+
+GETok Vocabulary 
+
++ 
+
+> ... ...
+> The bird carrying a worm: <seg> <grid 2,3 ><grid 4,4 ><grid 2,5 ><grid 2,6 ><grid 4,6 ><grid 4,7 ></seg>
+
+Reference  
+
+> <box><grid
+> 5,3 ><grid
+> 7,5 ></box>
+> Bbox
+> <seg><grid
+> 4,6 ><grid
+> 4,7 ></seg>
+> Mask
+> A bird <grid 4,3 >carrying a worm <grid 2,3 >
+> Point Multi-granularity & instance
+> <grid
+> 3,6 >,<grid
+> 6,6 ><pl><grid
+> 1,7 ><grid
+> 6,5 ></pl>
+> Polyline
+> After my reflection, the offset that should be made is: <offset><seg> <OFF 0,0 ><OFF 0,0 ><OFF 1,0 ><DELETE><OFF -1,1 ><OFF 0,0 ></seg></offset>
+
+Refinement 
+
+> Q: Please segment the bird carrying a worm.
+> (a) Unified Referring Representation (b) Self-Improving Localization Chain
+
+Figure 1. Overview of GETok. GETok equips MLLMs with pre-defined, learnable discrete tokens tied to uniformly distributed anchor points on the image plane, enabling unified grounding from diverse inputs such as text, points, bounding boxes, and segmentation masks. A localization refinement scheme further supports coarse-to-fine correction and iterative recovery from initial grounding errors. 
+
+## Abstract 
+
+Multimodal large language models (MLLMs) have made significant advancements in vision understanding and rea-soning. However, the autoregressive Transformer archi-tecture used by MLLMs requires tokenization on input im-ages, which limits their ability to accurately ground ob-jects within the 2D image space. This raises an impor-tant question: how can sequential language tokens be im-proved to better ground objects in 2D spatial space for MLLMs? To address this, we present a spatial represen-tation method for grounding objects, namely GETok, that integrates a specialized vocabulary of learnable tokens into MLLMs. GETok first uses grid tokens to partition the im-age plane into structured spatial anchors, and then exploits offset tokens to enable precise and iterative refinement of lo-calization predictions. By embedding spatial relationships directly into tokens, GETok significantly advances MLLMs in native 2D space reasoning without modifying the autore-gressive architecture. Extensive experiments demonstrate that GETok achieves superior performance over the state-of-the-art methods across various referring tasks in both supervised fine-tuning and reinforcement learning settings. Project page: https://getokpage.github.io 
+
+> †Corresponding author.
+
+## 1. Introduction 
+
+Recent years have witnessed significant advancements in multimodal large language models (MLLMs) [3, 21, 22, 24, 25, 37, 52, 75] concerning vision understanding, reasoning, and interaction. The impressive successes of autoregressive Transformers in language modeling [1, 5, 11, 12] have es-tablished them as the foundational architecture for MLLMs. Autoregressive Transformers typically require tokenization of input images, similar to that used for text. However, this image tokenization often leads to a substantial loss of spa-tial information [16, 35, 50]. As a result, current MLLMs encounter a notable limitation in their ability to reason ac-curately about precise spatial localization. Numerous efforts have been made to address this issue. One straightforward solution is to use text to describe ob-ject locations [7, 9, 65], as demonstrated by Qwen-VL [4]. However, this text-based approach struggles to preserve spatial topology [47], resulting in large syntactic overhead and tokenization bias, as illustrated in Fig. 2(a). More re-cently, a number of methods directly project image patches into visual tokens via linear projection [18, 35, 50, 56], as shown in Fig. 2(b). However, the patch size is fixed by the image encoder, and the linear projection is tied to this patch partition, entangling texture with geometry and often confusing texture-similar objects at different spatial loca-This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 41171 tions. Alternatively, bin-based methods [8, 54, 58] use one-dimensional bins to describe bounding boxes for ground-ing objects (Fig. 2(c)). While promising, slight changes in one-dimensional indices do not accurately reflect smooth changes in 2D topology, so bin tokens benefit less from re-cent reinforcement learning schemes such as GRPO [44], where small action changes can unexpectedly cause large reward fluctuations. In this work, we identify the core challenge in advanc-ing MLLMs toward precise 2D reasoning as establishing a reliable mapping between discrete sequential tokens and continuous 2D space. As such, we propose GETok for 
+
+Grounding Every object in Tok ens in MLLMs via a set of learnable spatial vocabulary terms. As shown in the left panel of Fig. 1, our GETok comprises two core types of tokens: i) Grid tokens first establish a structured spatial topology by discretizing the image plane into an  n × n
+
+uniform grid. Each grid cell is associated with a learn-able token added to the model’s vocabulary, yielding a set of spatial anchors , each of which is responsible for refer-ring to objects within its local region. While this 2D lattice provides native spatial awareness, it introduces a vocabu-lary bottleneck, as the number of tokens grows quadrat-ically with increasing resolution. ii) Offset tokens over-come this issue and refine spatial reasoning via a set of dis-crete displacement vectors together with a <DELETE> to-ken. Building upon the structural regularity of grid tokens, offset tokens enable high-precision spatial refinement at a minimal vocabulary cost. For example, a  32 2 anchor grid can be upgraded to  64 2 effective precision by adding ten offset tokens, instead of introducing  64 2 − 32 2 = 3072  new grid tokens. Furthermore, the use of offset tokens yields an emergent benefit of progressive localization refinement. Because the <DELETE> token can recursively reject errors during localization, it transforms the process from a one-shot prediction into an iterative reasoning approach. GETok presents three significant advantages over state-of-the-art methods: First , GETok provides a unified repre-sentation for various tasks, ranging from points to masks, all within a standard autoregressive framework (Fig. 1(a)). This integration eliminates the need for task-specific mod-ules, simplifying the architecture while ensuring generaliz-ability and precision. Second , the integrated offset mecha-nism facilitates self-correction through iterative refinement. This feature allows the model to adjust its spatial predic-tions, addressing a common limitation in existing meth-ods where initial errors often go uncorrected (Fig. 1(b)). 
+
+Third , the geometric foundation that correlates token shifts with smooth spatial changes creates a low-entropy action space. This results in stable reward landscapes and more ef-ficient exploration, significantly enhancing policy optimiza-tion compared to unstructured representations. Building on these advantages, we introduce a novel self-improving rein-(a) text as coords (e.g. Qwen2.5VL)         
+
+> X2=200
+> (12, 23)
+> bbox: <0,1><1,2>
+> (d) grid tokens (Ours)
+> token len= 2
+> (23, 34)
+> (b) image-patched based (e.g. ClawMachine)
+> bbox: ...
+> token len ≈ 9
+> (12, 23)
+> X3=999
+> CE loss: Lx3-x1 <Lx2-x1
+> X1=199
+> 199999200
+> bbox: (12, 23, 23, 34)
+> token len ≈ 13
+> (c) bin tokens (e.g. Pix2Seq)
+> (12, 23) (23, 34)
+> bbox: <12><23><23><34>
+> token len= 4
+> 1D 2D
+> Text Coo
+> (23, 34)
+> (
+> 2 tokens 1 tokens
+> Distance: Distance:
+> 999-199 >200-199
+
+Figure 2. Comparison of token-based representations for ground-ing objects in MLLMs. Note that 2D grid tokens preserve spatial topology with shorter sequences than coordinate-, patch-, or 1D bin-based formulations. 
+
+forcement learning framework that explicitly models spatial dynamics and employs GRPO-style preference optimiza-tion to refine locations through iterative self-correction. Comprehensive experiments across various referring bench-marks show that our GETok achieves superior performance under both supervised fine-tuning and reinforcement learn-ing settings. In summary, the main contributions of this work are: • We propose a lexical spatial representation that embeds a vocabulary of learnable tokens to empower MLLMs to accurately reason over native 2D spatial space without modifying autoregressive frameworks. • We develop a localization refinement scheme on top of offset tokens that provides coarse-to-fine correction and iterative recovery from initial grounding errors. • We propose a geometry-aware policy optimization framework to perform self-improving reinforcement learning to facilitate spatial reasoning. 
+
+## 2. Related Work 
+
+MLLMs for Visual Grounding. Enabling MLLMs to understand, manipulate, and output image regions is a cen-tral goal for vision-language intelligence [26–29]. Cur-rent methods primarily follow two training paradigms: Un-der the SFT paradigm, methods have explored diverse re-ferring representations, including points [10], bounding boxes [7], and masks [20]. Early approaches demonstrated that text-based coordinate representations [7, 13, 16, 17, 34, 55, 65, 69, 75] can enable basic referring dialogue, but these methods suffered from ambiguous region-text align-ment. This limitation prompted methods like GPT4RoI [72] to introduce specialized region modules [6, 34, 53] for improved alignment at the cost of architectural complex-ity. For complex shape representation, mask-based refer-ring has emerged as a promising direction. Ferret [65] and Osprey [68] designed specialized pooling mechanisms for irregular mask inputs, while LISA [20] pioneered an embedding-as-mask paradigm using dedicated segmenta-41172 Q: Who in the image needs to be more cautious about the moving green car? Q: If the flock suddenly scatters, who's the most critical in the picture? Q: What does the sign <grid 5,4 > mean? Q: Mark the lanes in the picture with polyline. Q: In this image, where are the birds that landed on the table? Q: For this image, briefly describe this airplane. A: The cyclist: <seg><grid 14,6 ><grid 15,9 ><grid 12,12 ><grid 13,12 ></seg>. A: The shepherds: <box><grid 8,3 ><grid 12,9 ></box>. A: The sign means that interaction with goats is prohibited. A: Lane1: <pl><grid 0,12 ><grid 4,10 ><grid 6,9 ></pl> Lane2: <pl><grid 8,15 ><grid 8,11 ><grid 8,9 ></pl> Lane3: <pl><grid 15,12 ><grid 13,11 ><grid 9,9 ></pl> 
+
+A: The bird with open wings <seg><grid 3,7 ><grid 4,8 ></seg> and the standing bird <seg><grid 8,9 ><grid 11,9 ><grid 9,10 ></seg> .A: This is an airplane <seg><grid 15,6 ><grid 5,8 ><grid 6,10 ></seg> with an engine <grid 6,10 > to provide power and a tail <grid 15,6 > to keep it stable. 
+
+Reason Segmentation Bbox Grounding Referring Dialogue Polyline Detection Multi-Instance Multi-Granularity Figure 3. GETok supports both input and output references with multiple format conversions, including boxes, polylines, and masks. It is seamlessly compatible with multi-instance and multi-granularity capabilities. Best viewed in color. 
+
+tion tokens that trigger external decoders, a design that has inspired a series of subsequent works [30, 41, 59]. Nevertheless, SFT-based approaches remain limited when handling complex spatial reasoning tasks. The emergence of RL-based methods has demonstrated significant poten-tial for overcoming these limitations [2, 38, 66], such as VLM-R1 [45] and Visual-RFT [33]. Approaches like Seg-Zero [31] and VisionReasoner [32] further demonstrate the effectiveness of decoupled architectures where reasoning chains generate prompts for external segmenters, establish-ing RL as a promising direction for mask output. In this work, we revisit both paradigms through the lens of a lexi-cal spatial vocabulary and a self-improving RL framework to endow MLLMs with native 2D spatial reasoning. 
+
+Token-based Referring Representation. A complemen-tary research direction focuses on unifying visual and lin-guistic representations through discrete tokenization. One line of work employs special tokens to aggregate positional information [20, 59, 65, 70, 71, 73], which encode image regions through dedicated tokens but typically require addi-tional architectural modifications to process this spatial in-formation. Another line leverages image patches as visual tokens [18, 35, 48–51], though this remains tightly coupled with the visual encoder [40], limiting transferability. Bin-based methods [8, 58, 63] discretize coordinates into tokens selected from a fixed vocabulary. While these methods in-troduce learnable spatial tokens, they remain limited to 1D indexing, which does not adequately capture explicit 2D structural relationships. The closest related work, Kosmos-2 [39] , also envisions 2D spatial tokens but is restricted to basic bounding box grounding, lacking the ability to sup-port more complex spatial grounding tasks. In contrast, our method aims to establish a general-purpose spatial lexicon in which grid tokens create an explicit 2D lattice. This lat-tice enables referencing across various formats, including points, boxes, polylines, and masks (See Fig. 3). Moreover, offset tokens facilitate coarse-to-fine corrections with mini-mal vocabulary expansion. This effectively improves local-The an ma w th luggage 
+
+ma s n he mage and select the one that clearly apped onto its back, next to the person gh The arget is the front llama on the right side, h pe son w th a backpack, with a large apped across its back. </think> 
+
+m w uggage on ts back: 
+
+d >< box><seg> <grid 7,13 ><grid 7,17 ><grid 7,21 >
+
+><g d ><gr d 9 17 ><grid 9,19 ><grid 9,23 ><grid 11,13 >
+
+><g d 1 21 ><grid 13,13 ><grid 13,15 ><grid 13,17 >
+
+><g d1 9 11 ><grid 21,13 ></seg> 
+
+OFF ><OFF 1 1></box><seg><OFF 1,1 >
+
+O ><OFF ><OFF 0 0 ><OFF -1,-1 >
+
+D E E><OFF ><OFF 0 0 ><DELETE><OFF 1,1 >
+
+O ><OFF ><OFF 1 1><DELETE></seg> 
+
+Q: In an ice hockey game, what essential equipment does a player use to hit the puck. 
+
+<think> 
+
+I look at the scene and recognize it as an ice hockey practice: the player is on skates, wearing pads and a jersey. I then focus on what object he uses to control or hit the puck. He is clearly holding a long, narrow piece of equipment with a flat curved blade at the end, which is the standard tool used in hockey to strike the puck. Therefore, the essential equipment for hitting the puck is the hockey stick. 
+
+</think> <answer> 
+
+<box> <grid 0,20 ><grid 23,30 ></box><seg><grid 1,27 ><grid 1,28 ><grid 1,29 ><grid 3,27 ><grid 5,27 ><grid 7,27 ><grid 13,27 ><grid 15,25 ><grid 19,21 ><grid 21,23 ></seg> 
+
+</answer> <offset> <box> <OFF -1,1 ><OFF -1,-1 ></box><seg> <OFF 0,0 ><OFF 0,0 ><OFF 1,-1 ><OFF 1,1 ><OFF 1,1 ><OFF 0,1 ><DELETE> <OFF 0,-1 ><OFF 1,1 ><OFF 0,-1 ></seg> 
+
+</offset>  
+
+> Q: In a desert environment, it may be difficult to travel on foot due to the rough and uneven surface. What type of transportation can be used to navigate the desert more easily.
+> <think> First, in a desert, the ground is often sandy and uneven, which makes walking long distances very tiring and slow. Many vehicles can get stuck in the sand, but camels have wide, padded feet that help them stay on top of the soft surface. They can also travel for a long time with little water and tolerate the hot, dry climate. So using camels as transportation makes it much easier to move across the desert than going on foot. </think> <answer>
+> <box><grid 0,16 ><grid 28,24 ></box><seg><grid 3,19 >...<grid 25,15 ></seg>
+> </answer> <offset> <box><OFF 1,1 ><OFF -1,-1 ></box> <seg><OFF 1,1 >...<DELETE></seg> </offset>
+
+Figure 4. Example of the propose-and-refine mechanism in GETok. Grid tokens provide coarse localization, while offset to-kens enable precise adjustment. 
+
+ization precision while preserving architectural simplicity. 
+
+## 3. GETok: Grounding Everything in Tokens 
+
+3.1. Overview 
+
+To endow MLLMs with the ability to interpret and gener-ate spatial references in a native token-based manner, we propose to augment their vocabulary with a set of learnable spatial tokens. Specifically, we first use grid tokens to dis-cretize the image into n × n anchors: Tgrid = {<grid i,j > |
+
+i, j ∈ { 0, . . . , n − 1}} . Then, we use offset tokens to refine local positions: Toffset = {<OFF δu,δ v >} ∪ { <DELETE> },where δu, δ v ∈ {− 1, 0, 1}. The complete vocabulary 41173 a zeb a beh nd another zebra facing the camera  
+
+> a S ng e point
+> (d) Semantic-critical Anchor Tokens
+> (b) Bounding box
+> c Random samp ng points
+> SAM
+> ...
+> ...
+> IoU max =0
+> IoU max =0.00
+> �1
+> ...
+> IoU max =0.99
+> IoU max =0.24 IoU max =0.32
+
+...        
+
+> IoU max =0.12
+> Calculate IoU
+> �2
+> ��
+> �3
+> �union { � 2, � 3. . . }
+> �gt
+> IoU (� union  �� , M gt )IoU(� union  �� , � �� )�union = ∅ �union
+> GT Grid Tokens
+> (a) Single point (b) Bounding box (Bbox) (c) Random sampling points (d) Bbox+center points (e) Bbox + Semantic-critical Grid Tokens
+
+Figure 5. We use a greedy algorithm to generate the ground-truth grid tokens referring to the ground-truth mask. This conversion automatically transforms continuous masks into discrete tokens, enabling scalable data expansion. 
+
+V = VLLM ∪ T grid ∪ T offset facilitates spatial reasoning as precise spatial pronouns. These two types of tokens col-lectively reason about localization through a propose-and-refine chain. Fig. 4 illustrates an example where a com-plex mask cannot be adequately represented by bounding boxes. When using grid tokens to initiate coarse propos-als and offset tokens to refine them iteratively, we succeed in constructing precise representations for intricate masks. We next describe how GETok is instantiated under super-vised fine-tuning and reinforcement learning settings. 
+
+3.2. Supervised Fine-Tuning 
+
+Since GETok does not require modifying the architecture of base MLLMs, the key to applying supervised fine-tuning (SFT) lies in constructing training data. As such, SFT can effectively leverage the GETok vocabulary through au-tomated annotation conversion and sequence simulation. While grid tokens provide a unified representation for points, bounding boxes, and polylines through straightfor-ward mappings, as shown in Fig. 3, two core challenges remain: (1) how to construct discrete point representations for dense masks, and (2) how to create effective training data for offset tokens to perform localization refinement. 
+
+3.2.1. Greedy Mask-to-Token Conversion 
+
+When converting dense masks into discrete points, cur-rent token-based approaches generally use single points, bounding boxes, combinations of bounding boxes with one or two fixed points, or randomly sampled points within a mask [10, 31, 32]. However, we observe that these for-mats often exhibit significant redundancy and ambiguity, especially when dealing with multiply-connected mask re-gions. To address this issue, we develop a greedy algo-rithm to facilitate the transformation from masks to grid to-kens. Importantly, this conversion process is training-free and does not incur any additional computational costs or re-quire changes to the model architecture. As illustrated in Fig. 5, we initially input the image along with  n2 grid points as prompts into the SAM [19]. This pro-cess generates  K masks, denoted as  M = {M1, . . . , MK }.Each mask corresponds uniquely to an input grid, defined by a mapping  θ : {i}n2 
+
+> i=1
+
+→ { k}Kk=1 . Typically,  K < n 2 be-cause of mask deduplication during post-processing. Given a ground-truth mask  Mgt , our goal is to identify a minimal set of grid points such that the union of their correspond-ing masks approximates  Mgt . Formally, this objective is written as: 
+
+π⋆ = arg min  
+
+> π∈{ 0,1}n2
+
+∥π∥0
+
+s.t. IoU Mgt , [  
+
+> k:πk=1
+
+Mθ(k)
+
+!
+
+≥ τ. 
+
+(1) Here,  π is a binary selection vector over the grid to-kens, and  τ is a quality threshold that ensures a mini-mum Intersection-over-Union (IoU). Eq. 1 defines a con-strained multi-objective optimization problem. To solve it efficiently, we develop a simple yet effective greedy algo-rithm starting with  π = 0, Munion = 0, and  IoU max = 0 .First, we compute the IoUs between  Mgt  and all  K mask proposals, sorting them in descending order. Then, we iter-ate through all masks. For the  k-th iteration, we calculate 
+
+IoU ∗ = IoU (Munion ∪ Mk, Mgt ). If  IoU ∗ > IoU max ,we update  πk ← 1, Munion ← Munion ∪ Mk, and set  IoU max ← IoU ∗. At the end of the iterative pro-cess, we obtain an approximately optimal  π∗ that iden-tifies the grid points corresponding to the ground truth mask. Finally, a mask can be represented as an un-ordered sequence of matched grid tokens, for example, 
+
+<seg><grid i1,j 1 >...<grid in,j n ></seg> .
+
+3.2.2. Offset-Aware Dataset Construction 
+
+To generate high-quality training data for offset tokens, we develop a systematic approach that categorizes grid points based on their spatial relationships to mask bound-aries. Using morphological operations scaled to the offset step size, we define four distinct regions around each mask boundary: i) Inside : Stable interior points mapped to zero offset ( <OFF 0,0>); ii) Ring : Boundary-proximal exterior points requiring non-zero offsets; iii) Far : Distant nega-tives mapped to deletion ( <DELETE> ); iv) Hard-Delete :Challenging edge cases also mapped to <DELETE> . Each grid point is assigned to exactly one region through an ordered decision rule that prioritizes high-value training 41174 ... 
+
+> <img>…</img>
+
+... ... 
+
+...  
+
+> IoU=0.96 IoU=0.84
+> SAM
+> LLM Vocabulary
+> Please segment out “someone who is most likely to be the player”. Please segment out “someone who is most likely to be the player”. Your previous prediction was <box> ... ... </box><seg> ... ... </seg>. Now refine them by offset tokens.
+> <think> First, I need to identify the key elements in the image... </think> <answer><box> <grid 19,1 ><grid 24,28 ></box><seg> <grid 21,3 ><grid 23,9 ><grid 20,10 ><grid 19,13 ><grid 21,16 ><grid 22,17 ><grid 21,19 ><grid 21,21 ><grid 21,27 >
+> </seg></answer>
+
+... 
+
+Q2: 
+
+A1: <offset><box> <OFF -1,0 ><OFF 0,-1 ></box> <seg> <OFF 0,0 ><OFF 0,1 ><OFF 0,0 ><OFF 0,0 ><OFF 0,0 ><OFF -1,0 ><DELETE> <OFF 0,-1 ><OFF 0,0 ></seg></offset> 
+
+... 
+
+A2: 
+
+S1: Reasoned Localization S2: Critique and Refinement 
+
+> Large Language Model
+> Language Tokens
+> Grid Tokens
+> Offset Tokens
+> Visual Tokens
+> Input Images
+
+Q1: 
+
+Cold Start                   
+
+> Vision Encoder& Projection
+> �acc
+> >0.6?
+> ∆푎�� = � ��− � ��−1
+> id: B1 action: (*, *, *, *) (*,*) new_bboxes: (*, *, *, *) (*,*) >10?
+> step=3 step=2
+> SAM
+> Policy Update
+> Advantage �[�1�2�3��... [
+> Policy Update
+> Advantage �[�1�2�3��... [
+> Offset Token Reward
+> Rfmt =1.0 Riou =2.0 Rbbox =1.0 ( ∆IoU-bbox =0.12) Rpoint =0.78
+> Grid Token Reward
+> Rfmt =1.0 R nr =1.0 Riou =2.0 R bbox =1.0 Rpoint =0.5
+> PS1 ∈,S2 ∉=1 ; P S1 ∉,S2 ∈=2 ; PS1 ∈,S2 ∈=5 ; PS1 ∉,S2 ∉=1 (P <DELETE> =1 )
+> PS1 ∈,S2 ∉=1 ; P S1 ∉,S2 ∈=2 ; PS1 ∈,S2 ∈=5 ; PS1 ∉,S2 ∉=1 (P <DELETE> =1 )
+> Rpoint =1.0
+
+Figure 6. Overview of the Self-Improving RL Framework. Our framework models 2D spatial localization as a two-step generative task. First, grid tokens are generated to propose anchor regions in the image. Second, offset tokens refine the region proposals to precise points. 
+
+cases. Training pairs are sampled with a bias toward I NSIDE 
+
+and R ING regions where offset corrections provide the most learning value. This procedure yields a variable number  K of grid–offset token pairs per image for supervised training. Empirically, this simulated supervision outperforms real-generated alter-natives by focusing on boundary-proximal scenarios, cre-ating a curated set of high-value training cases that foster effective refinement strategies. Detailed algorithms are pro-vided in the supplementary. 
+
+3.3. Self-Improving Reinforcement Learning 
+
+The structured nature of GETok offers an ideal framework for reinforcement learning due to its 2D lattice organization, which creates a geometrically grounded action space rich in spatial semantics. We introduce a novel self-improving re-inforcement learning framework that utilizes the grid-offset hierarchy of GETok to enable iterative self-correction. Un-like traditional RL methods that optimize a single-shot pre-diction, our method incorporates a multi-turn refinement process, allowing the model to critique and adjust its spatial predictions using offset tokens and a <DELETE> command. As illustrated in Fig. 6, our pipeline starts from a cold-start model obtained via supervised fine-tuning on the GETok vocabulary. This process provides the pol-icy  πθ with a foundation for generating spatially grounded responses in GETok. The training then follows a two-stage procedure utilizing GRPO [44]. The first stage fo-cuses on generating grid tokens, rewarding spatial accu-racy and structural validity, while the second stage intro-duces offset tokens in multi-turn dialogues, incentivizing precision improvement through iterative refinement. This self-correcting mechanism significantly enhances localiza-tion precision while ensuring conversational coherence. We design specific reward functions for grid and off-set tokens. Grid token rewards promote accurate regional grounding, while offset token rewards aim to adjust mis-aligned grid anchors through local shifts. This dual-phase optimization distinctly separates token placement from to-ken movement, achieving geometry-aware self-correction. 
+
+3.3.1. Reward for Grid Token Generation 
+
+The key distinction from existing methods is that we train the model to generate a variable-size set of semantic-critical points to handle complex scenes, rather than reducing each mask to only one or two points. Specifically, the reward for grid-token generation is designed as follows: 
+
+Format Reward. This reward encourages structured output with reasoning in <think> tags and spatial predictions in 
+
+<answer> tags containing <box> and <seg> tokens. 
+
+Non-repeat Reward. This reward penalizes sentence-level repetition when multiple identical sentences appear. 
+
+Mask Reward. This reward encourages higher IoU scores between the generated masks and ground-truth masks using a piecewise function. For automated quality assessment, we employ SAM [19] and convert predicted boxes and points into spatial prompts to generate masks. 
+
+Box Reward. This reward encourages higher box IoU scores and smaller L1 corner distances between the pre-dicted and ground-truth box corners. 
+
+Semantic-Critical Points Reward. This reward evaluates segmentation quality by combining the hit ratio (points in-side ground-truth masks) and spatial distribution. We bal-ance point density using an exponential saturation term 
+
+(1 − e−mp/5) to prevent sparse predictions and a linear penalty (0 .02 mp) to avoid excessive points. 41175 Table 1. Referring Expression Segmentation (RES) results on the ReasonSeg and RefCOCO (+/g) datasets.                                                                                                                                                                                
+
+> Methods Training Mask Dec. ReasonSeg refCOCO refCOCO+ refCOCOg Avg. Val. Test Val. T-A T-B Val. T-A T-B Val. Test
+> —— Supervised Fine-Tuning Models ——
+> LAVT [64] ✔--72.7 75.8 68.8 62.1 68.4 55.1 61.2 62.1 -ReLA [23] ✔--73.8 76.5 70.2 66.0 71.0 57.7 65.0 66.0 -CRIS [57] ✔--70.5 73.2 66.1 65.3 68.1 53.7 59.9 60.4 -PixelLM [43] ✔--73.0 76.5 68.2 66.3 71.7 58.3 69.3 70.5 -LISA [20] ✔44.4 36.8 76.0 78.8 72.9 65.0 70.2 58.1 69.5 70.5 64.2 Qwen2.5-VL-7B [4] ✘55.4 51.5 72.5 76.4 70.0 64.3 70.5 58.4 68.1 69.9 65.7 GETok-SFT-grid ✘58.1 54.4 74.3 77.9 72.3 65.6 71.9 58.8 68.0 70.9 67.2 GETok-SFT ✘59.2 55.8 76.1 79.2 73.2 66.4 72.3 59.9 69.4 70.9 68.2
+> —— Reinforcement Learning Models ——
+> Seg-Zero [31] ✘62.6 57.5 -80.3 --76.2 --72.6 69.8 SAM-R1 [15] ✘64.0 60.2 -79.2 --74.7 --73.1 70.2 VisionReasoner [32] ✘66.3 63.6 -79.3 --72.2 --72.2 70.7 GETok-R1-grid ✘64.2 63.7 -79.8 --74.3 --73.9 71.2 GETok-R1 ✘65.9 64.2 -80.8 --77.4 --75.2 72.7 (a) (b) (c) Pred. Mask with Grid Tokens
+> (d) Refined Mask with Offset Tokens Ground-Truth Mask Pred. Mask with Grid Tokens Refined Mask with Offset Tokens Ground-Truth Mask
+
+Figure 7. GETok Qualitative Results on RES [67]. We visualize the two-step localization process: red dots are grid-token proposals, blue lines show the applied offset vectors, and green dots represent the final offset-refined points. Our method demonstrates adaptive corrections, achieving precise localization across diverse scenarios, including small objects and complex shapes. 
+
+3.3.2. Reward for Offset Token Refinement 
+
+In our experiments, poorly designed reward formulations often lead the model to predict no offsets at all. To avoid this collapse, we design a set of refinement rewards that ex-plicitly encourage meaningful geometric updates. 
+
+Format Reward. This reward enforces a minimal schema on per-instance <offset> tokens containing <box> and 
+
+<seg> serializations, as we find that the <think> pream-ble provides negligible benefit for offsets. 
+
+Point Refinement Reward. This reward assesses point-level refinement with a ternary score sk,p ∈ {− 1, 0, 1} per point: −1 for moves that leave the ground-truth mask, +1 
+
+for corrections that enter the mask, stay inside it, or perform a valid deletion, and 0 otherwise. A deletion is counted as valid only when <DELETE> is predicted and no point in the 
+
+3 × 3 neighborhood of the original position lies inside the ground-truth mask. 
+
+Box Refinement Reward. This reward measures the IoU gain between the initial and refined bounding boxes. For each instance, we assign a positive reward when the refined box increases the bounding box IoU over the initial predic-tion, and zero otherwise. 
+
+Mask IoU Gain Reward. This reward favors larger IoU improvements by measuring the relative gain, defined as the IoU improvement from the initial proposal to the refined result, normalized by the maximum possible improvement. 
+
+## 4. Experiments 
+
+4.1. Experimental Setup 
+
+Training Details. We use Qwen2.5-VL-7B [4], a power-ful open-source VLM, as the base model for GETok. For GETok-SFT, we use the ms swift framework [74] with LoRA [14] (rank=64), a batch size of 16, and a learning rate of 1 × 10 −6, training on publicly available corpora spanning image-level reasoning, referring grounding, and segmentation. For GETok-RL, we employ the GRPO al-gorithm [44] via the easy-r1 framework [46], initializ-ing from a cold-start model trained on referring segmenta-tion data and open-source multimodal instruction data (e.g., LLaVA-CoT-100k [60]). GRPO training in stage 1 uses a 9K dataset composed of LISA++ [62] and referring seg-mentation samples [36, 67], with a batch size of 16 (8 sam-ples per step), learning rate of 1×10 −6, and weight decay of 0.01. Refinement training in stage 2 is limited to 200 steps 41176 Table 2. Referring Expression Comprehension (REC) results on the RefCOCO (+/g) datasets.                                                                                                                                                                             
+
+> Methods refCOCO refCOCO+ refCOCOg Avg. Val. Test-A Test-B Val. Test-A Test-B Val. Test
+> –Supervised Fine-Tuning Models (Acc@0.5) –
+> UNINEXT-L [61] 91.4 93.7 88.9 83.1 87.9 76.2 86.9 87.5 87.0 Shikra [7] 87.0 90.6 80.2 81.6 87.4 72.1 82.3 82.2 82.9 Ferret [65] 87.5 91.4 82.5 80.8 87.4 73.1 83.9 84.8 83.9 Groma [34] 89.5 92.1 86.3 83.9 88.9 78.1 86.4 87.0 86.5 ClawMachineX [35] 89.7 92.5 86.9 84.4 88.9 78.0 86.7 87.1 86.8 Qwen2.5-VL-7B [4] 90.0 92.5 85.4 84.2 89.1 76.9 87.2 87.2 86.6 GETok-SFT-grid 90.4 93.8 86.9 86.3 90.8 79.4 87.1 87.5 87.8 GETok-SFT 90.6 93.7 87.2 86.7 90.9 79.9 88.5 88.4 88.2
+> –Supervised Fine-Tuning Models (Acc@0.8) –
+> Qwen2.5-VL-7B [4] 74.0 78.6 67.2 68.8 75.4 59.4 71.1 72.3 70.9 GETok-SFT-grid 74.1 78.8 68.5 69.4 75.9 61.8 72.4 73.5 71.8 GETok-SFT 74.8 79.6 69.8 70.3 77.7 62.9 72.8 74.1 72.8
+> —— Reinforcement Learning Models (Acc@0.5) ——
+> VisionReasoner †[32] 89.6 91.1 -85.4 89.0 -88.2 89.0 88.7 GETok-R1-grid 90.2 92.9 -86.7 89.9 -89.2 88.7 89.6 GETok-R1 90.9 93.6 -87.1 90.8 -89.9 89.2 90.3
+> —— Reinforcement Learning Models (Acc@0.8) ——
+> VisionReasoner †[32] 74.2 78.4 -68.9 75.3 -72.1 73.2 73.7 GETok-R1-grid 74.8 78.9 -70.1 76.6 -73.6 74.9 74.8 GETok-R1 75.6 80.1 -71.6 78.2 -74.8 76.1 76.1
+
+to prevent overfitting, given the concise nature of offset to-kens. All experiments are conducted on 8×80GB GPUs us-ing the DeepSpeed engine [42], with a grid size of 32 and an offset size of 64. 
+
+Benchmark Settings. GETok addresses a broad spectrum of visual referring tasks. We conduct quantitative eval-uations on eight settings: (i) Referring Expression Com-prehension (REC), (ii) Referring Expression Segmentation (RES), (iii) Reasoning Segmentation, (iv) Referring Cap-tioning, (v) Generalized Referring Expression Segmenta-tion (gRES), (vi) Lane Polyline Detection, and (vii) Object Pointing. We also build (viii) a driving case study that mixes polylines (lanes), polygons (drivable areas), and boxes (dy-namic objects), demonstrating unified supervision in com-plex scenes. For GETok-SFT, we perform extensive vali-dation across all eight settings (i)–(viii), establishing strong and consistent SFT baselines under a shared training setting and decoding budget. For GETok-RL, we focus on (i)–(iii), which reflect mainstream benchmarks for R1-style referring models. Due to space limitations, complete results and ab-lation studies are provided in the supplementary material. 
+
+4.2. Overall Performance 
+
+Referring Expression Segmentation. As shown in Tab. 1, GETok-SFT demonstrates competitive performance com-pared to specialized methods while maintaining architec-tural simplicity. When trained with our reinforcement learn-ing framework, GETok-RL achieves state-of-the-art perfor-mance, fully realizing the potential of our token design with a significant gain of +4.5% over supervised fine-tuning. This highlights the substantial capability of our regularized 2D token representation in RL paradigms, where the struc-tured action space facilitates stable policy optimization and efficient exploration. The offset mechanism proves essential in both training paradigms, providing consistent gains of +1.0% in SFT and +1.5% in RL over grid-only configurations. This im-provement is particularly critical for mask generation tasks, where even minor localization errors can be amplified dur-ing the decoding process, highlighting the importance of precise spatial refinement. Fig. 7(a) shows that using off-the-shelf SAM allows us to retain SAM’s generalization capability, resulting in high-quality masks with fine-grained edge details. We note that this can sometimes lead to discrepancies when compared to lower-quality ground truth annotations. Figs. 7(b) and (d) demonstrate the adaptability of our refinement mechanism, which applies small corrections to accurate proposals (b) and larger corrections to less precise ones (d). Fig. 7(c) specifically showcases the effectiveness of our propose-and-refine approach for small targets, where precise local-ization is particularly challenging. 
+
+Referring Expression Comprehension. As indicated in Tab. 2, GETok-SFT demonstrates solid performance under the conventional accuracy metric (Acc@0.5), with a gain of +1.6% over the Qwen2.5-VL-7B baseline. To better evalu-ate localization accuracy, we report results using the stricter Acc@0.8 metric. Under this stricter evaluation, the combi-nation of grid and offset tokens shows significant improve-ments in spatial reasoning. The visualizations reveal par-ticularly pronounced gains for small objects under both the SFT and RL settings. Unlike the ReasonSeg dataset [20], which comprises complex reasoning chains, RefCOCO ex-pressions are relatively straightforward, leaving less room 41177 (a) Static Obstacle                              
+
+> Q1:Please select the type of static object highlighted by the blue polygon from the options {static object categories}.
+> Q2:Please select the type of static object marked by the polygon
+> with {<grid
+> i, j >... } from the options {static object categories}.
+> A1:Traffic cone.
+> A2:Water-safety barrier.
+> A1:Traffic cone.
+> A2:Triangular traffic sign.
+> Q1:Please select the traffic flow density along the red lane from the provided options {traffic flow density}.
+> Q2:Please select the traffic flow density along the lane with
+> {<grid
+> i, j >... } from the provided options {traffic flow density}.
+> A1:None.
+> A2:Crowded.
+> A1:Crowded.
+> A2:None.
+> Q1:Please select the color of traffic sign/visible state of the traffic light highlighted by the green bbox from the options.
+> Q2:Please select the color of traffic sign/visible state of the traffic light highlighted by the bbox with {<grid
+> i, j >... } from the options.
+> A1:Others
+> A2:Red.
+> A1:Blurred.
+> A2:Clear.
+
+(b) Road State (c) Traffic Sign Figure 8. Qualitative results of applying the proposed grid tokens to driving scene. Challenging examples from three referring cate-gories demonstrate that the proposed GETok offers superior region-referencing ability compared to conventional visual referring prompts. Table 3. Performance comparison of different grid resolutions on REC (Acc@0.8) and RES (gIoU).                      
+
+> Grid Size REC RES Avg. Token Len. per Mask
+> 16 ×16 68.9 66.2 5.2
+> 64 ×64 71.2 67.1 14.6
+> 32 ×32 70.9 67.2 8.7 w/ offset 72.6 68.2 9.2
+
+for RL-based refinement. This contrast highlights that our GETok-RL achieves the greatest advantages when tackling complex reasoning tasks that benefit from iterative refine-ment and chain-of-thought reasoning. 
+
+4.3. Grid Resolution 
+
+The grid size n is a crucial parameter for GETok, govern-ing the trade-off between spatial precision and vocabulary expansion. As shown in Tab. 3, we identify two key obser-vations: First, the 32 × 32 configuration achieves compara-ble performance to 64 × 64 while maintaining significantly lower token length and vocabulary overhead. Second, off-set tokens demonstrate remarkable efficiency, outperform-ing the costly doubling of grid resolution with only 10 ad-ditional tokens. This minimal expansion delivers superior performance compared to the 64 × 64 configuration. 
+
+4.4. Real-World Driving Case Study 
+
+We further evaluate grid tokens using a proprietary driv-ing dataset that features diverse urban scenarios, annotated in three ways: lanes (polylines), static obstacles (bounding boxes), and traffic signs (key points). More details can be found in the supplementary materials. For general scene understanding, GETok consistently outperforms traditional visual prompts across all tasks, achieving significant im-provements in challenging scenarios: a +12.24% increase in traffic sign color recognition and a +7.95% increase in static obstacle classification, as shown in Tab. 4. Fig. 8 illus-trates the success of GETok in complex driving scenarios, demonstrating its ability to handle diverse reference types 
+
+Table 4. Performance comparison of using GETok with the visual referring prompt in the driving scene.                    
+
+> Category Task Baseline GETok Static obstacle Classification 81.69 89.64
+> Visible State 90.60 93.49 Road
+> Blockage Status 86.07 87.25
+> Surface Condition 95.46 95.68
+> Traffic Density 84.31 86.39 Traffic Sign Color 71.43 83.67
+> Visible State 63.27 67.35
+
+Table 5. Comparative results for lane polyline detection.          
+
+> Methods Lane Polyline Precision Recall F1 Score
+> Coords-based 0.49 0.47 0.48 GETok 0.52 0.65 0.58
+
+through a unified representation without requiring architec-tural modifications. Additionally, we report lane detection results for GETok, highlighting its particular strength in handling curved lanes. For lane detection, GETok trans-forms continuous coordinate regression into discrete point selection, resulting in a +3% increase in precision, a +18% increase in recall, and a +10% increase in F1-score com-pared to coordinate-based methods, as shown in Tab. 5. 
+
+## 5. Conclusion 
+
+We presented GETok, a novel spatial representation that ad-dresses the fundamental challenge of 2D spatial reasoning in MLLMs. By introducing learnable grid and offset tokens, GETok provides a unified framework for precise spatial lo-calization while maintaining architectural simplicity. The offset mechanism yields the emergent benefit of progressive localization refinement, enabling iterative self-correction. Extensive experiments across diverse referring tasks show that GETok is effective under both supervised fine-tuning and reinforcement learning, while retaining a simple and unified autoregressive formulation. 41178 Acknowledgements. This work was supported in part by NSFC (62322113, 62376156), Shanghai Municipal Science and Technology Major Project (2025SHZDZX025G15, 2021SHZDZX0102), and the Fundamental Research Funds for the Central Universities. 
+
+## References 
+
+[1] Josh Achiam, Steven Adler, Sandhini Agarwal, Lama Ah-mad, Ilge Akkaya, Florencia Leoni Aleman, Diogo Almeida, Janko Altenschmidt, Sam Altman, Shyamal Anadkat, et al. Gpt-4 technical report. arXiv preprint arXiv:2303.08774 ,2023. 1 [2] David Acuna, Chao-Han Huck Yang, Yuntian Deng, Jaehun Jung, Ximing Lu, Prithviraj Ammanabrolu, Hyunwoo Kim, Yuan-Hong Liao, and Yejin Choi. Long grounded thoughts: Synthesizing visual problems and reasoning chains at scale. 
+
+arXiv preprint arXiv:2511.05705 , 2025. 3 [3] Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, Antoine Miech, Iain Barr, Yana Hasson, Karel Lenc, Arthur Mensch, Katherine Millican, Malcolm Reynolds, et al. Flamingo: a visual language model for few-shot learning. In NeurIPS ,pages 23716–23736, 2022. 1 [4] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhao-hai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang, Zhibo Yang, Haiyang Xu, and Jun-yang Lin. Qwen2.5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 1, 6, 7 [5] Tom Brown, Benjamin Mann, Nick Ryder, Melanie Sub-biah, Jared D Kaplan, Prafulla Dhariwal, Arvind Neelakan-tan, Pranav Shyam, Girish Sastry, Amanda Askell, et al. Language models are few-shot learners. In NeurIPS , pages 1877–1901, 2020. 1 [6] Chi Chen, Ruoyu Qin, Fuwen Luo, Xiaoyue Mi, Peng Li, Maosong Sun, and Yang Liu. Position-Enhanced Visual In-struction Tuning for Multimodal Large Language Models. 
+
+arXiv preprint arXiv:2308.13437 , 2023. 2 [7] Keqin Chen, Zhao Zhang, Weili Zeng, Richong Zhang, Feng Zhu, and Rui Zhao. Shikra: Unleashing multi-modal llm’s referential dialogue magic. arXiv preprint arXiv:2306.15195 , 2023. 1, 2, 7 [8] Ting Chen, Saurabh Saxena, Lala Li, David J Fleet, and Ge-offrey Hinton. Pix2seq: A language modeling framework for object detection. In ICLR , 2022. 2, 3 [9] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, et al. Internvl: Scaling up vision foundation mod-els and aligning for generic visual-linguistic tasks. In CVPR ,pages 24185–24198, 2024. 1 [10] Matt Deitke, Christopher Clark, Sangho Lee, Rohun Tri-pathi, Yue Yang, Jae Sung Park, Mohammadreza Salehi, Niklas Muennighoff, Kyle Lo, Luca Soldaini, et al. Molmo and pixmo: Open weights and open data for state-of-the-art vision-language models. In CVPR , pages 91–104, 2025. 2, 4 [11] Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. Bert: Pre-training of deep bidirectional trans-formers for language understanding. In NAACL , pages 4171– 4186, 2019. 1 [12] Peng Gao, Jiaming Han, Renrui Zhang, Ziyi Lin, Shijie Geng, Aojun Zhou, Wei Zhang, Pan Lu, Conghui He, Xi-angyu Yue, et al. Llama-adapter v2: Parameter-efficient vi-sual instruction model. arXiv preprint arXiv:2304.15010 ,2023. 1 [13] Dong Guo, Faming Wu, Feida Zhu, Fuxing Leng, Guang Shi, Haobin Chen, Haoqi Fan, Jian Wang, Jianyu Jiang, Ji-awei Wang, et al. Seed1.5-vl technical report. arXiv preprint arXiv:2505.07062 , 2025. 2 [14] Edward J Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Liang Wang, Weizhu Chen, et al. Lora: Low-rank adaptation of large language models. In ICLR , page 3, 2022. 6 [15] Jiaqi Huang, Zunnan Xu, Jun Zhou, Ting Liu, Yicheng Xiao, Mingwen Ou, Bowen Ji, Xiu Li, and Kehong Yuan. Sam-r1: Leveraging sam for reward feedback in multimodal segmentation via reinforcement learning. arXiv preprint arXiv:2505.22596 , 2025. 6 [16] Qing Jiang, Gen Luo, Yuqin Yang, Yuda Xiong, Yihao Chen, Zhaoyang Zeng, Tianhe Ren, and Lei Zhang. ChatRex: Tam-ing Multimodal LLM for Joint Perception and Understand-ing. arXiv preprint arXiv:2411.18363 , 2024. 1, 2 [17] Qing Jiang, Lin Wu, Zhaoyang Zeng, Tianhe Ren, Yuda Xiong, Yihao Chen, Liu Qin, and Lei Zhang. Referring to any person. In ICCV , pages 21667–21678, 2025. 2 [18] Yang Jin, Kun Xu, Liwei Chen, Chao Liao, Jianchao Tan, Quzhe Huang, Bin Chen, Chenyi Lei, An Liu, Chengru Song, et al. Unified language-vision pretraining in llm with dynamic discrete visual tokenization. arXiv preprint arXiv:2309.04669 , 2023. 1, 3 [19] Alexander Kirillov, Eric Mintun, Nikhila Ravi, Hanzi Mao, Chloe Rolland, Laura Gustafson, Tete Xiao, Spencer White-head, Alexander C Berg, Wan-Yen Lo, et al. Segment any-thing. In ICCV , pages 4015–4026, 2023. 4, 5 [20] Xin Lai, Zhuotao Tian, Yukang Chen, Yanwei Li, Yuhui Yuan, Shu Liu, and Jiaya Jia. Lisa: Reasoning segmenta-tion via large language model. In CVPR , pages 9579–9589, 2024. 2, 3, 6, 7 [21] Junnan Li, Dongxu Li, Caiming Xiong, and Steven Hoi. Blip: Bootstrapping language-image pre-training for unified vision-language understanding and generation. In ICML ,pages 12888–12900, 2022. 1 [22] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi. Blip-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. In ICML ,pages 19730–19742. PMLR, 2023. 1 [23] Chang Liu, Henghui Ding, and Xudong Jiang. Gres: Gen-eralized referring expression segmentation. In CVPR , pages 23592–23601, 2023. 6 [24] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. In NeurIPS , pages 34892–34916, 2023. 1 41179 [25] Haotian Liu, Chunyuan Li, Yuheng Li, Bo Li, Yuanhan Zhang, Sheng Shen, and Yong Jae Lee. Llava-next: Im-proved reasoning, ocr, and world knowledge, 2024. 1 [26] Ye Liu, Junsong Yuan, and Chang Wen Chen. Consnet: Learning consistency graph for zero-shot human-object in-teraction detection. In MM , pages 4235–4243, 2020. 2 [27] Ye Liu, Siyuan Li, Yang Wu, Chang-Wen Chen, Ying Shan, and Xiaohu Qie. Umt: Unified multi-modal transformers for joint video moment retrieval and highlight detection. In 
+
+CVPR , pages 3042–3051, 2022. [28] Ye Liu, Jixuan He, Wanhua Li, Junsik Kim, Donglai Wei, Hanspeter Pfister, and Chang Wen Chen. R2-tuning: Ef-ficient image-to-video transfer learning for video temporal grounding. In ECCV , pages 421–438, 2024. [29] Ye Liu, Huifang Li, Chao Hu, Shuang Luo, Yan Luo, and Chang Wen Chen. Learning to aggregate multi-scale context for instance segmentation in remote sensing images. IEEE Transactions on Neural Networks and Learning Systems , 36 (1):595–609, 2024. 2 [30] Ye Liu, Zongyang Ma, Junfu Pu, Zhongang Qi, Yang Wu, Ying Shan, and Chang Wen Chen. Unipixel: Unified object referring and segmentation for pixel-level visual reasoning. 
+
+arXiv preprint arXiv:2509.18094 , 2025. 3 [31] Yuqi Liu, Bohao Peng, Zhisheng Zhong, Zihao Yue, Fanbin Lu, Bei Yu, and Jiaya Jia. Seg-zero: Reasoning-chain guided segmentation via cognitive reinforcement. arXiv preprint arXiv:2503.06520 , 2025. 3, 4, 6 [32] Yuqi Liu, Tianyuan Qu, Zhisheng Zhong, Bohao Peng, Shu Liu, Bei Yu, and Jiaya Jia. VisionReasoner: Unified Vi-sual Perception and Reasoning via Reinforcement Learning. 
+
+arXiv preprint arXiv:2505.12081 , 2025. 3, 4, 6, 7 [33] Ziyu Liu, Zeyi Sun, Yuhang Zang, Xiaoyi Dong, Yuhang Cao, Haodong Duan, Dahua Lin, and Jiaqi Wang. Visual-rft: Visual reinforcement fine-tuning. In ICCV , pages 2034– 2044, 2025. 3 [34] Chuofan Ma, Yi Jiang, Jiannan Wu, Zehuan Yuan, and Xiao-juan Qi. Groma: Localized visual tokenization for grounding multimodal large language models. In ECCV , pages 417– 435. Springer, 2024. 2, 7 [35] Tianren Ma, Lingxi Xie, Yunjie Tian, Boyu Yang, and Qixiang Ye. Clawmachine: Learning to fetch visual tokens for referential comprehension. arXiv preprint arXiv:2406.11327 , 2024. 1, 3, 7 [36] Junhua Mao, Jonathan Huang, Alexander Toshev, Oana Camburu, Alan L Yuille, and Kevin Murphy. Generation and comprehension of unambiguous object descriptions. In 
+
+CVPR , pages 11–20, 2016. 6 [37] OpenAI. Gpt-4v(ision) system card. https://cdn. openai.com/papers/GPTV_System_Card.pdf ,2023. 1 [38] OpenAI. Introducing openai o1-preview. https : / / openai.com/index/introducing- openai- o1-preview/ , 2024. 3 [39] Zhiliang Peng, Wenhui Wang, Li Dong, Yaru Hao, Shaohan Huang, Shuming Ma, and Furu Wei. Kosmos-2: Ground-ing multimodal large language models to the world. arXiv preprint arXiv:2306.14824 , 2023. 3 [40] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learn-ing transferable visual models from natural language super-vision. In ICML , pages 8748–8763, 2021. 3 [41] Hanoona Rasheed, Muhammad Maaz, Sahal Shaji, Abdel-rahman Shaker, Salman Khan, Hisham Cholakkal, Rao M Anwer, Eric Xing, Ming-Hsuan Yang, and Fahad S Khan. Glamm: Pixel grounding large multimodal model. In CVPR ,pages 13009–13018, 2024. 3 [42] Jeff Rasley, Samyam Rajbhandari, Olatunji Ruwase, and Yuxiong He. Deepspeed: System optimizations enable train-ing deep learning models with over 100 billion parameters. In SIGKDD , pages 3505–3506, 2020. 7 [43] Zhongwei Ren, Zhicheng Huang, Yunchao Wei, Yao Zhao, Dongmei Fu, Jiashi Feng, and Xiaojie Jin. Pixellm: Pixel reasoning with large multimodal model. In CVPR , pages 26374–26383, 2024. 6 [44] Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan Zhang, YK Li, Yang Wu, et al. Deepseekmath: Pushing the limits of math-ematical reasoning in open language models. arXiv preprint arXiv:2402.03300 , 2024. 2, 5, 6 [45] Haozhan Shen, Peng Liu, Jingcheng Li, Chunxin Fang, Yibo Ma, Jiajia Liao, Qiaoli Shen, Zilun Zhang, Kangjia Zhao, Qianqian Zhang, et al. Vlm-r1: A stable and generaliz-able r1-style large vision-language model. arXiv preprint arXiv:2504.07615 , 2025. 3 [46] Guangming Sheng, Chi Zhang, Zilingfeng Ye, Xibin Wu, Wang Zhang, Ru Zhang, Yanghua Peng, Haibin Lin, and Chuan Wu. Hybridflow: A flexible and efficient rlhf frame-work. arXiv preprint arXiv:2409.19256 , 2024. 6 [47] Yongyi Su, Haojie Zhang, Shijie Li, Nanqing Liu, Jingyi Liao, Junyi Pan, Yuan Liu, Xiaofen Xing, Chong Sun, Chen Li, et al. Patch-as-decodable-token: Towards uni-fied multi-modal vision tasks in mllms. arXiv preprint arXiv:2510.01954 , 2025. 1 [48] Peize Sun, Yi Jiang, Shoufa Chen, Shilong Zhang, Bingyue Peng, Ping Luo, and Zehuan Yuan. Autoregressive Model Beats Diffusion: Llama for Scalable Image Generation. 
+
+arXiv preprint arXiv:2406.06525 , 2024. 3 [49] Quan Sun, Yufeng Cui, Xiaosong Zhang, Fan Zhang, Qiy-ing Yu, Yueze Wang, Yongming Rao, Jingjing Liu, Tiejun Huang, and Xinlong Wang. Generative multimodal models are in-context learners. In CVPR , pages 14398–14409, 2024. [50] Quan Sun, Qiying Yu, Yufeng Cui, Fan Zhang, Xiaosong Zhang, Yueze Wang, Hongcheng Gao, Jingjing Liu, Tiejun Huang, and Xinlong Wang. Emu: Generative pretraining in multimodality. In ICLR , 2024. 1 [51] Chameleon Team. Chameleon: Mixed-modal early-fusion foundation models. arXiv preprint arXiv:2405.09818 , 2024. 3[52] Gemini Team, Rohan Anil, Sebastian Borgeaud, Jean-Baptiste Alayrac, Jiahui Yu, Radu Soricut, Johan Schalkwyk, Andrew M Dai, Anja Hauth, Katie Millican, et al. Gem-ini: a family of highly capable multimodal models. arXiv: 2312.11805 , 2023. 1 41180 [53] Yunjie Tian, Tianren Ma, Lingxi Xie, Jihao Qiu, Xi Tang, Yuan Zhang, Jianbin Jiao, Qi Tian, and Qixiang Ye. Chatter-box: Multi-round multimodal referring and grounding. arXiv preprint arXiv:2401.13307 , 2024. 2 [54] Peng Wang, An Yang, Rui Men, Junyang Lin, Shuai Bai, Zhikang Li, Jianxin Ma, Chang Zhou, Jingren Zhou, and Hongxia Yang. Ofa: Unifying architectures, tasks, and modalities through a simple sequence-to-sequence learning framework. In ICML , pages 23318–23340, 2022. 2 [55] Weihan Wang, Qingsong Lv, Wenmeng Yu, Wenyi Hong, Ji Qi, Yan Wang, Junhui Ji, Zhuoyi Yang, Lei Zhao, Song XiX-uan, et al. Cogvlm: Visual expert for pretrained language models. In NeurIPS , pages 121475–121499, 2024. 2 [56] Xinlong Wang, Xiaosong Zhang, Zhengxiong Luo, Quan Sun, Yufeng Cui, Jinsheng Wang, Fan Zhang, Yueze Wang, Zhen Li, Qiying Yu, et al. Emu3: Next-token prediction is all you need. arXiv preprint arXiv:2409.18869 , 2024. 1 [57] Zhaoqing Wang, Yu Lu, Qiang Li, Xunqiang Tao, Yandong Guo, Mingming Gong, and Tongliang Liu. Cris: Clip-driven referring image segmentation. In CVPR , pages 11686– 11695, 2022. 6 [58] Jiannan Wu, Muyan Zhong, Sen Xing, Zeqiang Lai, Zhaoyang Liu, Zhe Chen, Wenhai Wang, Xizhou Zhu, Lewei Lu, Tong Lu, et al. Visionllm v2: An end-to-end general-ist multimodal large language model for hundreds of vision-language tasks. In NeurIPS , pages 69925–69975, 2024. 2, 3[59] Zhuofan Xia, Dongchen Han, Yizeng Han, Xuran Pan, Shiji Song, and Gao Huang. Gsva: Generalized segmentation via multimodal large language models. In CVPR , pages 3858– 3869, 2024. 3 [60] Guowei Xu, Peng Jin, Ziang Wu, Hao Li, Yibing Song, Lichao Sun, and Li Yuan. Llava-cot: Let vision language models reason step-by-step. In ICCV , pages 2087–2098, 2025. 6 [61] Bin Yan, Yi Jiang, Jiannan Wu, Dong Wang, Ping Luo, Ze-huan Yuan, and Huchuan Lu. Universal instance perception as object discovery and retrieval. In CVPR , pages 15325– 15336, 2023. 7 [62] Senqiao Yang, Tianyuan Qu, Xin Lai, Zhuotao Tian, Bohao Peng, Shu Liu, and Jiaya Jia. Lisa++: An improved baseline for reasoning segmentation with large language model. arXiv preprint arXiv:2312.17240 , 2023. 6 [63] Zhengyuan Yang, Zhe Gan, Jianfeng Wang, Xiaowei Hu, Faisal Ahmed, Zicheng Liu, Yumao Lu, and Lijuan Wang. Unitab: Unifying text and box outputs for grounded vision-language modeling. In ECCV , pages 521–539, 2022. 3 [64] Zhao Yang, Jiaqi Wang, Yansong Tang, Kai Chen, Heng-shuang Zhao, and Philip HS Torr. Lavt: Language-aware vi-sion transformer for referring image segmentation. In CVPR ,pages 18155–18165, 2022. 6 [65] Haoxuan You, Haotian Zhang, Zhe Gan, Xianzhi Du, Bowen Zhang, Zirui Wang, Liangliang Cao, Shih-Fu Chang, and Yinfei Yang. Ferret: Refer and ground anything anywhere at any granularity. arXiv preprint arXiv:2310.07704 , 2023. 1, 2, 3, 7 [66] Zuyao You and Zuxuan Wu. Seg-r1: Segmentation can be surprisingly simple with reinforcement learning. arXiv preprint arXiv:2506.22624 , 2025. 3 [67] Licheng Yu, Patrick Poirson, Shan Yang, Alexander C Berg, and Tamara L Berg. Modeling context in referring expres-sions. In ECCV , pages 69–85, 2016. 6 [68] Yuqian Yuan, Wentong Li, Jian Liu, Dongqi Tang, Xinjie Luo, Chi Qin, Lei Zhang, and Jianke Zhu. Osprey: Pixel un-derstanding with visual instruction tuning. In CVPR , pages 28202–28211, 2024. 2 [69] Yufei Zhan, Yousong Zhu, Zhiyang Chen, Fan Yang, Ming Tang, and Jinqiao Wang. Griffon: Spelling out all object locations at any granularity with large language models. In 
+
+ECCV , pages 405–422, 2024. 2 [70] Ao Zhang, Yuan Yao, Wei Ji, Zhiyuan Liu, and Tat-Seng Chua. Next-chat: An lmm for chat, detection and segmenta-tion. arXiv preprint arXiv:2311.04498 , 2023. 3 [71] Haotian Zhang, Haoxuan You, Philipp Dufter, Bowen Zhang, Chen Chen, Hong-You Chen, Tsu-Jui Fu, William Yang Wang, Shih-Fu Chang, Zhe Gan, et al. Ferret-v2: An improved baseline for referring and grounding with large language models. arXiv preprint arXiv:2404.07973 ,2024. 3 [72] Shilong Zhang, Peize Sun, Shoufa Chen, Min Xiao, Wenqi Shao, Wenwei Zhang, Yu Liu, Kai Chen, and Ping Luo. Gpt4roi: Instruction tuning large language model on region-of-interest. arxiv 2023. arXiv preprint arXiv:2307.03601 ,2023. 2 [73] Yichi Zhang, Ziqiao Ma, Xiaofeng Gao, Suhaila Shakiah, Qiaozi Gao, and Joyce Chai. Groundhog: Grounding large language models to holistic segmentation. In CVPR , pages 14227–14238, 2024. 3 [74] Yuze Zhao, Jintao Huang, Jinghan Hu, Xingjun Wang, Yun-lin Mao, Daoze Zhang, Zeyinzi Jiang, Zhikai Wu, Baole Ai, Ang Wang, et al. Swift: a scalable lightweight infrastructure for fine-tuning. In AAAI , pages 29733–29735, 2025. 6 [75] Jinguo Zhu, Weiyun Wang, Zhe Chen, Zhaoyang Liu, Shen-glong Ye, Lixin Gu, Yuchen Duan, Hao Tian, Weijie Su, Jie Shao, et al. Internvl3: Exploring advanced training and test-time recipes for open-source multimodal models. arXiv preprint arXiv:2504.10479 , 2025. 1, 2 41181

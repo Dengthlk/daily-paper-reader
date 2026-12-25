@@ -1,0 +1,42 @@
+---
+title: Breaking the Regional Perception Bottleneck of Multimodal Large Language Models via External Reasoning Framework
+title_zh: 借助外部推理框架突破多模态大模型的区域感知瓶颈
+authors: "Zhang, Jinrong, Xu, Zhaoyang, He, Xusheng, Li, Xinrui, Zheng, Na, Wu, Jianlong"
+date: 2026
+publication_date: 2026
+publication_date_precision: year
+publication_date_source: conference year only; exact release date unverified
+publication_date_kind: unknown
+pdf: "https://openaccess.thecvf.com/content/CVPR2026/papers/Zhang_Breaking_the_Regional_Perception_Bottleneck_of_Multimodal_Large_Language_Models_CVPR_2026_paper.pdf"
+tags: ["query:mllm-percept"]
+score: 7.0
+evidence: MLLM像素级区域感知瓶颈与外置推理框架用于定位
+tldr: 多模态大模型在像素级区域感知上仍存在明显瓶颈，附加回归解码器虽提升定位却破坏端到端设计并增加训练成本，而单纯参数与数据缩放对定位任务的增益远弱于常规问答。作者分析认为瓶颈在于传统缩放无法有效增强像素级区域感知所需的关键推理阶段。为此提出外置推理框架，将区域定位拆解为可显式推理的步骤。实验表明该方法在定位任务上显著优于纯MLLM方案。
+source: CVPR-2026-Accepted
+selection_source: conference_retrieval
+figures_json: "[{\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-001.webp\", \"caption\": \"\", \"page\": 1, \"index\": 1, \"width\": 3790, \"height\": 2163}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-002.webp\", \"caption\": \"\", \"page\": 3, \"index\": 2, \"width\": 1189, \"height\": 490}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-003.webp\", \"caption\": \"\", \"page\": 3, \"index\": 3, \"width\": 1049, \"height\": 977}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-004.webp\", \"caption\": \"\", \"page\": 3, \"index\": 4, \"width\": 1049, \"height\": 977}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-005.webp\", \"caption\": \"\", \"page\": 3, \"index\": 5, \"width\": 1049, \"height\": 977}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-006.webp\", \"caption\": \"\", \"page\": 3, \"index\": 6, \"width\": 1049, \"height\": 977}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-007.webp\", \"caption\": \"\", \"page\": 3, \"index\": 7, \"width\": 1049, \"height\": 977}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-008.webp\", \"caption\": \"\", \"page\": 3, \"index\": 8, \"width\": 1280, \"height\": 794}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-009.webp\", \"caption\": \"\", \"page\": 3, \"index\": 9, \"width\": 1280, \"height\": 794}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-010.webp\", \"caption\": \"\", \"page\": 3, \"index\": 10, \"width\": 1280, \"height\": 794}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-011.webp\", \"caption\": \"\", \"page\": 3, \"index\": 11, \"width\": 1280, \"height\": 794}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-012.webp\", \"caption\": \"\", \"page\": 3, \"index\": 12, \"width\": 1280, \"height\": 794}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-013.webp\", \"caption\": \"\", \"page\": 3, \"index\": 13, \"width\": 1280, \"height\": 794}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-014.webp\", \"caption\": \"\", \"page\": 3, \"index\": 14, \"width\": 1790, \"height\": 490}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-015.webp\", \"caption\": \"\", \"page\": 3, \"index\": 15, \"width\": 1049, \"height\": 977}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-016.webp\", \"caption\": \"\", \"page\": 4, \"index\": 16, \"width\": 1189, \"height\": 389}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-017.webp\", \"caption\": \"\", \"page\": 4, \"index\": 17, \"width\": 1189, \"height\": 389}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-018.webp\", \"caption\": \"\", \"page\": 5, \"index\": 18, \"width\": 523, \"height\": 428}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-019.webp\", \"caption\": \"\", \"page\": 5, \"index\": 19, \"width\": 612, \"height\": 612}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-020.webp\", \"caption\": \"\", \"page\": 8, \"index\": 20, \"width\": 2452, \"height\": 1347}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-breaking-the-regional-perception-bottleneck-of-multimodal-large-language-models-cvpr-2026-paper/fig-021.webp\", \"caption\": \"\", \"page\": 8, \"index\": 21, \"width\": 2461, \"height\": 1375}]"
+motivation: 纯MLLM的像素级区域感知能力受限，参数与数据缩放对定位任务增益远弱于常规问答，附加回归解码器又牺牲端到端性。
+method: 分析定位瓶颈源于关键推理阶段不足，提出外部推理框架显式拆解并增强区域感知推理过程。
+result: 实验显示该框架在区域定位任务上明显超越纯MLLM缩放方案，同时保持端到端特性。
+conclusion: 为提升MLLM细粒度区域感知与视觉定位能力提供了不依赖回归解码器的新思路。
+---
+
+## Abstract
+High-quality pixel-level responses remain a major bottleneck for multimodal large language models (MLLMs) in regional perception. Existing approaches generally attach regression decoders to MLLM features, achieving strong grounding performance but compromising end-to-end design and increasing training costs. Researchers have applied parameter and data scaling to improve pure MLLMs' ability to generate pixel coordinates in natural language, yet the performance gains on grounding tasks remain markedly weaker than those in standard QA tasks. Our analysis shows the primary bottleneck is that conventional scaling fails to effectively enhance the key reasoning stage required for pixel-level regional perception. To address this, we propose R-Ground, a reasoning framework for MLLM-based grounding built upon a multimodal Monte Carlo Tree Search algorithm. R-Ground leverages structured reasoning actions, multimodal feature alignment scoring, and regional feature weighted voting to perform scaling at the designated reasoning stage. Extensive experiments demonstrate that R-Ground achieves effective reasoning scaling, enabling a 7B MLLM to match or even surpass a 72B model on the grounding task.
+
+---
+
+## 论文详细总结（自动生成）
+
+### 1. 检索相关性
+MLLM像素级区域感知瓶颈与外置推理框架用于定位。
+
+### 2. 核心内容
+多模态大模型在像素级区域感知上仍存在明显瓶颈，附加回归解码器虽提升定位却破坏端到端设计并增加训练成本，而单纯参数与数据缩放对定位任务的增益远弱于常规问答。作者分析认为瓶颈在于传统缩放无法有效增强像素级区域感知所需的关键推理阶段。为此提出外置推理框架，将区域定位拆解为可显式推理的步骤。实验表明该方法在定位任务上显著优于纯MLLM方案。
+
+### 3. 对应检索需求
+How do vision language models fail at fine grained visual perception and how can crop and zoom visual prompting improve detail recognition?
+
+### 4. 来源与原文
+- Source：CVPR-2026-Accepted
+- OpenReview：[https://openaccess.thecvf.com/content/CVPR2026/html/Zhang_Breaking_the_Regional_Perception_Bottleneck_of_Multimodal_Large_Language_Models_CVPR_2026_paper.html](https://openaccess.thecvf.com/content/CVPR2026/html/Zhang_Breaking_the_Regional_Perception_Bottleneck_of_Multimodal_Large_Language_Models_CVPR_2026_paper.html)

@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-wang-predictive-regularization-against-visual-representation-degradation-in-multimodal-large-language-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 4,
+      "index": 1,
+      "width": 1869,
+      "height": 1385
+    }
+  ]
+}

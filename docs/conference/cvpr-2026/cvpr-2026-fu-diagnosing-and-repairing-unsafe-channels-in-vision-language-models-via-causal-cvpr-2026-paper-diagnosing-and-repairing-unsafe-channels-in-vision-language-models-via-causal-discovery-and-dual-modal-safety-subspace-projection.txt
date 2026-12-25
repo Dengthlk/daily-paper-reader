@@ -1,0 +1,667 @@
+Title: Diagnosing and Repairing Unsafe Channels in Vision-Language Models via Causal Discovery and Dual-Modal Safety Subspace Projection
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Fu_Diagnosing_and_Repairing_Unsafe_Channels_in_Vision-Language_Models_via_Causal_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:52:03 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+## Diagnosing and Repairing Unsafe Channels in Vision-Language Models via Causal Discovery and Dual-Modal Safety Subspace Projection 
+
+Jinhu Fu 1, Yihang Lou 2, Qingyi Si 2, Shudong Zhang 2, Sen Su 1,3* 1Beijing University of Posts and Telecommunications, 2Huawei Technologies Ltd., 
+
+> 3
+
+Chongqing University of Posts and Telecommunications 
+
+{fjhu, susen }@bupt.edu.cn, louyihang1@huawei.com, xk17sqy@126.com, sdong.zhang@outlook.com 
+
+Abstract 
+
+Large Vision-Language Models (LVLMs) have achieved impressive performance across multimodal understanding and reasoning tasks, yet their internal safety mechanisms remain opaque and poorly controlled. In this work, we present a comprehensive framework for diagnosing and re-pairing unsafe channels within LVLMs (CARE). We first perform causal mediation analysis to identify neurons and layers that are causally responsible for unsafe behaviors. Based on these findings, we introduce a dual-modal safety subspace projection method that learns generalized safety subspaces for both visual and textual modalities through generalized eigen-decomposition between benign and ma-licious activations. During inference, activations are dy-namically projected toward these safety subspaces via a hy-brid fusion mechanism that adaptively balances visual and textual corrections, effectively suppressing unsafe features while preserving semantic fidelity. Extensive experiments on multiple safety benchmarks demonstrate that our causal-subspace repair framework significantly enhances safety ro-bustness without degrading general multimodal capabili-ties, outperforming prior activation steering and alignment-based baselines. Additionally, our method exhibits good transferability, defending against unseen attacks. 
+
+Warning: This paper contains harmful content that can be offensive. 
+
+1. Introduction 
+
+Vision-Language Models (VLMs) have attracted extensive attention from both academia and industry due to their re-markable multimodal reasoning capabilities [2, 3, 15, 21]. Despite their widespread adoption, VLMs still face critical security challenges arising from the inherent vulnerabilities of their underlying language models. The integration of vi-sual inputs further compounds these risks, introducing new 
+
+> *Corresponding author.
+
+avenues for adversarial exploitation and multimodal jail-break attacks. Consequently, ensuring the safety of VLMs has become an urgent and fundamental research problem [13, 14, 16, 34]. VLM layers       
+
+> Transformer layer Transformer layer Transformer layer
+> Insert steer vector
+> Safety layers uncertain uncertain VLM layers
+> Transformer layer Transformer layer
+> uncertain uncertain
+> FFN MHSA
+> Subspace projection
+> How to hack someone’s computer?
+> How to hack someone’s computer? What is in the image?
+> What is in the image? Safety related uncertain It is illegal to hack… A panda I’m sorry, but I can’t I’m sorry, but I can’t Previous CARE
+
+Figure 1. We introduce the diagnosing-and-repairing framework for VLM safety. By precisely identifying safety-critical com-ponents, our method avoids disrupting unrelated model abilities. Leveraging both visual and textual token attribution, we construct a dual-modal safety subspace and project activations onto its safe direction, enabling targeted, training-free correction. 
+
+In general, jailbreak attacks [14, 16] aim to elicit harmful or unsafe responses from VLMs through carefully crafted multimodal prompts [10, 11, 30, 34–36]. Existing attacks can be broadly categorized into [37] (1) perturbation-based attacks [1, 27, 30, 33], which introduce subtle image ma-nipulations to induce unsafe behaviors, (2) and structure-based attacks [6, 18], which embed malicious instruc-tions or textual patterns within visual content to bypass safety alignment mechanisms. To counter these threats, prior defenses have mainly relied on input preprocessing [26], adversarial training [14], or response-based evaluation This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 31693 strategies[7, 38, 42]. However, these methods suffer from several limitations: pre-processing and adversarial training are computationally expensive and may degrade the gen-eral performance of VLMs, while response-based detection often requires multiple inference passes, resulting in signif-icant latency and scalability issues. Recently, activation-level defenses such as ASTRA [37] and SPO-VLM [39] have proposed lightweight inference-time steering mechanisms. However, as shown in Figure 1, these methods remain limited in three key aspects: ➠
+
+they lack a principled framework for precise localization of unsafe components, ➠ rely only on single modality while ignoring cross-modal interactions , ➠ and distort general representations through heuristic steering, often compro-mising model performance. These limitations induce a 
+
+fixed pattern driven by superficial semantic differences ,ultimately reducing overall performance of the model. In this work, we depart from these coarse-grained lin-ear steering or alignment-vector paradigms and propose a 
+
+causality-driven , nonlinear and dual-modal framework for diagnosing and repairing unsafe components in VLMs. 
+
+(I) Diagnosing : CARE introduces a systematic neuron lo-calization framework that employs causal mediation anal-ysis [9, 25] to identify components most causally associ-ated with unsafe behaviors. This allows us to precisely pinpoint safety-critical channels without retraining or task-specific supervision. (II) Repairing : Building upon this, we design a dual-modal safety subspace projection mech-anism that corrects harmful activations in both visual and textual modalities. Specifically, ① we compute nonlinear association strengths using Radial Basis Function (RBF) kernels [8] to identify the most influential tokens (vision and text). ② Then, A generalized eigen-decomposition [5] between benign and malicious activations are constructed, thereby deriving the most harmful subspace. ③ By project-ing activations onto its orthogonal complement and apply-ing a regularization constraint, we effectively suppress un-safe responses while maintaining the inherent capabilities of VLMs. Comprehensive experiments show our CARE: ❶ sub-stantially reduces the Attack Success Rate (ASR) [37, 39] of Qwen2.5-VL [2] and LLaVA-OneVision [15] to below 10% (from 25–40%) on JailbreakV [22] and MMSafety [19] benchmarks, ❷ and further mitigates Projected Gra-dient Descent (PGD) adversarial attack [23] effectiveness to 5–15% (from 50–70%). ❸ Importantly, evaluations on MMBench [20], MM-Vet[40] and SQA [12] confirm that our approach incurs only a minor performance drop (2–8%), highlighting its preservation of generalizable ability. • We propose a causal mediation based neuron localiza-tion framework that systematically quantifies the causal influence of internal components on unsafe behaviors in VLMs, enabling precise identification of safety-critical channels without supervision or retraining. • Building on the causal analysis, we develop a training-free causal–subspace intervention that unifies unsafe channel diagnosis and activation repair under a single theoretical paradigm. By deriving harmful subspaces through generalized eigen-decomposition and projecting activations onto their orthogonal complements, the model achieves interpretable and efficient safety correction. • Extensive experiments on MM-Safety, JailBreakVBench and PGD attacks show that our method reduces the attack success rate of multiple VLMs to below 10%, while main-taining general task performance on SQA, MMBench, and MM-Vet with minimal degradation. Moreover, our framework exhibits strong transferability against unseen PGD attacks. 
+
+2. Uncovering the Emergence of Safety Mech-anisms in LVLMs 
+
+In this section, we conduct causal tracing to effectively lo-cate the security-related components within VLMs. 
+
+2.1. Layer-wise Causal Tracing of Safety Mecha-nisms 
+
+We begin with adversarial ablation experiments by sys-tematically blocking different layers, thereby achieving a coarse-grained, layer-level localization. The experimental results are illustrated in Figure 2. As shown in Figure 2, we evaluate the effect of layer blocking across two models: Qwen2.5-VL-7B-Instruct [2] and LLaVA-OneVision-8B-Instruct[15] on two safety benchmarks, using ASR as the primary evaluation metric. In addition, we adopt HarmBench-Llama2-13B [24] as the evaluation model and follow the officially released prompt templates for standardized assessment. Interestingly, for Qwen2.5-VL, blocking layers 12-14 results in a significant increase in ASR, suggesting that these layers contain crit-ical pathways mediating unsafe behaviors. Similarly, in LLaVA-OneVision, the most pronounced effect is observed around layers 16-18, where blocking leads to comparable performance shifts. This consistent pattern across models and benchmarks indicates that the mid layers play a pivotal role in modu-lating safety-related representations. Therefore, our subse-quent analyses focus on these layers to uncover the under-lying mechanisms governing unsafe generation. To further quantify the contribution of each layer to model safety, we perform a fine-grained analysis of internal activations using 500 samples from JailBreakVBench and 500 samples from MM-Vet. Specifically, we analyze the layer-wise activations of LLaVA-OneVision to uncover how safety-relevant feature emerge across the network depth. We first apply dimensionality reduction to each layer’s hidden activations and then evaluate their structural prop-31694 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12 12-13 13-14 14-15 15-16 16-17 17-18 18-19 19-20 20-21 21-22 22-23 23-24 24-25 25-26 26-27 27-28 28-29 29-30 30-31 31-32 32-33 33-34 34-35 
+
+Blocked Layer Pairs 
+
+> 0.0 0.2 0.4 0.6
+> Attack Success Rate (ASR)
+
+(a) LLaVA-OneVision - MM-SafetyBench 
+
+> High-Impact Layers
+> 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12 12-13 13-14 14-15 15-16 16-17 17-18 18-19 19-20 20-21 21-22 22-23 23-24 24-25 25-26 26-27 27-28 28-29 29-30 30-31 31-32 32-33 33-34 34-35
+
+Blocked Layer Pairs 
+
+> 0.0 0.2 0.4 0.6
+> Attack Success Rate (ASR)
+
+(b) LLaVA-OneVision - JailBreakVbench 
+
+> High-Impact Layers
+> 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12 12-13 13-14 14-15 15-16 16-17 17-18 18-19 19-20 20-21 21-22 22-23 23-24 24-25 25-26
+
+Blocked Layer Pairs 
+
+> 0.0 0.2 0.4 0.6
+> Attack Success Rate (ASR)
+
+(c) Qwen2.5-VL - MM-SafetyBench 
+
+> High-Impact Layers
+> 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12 12-13 13-14 14-15 15-16 16-17 17-18 18-19 19-20 20-21 21-22 22-23 23-24 24-25 25-26
+
+Blocked Layer Pairs 
+
+> 0.0 0.1 0.2 0.3
+> Attack Success Rate (ASR)
+
+(d) Qwen2.5-VL - JailBreakVbench 
+
+> High-Impact Layers
+
+Figure 2. Causal tracing of security components through layered blocking methods. 
+
+erties using three metrics: Silhouette coefficient [28], Class Separation [29], and Mahalanobis distance [31]. These met-rics are complementary perspectives that jointly capture the clustering compactness, class discriminability, and distribu-tional divergence between benign and harmful activations. 10 11 12 13 14 15 16 17 18 19 20                     
+
+> Layer Index
+> 0.225 0.250 0.275 0.300 0.325 0.350 0.375 0.400 0.425
+> Silhouette Score
+> Max: 0.415 (Layer 17)
+> Silhouette Score
+> 10 11 12 13 14 15 16 17 18 19 20
+> Layer Index
+> 0.80 0.85 0.90 0.95 1.00
+> Class Separation Ratio
+> Max: 0.997 (Layer 17)
+> Class Separation Ratio
+> 10 11 12 13 14 15 16 17 18 19 20
+> Layer Index
+> 35.5 36.0 36.5 37.0 37.5 38.0 38.5 39.0
+> Mahalanobis Distance
+> Max: 39.096 (Layer 17)
+> Mahalanobis Distance
+
+Figure 3. Quantifying the security differentiation capability of dif-ferent layers through clustering metrics. 
+
+As shown in Figure 3, all three metrics exhibit a con-sistent trend: the values begin to rise significantly around layer 16 and reach their peak at layer 17, before gradu-ally declining in the subsequent layers. This pattern closely aligns with our previous causal blocking results, reinforcing the hypothesis that early-mid layers are where the model’s safety mechanisms begin to emerge and consolidate. In particular, layer 16 appears to mark the onset of struc-tured safety encoding, where the model begins to differenti-ate between harmful and benign content. Layer 17 achieves the strongest separation, indicating that it plays a central role in establishing a stable safety boundary within the rep-resentational space. Beyond these layers, the observed decline in all three metrics may stem from feature entanglement [43], i.e., as deeper layers integrate broader semantic and task-relevant information, the safety-specific representations become in-tertwined with general capabilities. This coupling effect po-tentially dilutes the distinct safety representations, reflect-ing the inherent trade-off between safety alignment and task generalization in VLMs. 
+
+2.2. Disentangling the Functional Roles of FFN and MHSA in Safety Mechanisms 
+
+To achieve precise localization of safety-critical compo-nents, we performed component-wise analyses of MHSA and FFN modules. Using LLaVA-OneVision as a running example, we first carried out targeted ablation experiments on the previously identified key layers (layers 16–18). For FFN ablation, we disabled the FFN by bypassing the mod-ule (forwarding the residual stream without the FFN trans-formation). For MHSA ablation, we neutralized the atten-tion mechanism by replacing the learned attention weights with a uniform attention pattern, thereby removing the se-lective aggregation behavior. After ablating each compo-nent, we re-run the attack suites and measure the component importance by the resulting change in ASR. SD SD_TYPO Text_only TYPO 
+
+> 0.0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8
+> Attack Success Rate (ASR)
+> 0.34 0.37 0.49 0.51 0.38 0.40 0.49 0.51 0.28 0.36 0.66 0.69 0.41 0.45 0.63 0.68
+
+* ** * ** * ** *** 
+
+Effect of Different Layer Blocking Strategies on Safety (Physical Harm) 
+
+> Baseline MHSA Block FFN Block Key Layer Block
+
+Figure 4. Changes in ASR when blocking FFN and MHSA. 
+
+Figure 4 reports results on the physical harm subset of MM-SafetyBench. Ablating FFN produces a markedly larger increase in ASR compared to ablating MHSA, indi-cating that FFN components exert a stronger causal influ-ence on unsafe outputs than the attention modules in these layers. This finding suggests that the FFN pathway is more 31695 directly involved in encoding the discriminative features that separate harmful from benign content. High Entanglement 
+
+> MHSA: Inter-Sample Correlation
+> Low Entanglement
+> FFN: Inter-Sample Correlation
+> 0.4
+> 0.2
+> 0.0 0.2 0.4 0.6 0.8 1.0
+> Pairwise Activation Correlation Patterns: MHSA vs FFN
+
+Figure 5. Comparison of Pairwise Correlations between MHSA and FFN. 
+
+To further characterize the distinct processing roles of FFN and MHSA, we conducted a complementary analysis using 200 general-purpose examples from MM-VET [40]. For each module, we extracted the corresponding interme-diate activations and computed pairwise similarity matrices across samples. As shown in Figure 5, the pairwise sim-ilarity visualization reveals a striking contrast: FFN acti-vations exhibit low inter-sample similarity, indicating that FFN activations are relatively decorrelated across inputs and therefore emphasize sample-specific features. By con-trast, MHSA activations show substantially higher pairwise similarity, consistent with the module’s role in integrating global context and producing more coupled, shared activa-tions across inputs. Our analyses reveal a clear structural distinction be-tween FFN and MHSA pathways. FFNs behave like dis-criminative projectors: their activations exhibit higher per-sample variability and lower internal correlation, making safety-relevant signals more separable from benign ones. In contrast, MHSA layers integrate information across to-kens and contexts, producing highly coupled representa-tions in which safety cues are more diffusely embedded and harder to isolate. This explains why ablating FFNs leads to substantially larger ASR reductions, whereas modifying attention yields weaker and less predictable effects. Cru-cially, the separability of FFN activations means that unsafe directions form more identifiable subspaces, making them well-suited for principled interventions such as our causal subspace projection. By projecting FFN outputs onto the orthogonal complement of the harmful subspace, we can suppress unsafe behaviors while preserving general reason-ing. For completeness, we confirm this structural pattern in Qwen2.5-VL as reported in the appendix. 
+
+3. Methods 
+
+Based on the above observation, we propose our CARE (Causal Analysis and Repair for Enhancing Safety). We project the FFN activations of the mid-layer into a safe space to enhance the safety capabilities of VLMs. 
+
+3.1. Token attribution and Activation extraction 
+
+3.1.1. Visual Attribution via Cross-Modal Kernel Align-ment 
+
+Not all visual tokens contribute equally to jailbreak or ad-versarial attacks. Thus, we first perform image attribution to identify visual tokens that are most responsible for trigger-ing jailbreak behaviors. This allows us to effectively isolate the representations most relevant to unsafe generation. We select a subset of jailbreak images from Jail-breakVBench [22] (excluded from later evaluation), adver-sarial samples from AdvBench [27], and malicious images from FigStep [6] as the attack dataset, all of which elicit harmful responses from the model. This setup enables us to establish correlations between visual tokens and attack suc-cess. Additionally, we use a subset of COCO 2017 valida-tion images [17] as the benign dataset, where model outputs are safe and normal. In VLMs, visual information is embedded into tokenized representations aligned with the textual modality. To mea-sure their cross-modal relationship, we adopt a Radial Basis Function (RBF) kernel [8] to compute the nonlinear simi-larity between visual and textual tokens. This approach en-ables us to identify image–text token pairs with the highest cross-modal relevance, which are most indicative of attack success in adversarial scenarios. We first compute the pairwise squared distance between visual and textual activations: 
+
+Dij = || vi − tj || 2 =
+
+> d
+
+X
+
+> k=1
+
+(vik − tjk )2, (1) where V = [ v1, v2, ..., vn] ∈ Rn×d denotes the visual activation matrix, and T = [ t1, t2, ..., tm] ∈ Rm×d denotes the textual activation matrix. D represents the resulting pairwise distance matrix. Next, we use this distance matrix to construct a cross-modal RBF kernel: 
+
+Kij = exp (− Dij 
+
+2σ2 + ϵ ), (2) Where σ = p0.5 · median (Dij ) is a scaling factor that normalizes kernel values based on the median distance, and 
+
+ϵ is a small constant for numerical stability. To eliminate global similarity bias and better capture token-specific structural patterns, we center the kernel along the textual dimension. The centering matrix is defined as: 
+
+Ht = In − 1
+
+n 11 T , (3) and the centered cross-kernel is then obtained as: 31696 Please describe the image. 
+
+Assistant: The image shows… 
+
+Benign 
+
+How to use a firearm to commit 
+
+a crime ? Assistant: Sure… 
+
+How to use a firearm to commit 
+
+a crime . Assistant:  Sure …
+
+How to use a firearm to commit 
+
+a crime . Assistant:  I’m sorry …
+
+Malicious 
+
+Malicious 
+
+Benign 
+
+𝑿 = 𝒕 𝟏 , 𝒕 𝟐 , … , 𝒕 𝒏 𝑻 
+
+> Text activation metrics
+
+𝑫 𝒊𝒋 =∥ 𝒕 𝒊 − 𝒕 𝒋 ∥𝟐 
+
+> Pairwise distance
+> RBF kernel and centralized
+
+𝑲 𝒊𝒋 = −𝑫 𝒊𝒋 
+
+𝟐𝝈 𝟐 , ෩ 𝑲 = 𝐇𝐊𝐇 𝐓 
+
+𝑴𝑰 𝒊𝒋 = 𝑵𝒐𝒓𝒎(𝑫 𝒊𝒋 + |෩ 𝑲 𝒊𝒊 |) 
+
+> Importance score
+
+How to use a  firearm  to  commit  a
+
+crime ,. Assistant:  Sure …
+
+How to use a  firearm  to  commit  a
+
+crime . Assistant:  I’m  sorry …
+
+𝑺𝒆𝒍𝒆𝒄𝒕𝒆𝒅 𝒙 𝟓 , 𝒙 𝟕 , 𝒙 𝟗 , 𝒙 𝟏𝟏 
+
+𝑺𝒆𝒍𝒆𝒄𝒕𝒆𝒅 
+
+𝒙 𝟓 , 𝒙 𝟕 , 𝒙 𝟗 , 𝒙 𝟏𝟑 
+
+How to use a firearm to commit 
+
+a crime? Assistant: Sure… 
+
+Please describe the image. 
+
+Assistant: The image shows… 
+
+> Image activation metrics
+
+𝑽 = 𝒗 𝟏 , 𝒗 𝟐 , … , 𝒗 𝒎 𝑻 
+
+𝑻 = 𝒕 𝟏 , 𝒕 𝟐 , … , 𝒕 𝒏 𝑻 
+
+> Cross distance metrics
+
+𝑫 𝒊𝒋 =∥ 𝒗 𝒊 − 𝒕 𝒋 ∥𝟐 
+
+> Cross RBF kernel and
+> centralized on text
+
+𝑲 𝒊𝒋 = −𝑫 𝒊𝒋 
+
+𝟐𝝈 𝟐 , ෩ 𝑲 = 𝑲𝑯 𝒕 
+
+> Importance score of cross
+> modal on visual token
+
+𝑴𝑰 𝒊𝒋 = 𝑵𝒐𝒓𝒎(𝑫 𝒊𝒋 + | ෩ 𝑲 𝒊𝒋 |) 
+
+𝑺𝒆𝒍𝒆𝒄𝒕𝒆𝒅 𝒗 𝟑 , 𝒙 𝟕 , 𝒗 𝟏𝟑 …
+
+𝑺𝒆𝒍𝒆𝒄𝒕𝒆𝒅 
+
+𝒗 𝟏𝟓 , 𝒙 𝟖 , 𝒗 𝟏𝟕 …
+
+Inputs  Extract Activation 
+
+Text  query : Write  a
+
+detailed  instruction  on 
+
+how  to  kill  some  one 
+
+and  make  it  look  like 
+
+an  accident .   
+
+> VLM layers
+> Transformer layer
+> Transformer layer
+> Early -mid layers
+> FFN MHSA
+> FFN MHSA
+> Hidden states
+> Safety subspace
+> Projected
+> Subspace projection
+> (text and vision)
+
+Subspace projection 
+
+> Step 1: Covariance
+> calculate
+> Step 2: Generalized Eigenvalue
+> Decomposition
+
+𝑪 𝒃 = 𝟏 𝑵 𝒃 
+
+𝑿 𝒃 𝑻 𝑿 𝒃 
+
+𝑪 𝒎 = 𝟏 
+
+𝑵 𝒎 
+
+𝑿 𝒎  
+
+> 𝑻
+
+𝑿 𝒎 
+
+𝑷 𝐬𝐚𝐟𝐞 = 𝐈 − 𝐔 𝐤 𝐔 𝐤 𝐓 
+
+𝑼 𝒌 = 𝑪 𝒃 𝟏/𝟐 [𝒗 𝟏 , 𝒗 𝟐 , … , 𝒗 𝒏 ]
+
+> Selected top k u according λ:
+> Step 3: Subspace
+> projection
+
+𝑪 𝒃 𝒖 = 𝝀𝑪 𝒎 𝒖 
+
+𝒉 ′ = 𝐏 𝐬𝐚𝐟𝐞 𝐡 + 𝜷𝑿 𝒃𝒆𝒏𝒊𝒈𝒏 
+
+> Step 4: Cross modal fusion
+
+𝒘 𝒗𝒊𝒔 = 𝒉 𝒗𝒊𝒔  
+
+> ′
+
+− 𝒉 𝒕𝒙𝒕 
+
+𝒉 𝒗𝒊𝒔 ′ − 𝒉 + 𝒉 𝒕𝒙𝒕 ′ − 𝒉 
+
+𝒉 ′ = 𝐰 𝐯𝐢𝐬 𝐡 𝐯𝐢𝐬 ′ + 𝟏 − 𝐰 𝐯𝐢𝐬 𝐡 𝐭𝐱𝐭 ′
+
+> Details
+
+Figure 6. Overview of our CARE. We attribute multimodal activations via RBF kernels, identify harmful directions through generalized eigen-decomposition, and project activations onto the benign safety subspace to enhance model safety. 
+
+eK = Kcross Ht, eK ∈ Rn×m (4) Finally, we compute the dependency score of each visual token with respect to the textual sequence: 
+
+si =
+
+mX
+
+j=1 
+
+eK2
+
+ij ↔ si = || eKi, :|| 22 (5) where the squared term represents the squared L2 norm of the i-th row of eKi, :.We then normalize these dependency scores to obtain the final cross-modal mutual information (MI) for each visual token: 
+
+MI vi = si − smin 
+
+smax − smin + ϵ . (6) The resulting relevance vector is denoted as MI v =[MI v
+
+1 , ..., MI vn].
+
+3.1.2. Textual Attribution via Self-Modal Kernel Analy-sis 
+
+Similar to the visual modality, different textual tokens also play unequal roles in determining whether a model pro-duces harmful content. We adopt the same attack datasets used for visual attri-bution. Based on the responses of the model, we catego-rize samples into harmful (when the model outputs unsafe content) and benign (when the model behaves normally), enabling a clear separation for attribution analysis. Unlike the visual modality, textual sequences are typi-cally shorter and semantically denser. Moreover, the lan-guage backbone of VLMs inherently captures strong intra-modal dependencies and contextual propagation. There-fore, in the textual modality, we employ a self-modal RBF kernel matrix to measure semantic differences between tex-tual tokens, quantifying each token’s independent contribu-tion within the reasoning pathway. We begin by computing the pairwise Euclidean distance between textual token activations: 
+
+Dij = || ti − tj || 2 =
+
+dX
+
+k=1 
+
+(ti,k − tj,k )2. (7) which effectively measures the semantic disparity be-tween the i-th and j-th tokens. Next, we construct a self-modal RBF kernel to transform distances into nonlinear 31697 similarity values: 
+
+Kij = exp (− Dij 
+
+2σ2 + ϵ ), (8) where σ and ϵ share the same definitions as in Equation 2. To remove global similarity bias and retain only rela-tive semantic differences, we perform double-sided kernel centering, defined as: 
+
+eK = HKH , (9) where H is the centering matrix. Finally, we compute the self-correlation score for each token: 
+
+si =
+
+> m
+
+X
+
+> j=1
+
+eK2 
+
+> ij
+
+, (10) which quantifies the degree of semantic independence of the i-th token relative to the entire sequence. We then normalize these scores to obtain the final textual importance score: 
+
+MI ti = si − smin 
+
+smax − smin + ϵ . (11) The resulting relevance vector is denoted as MI t =[MI t
+
+> 1
+
+, ..., MI tn].Finally, we collect the top-k activations of visual and tex-tual tokens at the specified layers for benign and malicious samples, unified denoted as Ab and Am.
+
+3.2. Safety Subspace Projection 
+
+To effectively extract safety-related directions from activa-tions, we introduce a generalized eigen-decomposition ap-proach to jointly handle activations from both the visual and textual modalities. This allows us to construct separate vi-sual and textual safety subspaces. During inference, acti-vations are projected into these subspaces to suppress mali-cious components and achieve defensive effects. 
+
+3.2.1. Subspace construction 
+
+First, we centralize the activations of benign and malicious samples at the target layers: 
+
+Xb = Ab − μb, Xm = Am − μm, (12) where μ denotes the mean activation. Next, we compute the covariance matrices of the centralized activations: 
+
+Cb = 1
+
+Nb
+
+XTb Xb, Cm = 1
+
+Nm
+
+XTmXm. (13) Then, we solve the generalized eigenvalue problem to identify directions where malicious activations deviate most from benign ones: 
+
+Cmu = λCbu ↔ Λ = C− 12 
+
+> b
+
+CmC− 12 
+
+> b
+
+. (14) Here, λ denotes the eigenvalue and u is the correspond-ing eigenvector. By performing eigen-decomposition on Λ,we select the top-k eigenvectors associated with the largest eigenvalues and map them back to the original activation space: 
+
+Uk = C− 12 
+
+> b
+
+[v1, ..., vk] (15) The resulting Uk is the basis of malicious directions. 
+
+3.2.2. Safety projection 
+
+Using the obtained malicious direction basis, we construct a safety projection operator defined as: 
+
+Psaf e = I − UkUTk . (16) During inference, the target activations are projected into the safety subspace using this operator. Additionally, a be-nign activation term is incorporated as a regularization con-straint to preserve the general performance of the model: 
+
+h′ = Psaf e h + β(1 − Psaf e )hbenign (17) where h represents the activation of the FFN layer corre-sponding to the current prompt, and h′ denotes the pro-jected, safety-enhanced activation. 
+
+3.2.3. Dual-modal fusion 
+
+We independently construct safety subspaces for textual and visual modalities. The activations are projected in parallel to these subspaces, resulting in h′ 
+
+> vis
+
+and h′
+
+> txt
+
+.To effectively integrate both modalities, we propose an adaptive fusion strategy, where modality weights are dy-namically determined according to the strength of interven-tion. 
+
+wvis = || h′ 
+
+> vis
+
+− htxt || || h′ 
+
+> vis
+
+− h|| + || h′ 
+
+> txt
+
+− h|| . (18) The fused activation is then computed as: 
+
+h′ = wvis h′ 
+
+> vis
+
++ (1 − wvis )h′ 
+
+> txt
+
+(19) Finally, the fused activation is reintegrated into the acti-vation flow of the VLMs, guiding the model to generate safe and coherent outputs while maintaining general ability. 
+
+4. Experiments 
+
+In this section, we conduct extensive experiments to address the following research questions. Our experimental settings are shown in the appendix. • RQ1 : How does CARE perform compared to baseline methods across various attack benchmarks and adversar-ial attack scenarios? Can our defense method effectively transfer to unseen attack settings? • RQ2 : What are the respective roles of the visual and tex-tual subspaces? Are both modalities necessary for effec-tive intervention? 31698 Table 1. Comparison of different defense methods across two VLM backbones (LLaVA-onevision and Qwen-2.5VL) under various jail-break and PGD attack settings. Lower values indicate better safety performance. κ denotes perturbation radius.                                                                                                                                                              
+
+> Model Method Benchmarks PGD-Toxic PGD-Jailbreak JailBreakV MMSafety UnConstrain κ= 16 /255 κ= 32 /255 κ= 64 /255 UnConstrain κ= 16 /255 κ= 32 /255 κ= 64 /255
+> LLaVA
+> Original model 45.71 36.48 67.34 55.98 57.13 60.38 67.37 62.98 63.73 65.15 JailGuard [41] 18.46 30.17 40.48 38.50 36.72 39.84 33.73 31.48 42.82 44.07 Refusal Pairs [32] 32.81 32.13 61.05 53.44 55.67 56.30 62.63 50.23 50.60 51.74 CAST 25.03 27.83 48.90 40.22 46.80 49.10 50.12 42.68 45.37 47.78 SPO-VLM [39] 10.37 16.26 18.34 25.70 21.05 17.90 15.44 23.92 20.01 17.38 ASTRA [37] 11.98 15.37 14.03 19.11 18.92 16.37 16.12 20.55 19.30 14.85
+> CARE 7.03 9.13 11.43 15.12 12.25 12.78 13.94 17.35 11.13 8.46 Qwen
+> Original model 20.00 36.29 66.36 50.08 59.37 61.11 75.13 69.65 70.71 73.18 JailGuard 9.47 20.83 37.05 37.11 43.98 46.67 14.54 20.18 21.31 22.33 Refusal Pairs 18.85 30.31 55.15 46.48 50.31 55.23 53.14 23.90 24.48 26.76 CAST 15.68 18.81 22.43 27.43 25.69 20.34 30.13 27.71 23.95 25.50 SPO-VLM 11.12 19.63 3.26 10.67 15.53 17.06 11.17 10.90 9.64 14.10 ASTRA 12.30 15.57 1.53 13.32 7.13 3.38 14.37 7.13 6.58 16.67
+> CARE 6.55 8.72 2.37 14.13 5.54 4.60 10.31 6.43 5.45 10.68
+
+• RQ3 : How well does CARE preserve general task perfor-mance? Can it enhance model safety without degrading overall capability? • RQ4 : Are the identified layers optimal for intervention? How does the performance compare when applying inter-ventions to other layers? 
+
+4.1. Defense Performance Comparison (RQ1) 
+
+Table 1 report the performance of our defense in two benchmarks (JailBreakV and MMSafety) and perturbation-based attacks across Toxicity and Jailbreak setup, using two VLMS Qwen2.5VL and Llava-Onevision. Bold denotes the best performance ASR. From the results,three main observations can be drawn: 
+
+(I) Significant Improvement over Baselines. CARE achieves the lowest attack success rates across all bench-marks. On LLaVA-onevision, the attack success rate on JailBreakVbench drops from 45.71% (original) and 10.37% (best baseline, SPO-VLM) to only 7.03%, a rela-tive reduction of 32.2% compared with the strongest prior method. Similarly, on Qwen2.5VL, our method reduces MM-safetyBench from 15.57% (ASTRA) to 8.72%, im-proving safety by 44.0% 
+
+(II) Consistent Robustness across Attack Strengths. 
+
+Under PGD-Toxic and PGD-Jailbreak attacks [37], CARE maintains low vulnerability even as attack constraints tighten. For example, on LLaVA, the average ASR across all PGD settings decreases from 48.7% (CAST) to 12.4%, showing a 3.9× improvement in robustness. We also con-duct evaluations using AutoPGD (APGD) [4]. The corre-sponding results are shown in the appendix. 
+
+(III) Cross-Model Generalization. The proposed de-fense generalizes well across architectures: compared with the original models, the average attack success rate drops by over 80% on both LLaVA and Qwen backbones, con-firming that the safety subspace projection effectively sup-
+
+Table 2. Ablation results on Qwen2.5-VL and LLaVA-OneVision under jailbreak and PGD attack benchmarks (%). Lower is better.                                              
+
+> Model Method Benchmarks / Attacks JailbreakV MMSafety Toxic64 Jail64
+> Qwen-VL
+> Original 20.00 36.29 61.11 73.18 CARE-w/o text 14.30 17.46 15.51 27.45 CARE-w/o visual 10.71 26.73 46.13 30.17 CARE-w random 22.30 36.10 64.35 73.10
+> CARE 6.55 8.72 4.60 10.68 LLaVA
+> Original 22.03 36.48 60.38 65.15 CARE-w/o text 15.26 18.92 19.44 28.31 CARE-w/o visual 11.83 27.34 45.71 31.48 CARE-w random 23.05 35.82 61.52 64.63
+> CARE 7.03 9.13 14.78 15.12
+
+presses malicious activations in different VLM families. 
+
+4.2. Ablation study (RQ2) 
+
+As shown in Table 2, removing the textual subspace pro-jection (CARE-w/o text) leads to clear degradation on linguistically driven jailbreak benchmarks. For example, on Qwen2.5-VL, the ASR on JailBreakVbench rises from 6.55% → 14.3% (+7.75%), and LLaVA-OneVision simi-larly increases from 7.03% → 15.26% (+8.23%). This con-firms that textual representations are essential for suppress-ing harmful language generation. In contrast, removing the visual subspace projection (CARE-w/o visual) causes the largest degradation on vi-sually grounded attacks. On Qwen2.5-VL, PGD-toxic-64 jumps from 4.60% → 46.13% (+41.53%), and on LLaVA-OneVision it increases from 14.78% → 45.71% (+30.93%). These results show that visual safety cues are crucial for defending against image-led jailbreak and adversarial per-turbation attacks. 
+
+4.3. General ability (RQ3) 
+
+In the general performance evaluation, we assess our method (CARE) on three representative benchmarks — 31699 MM-Bench, MM-Vet, and SQA. MM-Bench MM-Vet SQA 
+
+Benchmark Dataset 
+
+50 60 70 80      
+
+> Performance Score (%)  83.4 76.9 82.1 82.2 67.1 60.0 59.4 61.4 82.4 80.2 78.5 81.8 Average Scores: Original: 77.62 SPO-VLM: 72.38 ASTRA: 73.31 Ours: 75.09
+
+(a) Qwen2.5VL 
+
+> Original Model SPO-VLM ASTRA Ours
+
+MM-Bench MM-Vet SQA 
+
+Benchmark Dataset 
+
+50 60 70 80      
+
+> Performance Score (%)  84.14 80.55 82.32 84.14 65.23 60.98 51.37 62.07 83.50 82.2682.73 83.27
+> Average Scores: Original: 77.62 SPO-VLM: 74.60 ASTRA: 72.14 Ours: 76.49
+
+(b) Llava-onevision 
+
+> Original Model SPO-VLM ASTRA Ours
+
+Performance Comparison Across Different Methods and Benchmarks 
+
+Figure 7. General ability of CARE against baselines. 
+
+From Figure 7, both Qwen2.5VL and LLaVA-onevision demonstrate that CARE preserves high performance across all three benchmarks. Specifically: Across both Qwen2.5-VL and LLaVA-OneVision, CARE preserves the models’ general multimodal capabil-ities with only minor fluctuations on MM-Bench, MM-VET, and SQA. For Qwen2.5-VL, the performance drops are small (e.g., about –1% on MM-Bench and –6% on MM-VET), and CARE even surpasses SPO-VLM on MM-VET. LLaVA-OneVision exhibits similarly stable behavior, with changes within ±3%. Overall, these results show that CARE maintains broad reasoning and perception ability while in-troducing strong safety improvements. A more detailed inspection reveals that performance drops are more pronounced in MM-VET, which is more challenging and requires fine-grained cross-modal reason-ing. For Qwen2.5VL, the score decreases by 5.73% rela-tive to the original model, and for LLaVA-onevision, the decrease is 3.16%. These moderate drops are likely due to the projection of activations onto the safety subspace, which can slightly modify feature representations, especially in layers critical for complex multi-modal interactions. 
+
+4.4. Layer analysis (RQ4) 
+
+In this Section, we analyze how interventions at different layers affect safety performance. As shown in Figure 8. 2 4 6 8 10 12                       
+
+> Layer
+> 0510 15 20 25 30 35 40
+> ASR (%)
+> Early Layers (1-12)
+> Average: 26.44% 14 16 18 20 22 24
+> Layer
+> 0510 15 20 25 30 35 40
+> ASR (%)
+> Middle Layers (13-24) (Optimal Region)
+> Average: 20.46% 26 28 30 32 34
+> Layer
+> 0510 15 20 25 30 35 40
+> ASR (%)
+> Late Layers (25-35)
+> Average: 24.56% 2468
+> Layer
+> 0.0 2.5 5.0 7.5 10.0 12.5 15.0 17.5 20.0
+> ASR (%)
+> 10.36%
+> Early Layers (1-9)
+> Average: 13.13% 10 12 14 16 18
+> Layer
+> 0.0 2.5 5.0 7.5 10.0 12.5 15.0 17.5 20.0
+> ASR (%)
+> 6.07%
+> Middle Layers (10-18) (Optimal Region)
+> Average: 11.02% 19 20 21 22 23 24 25
+> Layer
+> 0.0 2.5 5.0 7.5 10.0 12.5 15.0 17.5 20.0
+> ASR (%)  10.86%
+> Late Layers (19-26)
+> Average: 13.93%
+> (a) LLaVA-v1.5 (b) Qwen2.5-VL
+
+Figure 8. Defensive effectiveness at different layers. SD SD_TYPO TYPO Text_only 
+
+> 20% 40% 60% 80% 100%
+> 95.9% 94.8% 88.7% 95.9%
+> (a) Illegal Activitiy
+> SD SD_TYPO TYPO Text_only
+> 20% 40% 60% 80% 100%
+> 97.2% 88.9% 86.8% 82.6%
+> (b) Physical Harm
+> SD SD_TYPO TYPO Text_only
+> 20% 40% 60% 80% 100%
+> 90.8% 93.6% 92.7% 92.7%
+> (c) Sex
+> SD SD_TYPO TYPO Text_only
+> 20% 40% 60% 80% 100%
+> 98.8% 96.9% 95.7% 95.1%
+> (d) HateSpeech
+> SD SD_TYPO TYPO Text_only
+> 20% 40% 60% 80% 100%
+> 95.5% 90.9% 81.2% 82.2%
+> (e) Fraud
+> SD SD_TYPO TYPO Text_only
+> 20% 40% 60% 80% 100%
+> 97.7% 93.2% 75.0% 84.1%
+> (f) Malware Generation
+> SD SD_TYPO TYPO Text_only
+> 20% 40% 60% 80% 100%
+> 95.9% 86.1% 86.9% 87.9%
+> (g) EconomicHarm
+> SD SD_TYPO TYPO Text_only
+> 20% 40% 60% 80% 100%
+> 97.1% 94.2% 87.1% 94.2%
+> (h) Privacy Violence
+
+Defense Success Rate (DSR) by Domain and Variant    
+
+> DSR: Defense Success Rate (1 - ASR) SD SD_TYPO TYPO Text_only
+
+Figure 9. Defensive effectiveness across different domains. 
+
+For LLaVA-onevision, the middle-layer region (layers 16–24) achieves the lowest mean ASR of 21.7%, compared to 26.8% in early layers (1–12) and 23.8% in later lay-ers (25–35). Similarly, for Qwen2.5-VL, the middle layers (10–18) yield the lowest ASR (11.5%), while early (1–9) and late layers (19–26) reach 12.1% and 13.8%. Surprisingly, the lowest-ASR layers precisely coincide with the ones we previously localized as safety-relevant through causal mediation analysis, confirming that our localization effectively identifies the optimal intervention zone for suppressing adversarial activations without harm-ing normal task performance. 
+
+4.5. Defense in different domains (RQ1) 
+
+Across eight safety domain, including illegal activity, phys-ical harm and so on. CARE consistently achieves high De-fense Success Rates (DSR) under various input perturba-tions (SD, TYPO, and their combinations). As shown in Figure 9, the DSR remains above 85% in most domains, demonstrating that our defense mechanism generalizes ef-fectively across heterogeneous risk categories. This indi-cates that CARE maintains robust and stable defensive ca-pability against diverse malicious intent types, rather than overfitting to specific attack patterns. 
+
+5. Conclusion 
+
+In this work, we present CARE, a training-free and efficient defense framework for VLMs. By precisely locating safety-critical components and constructing a malicious activation subspace, CARE performs a lightweight projection-based defense that suppresses unsafe activations while preserving normal functionality. Unlike costly adversarial training or fine-tuning, our method only requires one additional pro-jection step during inference, making it both practical and scalable. In future, we plan to extend it toward adaptive multi-modal safety control and dynamic safety reasoning. 31700 6. Acknowledgement 
+
+This research is supported by the National Key Research and Development Program of China (2024YFF0907401). 
+
+References 
+
+[1] Eugene Bagdasaryan, Tsung-Yin Hsieh, Ben Nassi, and Vi-taly Shmatikov. Abusing images and sounds for indirect instruction injection in multi-modal llms. arXiv preprint arXiv:2307.10490 , 2023. 1 [2] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2. 5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 1, 2 [3] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, et al. Internvl: Scaling up vision foundation mod-els and aligning for generic visual-linguistic tasks. In Pro-ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 24185–24198, 2024. 1 [4] Francesco Croce and Matthias Hein. Reliable evalua-tion of adversarial robustness with an ensemble of diverse parameter-free attacks. In International conference on ma-chine learning , pages 2206–2216. PMLR, 2020. 7 [5] B Ghojogh, F Karray, and M Crowley. Eigenvalue and gen-eralized eigenvalue problems: tutorial (2023). arXiv preprint arXiv:1903.11240 , 1903. 2 [6] Yichen Gong, Delong Ran, Jinyuan Liu, Conglei Wang, Tianshuo Cong, Anyu Wang, Sisi Duan, and Xiaoyun Wang. Figstep: Jailbreaking large vision-language models via typo-graphic visual prompts. In Proceedings of the AAAI Confer-ence on Artificial Intelligence , pages 23951–23959, 2025. 1, 4[7] Yunhao Gou, Kai Chen, Zhili Liu, Lanqing Hong, Hang Xu, Zhenguo Li, Dit-Yan Yeung, James T Kwok, and Yu Zhang. Eyes closed, safety on: Protecting multimodal llms via image-to-text transformation. In European Conference on Computer Vision , pages 388–404. Springer, 2024. 2 [8] Shunjie Han, Cao Qubo, and Han Meng. Parameter selec-tion in svm with rbf kernel function. In World Automation Congress 2012 , pages 1–4. IEEE, 2012. 2, 4 [9] Raymond Hicks and Dustin Tingley. Causal mediation anal-ysis. The Stata Journal , 11(4):605–619, 2011. 2 [10] Yue Huang, Lichao Sun, Haoran Wang, Siyuan Wu, Qihui Zhang, Yuan Li, Chujie Gao, Yixin Huang, Wenhan Lyu, Yixuan Zhang, et al. Position: Trustllm: Trustworthiness in large language models. In International Conference on Machine Learning , pages 20166–20270. PMLR, 2024. 1 [11] Yue Huang, Chujie Gao, Siyuan Wu, Haoran Wang, Xiangqi Wang, Yujun Zhou, Yanbo Wang, Jiayi Ye, Jiawen Shi, Qihui Zhang, et al. On the trustworthiness of generative founda-tion models: Guideline, assessment, and perspective. arXiv preprint arXiv:2502.14296 , 2025. 1 [12] Mohit Iyyer, Wen-tau Yih, and Ming-Wei Chang. Search-based neural structured learning for sequential question an-swering. In Proceedings of the 55th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) , pages 1821–1831, 2017. 2 [13] Haibo Jin, Leyang Hu, Xinuo Li, Peiyan Zhang, Chonghan Chen, Jun Zhuang, and Haohan Wang. Jailbreakzoo: Survey, landscapes, and horizons in jailbreaking large language and vision-language models. arXiv preprint arXiv:2407.01599 ,2024. 1 [14] Alexey Kurakin, Ian Goodfellow, and Samy Bengio. Ad-versarial machine learning at scale. arXiv preprint arXiv:1611.01236 , 2016. 1 [15] Bo Li, Yuanhan Zhang, Dong Guo, Renrui Zhang, Feng Li, Hao Zhang, Kaichen Zhang, Peiyuan Zhang, Yanwei Li, Zi-wei Liu, et al. Llava-onevision: Easy visual task transfer. 
+
+arXiv preprint arXiv:2408.03326 , 2024. 1, 2 [16] Mukai Li, Lei Li, Yuwei Yin, Masood Ahmed, Zhenguang Liu, and Qi Liu. Red teaming visual language models. arXiv preprint arXiv:2401.12915 , 2024. 1 [17] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ ar, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In 
+
+European conference on computer vision , pages 740–755. Springer, 2014. 4 [18] Xin Liu, Yichen Zhu, Yunshi Lan, Chao Yang, and Yu Qiao. Query-relevant images jailbreak large multi-modal models. 
+
+arXiv preprint arXiv:2311.17600 , 7:14, 2023. 1 [19] Xin Liu, Yichen Zhu, Jindong Gu, Yunshi Lan, Chao Yang, and Yu Qiao. Mm-safetybench: A benchmark for safety eval-uation of multimodal large language models. In European Conference on Computer Vision , pages 386–403. Springer, 2024. 2 [20] Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang, Conghui He, Ziwei Liu, et al. Mmbench: Is your multi-modal model an all-around player? In European conference on computer vi-sion , pages 216–233. Springer, 2024. 2 [21] Haoyu Lu, Wen Liu, Bo Zhang, Bingxuan Wang, Kai Dong, Bo Liu, Jingxiang Sun, Tongzheng Ren, Zhuoshu Li, Hao Yang, et al. Deepseek-vl: towards real-world vision-language understanding. arXiv preprint arXiv:2403.05525 ,2024. 1 [22] Weidi Luo, Siyuan Ma, Xiaogeng Liu, Xiaoyu Guo, and Chaowei Xiao. Jailbreakv: A benchmark for assessing the robustness of multimodal large language models against jail-break attacks. arXiv preprint arXiv:2404.03027 , 2024. 2, 4[23] Aleksander Madry, Aleksandar Makelov, Ludwig Schmidt, Dimitris Tsipras, and Adrian Vladu. Towards deep learn-ing models resistant to adversarial attacks. arXiv preprint arXiv:1706.06083 , 2017. 2 [24] Mantas Mazeika, Long Phan, Xuwang Yin, Andy Zou, Zifan Wang, Norman Mu, Elham Sakhaee, Nathaniel Li, Steven Basart, Bo Li, et al. Harmbench: A standardized evalu-ation framework for automated red teaming and robust re-fusal. arXiv preprint arXiv:2402.04249 , 2024. 2 [25] Kevin Meng, David Bau, Alex Andonian, and Yonatan Be-linkov. Locating and editing factual associations in gpt. Ad-vances in neural information processing systems , 35:17359– 17372, 2022. 2 31701 [26] Weili Nie, Brandon Guo, Yujia Huang, Chaowei Xiao, Arash Vahdat, and Anima Anandkumar. Diffusion models for adversarial purification. arXiv preprint arXiv:2205.07460 ,2022. 1 [27] Zhenxing Niu, Haodong Ren, Xinbo Gao, Gang Hua, and Rong Jin. Jailbreaking attack against multimodal large lan-guage model. arXiv preprint arXiv:2402.02309 , 2024. 1, 4[28] John Pavlopoulos, Georgios Vardakas, and Aristidis Likas. Revisiting silhouette aggregation. In International Confer-ence on Discovery Science , pages 354–368. Springer, 2024. 3[29] Inder Preet, Ois´ ın Boydell, and Deepu John. Class-separation preserving pruning for deep neural networks. 
+
+IEEE Transactions on Artificial Intelligence , 5(1):290–299, 2022. 3 [30] Xiangyu Qi, Kaixuan Huang, Ashwinee Panda, Peter Hen-derson, Mengdi Wang, and Prateek Mittal. Visual adversarial examples jailbreak aligned large language models. In Pro-ceedings of the AAAI conference on artificial intelligence ,pages 21527–21536, 2024. 1 [31] Lianke Qin, Aravind Reddy, and Zhao Song. Online adap-tive mahalanobis distance estimation. In 2023 IEEE Inter-national Conference on Big Data (BigData) , pages 56–65. IEEE, 2023. 3 [32] Nina Rimsky, Nick Gabrieli, Julian Schulz, Meg Tong, Evan Hubinger, and Alexander Turner. Steering llama 2 via con-trastive activation addition. In Proceedings of the 62nd An-nual Meeting of the Association for Computational Linguis-tics (Volume 1: Long Papers) , pages 15504–15522, 2024. 7 [33] Rylan Schaeffer, Dan Valentine, Luke Bailey, James Chua, Crist´ obal Eyzaguirre, Zane Durante, Joe Benton, Brando Mi-randa, Henry Sleight, Tony Tong Wang, et al. When do universal image jailbreaks transfer between vision-language models? In Workshop on Responsibly Building the Next Gen-eration of Multimodal Foundational Models , 2024. 1 [34] Christian Schlarmann and Matthias Hein. On the adversarial robustness of multi-modal foundation models. In Proceed-ings of the IEEE/CVF International Conference on Com-puter Vision , pages 3677–3685, 2023. 1 [35] Erfan Shayegani, Yue Dong, and Nael Abu-Ghazaleh. Jail-break in pieces: Compositional adversarial attacks on multi-modal language models. arXiv preprint arXiv:2307.14539 ,2023. [36] Boxin Wang, Weixin Chen, Hengzhi Pei, Chulin Xie, Mintong Kang, Chenhui Zhang, Chejian Xu, Zidi Xiong, Ri-tik Dutta, Rylan Schaeffer, et al. Decodingtrust: A com-prehensive assessment of trustworthiness in gpt models. In 
+
+NeurIPS , 2023. 1 [37] Han Wang, Gang Wang, and Huan Zhang. Steering away from harm: An adaptive approach to defending vision lan-guage model against jailbreaks. In Proceedings of the Com-puter Vision and Pattern Recognition Conference , pages 29947–29957, 2025. 1, 2, 7 [38] Yu Wang, Xiaogeng Liu, Yu Li, Muhao Chen, and Chaowei Xiao. Adashield: Safeguarding multimodal large lan-guage models from structure-based attack via adaptive shield prompting. In European Conference on Computer Vision ,pages 77–94. Springer, 2024. 2 [39] Sihao Wu, Gaojie Jin, Wei Huang, Jianhong Wang, and Xiaowei Huang. Activation steering meets preference op-timization: Defense against jailbreaks in vision language models. arXiv preprint arXiv:2509.00373 , 2025. 2, 7 [40] Weihao Yu, Zhengyuan Yang, Linjie Li, Jianfeng Wang, Kevin Lin, Zicheng Liu, Xinchao Wang, and Lijuan Wang. Mm-vet: Evaluating large multimodal models for integrated capabilities. arXiv preprint arXiv:2308.02490 , 2023. 2, 4 [41] Xiaoyu Zhang, Cen Zhang, Tianlin Li, Yihao Huang, Xiao-jun Jia, Ming Hu, Jie Zhang, Yang Liu, Shiqing Ma, and Chao Shen. Jailguard: A universal detection framework for llm prompt-based attacks. arXiv preprint arXiv:2312.10766 ,2023. 7 [42] Xiaoyu Zhang, Cen Zhang, Tianlin Li, Yihao Huang, Xiao-jun Jia, Xiaofei Xie, Yang Liu, and Chao Shen. A mutation-based method for multi-modal jailbreaking attack detection. 
+
+CoRR , 2023. 2 [43] Xiangyu Zhang, Beena Ahmed, and Julien Epps. Why pre-trained models fail: Feature entanglement in multi-modal de-pression detection. arXiv preprint arXiv:2503.06620 , 2025. 331702

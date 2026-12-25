@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zohra-b-clip-text-conditioned-contrastive-learning-for-multi-granular-vision-language-alignment-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 4,
+      "index": 1,
+      "width": 1724,
+      "height": 892
+    }
+  ]
+}

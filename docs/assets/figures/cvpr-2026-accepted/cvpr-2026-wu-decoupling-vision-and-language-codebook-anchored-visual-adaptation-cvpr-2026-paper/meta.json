@@ -1,0 +1,46 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-wu-decoupling-vision-and-language-codebook-anchored-visual-adaptation-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 2,
+      "index": 1,
+      "width": 555,
+      "height": 693
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-wu-decoupling-vision-and-language-codebook-anchored-visual-adaptation-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 3,
+      "index": 2,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-wu-decoupling-vision-and-language-codebook-anchored-visual-adaptation-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 3,
+      "index": 3,
+      "width": 500,
+      "height": 375
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-wu-decoupling-vision-and-language-codebook-anchored-visual-adaptation-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 5,
+      "index": 4,
+      "width": 2293,
+      "height": 1720
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-wu-decoupling-vision-and-language-codebook-anchored-visual-adaptation-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 8,
+      "index": 5,
+      "width": 800,
+      "height": 500
+    }
+  ]
+}

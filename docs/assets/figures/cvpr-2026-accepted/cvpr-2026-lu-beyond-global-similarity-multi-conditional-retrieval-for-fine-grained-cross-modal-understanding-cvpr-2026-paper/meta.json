@@ -1,0 +1,102 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-beyond-global-similarity-multi-conditional-retrieval-for-fine-grained-cross-modal-understanding-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 1,
+      "index": 1,
+      "width": 1646,
+      "height": 1536
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-beyond-global-similarity-multi-conditional-retrieval-for-fine-grained-cross-modal-understanding-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 1,
+      "index": 2,
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-beyond-global-similarity-multi-conditional-retrieval-for-fine-grained-cross-modal-understanding-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 1,
+      "index": 3,
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-beyond-global-similarity-multi-conditional-retrieval-for-fine-grained-cross-modal-understanding-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 1,
+      "index": 4,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-beyond-global-similarity-multi-conditional-retrieval-for-fine-grained-cross-modal-understanding-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 1,
+      "index": 5,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-beyond-global-similarity-multi-conditional-retrieval-for-fine-grained-cross-modal-understanding-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 1,
+      "index": 6,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-beyond-global-similarity-multi-conditional-retrieval-for-fine-grained-cross-modal-understanding-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 1,
+      "index": 7,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-beyond-global-similarity-multi-conditional-retrieval-for-fine-grained-cross-modal-understanding-cvpr-2026-paper/fig-008.webp",
+      "caption": "",
+      "page": 1,
+      "index": 8,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-beyond-global-similarity-multi-conditional-retrieval-for-fine-grained-cross-modal-understanding-cvpr-2026-paper/fig-009.webp",
+      "caption": "",
+      "page": 4,
+      "index": 9,
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-beyond-global-similarity-multi-conditional-retrieval-for-fine-grained-cross-modal-understanding-cvpr-2026-paper/fig-010.webp",
+      "caption": "",
+      "page": 4,
+      "index": 10,
+      "width": 469,
+      "height": 495
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-beyond-global-similarity-multi-conditional-retrieval-for-fine-grained-cross-modal-understanding-cvpr-2026-paper/fig-011.webp",
+      "caption": "",
+      "page": 7,
+      "index": 11,
+      "width": 2400,
+      "height": 720
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-beyond-global-similarity-multi-conditional-retrieval-for-fine-grained-cross-modal-understanding-cvpr-2026-paper/fig-012.webp",
+      "caption": "",
+      "page": 8,
+      "index": 12,
+      "width": 1200,
+      "height": 840
+    }
+  ]
+}

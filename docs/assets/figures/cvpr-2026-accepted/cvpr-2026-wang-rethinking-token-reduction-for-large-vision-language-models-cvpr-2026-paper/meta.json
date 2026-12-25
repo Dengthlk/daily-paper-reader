@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-wang-rethinking-token-reduction-for-large-vision-language-models-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 5,
+      "index": 1,
+      "width": 661,
+      "height": 740
+    }
+  ]
+}

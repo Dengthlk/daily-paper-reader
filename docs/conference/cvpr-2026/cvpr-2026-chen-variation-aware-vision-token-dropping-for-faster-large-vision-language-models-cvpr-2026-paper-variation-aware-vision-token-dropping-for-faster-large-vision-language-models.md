@@ -1,0 +1,42 @@
+---
+title: Variation-aware Vision Token Dropping for Faster Large Vision-Language Models
+title_zh: 面向更快大视觉语言模型的变化感知视觉令牌丢弃
+authors: "Chen, Junjie, Liu, Xuyang, Wen, Zichen, Wang, Yiyu, Huang, Siteng, Chen, Honggang"
+date: 2026
+publication_date: 2026
+publication_date_precision: year
+publication_date_source: conference year only; exact release date unverified
+publication_date_kind: unknown
+pdf: "https://openaccess.thecvf.com/content/CVPR2026/papers/Chen_Variation-aware_Vision_Token_Dropping_for_Faster_Large_Vision-Language_Models_CVPR_2026_paper.pdf"
+tags: ["query:mllm-percept"]
+score: 7.0
+evidence: 通过视觉令牌丢弃压缩高分辨率输入以加速大视觉语言模型
+tldr: 高分辨率图像与长视频理解带来大量视觉令牌，导致大视觉语言模型推理效率下降，而现有大模型内部令牌压缩方法存在位置偏置与算子不兼容的问题。本文系统分析这两类局限，提出变化感知的视觉令牌丢弃方法，在不改变模型架构的前提下减少待处理令牌数量。实验表明该方法能有效加速高分辨率与长视频场景下的推理。该工作为视觉令牌压缩的实际部署提供了更可行的方案。
+source: CVPR-2026-Accepted
+selection_source: conference_retrieval
+figures_json: "[{\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-001.webp\", \"caption\": \"\", \"page\": 1, \"index\": 1, \"width\": 1502, \"height\": 237}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-002.webp\", \"caption\": \"\", \"page\": 1, \"index\": 2, \"width\": 1439, \"height\": 183}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-003.webp\", \"caption\": \"\", \"page\": 1, \"index\": 3, \"width\": 1232, \"height\": 1236}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-004.webp\", \"caption\": \"\", \"page\": 2, \"index\": 4, \"width\": 528, \"height\": 445}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-005.webp\", \"caption\": \"\", \"page\": 2, \"index\": 5, \"width\": 520, \"height\": 445}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-006.webp\", \"caption\": \"\", \"page\": 2, \"index\": 6, \"width\": 425, \"height\": 437}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-007.webp\", \"caption\": \"\", \"page\": 2, \"index\": 7, \"width\": 425, \"height\": 438}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-008.webp\", \"caption\": \"\", \"page\": 2, \"index\": 8, \"width\": 520, \"height\": 442}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-009.webp\", \"caption\": \"\", \"page\": 2, \"index\": 9, \"width\": 530, \"height\": 440}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-010.webp\", \"caption\": \"\", \"page\": 2, \"index\": 10, \"width\": 500, \"height\": 461}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-011.webp\", \"caption\": \"\", \"page\": 2, \"index\": 11, \"width\": 532, \"height\": 442}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-012.webp\", \"caption\": \"\", \"page\": 2, \"index\": 12, \"width\": 506, \"height\": 463}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-013.webp\", \"caption\": \"\", \"page\": 2, \"index\": 13, \"width\": 500, \"height\": 458}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-014.webp\", \"caption\": \"\", \"page\": 2, \"index\": 14, \"width\": 531, \"height\": 437}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-015.webp\", \"caption\": \"\", \"page\": 2, \"index\": 15, \"width\": 420, \"height\": 434}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-016.webp\", \"caption\": \"\", \"page\": 3, \"index\": 16, \"width\": 763, \"height\": 732}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-017.webp\", \"caption\": \"\", \"page\": 3, \"index\": 17, \"width\": 778, \"height\": 732}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-018.webp\", \"caption\": \"\", \"page\": 3, \"index\": 18, \"width\": 784, \"height\": 733}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-019.webp\", \"caption\": \"\", \"page\": 3, \"index\": 19, \"width\": 788, \"height\": 751}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-020.webp\", \"caption\": \"\", \"page\": 3, \"index\": 20, \"width\": 785, \"height\": 747}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-chen-variation-aware-vision-token-dropping-for-faster-large-vision-language-models-cvpr-2026-paper/fig-021.webp\", \"caption\": \"\", \"page\": 3, \"index\": 21, \"width\": 768, \"height\": 747}]"
+motivation: 高分辨率与长视频输入带来海量视觉令牌，现有压缩方法存在位置偏置与算子不兼容问题。
+method: 提出变化感知的视觉令牌丢弃策略，在不改动架构的前提下减少待处理视觉令牌。
+result: 实验显示该方法能有效提升高分辨率图像与长视频场景下的推理效率。
+conclusion: 工作改进了视觉令牌压缩的实用性，为高效多模态推理提供新途径。
+---
+
+## Abstract
+Large vision-language models (LVLMs) have demonstrated remarkable capabilities in multimodal understanding tasks. However, the increasing demand for high-resolution image and long-video understanding results in substantial token counts, consequently leading to reduced inference efficiency. Token compression offers a direct solution by reducing the number of tokens to be processed, thereby improving computational efficiency without architectural changes. Through extensive analysis, we identify two critical limitations in existing inner-LLM token compression methods: positional bias and incompatibility with efficient operators, which critically hinder their practical deployment for LVLM acceleration. This paper presents the first approach from a dynamic token variation perspective, revealing that visual token variations within LLMs exhibit task-agnostic properties. We propose Variation-aware Vision Token Dropping (i.e., V2Drop), which progressively removes visual tokens with minimal variation during LVLM inference, thereby enhancing computational efficiency. Extensive experiments across multiple models and benchmarks consistently demonstrate that V2Drop maintains 94.0% and 98.6% of the original performance for image and video understanding tasks respectively, while reducing LLM generation latency by 31.5% and 74.2%.
+
+---
+
+## 论文详细总结（自动生成）
+
+### 1. 检索相关性
+通过视觉令牌丢弃压缩高分辨率输入以加速大视觉语言模型。
+
+### 2. 核心内容
+高分辨率图像与长视频理解带来大量视觉令牌，导致大视觉语言模型推理效率下降，而现有大模型内部令牌压缩方法存在位置偏置与算子不兼容的问题。本文系统分析这两类局限，提出变化感知的视觉令牌丢弃方法，在不改变模型架构的前提下减少待处理令牌数量。实验表明该方法能有效加速高分辨率与长视频场景下的推理。该工作为视觉令牌压缩的实际部署提供了更可行的方案。
+
+### 3. 对应检索需求
+How do image resolution, dynamic tiling, and visual token pruning affect OCR, scene text recognition, and document understanding in multimodal large language models?
+
+### 4. 来源与原文
+- Source：CVPR-2026-Accepted
+- OpenReview：[https://openaccess.thecvf.com/content/CVPR2026/html/Chen_Variation-aware_Vision_Token_Dropping_for_Faster_Large_Vision-Language_Models_CVPR_2026_paper.html](https://openaccess.thecvf.com/content/CVPR2026/html/Chen_Variation-aware_Vision_Token_Dropping_for_Faster_Large_Vision-Language_Models_CVPR_2026_paper.html)

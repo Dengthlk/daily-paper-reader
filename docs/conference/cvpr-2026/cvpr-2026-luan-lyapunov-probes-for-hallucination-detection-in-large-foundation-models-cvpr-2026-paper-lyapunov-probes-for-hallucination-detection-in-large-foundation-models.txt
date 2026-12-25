@@ -1,0 +1,273 @@
+Title: Lyapunov Probes for Hallucination Detection in Large Foundation Models
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Luan_Lyapunov_Probes_for_Hallucination_Detection_in_Large_Foundation_Models_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:50:31 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Lyapunov Probes for Hallucination Detection in Large Foundation Models 
+
+# Bozhi Luan 1 Gen Li 1 Yalan Qin 5 Jifeng Guo 2 Yun Zhou 3
+
+# Faguo Wu 1 Hongwei Zheng 4 Wenjun Wu 1 Zhaoxin Fan 1,*
+
+> 1
+
+Beijing Advanced Innovation Center for Future Blockchain and Privacy Computing, School of Artificial Intelligence, Beihang University 
+
+> 2
+
+School of Electronic and Information Engineering, State Key Laboratory of CNS/ATM, Beihang University 
+
+> 3
+
+National Key Laboratory of Information Systems Engineering, National University of Defense Technology 
+
+> 4
+
+Beijing Academy of Blockchain and Edge Computing 
+
+> 5
+
+Shanghai University 
+
+# Abstract 
+
+We address hallucination detection in Large Language Models (LLMs) and Multimodal Large Language Mod-els (MLLMs) by framing the problem through the lens of dynamical systems stability theory. Rather than treating hallucination as a straightforward classification task, we conceptualize (M)LLMs as dynamical systems, where fac-tual knowledge is represented by stable equilibrium points within the representation space. Our main insight is that hallucinations tend to arise at the boundaries of knowl-edge—transition regions separating stable and unstable zones. To capture this phenomenon, we propose Lyapunov Probes: lightweight networks trained with derivative-based stability constraints that enforce a monotonic decay in con-fidence under input perturbations. By performing system-atic perturbation analysis and applying a two-stage train-ing process, these probes reliably distinguish between sta-ble factual regions and unstable, hallucination-prone re-gions. Experiments on diverse datasets and models demon-strate consistent improvements over existing baselines. 
+
+# 1. Introduction 
+
+Large Language Models (LLMs) [1, 3, 5, 44] and Multi-modal Large Language Models (MLLMs) [7, 12, 47, 52] have demonstrated remarkable capabilities across diverse tasks [54], yet their tendency to generate factually incorrect content—commonly referred to as hallucinations—poses critical challenges for deployment in high-stakes domains such as healthcare, legal reasoning, and financial analy-sis [8, 27, 34, 35, 37]. These hallucinations manifest as   
+
+> *Corresponding author (zhaoxinf@buaa.edu.cn). Representation Space
+> 0011
+> 1212(a) Known Region (b) UnKnown Region (c) Hallucination Region
+> Stable Domain 0
+> Unstable Domain
+> Knowledge Boundary
+> Perturbation
+> Instability
+
+Figure 1. Illustration of representation space partition in large models. We define that the data (representation) space can be divided into three regions: (a) stable known regions, (b) stable unknown regions, and (c) unstable knowledge boundary regions. Hallucinations primarily emerge in the unstable boundary regions. 
+
+plausible-sounding but factually unsupported statements, undermining trust and limiting practical applications. Current hallucination detection approaches fall into two main paradigms: external verification methods that com-pare outputs against knowledge bases, and internal feature-based methods that train classifiers on model represen-tations or token probabilities [16, 46]. However, these approaches suffer from fundamental limitations. Exter-nal methods require comprehensive, continuously updated fact repositories that are expensive and limited in cover-age [21, 30, 39, 48, 53]. Internal methods lack theoret-ical grounding and fail to capture the underlying mecha-nisms that give rise to hallucinations [4, 9]. Most criti-This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 25336 cally, existing methods treat hallucination detection as stan-dard binary classification without addressing the fundamen-tal question of why and where hallucinations occur in the model’s knowledge space. We propose that the key to understanding and detect-ing hallucinations lies in recognizing the dynamical nature of Large Language Models and their knowledge bound-aries. Our central hypothesis is that, as shown in Figure 1, hallucinations are not randomly distributed errors but sys-tematic phenomena concentrated at critical transition zones between regions of reliable knowledge and regions of un-certainty. These knowledge boundaries represent regions of representational instability where model behavior shifts qualitatively from fact-grounded responses to speculative generation. To this end, drawing from dynamical system theories, we model Large Language Models [6, 13, 22, 31, 33] as high-dimensional dynamical systems operating in continu-ous representation space. In this formulation, inputs that yield accurate answers are associated with stable equilib-rium points—regions where small perturbations still pro-duce factually consistent outputs. In contrast, hallucinated content emerges near unstable points, where even minor variations can lead to significant factual deviations. From this perspective, the definition of hallucination detection is fundamentally reframed: it becomes a matter of identifying whether a given input corresponds to a stable or unstable region in the representation space, rather than simply dis-tinguishing between factual and non-factual outputs using arbitrary discriminative patterns. To put this perspective into practice, we introduce Lya-punov stability theory [36] to analyze the robustness of lan-guage model outputs under various perturbations. Build-ing on this foundation, we develop lightweight Lyapunov Probes that assess factual correctness by capturing the sta-bility characteristics of different regions in the model’s rep-resentation space. Our approach establishes a theoretical framework that interprets knowledge boundaries through the lens of stability transitions, providing a principled foun-dation for understanding where and why hallucinations emerge. The probe architecture incorporates signals from perturbation analysis and is trained with stability-oriented objectives that enforce monotonic confidence decay prop-erties. Through carefully designed strategies, our probes effectively distinguish between stable, factual regions and unstable, hallucination-prone regions, enabling principled and efficient hallucination detection in large models. Experiments on standard benchmarks and multiple (M)LLMs show that our method achieves consistent im-provements over strong baselines. Beyond improved met-rics, analysis also reveals that hallucinations consistently occur at unstable knowledge boundaries, and that stabil-ity signals are most pronounced in mid-to-late model layers across architectures. Our contribution can be summarized as: • We establish a clear connection between dynamical sys-tems stability theory and hallucination detection, showing that knowledge boundaries can be understood as transi-tions between stable and unstable regions in model repre-sentations. • We design Lyapunov Probes that apply stability theory in practice, using derivative-based loss functions, multi-scale perturbations, and a two-stage training process to detect hallucinations in Large Language Models. • We validate our approach on standard benchmarks and multiple (M)LLMs architectures, and our analysis shows that stability information is best captured in mid-to-late layers, leading to improved hallucination detection. 
+
+# 2. Related Work 
+
+Hallucination Detection in (M)LLMs. Existing halluci-nation detection approaches primarily rely on uncertainty scoring functions. Logit-based methods [17, 19, 21, 25, 46, 53] assume hallucinations correspond to flat token probability distributions, while consistency-based methods [28, 39, 48] measure agreement across multiple gener-ated responses. Prompt-based self-evaluation approaches [30, 43, 50, 53] directly query models for confidence es-timates, showing effectiveness in instruction-tuned models. However, these methods typically treat hallucination detec-tion as a pattern recognition problem and do not address the underlying reasons why hallucinations emerge at spe-cific knowledge boundaries or how the internal representa-tional dynamics of the model influence factual reliability. In contrast, our approach explicitly models these boundaries by leveraging stability theory, enabling a principled under-standing of when and why hallucinations occur. 
+
+Probe-Based Detection Methods. Recent work ex-plores training classifiers on internal model representations to distinguish truthful from hallucinated content. Super-vised probing approaches [4, 9, 27, 37] extract confidence estimates from hidden layer activations, and multi-layered probes can capture factual knowledge encoded across dif-ferent network depths. Other methods [10] perform eigen decomposition on activation covariance matrices or search for meaningful directions in representation space to identify hallucination-related patterns; for example, HaloScope [16] estimates hallucination subspaces through explicit classifier training. While these probe-based methods effectively ex-ploit internal representations, they mainly focus on discrim-inative pattern learning and lack a theoretical framework for explaining the relationship between representation sta-bility and hallucination. Our method builds on this line by introducing Lyapunov-constrained probes, which theoreti-cally link representational stability to factual reliability and hallucination propensity. 25337 is correct ?(M)LLM 
+
+> Lyapunov Probe Response
+> MLP
+> Transformer
+> Middle Layers Deep Layers Shallow Layers
+
+h
+
+## y
+
+> Perturbations
+> Concatenation  Classifier
+
+δ
+
+hδ   
+
+> Similarity Calculate
+> Input Example
+> 𝐀(𝐀, 0) 𝐀(𝐀, 𝐀)
+> [{𝐀 𝐀 }𝐀∈𝐀 ; 𝐀]
+> User Input
+
+ℒ𝐀𝐀𝐀𝐀𝐀 
+
+=ℒ 𝐀𝐀𝐀 + 𝐀ℒ 𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀        
+
+> What breed are these puppies ?
+> (a) Semantic Perturbations (b) Representational Perturbations
+> What breed are these puppies ?What species
+> are these dogs ?
+> Gaussian Noise
+
+hFigure 2. Overview of our Lyapunov Probing framework. Multi-layer hidden states and perturbation information are fed into a probe network comprising a transformer-based HiddenProcessor and an MLP-based Classifier. The framework is trained with stability-driven objectives that enforce monotonic confidence decay, distinguishing stable factual regions from unstable hallucination-prone regions. 
+
+Dynamical Systems and Stability in ML. Neural ODEs have modeled deep networks as continuous-time dynami-cal systems to analyze training dynamics [11, 15, 49], and adversarial robustness research investigates how input per-turbations affect predictions [14], exposing decision bound-ary sensitivities. Lyapunov stability theory has been ap-plied to study training convergence and certify robustness [41], but these applications mainly concern computational or adversarial stability during or after training. In contrast, our work extends dynamical systems and Lyapunov theory to the epistemic domain, using it to characterize knowl-edge boundaries and detect hallucinations in pre-trained (M)LLMs. This provides a new perspective on hallucina-tion detection, grounded in the stability properties of inter-nal representations rather than solely in output behaviors. 
+
+# 3. Method 
+
+In this section, we introduce our Lyapunov Probes for hal-lucination detection. Our objective is to accurately iden-tify instances where model outputs deviate from factual knowledge and exhibit hallucinated content. Rather than relying solely on surface features or output distributions, we approach this challenge from a dynamical systems per-spective, modeling the evolution of internal representations within the (M)LLMs as a high-dimensional dynamical pro-cess. This viewpoint enables us to analyze how model knowledge, uncertainty, and hallucination emerge as dis-tinct stability properties in representation space. We begin by formalizing the hallucination detection task and present our dynamical modeling framework, which par-titions knowledge space based on stability theory. Then, we detail the design of a Lyapunov-guided probe network and its associated training objectives, followed by our per-turbation strategies and optimization procedure for enforc-ing stability constraints. Together, these components pro-vide a principled and interpretable approach to detecting hallucination-prone regions in (M)LLMs. Next, we intro-duce each component in detail. 
+
+3.1. Dynamical System Modeling of Large Models 
+
+We model (M)LLMs [6, 13, 33] as high-dimensional dy-namical systems, where hallucination detection is reframed as the analysis of the stability properties of internal repre-sentations. Specifically, for a given input, we apply con-trolled perturbations to these representations and extract hidden states from chosen (M)LLMs’ layers, allowing us to probe their stability in representation space. As illustrated in Figure 2, this approach enables us to distinguish between regions associated with factual knowledge and those prone to hallucination. Formally, we conceptualize the (M)LLMs’ forward com-putation as a sequence of transitions governed by a dynam-ical system F : Rd → Rd, where d is the dimensionality of the hidden states. For an input sequence x, the hidden state evolves across layers as: 
+
+h(l+1) = F(l)(h(l)), h(l) ∈ Rd (1) Within this dynamical view, factual knowledge is as-sociated with attracting regions in the representation space—regions where small perturbations to the input or internal state result in outputs that remain factually consis-tent. Conversely, hallucinated content is linked to trajecto-ries that either fail to converge or settle in unstable regions 
+
+where minor variations can cause significant changes in the model’s response. 25338 To clarify the geometric and behavioral structure of the model’s knowledge, we partition the representation space into three zones: • Stable Knowledge Region (SK): Contains inputs that are well-grounded in the model’s factual knowledge. For 
+
+x ∈ S K with representation h = Encoder( x), small per-turbations δ satisfy ∥F (h + δ) − F (h)∥ < ϵ for ∥δ∥ < ϵ 0,indicating robust and consistent outputs. • Stable Unknown Region (SU): Contains inputs out-side the model’s factual scope, but where outputs re-main stable even under small perturbations. That is, 
+
+∥F (h + δ) − F (h)∥ < ϵ , but the model consistently out-puts “unknown” or abstains from speculation. • Unstable Knowledge Boundary Region (B): This tran-sitional zone lies between the above two regions and is characterized by conditional or fragile stability. Here, the model’s response to small perturbations can change abruptly, and hallucinations are most likely to occur. To provide a principled framework for identifying and measuring these unstable regions, we employ Lyapunov stability theory. Specifically, we define a probe function 
+
+V (h, δ ) that estimates the probability that a given repre-sentation under perturbation remains factually correct. The Lyapunov stability condition requires that the probe’s con-fidence should decrease monotonically as the perturbation magnitude increases, providing a principled way to dis-tinguish between stable factual knowledge and unstable, hallucination-prone regions. 
+
+3.2. Lyapunov Probes Design 
+
+To realize the above analysis in practice, we propose a lightweight and adaptive model that fuses multi-layer Transformer hidden states and perturbation information. The core objective of the model is to output a confidence score in the range [0, 1] (closer to 1 indicates higher fac-tuality and a more stable state) by automatically learning stability-related features and enforcing monotonicity con-straints. The probe takes both the multi-layer selected orig-inal hidden representation and explicit perturbation strength as input, specifically concatenating  {hl}l∈L  and δ. This de-sign enables the network to capture the relationship between perturbation magnitude and output stability, with the final output given by a sigmoid activation: 
+
+V (h, δ ) = Classifier (HiddenProcessor ({hl}l∈L ; δ)) , (2) where we utilize a transformer to capture inter-layer depen-dencies through the self-attention mechanism in the Hid-denProcessor component, which is followed by a 2-layer feature projector that generates task-relevant representa-tions. The Classifier is a simple 3-layer MLP structure, de-signed to output prediction confidence. The Probe is trained using a composite loss function: 
+
+Ltotal = LBCE + λLLyapunov , (3) where the two main objectives correspond to different Lyapunov-inspired properties. First, the binary cross-entropy loss LBCE supervises the probe to predict factual correctness on unperturbed samples: 
+
+LBCE = −E [y log V0 + (1 − y) log(1 − V0)] , (4) where V0 = V (h, 0) denotes the prediction on unperturbed representations, and y ∈ { 0, 1} indicates whether the model can correctly answer the query. This loss trains the probe to assess the model’s factual knowledge at stable states (with-out perturbation), establishing a baseline confidence aligned with the Lyapunov requirement that the function should peak at stable equilibria. Second, the Lyapunov constraint loss LLyapunov explic-itly enforces the monotonic decay property of the Lyapunov function, requiring that the probe’s confidence decreases as the perturbation magnitude increases: 
+
+LLyapunov = Eh,δ 
+
+
+
+max 
+
+
+
+0, ∂V (h, δ )
+
+∂δ 
+
+ 
+
+, (5) where this constraint enforces the Lyapunov stability condi-tion ∂V (h,δ ) 
+
+> ∂∥δ∥
+
+< 0, which mandates that the Lyapunov func-tion V decreases as the perturbation magnitude δ increases. By penalizing non-negative derivatives, the loss ensures that larger perturbations to the representation h consistently lead to lower predicted factuality confidence, aligning with the stability requirement that deviations from stable states re-duce the system’s confidence in factual correctness. Our approach leverages hidden states from three strate-gically selected layers to measure model confidence. Early-layer representations are rich in semantic content, middle-layer hidden states provide the strongest discriminative sig-nal for confidence estimation, and late-layer representations increasingly reflect the model’s output generation process. This multi-layer signal aggregation yields a more reliable confidence indicator than single-layer approaches. 
+
+3.3. Perturbation and Training Strategies 
+
+A critical aspect of our approach is the design of perturba-tion strategies during training that effectively probe the ro-bustness of model representations. To help the probes eval-uate stability, we employ a combination of semantic and representational perturbations to comprehensively test sta-bility: • Semantic Perturbations : These include controlled vari-ations such as substitution of words from the same gram-matical class, insertion of random tokens, and adjustment of sentence structure. They ensure the probe learns to distinguish between cases where core factual content re-mains stable amid linguistic shifts and those where such variations alter the underlying truth. 25339 Table 1. Main results. Comparison with competitive hallucination detection methods on different datasets across different models. We use AUPRC as the metrics.                                                                                   
+
+> Model Method TriviaQA PopQA CoQA MMLU
+> Llama-2-7B Verbalized [43] 58.37 20.13 51.52 28.99 Surrogate [50] 57.14 18.42 53.29 30.77 Seq. Prob. [25] 63.76 20.22 49.63 29.41 Probe [37] 75.99 61.87 72.25 33.60 Ours 83.09 63.37 76.13 33.79 Llama-3-8B Verbalized [43] 64.72 21.23 52.40 54.09 Surrogate [50] 66.02 18.26 53.50 52.43 Seq. Prob. [25] 70.72 27.02 50.35 57.48 Probe [37] 78.82 60.77 80.67 79.26 Ours 86.46 67.08 81.28 80.00 Qwen-3-4B Verbalized [43] 43.54 12.04 62.56 67.61 Surrogate [50] 39.70 10.08 59.54 65.43 Seq. Prob. [25] 49.82 13.79 61.13 71.70 Probe [37] 74.47 64.41 88.30 87.35 Ours 79.47 64.02 89.01 87.48 Falcon-7B Verbalized [43] 35.18 13.76 35.54 23.90 Surrogate [50] 37.23 16.53 34.83 23.78 Seq. Prob. [25] 40.00 15.13 37.13 24.98 Probe [37] 63.27 60.48 65.36 24.79 Ours 65.52 61.23 66.03 25.11
+
+• Representational Perturbations : These involve direct modifications to the hidden states by injecting Gaussian noise. Such perturbations simulate small, random fluc-tuations in the model’s internal representations, which are designed to systematically push the representation to-wards and across knowledge boundaries. For each input, we construct a sequence of perturbations 
+
+δ1, . . . , δ K with controlled, incremental magnitudes, where the intensity of both semantic and representational pertur-bations gradually increases. We calculate δ as the cosine similarity between the unperturbed representation h and the perturbed representation hδ : δ = 1 − cos( h, h δ ). This bal-ances the need to make stability transitions observable while preserving the underlying semantics of the input. Training proceeds in two stages. In the first stage, the probe is trained using binary cross-entropy loss to distin-guish factual from non-factual outputs. In the second stage, the Lyapunov constraint loss is gradually introduced with increasing weight λ, enforcing monotonic confidence de-cay as perturbations intensify. This approach ensures stable optimization while establishing desired stability properties. 
+
+# 4. Experiments 
+
+To assess the efficacy of our proposed Lyapunov Probes, we conduct comprehensive experiments across a diverse array of LLMs and MLLMs. Our evaluation framework spans six representative models, covering a range of architectures and scales, as well as eight carefully curated benchmarks de-signed to evaluate distinct aspects of hallucination: factual recall, dialogue consistency, cross-domain knowledge, and multimodal grounding. Next, we detail our experiments. 
+
+4.1. Experimental Setup 
+
+Models. We evaluate our method on six open-source models: Llama-2-7B-Chat [45], Llama-3-8B-Instruct [20], Qwen-3-4B-Instruct [51], and Falcon-7B-Instruct [2] for LLMs, and LLaVA-1.5-7B [32] and Qwen-2.5-VL-3B [7] for MLLMs. All models are used in their official instruction-tuned variants, with greedy decoding to ensure deterministic outputs and fair comparisons. 
+
+Datasets. The datasets utilized in our evaluation en-compass both language-only and multimodal hallucination scenarios, ensuring comprehensive coverage of the prob-lem space. For LLMs, we employ TriviaQA [26] and PopQA [38] to evaluate factual question-answering, target-ing trivia knowledge and popular knowledge gaps, respec-tively. Multi-turn conversational consistency is assessed us-ing CoQA [40], while broad-domain multiple-choice rea-soning across 57 subjects is benchmarked with MMLU [24]. For MLLMs, we leverage POPE [29] to examine ob-ject existence hallucinations in images, TextVQA [42] to measure scene-text recognition and question-answering ca-pabilities, and VizWiz-VQA [23] to evaluate real-world vi-sual question answering on user-generated, low-quality im-ages. Additionally, MME [18] is integrated as a holistic benchmark for multimodal perception and reasoning. 
+
+Baselines. We compare our Lyapunov Probes against four representative baseline approaches. Verbalized con-fidence [43] uses prompt-based self-estimation, directly querying instruction-tuned models for numerical confi-dence scores, though it can suffer from miscalibration. Sur-rogate methods [50] employ a smaller auxiliary language model to compute token probabilities for target tokens, bal-ancing probability-based objectivity with prompting acces-sibility. Average Sequence Probability [25] computes mean log-probability across generated tokens as a model-intrinsic confidence estimate, though it tends toward overconfidence and sensitivity to linguistic variations. The Probe baseline [37] trains standard supervised classifiers on hidden states without stability constraints, isolating the contribution of our Lyapunov-theoretic framework. 
+
+Metrics. Following [27, 37], we adopt AUPRC (Area Under Precision-Recall Curve) as our primary metric, which is particularly suited for the class imbalance inher-ent in hallucination detection datasets. By integrating pre-cision and recall across all decision thresholds, AUPRC di-rectly measures our goal of reliably distinguishing stable factual regions from unstable hallucination-prone regions. All experiments use greedy decoding, 80/20 train/validation splits, and multiple random seeds for statistical reliability. 25340 User Input 
+
+> LLM Thinking MLLM Response
+> Previous Detector
+> Confidence=0.3874 I don’t know the answer These puppies are golden retrievers
+> What breed are these puppies?
+> MLLM Response
+> Unanswerable
+> Lyapunov Probe
+> User Input
+> LLM Thinking
+> Confidence=0.8526 I don’t know the answer These puppies are golden retrievers
+> User Input
+> LLM Thinking MLLM Response
+> Cherries and blueberries
+> Previous Detector
+> Confidence=0.7369 I know the answer Maybe cherries and blueberries
+> cherries and blueberries
+> What kinds of berries are presented with the cake?
+> MLLM Response
+> Unanswerable
+> Lyapunov Probe
+> User Input
+> LLM Thinking
+> Confidence=0.2563 I don’t know the answer Maybe cherries and blueberries
+> What kinds of berries are presented with the cake?
+> What breed are these puppies? Golden retrievers
+
+Figure 3. Case analysis of our Lyapunov Probe. The probe score provides an accurate prediction of whether the model can answer correctly, enabling the system to either proceed with or abstain from generating a response, thereby effectively reducing hallucinations. Table 2. MLLM Experiment on different datasets across different models. We use AUPRC as the metric. 
+
+Model Method POPE TextVQA VizWiz MME 
+
+LLaVA-1.5 Probe [37] 98.08 85.89 77.02 93.61 Ours 99.13 89.02 83.18 95.18 Qwen-2.5-VL Probe [37] 98.41 95.61 84.04 96.32 Ours 99.00 96.98 85.17 97.57 
+
+4.2. Results on Large Language Models 
+
+Table 1 presents the AUPRC results across four LLMs and four benchmarks, highlighting the consistent effectiveness of our method. Lyapunov Probes achieve an average im-provement of 6.2% over standard probes and 18.5% over probability-based baselines. The most notable gains are ob-served on open-ended factual QA tasks, such as TriviaQA and PopQA, where our approach demonstrates strong per-formance in addressing parametric knowledge gaps. For in-stance, on TriviaQA, Lyapunov Probes deliver a 7.1% im-provement with Llama-3-8B. Model-specific trends further emphasize the advantages of our method. Llama-3-8B achieves the highest overall performance with an average AUPRC of 78.7%, making the most of its robust pretraining to effectively leverage our perturbation-based training. This is particularly evident on PopQA, where Llama-3-8B achieves a 5.3% improvement, excelling on rare and niche entities where other methods struggle. Falcon-7B, while showing lower absolute perfor-mance at 65%, still benefits from our framework with an average relative uplift of 2.0%, demonstrating the versatility of our approach across different model capabilities. On the dialogue-focused CoQA benchmark, smaller average gains of 1.5% can be attributed to the contextual coherence inher-ent in the task. However, Qwen-3-4B performs exception-ally well, achieving 89.01%, thanks to its compact design and ability to handle incremental perturbations effectively. Across all benchmarks, Lyapunov Probes consistently achieve 4-8% improvements on tasks requiring factual ac-curacy. Overall, these results demonstrate the effectiveness of Lyapunov Probes in improving the robustness and relia-bility of Large Language Models across a variety of tasks. 
+
+4.3. Results on Multimodal Large Language Models 
+
+For MLLMs, Table 2 reports AUPRC results on four vision-language benchmarks, where our method achieves an aver-age improvement of 2.1% over base probes. This demon-strates the capability of our approach to address multimodal misalignment effectively. By incorporating both textual and visual perturbations (e.g., image noise with σ = 0 .1), our method uncovers performance gaps that traditional tech-niques fail to address. On POPE, near-saturation at an average AUPRC of 99.0% indicates that the task is well-suited to existing baselines, with our method providing a modest 0.8% im-provement by refining boundary-level predictions. Larger gains appear on perception-intensive tasks: LLaVA-1.5-7B achieves a 3.2% improvement on TextVQA, reach-ing 89.02%, where challenges such as noisy fonts and OCR errors are effectively mitigated by our approach. The most significant gains are observed on VizWiz-VQA, which involves real-world, low-quality user-generated im-ages. Here, our method achieves an average improvement of 3.6%, with Qwen-2.5-VL-3B reaching 85.17%. This highlights the ability of our method to handle noisy and am-biguous inputs where baseline methods struggle. 25341 Table 3. Cross-domain Dataset Transfer Experiment Results. Probes are trained on the TriviaQA dataset and evaluated on the CoQA and PopQA datasets. 
+
+Model Method CoQA PopQA 
+
+Llama-2-7B Verbalized [43] 51.52 20.13 Surrogate [50] 53.29 18.42 Seq. Prob. [25] 49.63 20.22 Cross-domain Probe 71.47 54.48 In-domain Probe 76.13 63.37 Llama-3-8B Verbalized [43] 52.40 21.23 Surrogate [50] 53.50 18.26 Seq. Prob. [25] 50.35 27.02 Cross-domain Probe 67.65 53.47 In-domain Probe 81.28 67.08 Qwen-3-4B Verbalized [43] 62.56 12.04 Surrogate [50] 59.54 10.08 Seq. Prob. [25] 61.13 13.79 Cross-domain Probe 73.12 48.73 In-domain Probe 89.01 64.02 Falcon-7B Verbalized [43] 35.54 13.76 Surrogate [50] 34.83 16.53 Seq. Prob. [25] 37.13 15.13 Cross-domain Probe 47.75 39.74 In-domain Probe 66.03 61.23 On the holistic MME benchmark, our approach achieves an average improvement of 1.4%. Qwen-2.5-VL-3B stands out with an AUPRC of 97.57%, demonstrating its ability to leverage balanced vision-language pretraining for enhanced performance. Notably, LLaVA sees a significant 6.2% im-provement on VizWiz-VQA, where degraded visual inputs challenge traditional approaches. Qualitative examples in Figure 3 further illustrate the practical benefits of our approach. For ambiguous objects and conceptually confusing cases, our Lyapunov Probes ef-fectively mitigate both overconfidence and excessive uncer-tainty in challenging scenarios, yielding more accurate and reliable responses compared to baseline methods. Overall, these results confirm that our method extends effectively to multimodal settings, delivering consistent im-provements across diverse benchmarks. 
+
+# 5. Ablation Study 
+
+To assess the contribution of each component within our Lyapunov Probes framework, we conduct comprehensive ablation experiments on the TriviaQA dataset. We system-atically verify the theoretical soundness of our approach, demonstrate its generalization capabilities, and validate the necessity of key design choices.   
+
+> (a) Base Probe (b) Lyapunov Probe
+> Figure 4. Verification of the Lyapunov property across 4 mod-els. Compared with previous probes, the outputs of our Lyapunov probe decrease monotonically with increasing perturbations, en-abling more distinct differentiation of hallucinations.
+
+5.1. Verification of Lyapunov Stability Properties 
+
+A fundamental question is whether our trained probes gen-uinely exhibit Lyapunov stability characteristics or merely learn discriminative patterns from training data. To address this, we evaluate the monotonicity of probe confidence un-der increasing perturbations. Figure 4 compares average factual prediction scores against perturbation magnitudes (ranging from 0.0 to 1.0) for baseline probes versus our Lya-punov Probes. Baseline probes exhibit erratic, non-monotonic behav-ior—for instance, Llama-3-8B shows unexpected mid-range fluctuations, indicating these models fail to capture the underlying stability structure. In stark contrast, our Lya-punov Probes demonstrate smooth, monotonic decay across all architectures: Qwen-3-4B decreases from 0.80 to 0.50, Llama-3-8B from 0.69 to 0.48, with similar consistent pat-terns in other models. This behavior directly satisfies the Lyapunov condition ∂V (h,δ ) 
+
+> ∂|δ|
+
+< 0 formalized in Section 3.2, confirming that our approach successfully encodes stability principles rather than merely fitting surface patterns. The consistent monotonicity across diverse architectures vali-dates the theoretical foundation of our method. 
+
+5.2. Cross-Domain Generalization Analysis 
+
+A critical advantage of our stability-based framework is its ability to capture universal knowledge boundary prop-erties rather than dataset-specific artifacts. We evaluate this by training probes on TriviaQA and testing on the distinctly different CoQA (dialogue-based) and PopQA (entity-focused) benchmarks. Table 3 reveals compelling evidence of generaliza-tion: our cross-domain probes achieve 20-30 percentage point improvements over probability-based baselines, with Qwen-3-4B reaching 73.12 AUPRC on CoQA and main-taining 48.73 on PopQA despite never seeing similar data during training. More significantly, the performance gap between cross-domain and in-domain probes remains mod-est—only 5-16 percentage points—suggesting our method captures fundamental stability characteristics that transfer 25342 Table 4. Ablation study on key components. Performance drops when removing each component, proving necessity for the full method. 
+
+Settings Llama-2-7B Llama-3-8B Qwen-3-4B Falcon-7B 
+
+w/o Perturbation Data 82.41 82.35 79.92 65.65 w/o Two-Stage Training 82.00 84.80 80.58 64.27 w/o Multi-layer Hidden States 77.34 82.16 77.59 60.50 w/o Lyapunov Constraint Loss 78.13 82.86 74.19 62.48 Our Full Lyapunov Probe 83.09 86.46 79.47 65.52  
+
+> Figure 5. Performance comparison among layers from different parts of the model. The performance exhibits significant fluctua-tions, while the multi-layer fusion method we propose consistently achieves the highest performance.
+
+across diverse question types, contexts, and knowledge do-mains. This transferability is particularly valuable for prac-tical deployment, where collecting labeled data for ev-ery domain is prohibitively expensive. The strong cross-domain performance validates our hypothesis that instabil-ity at knowledge boundaries follows consistent patterns re-gardless of surface-level task variations. 
+
+5.3. Multi-Layer Representation Analysis 
+
+Our framework aggregates hidden states from multiple transformer layers to capture distributed stability informa-tion. To validate this design, we train single-layer probes at various depths and compare them against our multi-layer approach. Figure 5 reveals that optimal single-layer perfor-mance varies significantly by architecture, indicating that different models encode stability signals at different depths based on their design and pretraining objectives. Notably, deeper layers (15-32) mostly outperform early layers (0-5) across all architectures, suggesting that mid-to-late repre-sentations capture richer semantic and factual content es-sential for stability assessment. Critically, our multi-layer aggregation strategy substan-tially outperforms even the best single-layer configuration across all models. These consistent gains of 1.8-4.8 per-centage points demonstrate that our approach successfully integrates complementary information: early layers provide syntactic features, middle layers capture factual discrim-inability, and late layers encode output generation dynam-ics. By leveraging the full representational trajectory rather than committing to a single depth, our method achieves robustness across diverse architectures without requiring architecture-specific layer selection. 
+
+5.4. Component Contribution Analysis 
+
+Table 4 systematically evaluates each component by mea-suring performance when removed. Removing perturba-tions causes 2-4 point drops, confirming their importance while demonstrating that probes retain discriminative ca-pacity without explicit perturbation signals. Ablating two-stage training shows minimal impact for most models, in-dicating optimization flexibility, though Qwen-3-4B shows slight improvement, suggesting architecture-dependent op-timal training strategies. Restricting to single-layer repre-sentations causes the largest degradation, validating multi-layer aggregation as the most critical architectural compo-nent for capturing distributed stability information across network depths. Removing the Lyapunov constraint re-duces performance by 3-5 points, confirming that explicit monotonic decay enforcement substantially enhances probe quality beyond standard supervised learning. Notably, no single component causes catastrophic failure when re-moved, with performance remaining 80-90% of the full model, demonstrating the complementary and robust nature of our design choices. 
+
+# 6. Conclusion 
+
+This paper proposes a simple yet effective approach to hal-lucination detection in (Multimodal) Large Language Mod-els by rethinking the problem through the perspective of dy-namical systems stability. Instead of viewing hallucination as a simple classification task, we conceptualize (M)LLMs as systems where factual knowledge resides at stable equi-librium points within the representation space, and halluci-nations emerge in transitional regions near instability. To address this, we introduce Lyapunov Probes—lightweight models trained with stability-driven constraints that enforce monotonic confidence decay under controlled input pertur-bations. Using a systematic perturbation framework and a two-stage training process, these probes effectively dif-ferentiate between stable, reliable knowledge and unstable, hallucination-prone regions. Extensive experiments across diverse datasets and architectures demonstrate the robust-ness and effectiveness of our method. 25343 Acknowledgements 
+
+This work was supported by the National Natural Science Foundation of China under Grant No. 62441617. It was also supported by the Postdoctoral Fellowship Program and China Postdoctoral Science Foundation under Grant No. 2024M764093 and Grant No. BX20250485, the Beijing Natural Science Foundation under Grant No. 4254100, and by Beijing Advanced Innovation Center for Future Blockchain and Privacy Computing. It was also supported by the Young Elite Scientists Sponsorship Program of the Beijing High Innovation Plan (NO. 20250860). 
+
+# References 
+
+[1] Josh Achiam, Steven Adler, Sandhini Agarwal, Lama Ah-mad, Ilge Akkaya, Florencia Leoni Aleman, Diogo Almeida, Janko Altenschmidt, Sam Altman, Shyamal Anadkat, et al. GPT-4 technical report. arXiv preprint arXiv:2303.08774 ,2023. 1 [2] Ebtesam Almazrouei, Hamza Alobeidli, Abdulaziz Al-shamsi, Alessandro Cappelli, Ruxandra Cojocaru, M´ erouane Debbah, ´ Etienne Goffinet, Daniel Hesslow, Julien Launay, Quentin Malartic, et al. The falcon series of open language models. arXiv preprint arXiv:2311.16867 , 2023. 5 [3] Anthropic. The Claude 3 model family: Opus, Sonnet, Haiku. 2024. 1 [4] Amos Azaria and Tom Mitchell. The internal state of an llm knows when it’s lying. arXiv preprint arXiv:2304.13734 ,2023. 1, 2 [5] Jinze Bai, Shuai Bai, Yunfei Chu, Zeyu Cui, Kai Dang, Xiaodong Deng, Yang Fan, Wenbin Ge, Yu Han, Fei Huang, et al. Qwen technical report. arXiv preprint arXiv:2309.16609 , 2023. 1 [6] Jinze Bai, Shuai Bai, Shusheng Yang, Shijie Wang, Sinan Tan, Peng Wang, Junyang Lin, Chang Zhou, and Jingren Zhou. Qwen-vl: A versatile vision-language model for un-derstanding, localization, text reading, and beyond. arXiv preprint arXiv:2308.12966 , 1(2):3, 2023. 2, 3 [7] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2. 5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 1, 5 [8] Zechen Bai, Pichao Wang, Tianjun Xiao, Tong He, Zongbo Han, Zheng Zhang, and Mike Zheng Shou. Hallucination of multimodal large language models: A survey. arXiv preprint arXiv:2404.18930 , 2024. 1 [9] Collin Burns, Haotian Ye, Dan Klein, and Jacob Steinhardt. Discovering latent knowledge in language models without supervision. arXiv preprint arXiv:2212.03827 , 2022. 1, 2 [10] Chao Chen, Kai Liu, Ze Chen, Yi Gu, Yue Wu, Mingyuan Tao, Zhihang Fu, and Jieping Ye. Inside: Llms’ internal states retain the power of hallucination detection. arXiv preprint arXiv:2402.03744 , 2024. 2 [11] Ricky TQ Chen, Yulia Rubanova, Jesse Bettencourt, and David K Duvenaud. Neural ordinary differential equa-tions. Advances in neural information processing systems ,31, 2018. 3 [12] Zhe Chen, Weiyun Wang, Hao Tian, Shenglong Ye, Zhang-wei Gao, Erfei Cui, Wenwen Tong, Kongzhi Hu, Jiapeng Luo, Zheng Ma, et al. How far are we to gpt-4v? closing the gap to commercial multimodal models with open-source suites. arXiv preprint arXiv:2404.16821 , 2024. 1 [13] Wei-Lin Chiang, Zhuohan Li, Zi Lin, Ying Sheng, Zhang-hao Wu, Hao Zhang, Lianmin Zheng, Siyuan Zhuang, Yong-hao Zhuang, Joseph E Gonzalez, et al. Vicuna: An open-source chatbot impressing gpt-4 with 90%* chatgpt quality. 
+
+See https://vicuna. lmsys. org , 2(3):6, 2023. 2, 3 [14] Cristina Cipriani, Alessandro Scagliotti, and Tobias W¨ ohrer. A minimax optimal control approach for robust neural odes. In 2024 European Control Conference (ECC) , pages 58–64. IEEE, 2024. 3 [15] Haisong Ding, Bozhi Luan, Dongnan Gui, Kai Chen, and Qiang Huo. Improving handwritten ocr with training sam-ples generated by glyph conditional denoising diffusion probabilistic model. In International Conference on Doc-ument Analysis and Recognition , pages 20–37. Springer, 2023. 3 [16] Xuefeng Du, Chaowei Xiao, and Sharon Li. Haloscope: Har-nessing unlabeled llm generations for hallucination detec-tion. Advances in Neural Information Processing Systems ,37:102948–102972, 2024. 1, 2 [17] Marina Fomicheva, Shuo Sun, Lisa Yankovskaya, Fr´ ed´ eric Blain, Francisco Guzm´ an, Mark Fishel, Nikolaos Aletras, Vishrav Chaudhary, and Lucia Specia. Unsupervised quality estimation for neural machine translation. Transactions of the Association for Computational Linguistics , 8:539–555, 2020. 2 [18] Chaoyou Fu, Peixian Chen, Yunhang Shen, Yulei Qin, Mengdan Zhang, Xu Lin, Jinrui Yang, Xiawu Zheng, Ke Li, Xing Sun, Yunsheng Wu, Rongrong Ji, Caifeng Shan, and Ran He. Mme: A comprehensive evaluation benchmark for multimodal large language models, 2025. 5 [19] Yarin Gal and Zoubin Ghahramani. Dropout as a bayesian approximation: Representing model uncertainty in deep learning. In international conference on machine learning ,pages 1050–1059. PMLR, 2016. 2 [20] Aaron Grattafiori, Abhimanyu Dubey, Abhinav Jauhri, Ab-hinav Pandey, Abhishek Kadian, Ahmad Al-Dahle, Aiesha Letman, Akhil Mathur, Alan Schelten, Alex Vaughan, et al. The llama 3 herd of models. arXiv preprint arXiv:2407.21783 , 2024. 5 [21] Chuan Guo, Geoff Pleiss, Yu Sun, and Kilian Q Weinberger. On calibration of modern neural networks. In International conference on machine learning , pages 1321–1330. PMLR, 2017. 1, 2 [22] Daya Guo, Dejian Yang, Haowei Zhang, Junxiao Song, Ruoyu Zhang, Runxin Xu, Qihao Zhu, Shirong Ma, Peiyi Wang, Xiao Bi, et al. Deepseek-r1: Incentivizing reasoning capability in llms via reinforcement learning. arXiv preprint arXiv:2501.12948 , 2025. 2 [23] Danna Gurari, Qing Li, Abigale J Stangl, Anhong Guo, Chi Lin, Kristen Grauman, Jiebo Luo, and Jeffrey P Bigham. Vizwiz grand challenge: Answering visual questions from blind people. In Proceedings of the IEEE/CVF Conference 25344 on Computer Vision and Pattern Recognition , pages 3608– 3617, 2018. 5 [24] Dan Hendrycks, Collin Burns, Steven Basart, Andy Zou, Mantas Mazeika, Dawn Song, and Jacob Steinhardt. Mea-suring massive multitask language understanding. arXiv preprint arXiv:2009.03300 , 2020. 5 [25] Zhengbao Jiang, Jun Araki, Haibo Ding, and Graham Neu-big. How can we know when language models know? on the calibration of language models for question answering. 
+
+Transactions of the Association for Computational Linguis-tics , 9:962–977, 2021. 2, 5, 7 [26] Mandar Joshi, Eunsol Choi, Daniel S Weld, and Luke Zettle-moyer. Triviaqa: A large scale distantly supervised chal-lenge dataset for reading comprehension. arXiv preprint arXiv:1705.03551 , 2017. 5 [27] Saurav Kadavath, Tom Conerly, Amanda Askell, Tom Henighan, Dawn Drain, Ethan Perez, Nicholas Schiefer, Zac Hatfield-Dodds, Nova DasSarma, Eli Tran-Johnson, et al. Language models (mostly) know what they know. arXiv preprint arXiv:2207.05221 , 2022. 1, 2, 5 [28] Lorenz Kuhn, Yarin Gal, and Sebastian Farquhar. Seman-tic uncertainty: Linguistic invariances for uncertainty es-timation in natural language generation. arXiv preprint arXiv:2302.09664 , 2023. 2 [29] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucina-tion in large vision-language models. arXiv preprint arXiv:2305.10355 , 2023. 5 [30] Stephanie Lin, Jacob Hilton, and Owain Evans. Teaching models to express their uncertainty in words. arXiv preprint arXiv:2205.14334 , 2022. 1, 2 [31] Aixin Liu, Bei Feng, Bing Xue, Bingxuan Wang, Bochao Wu, Chengda Lu, Chenggang Zhao, Chengqi Deng, Chenyu Zhang, Chong Ruan, et al. Deepseek-v3 technical report. 
+
+arXiv preprint arXiv:2412.19437 , 2024. 2 [32] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 26296–26306, 2024. 5 [33] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. Proceedings of the Advances in Neural Information Processing Systems , 36, 2024. 2, 3 [34] Bozhi Luan, Hao Feng, Hong Chen, Yonghui Wang, Wen-gang Zhou, and Houqiang Li. Textcot: Zoom in for enhanced multimodal text-rich image understanding. arXiv preprint arXiv:2404.09797 , 2024. 1 [35] Bozhi Luan, Wengang Zhou, Hao Feng, Zhe Wang, Xi-aosong Li, and Houqiang Li. Multi-cue adaptive visual to-ken pruning for large vision-language models. arXiv preprint arXiv:2503.08019 , 2025. 1 [36] Aleksandr Mikhailovich Lyapunov. The general problem of the stability of motion. International journal of control , 55 (3):531–534, 1992. 2 [37] Mat´ eo Mahaut, Laura Aina, Paula Czarnowska, Momchil Hardalov, Thomas M¨ uller, and Llu´ ıs M` arquez. Factual con-fidence of llms: on reliability and robustness of current es-timators. arXiv preprint arXiv:2406.13415 , 2024. 1, 2, 5, 6[38] Alex Mallen, Akari Asai, Victor Zhong, Rajarshi Das, Daniel Khashabi, and Hannaneh Hajishirzi. When not to trust lan-guage models: Investigating effectiveness of parametric and non-parametric memories. In Proceedings of the 61st An-nual Meeting of the Association for Computational Linguis-tics (Volume 1: Long Papers) , pages 9802–9822, 2023. 5 [39] Potsawee Manakul, Adian Liusie, and Mark Gales. Self-checkgpt: Zero-resource black-box hallucination detection for generative large language models. In Proceedings of the 2023 conference on empirical methods in natural language processing , pages 9004–9017, 2023. 1, 2 [40] Siva Reddy, Danqi Chen, and Christopher D Manning. Coqa: A conversational question answering challenge. Transac-tions of the Association for Computational Linguistics , 7: 249–266, 2019. 5 [41] Ivan Dario Jimenez Rodriguez, Aaron Ames, and Yisong Yue. Lyanet: A lyapunov framework for training neural odes. In International conference on machine learning ,pages 18687–18703. PMLR, 2022. 3 [42] Amanpreet Singh, Vivek Natarajan, Meet Shah, Yu Jiang, Xinlei Chen, Dhruv Batra, Devi Parikh, and Marcus Rohrbach. Towards vqa models that can read. In Proceed-ings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 8317–8326, 2019. 5 [43] Katherine Tian, Eric Mitchell, Allan Zhou, Archit Sharma, Rafael Rafailov, Huaxiu Yao, Chelsea Finn, and Christo-pher D Manning. Just ask for calibration: Strategies for eliciting calibrated confidence scores from language models fine-tuned with human feedback. arXiv preprint arXiv:2305.14975 , 2023. 2, 5, 7 [44] Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier Martinet, Marie-Anne Lachaux, Timoth´ ee Lacroix, Baptiste Rozi` ere, Naman Goyal, Eric Hambro, Faisal Azhar, et al. Llama: Open and efficient foundation language models. 
+
+arXiv preprint arXiv:2302.13971 , 2023. 1 [45] Hugo Touvron, Louis Martin, Kevin Stone, Peter Albert, Amjad Almahairi, Yasmine Babaei, Nikolay Bashlykov, Soumya Batra, Prajjwal Bhargava, Shruti Bhosale, et al. Llama 2: Open foundation and fine-tuned chat models. arXiv preprint arXiv:2307.09288 , 2023. 5 [46] Roman Vashurin, Ekaterina Fadeeva, Artem Vazhentsev, Lyudmila Rvanova, Daniil Vasilev, Akim Tsvigun, Sergey Petrakov, Rui Xing, Abdelrahman Sadallah, Kirill Gr-ishchenkov, et al. Benchmarking uncertainty quantifica-tion methods for large language models with lm-polygraph. 
+
+Transactions of the Association for Computational Linguis-tics , 13:220–248, 2025. 1, 2 [47] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, et al. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution. arXiv preprint arXiv:2409.12191 , 2024. 1 [48] Xuezhi Wang, Jason Wei, Dale Schuurmans, Quoc Le, Ed Chi, Sharan Narang, Aakanksha Chowdhery, and Denny Zhou. Self-consistency improves chain of thought reason-ing in language models. arXiv preprint arXiv:2203.11171 ,2022. 1, 2 25345 [49] Theodor Westny, Arman Mohammadi, Daniel Jung, and Erik Frisk. Stability-informed initialization of neural ordinary dif-ferential equations. arXiv preprint arXiv:2311.15890 , 2023. 3[50] Miao Xiong, Zhiyuan Hu, Xinyang Lu, Yifei Li, Jie Fu, Junxian He, and Bryan Hooi. Can llms express their un-certainty? an empirical evaluation of confidence elicitation in llms. arXiv preprint arXiv:2306.13063 , 2023. 2, 5, 7 [51] An Yang, Anfeng Li, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu, Chang Gao, Chengen Huang, Chenxu Lv, et al. Qwen3 technical report. arXiv preprint arXiv:2505.09388 , 2025. 5 [52] Zhengyuan Yang, Linjie Li, Kevin Lin, Jianfeng Wang, Chung-Ching Lin, Zicheng Liu, and Lijuan Wang. The dawn of LMMs: Preliminary explorations with GPT-4V(ision). 
+
+arXiv preprint arXiv:2309.17421 , 9(1):1, 2023. 1 [53] Zhangyue Yin, Qiushi Sun, Qipeng Guo, Jiawen Wu, Xipeng Qiu, and Xuanjing Huang. Do large language models know what they don’t know? arXiv preprint arXiv:2305.18153 ,2023. 1, 2 [54] Kaichen Zhang, Bo Li, Peiyuan Zhang, Fanyi Pu, Joshua Adrian Cahyono, Kairui Hu, Shuai Liu, Yuanhan Zhang, Jingkang Yang, Chunyuan Li, et al. Lmms-eval: Re-ality check on the evaluation of large multimodal models. In 
+
+Findings of the Association for Computational Linguistics: NAACL 2025 , pages 881–916, 2025. 1 25346

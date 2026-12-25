@@ -1,0 +1,377 @@
+Title: ORIC: Benchmarking Object Recognition under Contextual Incongruity in Large Vision-Language Models
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Li_ORIC_Benchmarking_Object_Recognition_under_Contextual_Incongruity_in_Large_Vision-Language_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:50:06 GMT
+
+Number of Pages: 12
+
+Markdown Content:
+# ORIC: Benchmarking Object Recognition under Contextual Incongruity in Large Vision-Language Models 
+
+## Zhaoyang Li 1* Zhan Ling 1* Yuchen Zhou 1 Litian Gong 2 Erdem Bıyık 3 Hao Su 11University of California, San Diego 2University of California, Riverside 
+
+> 3
+
+## University of Southern California 
+
+## Abstract 
+
+Large Vision-Language Models (LVLMs) excel at caption-ing, visual question answering, and robotics by combining vision and language, yet they often miss obvious objects or hallucinate nonexistent ones in atypical scenes. We exam-ine these failures through the lens of uncertainty, focusing on contextual incongruity , where objects appear unexpect-edly or fail to appear in expected contexts, and show that such cases increase recognition difficulty for state-of-the-art LVLMs. To study this regime, we introduce the Object Recognition in Incongruous Context (ORIC) framework ,which constructs incongruous object-context pairs through two complementary strategies: (1) LLM-guided sampling 
+
+to identify hard-to-recognize objects present in the image and (2) CLIP-guided sampling to mine plausible but ab-sent ones. Applied to MSCOCO, ORIC creates ORIC-Bench and ORIC-style training data. Evaluating 18 LVLMs and 2 open-vocabulary detectors reveals significant degradation and bias under incongruous contexts. Visual Reinforcement Fine-Tuning of Qwen3-VL-8B-Instruct on 600 ORIC sam-ples improves performance on ORIC-Bench, AMBER, and HallusionBench. Overall, we show that contextual incon-gruity is a key source of uncertainty and provide tools for more reliable LVLMs. The dataset and code are publicly available at https://github.com/ZhaoyangLi-1/ORIC. 
+
+## 1. Introduction 
+
+Large Vision-Language Models (LVLMs) have achieved remarkable progress across visual question answering (VQA) [61], robotics [21, 44, 73], and embodied AI [75], driven by their ability to integrate visual and textual modal-ities. A core skill underlying these advances is accurate ob-ject recognition [11], essential for reliable perception and high-level reasoning [86]. However, despite strong bench-mark scores, LVLMs remain vulnerable to two key failures: 
+
+(1) object misidentification , where existing objects are     
+
+> *Equal Contribution. Original Question
+> Is there a mouse in the image?
+> Yes 
+> Incongruous Question
+> Is there a train in the image?
+> No 
+> Original Question
+> Is there a car in the image?
+> No 
+> Incongruous Question
+> Is there a sports ball in the image?
+> Yes 
+
+Figure 1. Contextual Incongruity Leads to Recognition Fail-ures. This figure illustrates how incongruous contexts cause two primary errors: misidentification of present objects and hallucina-tion of absent ones. Left (Misidentification): In an office, GPT-5 identifies the expected “mouse” (purple) but fails to recognize the out-of-context “train” (red). Right (Hallucination): On a base-ball court, the model correctly denies an unrelated “car” but hallu-cinates a plausible yet non-existent “sports ball.” 
+
+missed [50]; and (2) object hallucination , where nonex-istent objects are falsely recognized [14, 58], which under-mine downstream reliability [19, 36]. A particularly chal-lenging regime that amplifies these issues is contextual in-congruity , where objects appear in unexpected settings or are absent from expected ones. Under such conditions, LVLMs often misread visual evidence, either overlooking valid objects or hallucinating contextually plausible ones. For instance, as shown in the left side of Fig. 1, GPT-5 [60] correctly identifies a mouse but fails to recognize a promi-nent train in an office; in the right side of Fig. 1, it correctly denies a car but hallucinates a sports ball on a baseball field. These observations echo cognitive findings that unexpected contexts disrupt recognition [29, 54, 71]. Recent theory attributes language model errors to learn-ing under uncertainty with binary scoring, which rewards guessing over abstaining [30]. In our setting, answering a binary existence question can be formalized as estimating 
+
+P (a | q, I ), where a ∈ { yes , no }, q denotes the question, and I = (ROI , context ) represents the image composed of a ROI containing the queried object and its surrounding This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 23673 scene. As illustrated in the left side of Fig. 1, the train area serves as the ROI, while the office environment represents the context. When evidence from the ROI is weak, contex-tual priors P (a | q, context ) tend to dominate the inference. If the context strongly implies that an object should exist (e.g., a sports ball on a baseball field), the model is biased toward answering “yes,” resulting in hallucinations. Con-versely, when the context implies that the object is unlikely to appear (e.g., a train in an office), the model confidently predicts “no,” causing misidentification. In both scenar-ios, contextual incongruity creates uncertainty by opposing weak local evidence with strong scene priors. From this uncertainty perspective, existing benchmarks mainly target other sources while keeping object-context consistency. POPE [35] tests recognition under strong sta-tistical or textual priors. AMBER [67] evaluates discrim-inative tasks involving object existence, attributes, and re-lations. HallusionBench [23] examines visual-dependent questions that require image context, such as visual illusions and figures. However, across these benchmarks, queried objects remain context-consistent with their scenes, leav-ing the high-uncertainty regime where weak local evidence opposes strong contextual priors largely unexplored. Motivated by this gap, we systematically examine how contextual incongruity affects object recognition in LVLMs. To analyze this effect under controlled conditions, we in-troduce the Object Recognition in Incongruous Context (ORIC) framework , which constructs incongruous object-context pairs for both evaluation and training. ORIC in-tegrates two complementary strategies: (1) LLM-guided sampling , where GPT-5 identifies existing objects that are difficult to recognize in atypical contexts; and (2) CLIP-guided sampling , where CLIP [56] mines plausible yet nonexistent objects. Applied to the MSCOCO validation set, ORIC produces a balanced binary benchmark, ORIC-Bench , while applying the same pipeline to the training split yields ORIC-style samples. Evaluating 18 LVLMs and two open-vocabulary detectors on ORIC-Bench re-veals that even top-performing models on standard bench-marks fail under contextual incongruity, exposing persistent recognition gaps. To mitigate uncertainty-driven errors, we fine-tune Qwen3-VL-8B-Instruct [3, 4] using Visual Rein-forcement Fine-Tuning (Visual-RFT) [45] on 600 ORIC-style samples, improving performance on ORIC, AMBER, and HallusionBench with responses better aligned with hu-man reasoning. Overall, our main contributions are: • Problem Identification. We identify contextual incon-gruity as an overlooked cause of visual uncertainty in LVLMs, which degrades recognition performance. • ORIC Framework. We introduce ORIC, which builds incongruous object-context pairs via LLM- and CLIP-guided sampling for evaluation and training. • Model Evaluation. We test 18 LVLMs and 2 detectors on Ground Truth: No      
+
+> POPE: Is there a truck in the image?
+> Incongruous Context: Is there a sheep in the image?
+> Ground Truth: Yes
+> POPE: Is there a baseball bat in the image?
+> Incongruous Context: Is there a vehicle in the image?
+
+Figure 2. Comparison of POPE and Incongruous Context Questions. Both examples use the same image but differ in tar-get objects. Left: In a baseball field, POPE targets a baseball bat (purple), while ours targets a large vehicle (red), which is less related to the scene and thus more incongruous. Both labels are “yes.” Right: In a rural scene with a cow, POPE targets a truck, while our question targets a sheep—more contextually plausible but still absent, increasing incongruity. Both labels are “no.” 
+
+ORIC, showing that the task is difficult and reveals clear bias patterns. • ORIC-driven Uncertainty Mitigation. Visual-RFT of Qwen3-VL-8B-Instruct on ORIC-style data lowers uncertainty-driven errors and yields more human-aligned performance across benchmarks. 
+
+## 2. Contextual Incongruity and Uncertainty 
+
+This section examines how contextual incongruity affects object recognition under uncertainty and provides empirical evidence that it significantly degrades model performance. 
+
+2.1. Theoretical Formulation 
+
+Mentioned on Sec. 1, answering a binary existence query is estimating P (a | q, I ) for a ∈ { yes , no }, with the image represented as I = ( ROI , context ). Let o be the queried object class and c the scene context (e.g., baseball field ,
+
+office ). Training data induce a joint P (o, c ) over object-context pairs. Existing benchmarks mostly sample head re-gions of this distribution, where pairs are frequent and con-sistent; both P (agt | q, ROI ) and P (agt | q, context ) are high for the ground-truth agt , yielding low uncertainty and allowing co-occurrence heuristics to perform well. However, we focus on the high-uncertainty regime in-duced by contextual incongruity, where ROI evidence and contextual priors disagree. Typical examples include an un-usual object in a familiar scene (e.g., a train in an office) or a missing object that the scene strongly suggests (e.g., no ball on a baseball field). In such cases, the posterior based on the ROI alone is diffuse, with P (yes | q, ROI )
+
+and P (no | q, ROI ) being similar in magnitude, while the context strongly favors one of them. Theory [30] suggests that binary supervision rewarding guesses drives models to-ward contextual priors instead of uncertainty, causing hal-lucinations of plausible objects or overconfident rejections in incongruous contexts. 23674 16 18 20 22 24 26 28 30              
+
+> CLIP Score  23.83 20.77 20.18 22.87
+> Label Yes Label No
+> 16 18 20 22 24 26 28 30
+> 23.83 23.67 20.18 20.62
+> Label Yes Label No
+> 16 18 20 22 24 26 28
+> 20.77 20.63 22.87 24.26
+> Label Yes Label No (a). POPE Subset vs. Incongruous Context Questions (b). POPE Subset vs. Full POPE Questions (c). Incongruous Context vs. ORIC Questions
+> POPE Subset Questions Incongruous Context Questions Full POPE Questions ORIC Questions
+
+Figure 3. Object–Context Congruity via CLIPScore. CLIPScore quantifies alignment between queried objects and scene context. (a) 
+
+For “yes” questions, POPE subset yields higher scores than incongruous variants (23.83 vs. 20.77); for “no” questions, the reverse holds (22.87 vs. 20.18), indicating stronger misleading cues. (b) The sampled POPE subset shows consistent CLIPScore distribution with the full dataset, confirming its representativeness. (c) ORIC questions exhibit even higher incongruity (e.g., 24.26 for “no”), reinforcing the contextual challenge. Subplots (a) and (c) share images but differ in queried objects. Error bars show 95% confidence intervals. 
+
+2.2. Empirical Analysis of Contextual Incongruity 
+
+To assess how contextual incongruity affects LVLMs, we conduct a controlled study based on the POPE bench-mark [35]. We sample 25 “yes” and 25 “no” context-consistent questions, then keep each image and label fixed while replacing the queried object, creating paired context-incongruous questions. For example, in the left side of Fig. 2, the baseball-field question “Is there a baseball bat in the image?” is changed to “Is there a vehicle in the image?”. In the right side of Fig. 2, the rural-scene question “Is there a truck in the image?” becomes “Is there a sheep in the im-age?” even though the image contains only a cow. We evalu-ate four representative LVLMs including GPT-5-08-07 [27], Janus-Pro-7B [9], InternVL3-9B [88], and Qwen3-VL-8B-Instruct using macro accuracy, precision, recall, and F1 (see formulas in Appendix A.4). Model POPE Subset Incongruous Context                              
+
+> Prec. Rec. F1. Prec. Rec. F1. Janus-Pro-7B 96.30 96.00 95.99 58.01 58.00 57.98
+> InternVL3-9B 96.30 96.00 95.99 56.16 56.00 58.00
+> Qwen3-VL-8B-Instruct 98.08 98.00 98.00 61.90 60.00 58.33
+> GPT-5-08-07 100.00 100.00 100.0 61.27 60.32 60.79
+
+Table 1. Model Performance on POPE vs. Incongruous Con-text Questions. This table reports macro precision (Prec.), recall (Rec.), and F1 score (F1) for four LVLMs on the POPE benchmark and a set of manually curated questions. Although all models per-form well on the POPE subset, they struggle with incongruous context questions. 
+
+Tab. 1 reports results on the original context-consistent questions and their context-incongruous counterparts. All four models achieve near-perfect performance on the orig-inal subset (macro F1 between 96.0 and 100.0), indicating that these questions are easy for current LVLMs. However, macro F1 drops dramatically to around 60 on the incon-gruous questions, despite the images being identical. This sharp degradation cannot be attributed to low-level visual difficulty and instead points to failures induced purely by breaking object–context compatibility. To quantify how our modifications alter object– background associations, we further analyze CLIPScores between each image and the textual description of the queried object. Given an image I and a question-related ob-ject name O, we use CLIP [56] to extract visual and textual embeddings fI , f O ∈ Rd, normalize them as ˆfI = fI /∥fI ∥
+
+and ˆfO = fO /∥fO ∥, and compute 
+
+CLIPScore( I, O ) = ˆf ⊤ 
+
+> I
+
+ˆfO = f ⊤ 
+
+> I
+
+fO
+
+∥fI ∥ ∥ fO ∥ × 100 . (1) Fig. 3(a) plots CLIPScores for 50 pairs of original and context-incongruous questions. For “yes” questions, orig-inal objects show a higher mean score (23.83) than their incongruous replacements (20.77), indicating weaker con-textual alignment. For “no” questions, the trend reverses: context-incongruous objects score higher (22.87 vs. 20.18), suggesting that the background strongly implies the pres-ence of objects that are actually absent. The middle subplot in Fig. 3(b) exhibits the same patterns as the full bench-mark, confirming that our subset is representative. To-gether, these results show that contextual incongruity cre-ates a high-uncertainty regime for LVLMs, where models that perform reliably on standard questions experience sub-stantial accuracy drops. This motivates ORIC as a frame-work that systematically constructs data with incongruous context for both evaluation and training. 
+
+## 3. The ORIC Framework 
+
+This section introduces ORIC, which generates object-recognition questions under contextual incongruity, each framed as a binary “yes” or “no” label of object presence. 
+
+3.1. ORIC Construction Method 
+
+Positive Questions (Existing Objects): Contextual in-congruity arises when objects appear in unexpected set-tings, creating high uncertainty. Therefore, our objec-tive is to generate questions that deliberately minimize 23675 Human annotation 
+
+Image: 𝐈  Similar Image: 𝑰 ′    
+
+> Human annotation
+> Split objects into ROI and Non-ROI by 50% union area percentile
+> Select k unpredictable ROI objects via non-ROI using LLM
+> Select the top k
+> objects with the
+> highest CLIP scores Example: k=3
+> Q: Is there an apple in the image?
+> Q: Is there a banana in the image?
+
+Positive Questions (Label Yes)  Negative Questions (Label No)           
+
+> Q: Is there a microwave in the image?
+> Q: Is there an oven in the image?
+> Nonexistent ROI Objects
+> microwave, oven, car,
+> horse, spoon, cup, fork, person
+> …
+> Existent ROI Objects
+> microwave, apple,
+> banana, orange, …
+> Existent Non-ROI Objects
+> cabinet, refrigerator,
+> dining table, …
+> Filtered k Existent ROI Objects
+> apple: no,
+> banana: no,
+> orange: no,
+> microwave: yes
+> Filtered k Nonexistent ROI Objects
+> oven: 57.46,
+> microwave: 21.79,
+> spoon: 16.32,
+> car : 3.02
+> Q: Is there an orange in the image? Q: Is there a spoon in the image?
+> Omit existed objects
+
+LLM-Guided Sampling  CLIP-Guided Sampling Find the most similar image Figure 4. ORIC Method Overview. This figure shows two construction methods of the ORIC. LLM-Guided Sampling (Positive Question Construction): First, given an image I, objects are classified as ROI if their combined bounding box area is under 50% ;otherwise, they are non-ROI. Next, we query the LLM (GPT-5) with textual categories of non-ROI objects to predict the existence of each ROI object based on common sense and co-occurrence. Finally, we select the top k unpredictable ROI objects (e.g., k = 3 ) for which the LLM predicts “no” (e.g., apple, banana, and orange). CLIP-Guided Sampling (Negative Question Construction): A similar image I′ is identified using cosine distance from I. We then compute the CLIPScore for each nonexistent ROI object against I′ and select the top k
+
+nonexistent ROI objects based on their scores. For example, the top three are an oven (57.46), a microwave (21.79), and a spoon (16.32). 
+
+background-object associations, utilizing LLM-guided sampling . We define the objects targeted for recogni-tion as ROI, while background contexts consist of non-ROI elements. Formally, as illustrated on the left side of Fig. 4, given an image I containing objects O = {oi =(ni, {Bij }mi
+
+> j=1
+
+)}Ni=1 , where ni is the object’s name and Bij 
+
+denotes the j-th bounding box associated with object oi,we categorize objects into ROI and non-ROI based on their bounding box coverage. We then select k ROI objects as positive question candidates, where k is the desired number of selected objects. The total area covered by each object’s bounding boxes is calculated as: 
+
+Ai = area 
+
+ mi[
+
+> j=1
+
+Bij 
+
+
+
+, (2) where the function area( ·) computes pixel area, and then we split O into two disjoint sets based on the 50 th percentile: 
+
+OROI = {o(i) | A(i) < M 50 (A)} and OnonROI = {o(i) |
+
+A(i) ≥ M50 (A)}, where M50 (A) denotes the median area of the union of bounding boxes (i.e., the 50th-percentile area of the union of bounding boxes among all objects). We then use GPT-5 to filter ROI candidates. Specifically, the LLM is queried to determine whether each ROI object is logically consistent with the provided non-ROI object cate-gories. The verification function is defined as: 
+
+f (o) = 
+
+(
+
+1, if LLM (o, OnonROI ) = “no” ,
+
+0, otherwise . (3) The function LLM (o, OnonROI ) returns “no” if the ROI ob-ject is unexpected based on common sense and typical co-occurrence. Objects receiving a ”no” from GPT-5 form the positive candidate set C. Positive questions are generated by randomly selecting k objects from C. For detailed pseu-docode and prompts, refer to Appendix A.1. 
+
+Negative Questions (Nonexistent Objects): LVLMs of-ten hallucinate objects when strong contextual cues make nonexistent items appear plausible, reflecting uncertainty caused by incongruous contexts. Therefore, our goal is to generate questions that enhance the correlation between nonexistent ROI objects and non-ROI elements by leverag-ing CLIP-guided sampling . As depicted on the right side of Fig. 4, we first identify the most visually similar image I′
+
+to a query image I using the CLIP model’s image encoder, which helps curate a more diverse set of retrieved images. Formally, given images {I1, . . . , I n} and a query image Iq ,visual embeddings are extracted via ViT: e = V iT (I). The image similarity is measured using cosine distance: 
+
+D(Iq , I i) = 1 − eq · ei
+
+∥eq ∥∥ ei∥ , (4) where eq and ei represent embeddings of image Iq and Ii,respectively. The most similar image I′ minimizes this dis-tance. Next, given the most similar image I′ and a set of nonexistent ROI objects Onon = {ni}Mi=1 , where ni rep-resents an individual nonexistent ROI object and M is the total number of nonexistent ROI objects considered in the 23676 Benchmark Image Count Contextual Incongruity Missed / Hallucinated Recognition Controlled Swap Label Basis Confound Focus                                     
+
+> HallusionBench 346 ✗Hallucinated Only ✓Expert QA Control Groups POPE 500 ✗Both ✗COCO Presence Object Co-occurrence MM-Vet v2 517 ✗Both ✗Mixed Broad Skills AMBER 1K ✗Both ✗Pipeline LLM-free Evaluation Hallu-PI 1.2K ✗Hallucinated Only ✗Pipeline Perturbation Robustness
+> ORIC-Bench 1K ✓Both ✓COCO Presence Contextual Incongruity
+
+Table 2. Benchmark Comparison. ORIC-Bench is compared with existing datasets across dataset size, contextual incongruity, recognition error types, controlled swaps, labeling basis, and confound focus. 
+
+set Onon . For each ni, a text description Ti is generated in the form of “ an image contains ni.” We compute the simi-larity score for each object as si = CLIPScore (I′, T i). The objects are then sorted by si, and the top k nonexistent ROI objects are selected to form Onon for negative question gen-eration. See Appendix A.2 for the detailed algorithm. 
+
+3.2. ORIC Statistics 
+
+Human Evaluation: We sampled 150 “yes” and 150 “no” questions using ORIC framework and manually ver-ified (1) object labeling accuracy and (2) contextual incon-gruity. The low 2% error rate confirms the robustness of our pipeline. Details and examples are in Appendix E. 
+
+CLIPScore for ROI–Background Analysis: We com-pared ORIC-generated questions with incongruous con-text questions in Sec. 2 using a CLIPScore-based method. Specifically, we generated 50 ORIC questions (25 for each label, “yes” and “no”) corresponding to the same images used in the previous incongruous context questions. As illustrated in Fig. 3(c), CLIP scores for “yes” questions were nearly identical between ORIC (20.77) and incongru-ous context questions (20.63), suggesting similar contextual alignment. However, for “no” questions, ORIC achieved higher CLIP scores (24.25 vs. 22.87), indicating a stronger correlation between the nonexistent object and the visual context, thereby creating a more incongruous context. 
+
+## 4. ORIC-Bench Experiments and Analysis 
+
+We evaluate 18 LVLMs and two open-vocabulary detec-tors on ORIC-Bench under contextual incongruity, analyz-ing performance, architecture, class bias, and object-size effects. Tab. 3 reports 11 LVLMs, with full results in Appendix Tab. 12. Additional supplementary experiments are presented in Appendix B.3, further demonstrating that ORIC-Bench is more challenging and discriminative. 
+
+4.1. Experimental Setup 
+
+ORIC-Bench Setup and Evaluated Models. We evalu-ate on ORIC-Bench, built with the ORIC framework us-ing 1,000 MSCOCO [40] validation images. Each im-age pair yields two present-object and two absent-object queries, resulting in 1,000 “yes” and 1,000 “no” questions. As shown in Tab. 2, ORIC-Bench is a controlled diagnos-tic that instantiates contextual incongruity via object swaps and probes both misses and hallucinations. We evaluate 
+
+18 LVLMs (vision-encoder-based, vision-encoder-free, and closed-source) and 2 open-vocabulary detectors (Ground-ing DINO 1.5 Pro [57] and OWLv2 [51]). Detailed model specifications are provided in Appendix B.1. 
+
+Evaluation Protocol and Metrics. Ambiguous LVLM outputs are resolved using MMBench’s two-step match-ing [43]: we first heuristically extract explicit “yes” or “no” labels from each output; if none are found, GPT-5-08-07 is prompted with the question, answer options, and the raw response to infer the label. All experiments are conducted on a single NVIDIA H100 with temperature 0 and a 1,024-token limit. Each LVLM is tested under four prompts, and results are averaged. Detectors jointly process present and absent objects: a detection with confidence ≥ 0.25 counts as “yes,” otherwise “no;” the choice of 0.25 is validated by threshold sweep analysis in Appendix B.3.4. We re-port the yes-predictions proportion (YP), macro precision, recall, and F1, as well as class-wise precision, recall, and F1 for yes and no. See Appendix B.2 for prompt details and Appendix A.4 for metric details. 
+
+4.2. ORIC-Bench Results and Analysis 
+
+Tab. 3 presents the results of 11 LVLMs and 2 open-vocabulary detectors on ORIC-Bench. We analyze over-all performance, architectural differences, and the impact of contextual incongruity. 
+
+Overall Performance: Qwen3-VL-8B-Instruct achieves the highest overall F1 of 79 .55 , surpassing GPT-5 ( 78 .61 )and strong vision-encoder models like InternVL3-9B (76 .87 ) and Janus-Pro-7B ( 74 .83 ). Open-vocabulary de-tectors perform slightly lower but remain competitive, with Grounding DINO 1.5 Pro at 72 .48 and OWLv2 at 72 .02 .Most models fall between 60 and 77 F1, highlighting ORIC-Bench’s difficulty. Llama-3.2-11B-Vision ( 33 .33 ,YP = 0 .00% ) shows extreme class bias due to an over-fitted identity-safety heuristic that causes systematic false negatives, while GLM-4v-9B favors precision (missed ob-jects). Qwen3-VL-8B-Instruct leads per-class F1 for both Yes (78.51) and No (80.59) with balanced YP=44.94%; GPT-5 performs comparably (76.92/79.35, YP=42.12%). Despite potential data overlap, the 79.55 F1 ceiling reveals persistent LVLM struggles with incongruous cases. 23677 Model Overall Label Yes Label No Pre. Rec. F1 YP (%) Pre. Rec. F1 Pre. Rec. F1 Closed-source 
+
+GPT-5-2025-08-07 [60] 79.50 78.75 78.61 42.12 84.14 70.88 76.92 71.84 88.62 79.35 Vision-encoder-based 
+
+Llama-3.2-11B-Vision [12] 25.00 50.00 33.33 0.00 0.00 0.00 0.00 50.00 100.00 66.67 VILA1.5-13B [39] 65.19 62.40 60.41 28.95 71.44 41.35 51.86 58.92 83.45 68.96 GLM-4v-9B [22] 71.18 64.92 61.99 23.32 82.41 38.25 51.61 59.94 91.60 72.35 Phi-3.5-Vision-Instruct [1] 68.69 68.06 67.79 40.86 72.12 58.92 64.85 65.27 77.20 70.73 LLaVA-v1.6-Vicuna-13B [42] 75.29 74.56 74.37 56.94 71.76 81.50 76.19 78.82 67.62 72.55 Janus-Pro-7B [9] 76.60 75.22 74.83 56.42 73.30 81.65 76.71 79.90 68.80 72.95 InternVL3-9B [88] 77.33 76.95 76.87 44.60 80.27 71.55 75.60 74.39 82.35 78.13 Qwen3-VL-8B-Instruct [3, 4] 79.93 79.61 79.55 44.94 82.96 74.55 78.51 76.91 84.68 80.59 Vision-encoder-free 
+
+EVE-7B-HD-v1.0 [17] 61.02 56.42 51.59 76.53 54.82 82.95 65.27 67.22 29.90 37.90 Emu3-Chat [69] 67.74 65.79 64.78 33.41 73.58 49.20 58.90 61.91 82.38 70.67 Open-vocabulary Detection 
+
+OWLv2 [51] 73.02 72.25 72.02 40.85 77.23 63.10 69.46 68.81 81.40 74.58 
+
+Grounding DINO 1.5 Pro [57] 77.02 73.40 72.48 68.30 67.13 91.70 77.51 86.91 55.10 67.44 Table 3. Main Experimental Results on ORIC-Bench. Performance is broken down by model category and label type (Yes/No). We report macro precision (Prec.), recall (Rec.), F1 score, and the proportion of “yes” predictions (YP). Results for LVLMs are averaged over four prompts, while detection models use a single prompt. Full metric definitions are in Appendix A.4. 
+
+Model Architecture Comparison: Vision-encoder-based LVLMs dominate overall, with Qwen3-VL-8B-Instruct (79 .55 F1), InternVL3-9B (76 .87 ), and Janus-Pro-7B ( 74 .83 ) notably outperforming encoder-free models, whose best, Emu3-Chat, reaches 64 .78 . The gap stems from ViT-style encoders providing structured visual features for fine-grained perception, whereas encoder-free models using raw pixels remain fragile in complex scenes. Among closed-source systems, GPT-5 ( 78 .61 )trails Qwen3-VL-8B-Instruct by only 0.94 points, showing open-source LVLMs can match or surpass proprietary ones. Open-vocabulary detectors like Grounding DINO 1.5 Pro ( 72 .48 ) and OWLv2 ( 72 .02 ) lag further, as their region–text alignment lacks holistic reasoning and explicit modeling of object absence, leading to more hallucinations in incongruous contexts. 
+
+Influence of Incongruous Context (Class-Wise): Mod-els exhibit distinct biases in incongruous contexts. Qwen3-VL-8B-Instruct and InternVL3-9B maintain balanced per-formance but lean conservative on “yes” predictions (YP ≈
+
+45% ), yielding higher “no” F1 scores of 80 .59 and 78 .13 .Their high “no” recall ( 84 .68 , 82 .35 ) and lower “yes” recall suggest a preference for rejecting uncertainty over halluci-nating presence. GLM-4v-9B and VILA1.5-13B show the opposite trend, underdetecting valid objects, while LLaVA-1.6-Vicuna-13B maintains a more even trade-off. Among detectors, Grounding DINO 1.5 Pro favors “yes” (recall 
+
+= 91 .70 , “no” recall = 55 .10 ), whereas OWLv2 is more balanced with the best “no” F1 (74.58). Overall, vision-encoder LVLMs handle contextual incongruity best, though a shared “yes”-conservatism bias reduces hallucinations but limits true-positive sensitivity. Further analysis of prompt-robust failures shows that these errors are dominated by scene-level expectations, as detailed in Appendix B.3.5.                                
+
+> Model POPE ORIC-Bench
+> Small Medium Large Small Medium Large Emu3-Chat 68.22 80.97 94.19 38.73 56.61 71.99 GPT-5-2025-08-07 78.24 88.48 94.30 67.85 71.69 84.34 InternVL3-9B 82.29 90.43 96.34 63.63 77.61 86.45 Qwen3-VL-8B-Instruct 79.96 89.71 96.40 69.96 77.67 85.24
+
+Table 4. Recall by Object Size on POPE vs. ORIC-Bench. We report the recall for questions labeled “yes” across small, medium, and large objects in both the POPE and ORIC-Bench datasets for three LVLMs. 
+
+Performance Comparison Across Object Sizes: Using COCO tiers—small ( < 24 2 pt 2), medium ( 24 2–96 2 pt 2), and large ( ≥ 96 2 pt 2)—we compare 1,000 “yes”-labeled questions for POPE and ORIC-Bench. As shown in Tab. 4, all four models show lower recall on ORIC-Bench across sizes. Emu3-Chat drops most on small objects ( 68 .22 →
+
+38 .73 , −29 .49 ), while GPT-5 is comparatively stable on large ones ( 94 .30 → 84 .34 , −9.96 ). The large–small gap widens under incongruity for Emu3-Chat ( 25 .97 → 33 .26 )and InternVL3-9B ( 14 .05 → 22 .82 ), remains roughly un-changed for GPT-5 ( 16 .06 → 16 .49 ), and slightly narrows for Qwen3-VL-8B-Instruct ( 16 .44 → 15 .28 ). Thus, while large objects remain easier, the consistent drop across all 23678 sizes shows that contextual incongruity, rather than scale, is the main source of uncertainty and performance drop. 
+
+## 5. ORIC-driven Uncertainty Mitigation 
+
+Models trained on conventional data degrade on ORIC-Bench (macro-F1 79 .55 ; Tab. 3). To mitigate these uncertainty-driven errors, we adopt Visual-RFT [45], which uses verifiable rewards to enforce evidence-grounded rea-soning. We choose Visual-RFT over supervised fine-tuning because it is more data-efficient, more robust in few-sample regimes, and matches our ORIC setting, where rewards are naturally verifiable under the incongruous context. We follow Visual-RFT [45], applying Group Relative Policy Optimization (GRPO) [59] to vision–language bi-nary recognition with verifiable rewards. GRPO removes the PPO-style critic and compares candidates sampled from the same prompt, directly optimizing relative quality. Given a question q, we sample a group of G candidate re-sponses {o1, . . . , o G} ∼ πθold (· | q). Each sample re-ceives two automatically checkable binary rewards: racc ∈{0, 1} for answer correctness and rfmt ∈ { 0, 1} for format compliance (e.g., <REASONING>...< \REASONING> <SOLUTION>...< \SOLUTION> ). Then, we define the per-sample reward as ri = racc ,i + rfmt ,i . Let {rj }Gj=1 de-note the rewards of all candidates in the group. Since raw rewards may vary in scale across samples, we normalize them within each group (z-score) with a small constant ε:
+
+ˆri = ri − mean( {rj }Gj=1 )std( {rj }Gj=1 ) + ε . (5) As rewards are one-step, token-level advantages are con-stant within a sample: ˆAi,t = ˆ ri, ∀t. With the per-token ratio ρi,t (θ) = πθ(oi,t | q, o i,<t )   
+
+> πθold (oi,t |q, o i,<t )
+
+GRPO maximizes the clipped, KL-regularized objective: 
+
+JGRPO (θ) = Eq
+
+"
+
+1
+
+G
+
+> G
+
+X
+
+> i=1
+
+1
+
+|oi|
+
+> |oi|
+
+X
+
+> t=1
+
+min 
+
+
+
+ρi,t (θ),
+
+clip  ρi,t (θ), 1 − ϵ, 1 + ϵ ˆAi,t 
+
+#
+
+− β D KL 
+
+ πθ (·| q) πref (·| q)
+
+(6) where ϵ is the clipping parameter and β controls a KL penalty to a frozen reference policy πref . In practice, we minimize LGRPO = −JGRPO . We adopt an R1-style, tag-constrained prompt to elicit explicit reasoning and a verifi-able “yes” or “no” answer. 
+
+## 6. Uncertainty Mitigation Experiments and Analysis 
+
+6.1. Experimental Setup 
+
+To mitigate uncertainty-driven misjudgment via verifiable reward optimization, we employ Visual-RFT. Specifically, we fine-tune Qwen3-VL-8B-Instruct [3, 4] on 600 ORIC-style binary questions (300 “yes”-label and 300 “no”-label questions) generated from the COCO-2014 training split, while ORIC-Bench uses disjoint validation images. We perform full-parameter Visual-RFT for 15 epochs with a group size G = 8 on 4 × NVIDIA H100 GPUs using an R1-style tag-constrained prompt, which elicits explicit step-by-step reasoning and enforces verifiable yes/no outputs. Full hyperparameters and prompts are in Appendix C. This setup provides reward signals based on reasoning correct-ness rather than label matching, reducing uncertainty-driven errors. Inference follows the standard ORIC-Bench proto-col, averaging predictions over four prompt variants. Our baselines include the base model without 0-shot Chain-of-Thought (CoT) [70] and a 0-shot CoT variant using the prompt shown in Appendix Fig. 13. We assess how Visual-RFT shifts predictions toward human-like behavior using a human-labeled subset of ORIC-Bench, and additionally evaluate HallusionBench and AMBER to demonstrate gen-eralization beyond ORIC-style data. 
+
+6.2. Results and Analysis on ORIC-Bench 
+
+Standard ORIC-Bench Evaluation. Tab. 5(a) shows that Visual-RFT consistently improves Qwen3-VL-8B-Instruct, with or without 0-shot CoT. Macro F1 rises to 
+
+82 .79 (from 78 .46 /79 .55 ), with clear F1 and recall gains for both “yes” ( 78 .51 → 81 .59 ; 74 .55 → 75 .92 ) and “no” ( 80 .59 → 83 .99 ; 84 .68 → 89 .83 ) questions. The slight drop in YP further suggests fewer spurious positives. Overall, training on ORIC-style data with Visual-RFT miti-gates uncertainty-driven errors and strengthens LVLM per-formance under contextual incongruity. 
+
+Comparison with Human Preferences. To evaluate alignment with human reasoning, we annotate 200 ORIC-Bench questions (100 “yes”-label and 100 “no”-label ques-tions) as the alternative ground truth. As shown in Tab. 5(b), Visual-RFT improves macro F1 from 78.63 to 
+
+83.62 , indicating closer agreement with human judgments under ambiguous contexts. F1 increases for both labels (78.08 →82.71 for “yes” and 79.17 →84.53 for “no”), with particularly strong gains on “no” questions, where recall rises from 80.75 to 88.75. This shows that training on ORIC-style data with Visual-RFT reduces missed negatives and better aligns model predictions with human patterns. 
+
+Cross-benchmark Evaluation. We further assess gener-alization on HallusionBench and AMBER subsets (results 23679 Method Overall Label Yes Label No Precision Recall F1 YP (%) Precision Recall F1 Precision Recall F1 (a) Standard ORIC-Bench Evaluation 
+
+w 0-shot CoT 78.69 78.50 78.46 46.23 80.85 74.72 77.64 76.53 82.28 79.28 w/o 0-shot CoT 79.93 79.61 79.55 44.94 82.96 74.55 78.51 76.91 84.68 80.59 Visual-RFT 83.55 82.88 82.79 43.05 88.21 75.92 81.59 78.88 89.83 83.99 (b) Human-Labeled Ground Truth on ORIC-Bench 
+
+w/o 0-shot CoT 78.70 78.63 78.63 47.14 79.73 76.52 78.08 77.69 80.75 79.17 Visual-RFT 84.03 83.64 83.62 44.72 87.36 78.54 82.71 80.70 88.75 84.53 
+
+Table 5. Visual-RFT and Human-Referenced Results on ORIC-Bench. (a) Standard evaluation comparing models with and without 0-shot CoT; (b) comparison against human-labeled ground truth. We report macro precision, recall, F1, and the proportion of “yes” predictions (YP). We find that visual-RFT produces outputs that better align with human thinking. 64 66 68 70 72     
+
+> Macro F1
+> 64.91 69.37 69.81
+> 86 88 90 92
+> 86.50 87.48 90.49
+> HallusionBench AMBER
+> Base (w 0-shot CoT) Base (w/o 0-shot CoT) Visual-RFT
+
+Figure 5. Performance across Benchmarks. Macro F1 on Hallu-sionBench and AMBER under three settings: with/without zero-shot CoT and Visual-RFT fine-tuning. 
+
+shown in Fig. 5; benchmark details in Appendix C.4). On HallusionBench, which contains visual illusions and ab-stract figures, performance remains stable ( 69 .37 → 69 .81 ), indicating no overfitting to ORIC-style data. On AM-BER, requiring compositional reasoning over existence, attributes, and relations, gains are substantial ( 87 .48 →
+
+90 .49 ). These results show that training on ORIC-style data with Visual-RFT improves generalization beyond ORIC-Bench and enhances robustness to both visual and semantic distribution shifts. 
+
+## 7. Related Work 
+
+Large Vision-Language Models: Recent advances in large vision-language models (LVLMs) have greatly en-hanced text-image processing for visual understanding [1, 27, 68, 87]. These models fall into two categories: vision-encoder-based approaches [2, 3, 22, 34, 41], which use pretrained visual encoders like Vision Transformer (ViT) [18], and vision-encoder-free methods [5, 17, 69], which tokenize image patches for joint text-image process-ing. LVLMs are widely used in tasks such as image cap-tioning [15], visual question answering [61], robotics [21, 26, 52], and embodied AI [75, 85]. Despite progress, they still struggle with fine-grained perception [55]. 
+
+Benchmarking Large Vision-Language Models: As LVLMs evolve, benchmarking is crucial for guiding their development [7, 33, 37, 38]. Many benchmarks focus on fine-grained perception, including counting, relations, at-tributes, and reasoning [8, 20, 32, 43, 48, 72, 77, 78, 81], or on commonsense and knowledge-intensive tasks [6, 82]. Others target object hallucination and recognition [25, 35, 58, 67], with some emphasizing textual influences or visual semantics [23, 65, 66]. However, existing benchmarks pre-serve object–context compatibility and rarely test recogni-tion under incongruous contexts. ORIC-Bench fills this gap by evaluating object existence in such scenarios. 
+
+Reinforcement Learning: Recent RL-based post-training methods directly optimize verifiable reasoning outcomes. OpenAI o1 and DeepSeek-R1 demonstrate that large-scale RL and GRPO can strengthen chain-of-thought reasoning in both closed- and open-source models [24, 53], while subsequent work improves GRPO stability and effi-ciency [10, 13, 47, 79]. In multimodal settings, RL reduces hallucinations through fine-grained visual feedback, as in RLHF-V [80], and enables efficient visual reinforcement tuning via Visual-RFT [46]. Building on this line of work, we attach verifiable rewards to object existence under contextual incongruity via a Visual-RFT–style scheme that promotes evidence-grounded decisions. 
+
+## 8. Conclusion and Limitations 
+
+This paper presents the first systematic study of how contex-tual incongruity affects LVLM object recognition through an uncertainty lens, revealing that state-of-the-art models still struggle. To investigate this, we introduce ORIC, a framework using LLM- and CLIP-guided sampling to generate challenging context-aware recognition tasks for evaluation and training. Experiments across 20 models con-firm incongruous context handling remains a key weakness. Fine-tuning via Visual-RFT on ORIC-style data improves incongruity robustness, in and out-of-distribution perfor-mance, and alignment with human reasoning. Though limited to a single dataset, this work establishes a foun-dation; future efforts should explore diverse contexts and stronger methods for reliable recognition under incongruity. 23680 References 
+
+[1] Marah Abdin, Jyoti Aneja, Hany Awadalla, Ahmed Awadal-lah, Ammar Ahmad Awan, Nguyen Bach, Amit Bahree, Arash Bakhtiari, Jianmin Bao, Harkirat Behl, et al. Phi-3 technical report: A highly capable language model locally on your phone. arXiv preprint arXiv:2404.14219 , 2024. 6, 8, 2 [2] Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, Antoine Miech, Iain Barr, Yana Hasson, Karel Lenc, Arthur Men-sch, Katherine Millican, Malcolm Reynolds, et al. Flamingo: a visual language model for few-shot learning. Advances in neural information processing systems , 35:23716–23736, 2022. 8 [3] Jinze Bai, Shuai Bai, Shusheng Yang, Shijie Wang, Sinan Tan, Peng Wang, Junyang Lin, Chang Zhou, and Jingren Zhou. Qwen-vl: A versatile vision-language model for un-derstanding, localization, text reading, and beyond. arXiv preprint arXiv:2308.12966 , 1(2):3, 2023. 2, 6, 7, 8 [4] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhao-hai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang, Zhibo Yang, Haiyang Xu, and Jun-yang Lin. Qwen2.5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 2, 6, 7 [5] Rohan Bavishi, Erich Elsen, Curtis Hawthorne, Maxwell Nye, Augustus Odena, Arushi Somani, and Sagnak Tasırlar. Introducing our multimodal models. Adept Blog , 2023. 8, 2 [6] Nitzan Bitton-Guetta, Aviv Slobodkin, Aviya Maimon, Eliya Habba, Royi Rassin, Yonatan Bitton, Idan Szpektor, Amir Globerson, and Yuval Elovici. Visual riddles: a common-sense and world knowledge challenge for large vision and language models. arXiv preprint arXiv:2407.19474 , 2024. 8 [7] Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Yuhang Zang, Zehui Chen, Haodong Duan, Jiaqi Wang, Yu Qiao, Dahua Lin, et al. Are we on the right way for evaluating large vision-language models? arXiv preprint arXiv:2403.20330 ,2024. 8 [8] Xuweiyi Chen, Ziqiao Ma, Xuejun Zhang, Sihan Xu, Shengyi Qian, Jianing Yang, David Fouhey, and Joyce Chai. Multi-object hallucination in vision language mod-els. Advances in Neural Information Processing Systems ,37:44393–44418, 2024. 8 [9] Xiaokang Chen, Zhiyu Wu, Xingchao Liu, Zizheng Pan, Wen Liu, Zhenda Xie, Xingkai Yu, and Chong Ruan. Janus-pro: Unified multimodal understanding and generation with data and model scaling. arXiv preprint arXiv:2501.17811 ,2025. 3, 6, 2 [10] Xiwen Chen, Wenhui Zhu, Peijie Qiu, Xuanzhao Dong, Hao Wang, Haiyu Wu, Huayu Li, Aristeidis Sotiras, Yalin Wang, and Abolfazl Razi. Dra-grpo: Exploring diversity-aware re-ward adjustment for r1-zero-like training of large language models. arXiv preprint arXiv:2505.09655 , 2025. 8 [11] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, et al. Internvl: Scaling up vision foundation mod-els and aligning for generic visual-linguistic tasks. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 24185–24198, 2024. 1 [12] Jianfeng Chi, Ujjwal Karn, Hongyuan Zhan, Eric Smith, Javier Rando, Yiming Zhang, Kate Plawiak, Zacharie Delpierre Coudert, Kartikeya Upasani, and Mahesh Pasupuleti. Llama guard 3 vision: Safeguarding human-ai image understanding conversations. arXiv preprint arXiv:2411.10414 , 2024. 6, 2 [13] Muzhi Dai, Shixuan Liu, and Qingyi Si. Grpo-λ: An effi-cient and stabilized variant of grpo for long-chain reasoning in llms. arXiv preprint arXiv:2505.18086 , 2025. 8 [14] Wenliang Dai, Zihan Liu, Ziwei Ji, Dan Su, and Pascale Fung. Plausible may not be faithful: Probing object hal-lucination in vision-language pre-training. arXiv preprint arXiv:2210.07688 , 2022. 1 [15] Wenliang Dai, Junnan Li, Dongxu Li, Anthony Meng Huat Tiong, Junqi Zhao, Weisheng Wang, Boyang Li, Pascale Fung, and Steven Hoi. Instructblip: Towards general-purpose vision-language models with instruction tuning. 
+
+arXiv preprint arXiv:2305.06500 , 2023. 8 [16] Matt Deitke, Christopher Clark, Sangho Lee, Rohun Tri-pathi, Yue Yang, Jae Sung Park, Mohammadreza Salehi, Niklas Muennighoff, Kyle Lo, Luca Soldaini, et al. Molmo and pixmo: Open weights and open data for state-of-the-art multimodal models. arXiv preprint arXiv:2409.17146 , 2024. 2[17] Haiwen Diao, Yufeng Cui, Xiaotong Li, Yueze Wang, Huchuan Lu, and Xinlong Wang. Unveiling encoder-free vision-language models. arXiv preprint arXiv:2406.11832 ,2024. 6, 8, 2 [18] Alexey Dosovitskiy. An image is worth 16x16 words: Transformers for image recognition at scale. arXiv preprint arXiv:2010.11929 , 2020. 8 [19] Jiafei Duan, Wilbert Pumacay, Nishanth Kumar, Yi Ru Wang, Shulin Tian, Wentao Yuan, Ranjay Krishna, Dieter Fox, Ajay Mandlekar, and Yijie Guo. Aha: A vision-language-model for detecting and reasoning over failures in robotic manipulation. arXiv preprint arXiv:2410.00371 ,2024. 1 [20] Chaoyou Fu, Peixian Chen, Yunhang Shen, Yulei Qin, Mengdan Zhang, Xu Lin, Jinrui Yang, Xiawu Zheng, Ke Li, Xing Sun, et al. Mme: A comprehensive evaluation bench-mark for multimodal large language models. arXiv preprint arXiv:2306.13394 , 2023. 8 [21] Jensen Gao, Bidipta Sarkar, Fei Xia, Ted Xiao, Jiajun Wu, Brian Ichter, Anirudha Majumdar, and Dorsa Sadigh. Phys-ically grounded vision-language models for robotic manipu-lation. In 2024 IEEE International Conference on Robotics and Automation (ICRA) , pages 12462–12469. IEEE, 2024. 1, 8 [22] Team Glm, Aohan Zeng, Bin Xu, Bowen Wang, Chenhui Zhang, Da Yin, Dan Zhang, Diego Rojas, Guanyu Feng, Hanlin Zhao, et al. Chatglm: A family of large language models from glm-130b to glm-4 all tools. arXiv preprint arXiv:2406.12793 , 2024. 6, 8, 2 23681 [23] Tianrui Guan, Fuxiao Liu, Xiyang Wu, Ruiqi Xian, Zongxia Li, Xiaoyu Liu, Xijun Wang, Lichang Chen, Furong Huang, Yaser Yacoob, et al. Hallusionbench: an advanced diagnos-tic suite for entangled language hallucination and visual il-lusion in large vision-language models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 14375–14385, 2024. 2, 8 [24] Dong Guo et al. Deepseek-R1: Incentivizing reasoning capa-bility in language models via reinforcement learning. arXiv preprint arXiv:2501.12948 , 2025. 8 [25] Hongyu Hu, Jiyuan Zhang, Minyi Zhao, and Zhenbang Sun. Ciem: Contrastive instruction evaluation method for better instruction tuning. arXiv preprint arXiv:2309.02301 , 2023. 8[26] Wenlong Huang, Chen Wang, Ruohan Zhang, Yunzhu Li, Jiajun Wu, and Li Fei-Fei. Voxposer: Composable 3d value maps for robotic manipulation with language models. arXiv preprint arXiv:2307.05973 , 2023. 8 [27] Aaron Hurst, Adam Lerer, Adam P Goucher, Adam Perel-man, Aditya Ramesh, Aidan Clark, AJ Ostrow, Akila Weli-hinda, Alan Hayes, Alec Radford, et al. Gpt-4o system card. 
+
+arXiv preprint arXiv:2410.21276 , 2024. 3, 8 [28] Kiyoon Jeong, Woojun Lee, Woongchan Nam, Minjeong Ma, and Pilsung Kang. Technical report of nice challenge at cvpr 2024: caption re-ranking evaluation using ensembled clip and consensus scores. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 7366–7372, 2024. 6 [29] Olivier R Joubert, Denis Fize, Guillaume A Rousselet, and Michele Fabre-Thorpe. Early interference of context con-gruence on object processing in rapid visual categorization of natural scenes. Journal of Vision , 8(13):11–11, 2008. 1 [30] Adam Tauman Kalai, Ofir Nachum, Santosh S Vempala, and Edwin Zhang. Why language models hallucinate. arXiv preprint arXiv:2509.04664 , 2025. 1, 2 [31] Martha Lewis, Nihal V Nayak, Peilin Yu, Qinan Yu, Jack Merullo, Stephen H Bach, and Ellie Pavlick. Does clip bind concepts? probing compositionality in large image models. 
+
+arXiv preprint arXiv:2212.10537 , 2022. 6 [32] Bo Li, Peiyuan Zhang, Jingkang Yang, Yuanhan Zhang, Fanyi Pu, and Ziwei Liu. Otterhd: A high-resolution multi-modality model. arXiv preprint arXiv:2311.04219 , 2023. 8 [33] Boyi Li, Yifan Shen, Yuanzhe Liu, Yifan Xu, Jiateng Liu, Xinzhuo Li, Zhengyuan Li, Jingyuan Zhu, Yunhan Zhong, Fangzhou Lan, et al. Toward cognitive supersens-ing in multimodal large language model. arXiv preprint arXiv:2602.01541 , 2026. 8 [34] Junnan Li, Dongxu Li, Caiming Xiong, and Steven Hoi. Blip: Bootstrapping language-image pre-training for unified vision-language understanding and generation. In Interna-tional conference on machine learning , pages 12888–12900. PMLR, 2022. 8 [35] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucina-tion in large vision-language models. arXiv preprint arXiv:2305.10355 , 2023. 2, 3, 8 [36] Zongxia Li, Xiyang Wu, Hongyang Du, Huy Nghiem, and Guangyao Shi. Benchmark evaluations, applications, and challenges of large vision language models: A survey. arXiv preprint arXiv:2501.02189 , 2025. 1 [37] Paul Pu Liang, Akshay Goindani, Talha Chafekar, Leena Mathur, Haofei Yu, Ruslan Salakhutdinov, and Louis-Philippe Morency. Hemm: Holistic evaluation of multimodal foundation models. arXiv preprint arXiv:2407.03418 , 2024. 8[38] Zijing Liang, Yanjie Xu, Yifan Hong, Penghui Shang, Qi Wang, Qiang Fu, and Ke Liu. A survey of multimodel large language models. In Proceedings of the 3rd International Conference on Computer, Artificial Intelligence and Control Engineering , pages 405–409, 2024. 8 [39] Ji Lin, Hongxu Yin, Wei Ping, Pavlo Molchanov, Moham-mad Shoeybi, and Song Han. Vila: On pre-training for vi-sual language models. In Proceedings of the IEEE/CVF con-ference on computer vision and pattern recognition , pages 26689–26699, 2024. 6, 2 [40] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ ar, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In 
+
+Computer Vision–ECCV 2014: 13th European Conference, Zurich, Switzerland, September 6-12, 2014, Proceedings, Part V 13 , pages 740–755. Springer, 2014. 5 [41] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 26296–26306, 2024. 8 [42] Haotian Liu, Chunyuan Li, Yuheng Li, Bo Li, Yuanhan Zhang, Sheng Shen, and Yong Jae Lee. Llava-next: Im-proved reasoning, ocr, and world knowledge, january 2024. 
+
+URL https://llava-vl. github. io/blog/2024-01-30-llava-next ,1(8), 2024. 6, 2 [43] Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang, Conghui He, Ziwei Liu, et al. Mmbench: Is your multi-modal model an all-around player? In European conference on computer vi-sion , pages 216–233. Springer, 2024. 5, 8 [44] Yuanzhe Liu, Jingyuan Zhu, Yuchen Mo, Gen Li, Xu Cao, Jin Jin, Yifan Shen, Zhengyuan Li, Tianjiao Yu, Wenzhen Yuan, et al. Palm: Progress-aware policy learning via af-fordance reasoning for long-horizon robotic manipulation. 
+
+arXiv preprint arXiv:2601.07060 , 2026. 1 [45] Ziyu Liu, Zeyi Sun, Yuhang Zang, Xiaoyi Dong, Yuhang Cao, Haodong Duan, Dahua Lin, and Jiaqi Wang. Visual-rft: Visual reinforcement fine-tuning. arXiv preprint arXiv:2503.01785 , 2025. 2, 7 [46] Ziyu Liu, Zeyi Sun, Yuhang Zang, et al. Visual-RFT: Visual reinforcement fine-tuning. In ICCV , 2025. 8 [47] Zichen Liu et al. Unifying the grpo frameworks with learn-able token preference. arXiv preprint arXiv:2510.06870 ,2025. 8 [48] Pan Lu, Swaroop Mishra, Tanglin Xia, Liang Qiu, Kai-Wei Chang, Song-Chun Zhu, Oyvind Tafjord, Peter Clark, and Ashwin Kalyan. Learn to explain: Multimodal reasoning via thought chains for science question answering. Advances in Neural Information Processing Systems , 35:2507–2521, 2022. 8 23682 [49] Andr´ es Marafioti, Orr Zohar, Miquel Farr´ e, Merve Noyan, Elie Bakouch, Pedro Cuenca, Cyril Zakka, Loubna Ben Allal, Anton Lozhkov, Nouamane Tazi, Vaibhav Srivastav, Joshua Lochner, Hugo Larcher, Mathieu Morlon, Lewis Tun-stall, Leandro von Werra, and Thomas Wolf. Smolvlm: Redefining small and efficient multimodal models. arXiv preprint arXiv:2504.05299 , 2025. 2 [50] Dimity Miller, Niko S¨ underhauf, Alex Kenna, and Keita Ma-son. Open-set recognition in the age of vision-language mod-els. In European Conference on Computer Vision , pages 1– 18. Springer, 2024. 1 [51] Matthias Minderer, Alexey Gritsenko, and Neil Houlsby. Scaling open-vocabulary object detection. Advances in Neu-ral Information Processing Systems , 36, 2024. 5, 6, 2 [52] Soroush Nasiriany, Fei Xia, Wenhao Yu, Ted Xiao, Jacky Liang, Ishita Dasgupta, Annie Xie, Danny Driess, Ayzaan Wahid, Zhuo Xu, et al. Pivot: Iterative visual prompt-ing elicits actionable knowledge for vlms. arXiv preprint arXiv:2402.07872 , 2024. 8 [53] OpenAI. OpenAI o1 system card. arXiv preprint arXiv:2412.16720 , 2024. 8 [54] Marius V Peelen, Eva Berlot, Floris P de Lange, and Michele Fabre-Thorpe. Predictive processing of scenes and objects. 
+
+Nature Reviews Psychology , 3(1):13–26, 2024. 1 [55] Wujian Peng, Sicheng Xie, Zuyao You, Shiyi Lan, and Zux-uan Wu. Synthesize diagnose and optimize: Towards fine-grained vision-language understanding. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 13279–13288, 2024. 8 [56] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from natural language supervi-sion. In International conference on machine learning , pages 8748–8763. PMLR, 2021. 2, 3 [57] Tianhe Ren, Qing Jiang, Shilong Liu, Zhaoyang Zeng, Wen-long Liu, Han Gao, Hongjie Huang, Zhengyu Ma, Xiaoke Jiang, Yihao Chen, et al. Grounding dino 1.5: Advance the” edge” of open-set object detection. arXiv preprint arXiv:2405.10300 , 2024. 5, 6, 2 [58] Anna Rohrbach, Lisa Anne Hendricks, Kaylee Burns, Trevor Darrell, and Kate Saenko. Object hallucination in image cap-tioning. arXiv preprint arXiv:1809.02156 , 2018. 1, 8 [59] Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junx-iao Song, Xiao Bi, Haowei Zhang, Mingchuan Zhang, Y. K. Li, Yiqun Wu, and Daya Guo. Deepseekmath: Pushing the limits of mathematical reasoning in open language models. 
+
+arXiv preprint arXiv:2402.03300 , 2024. 7 [60] Aaditya Singh, Adam Fry, Adam Perelman, Adam Tart, Adi Ganesh, Ahmed El-Kishky, Aidan McLaughlin, Aiden Low, AJ Ostrow, Akhila Ananthram, et al. Openai gpt-5 system card. arXiv preprint arXiv:2601.03267 , 2025. 1, 6, 2 [61] Haoyu Song, Li Dong, Wei-Nan Zhang, Ting Liu, and Furu Wei. Clip models are few-shot learners: Empirical studies on vqa and visual entailment. arXiv preprint arXiv:2203.07190 ,2022. 1, 8 [62] Quan Sun, Yuxin Fang, Ledell Wu, Xinlong Wang, and Yue Cao. Eva-clip: Improved training techniques for clip at scale. 
+
+arXiv preprint arXiv:2303.15389 , 2023. 1 [63] Chameleon Team. Chameleon: Mixed-modal early-fusion foundation models. arXiv preprint arXiv:2405.09818 , 2024. 2[64] Kimi Team, Angang Du, Bohong Yin, Bowei Xing, Bowen Qu, Bowen Wang, Cheng Chen, Chenlin Zhang, Chen-zhuang Du, Chu Wei, et al. Kimi-vl technical report. arXiv preprint arXiv:2504.07491 , 2025. 2 [65] Shengbang Tong, Zhuang Liu, Yuexiang Zhai, Yi Ma, Yann LeCun, and Saining Xie. Eyes wide shut? exploring the visual shortcomings of multimodal llms. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 9568–9578, 2024. 8 [66] Guangzhi Wang, Yixiao Ge, Xiaohan Ding, Mohan Kankan-halli, and Ying Shan. What makes for good visual to-kenizers for large language models? arXiv preprint arXiv:2305.12223 , 2023. 8 [67] Junyang Wang, Yuhang Wang, Guohai Xu, Jing Zhang, Yukai Gu, Haitao Jia, Ming Yan, Ji Zhang, and Jitao Sang. An llm-free multi-dimensional benchmark for mllms hallu-cination evaluation. arXiv preprint arXiv:2311.07397 , 2023. 2, 8 [68] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Yang Fan, Kai Dang, Mengfei Du, Xuancheng Ren, Rui Men, Dayiheng Liu, Chang Zhou, Jingren Zhou, and Jun-yang Lin. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution. arXiv preprint arXiv:2409.12191 , 2024. 8 [69] Xinlong Wang, Xiaosong Zhang, Zhengxiong Luo, Quan Sun, Yufeng Cui, Jinsheng Wang, Fan Zhang, Yueze Wang, Zhen Li, Qiying Yu, et al. Emu3: Next-token prediction is all you need. arXiv preprint arXiv:2409.18869 , 2024. 6, 8, 2[70] Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten Bosma, Fei Xia, Ed Chi, Quoc V Le, Denny Zhou, et al. Chain-of-thought prompting elicits reasoning in large lan-guage models. Advances in neural information processing systems , 35:24824–24837, 2022. 7 [71] Miles Wischnewski, Marius V Peelen, Michele Fabre-Thorpe, and Michele Fabre-Thorpe. Causal neural mecha-nisms of context-based object recognition. Elife , 10:e69736, 2021. 1 [72] Shujin Wu, Yi R Fung, Sha Li, Yixin Wan, Kai-Wei Chang, and Heng Ji. Macaroon: Training vision-language models to be your engaged partners. arXiv preprint arXiv:2406.14137 ,2024. 8 [73] Feng Xu, Guangyao Zhai, Xin Kong, Tingzhong Fu, Daniel FN Gordon, Xueli An, and Benjamin Busam. Stare-vla: Progressive stage-aware reinforcement for fine-tuning vision-language-action models. arXiv preprint arXiv:2512.05107 , 2025. 1 [74] Le Xue, Manli Shu, Anas Awadalla, Jun Wang, An Yan, Senthil Purushwalkam, Honglu Zhou, Viraj Prabhu, Yu-tong Dai, Michael S Ryoo, et al. xgen-mm (blip-3): A23683 family of open large multimodal models. arXiv preprint arXiv:2408.08872 , 2024. 2 [75] Jingkang Yang, Yuhao Dong, Shuai Liu, Bo Li, Ziyue Wang, Haoran Tan, Chencheng Jiang, Jiamu Kang, Yuanhan Zhang, Kaiyang Zhou, et al. Octopus: Embodied vision-language programmer from environmental feedback. In European Conference on Computer Vision , pages 20–38. Springer, 2024. 1, 8 [76] Suorong Yang, Peng Ye, Wanli Ouyang, Dongzhan Zhou, and Furao Shen. A clip-powered framework for ro-bust and generalizable data selection. arXiv preprint arXiv:2410.11215 , 2024. 6 [77] Yiwei Yang, Chung Peng Lee, Shangbin Feng, Dora Zhao, Bingbing Wen, Anthony Z Liu, Yulia Tsvetkov, and Bill Howe. Escaping the spuriverse: Can large vision-language models generalize beyond seen spurious correlations? arXiv preprint arXiv:2506.18322 , 2025. 8 [78] Kaining Ying, Fanqing Meng, Jin Wang, Zhiqian Li, Han Lin, Yue Yang, Hao Zhang, Wenbo Zhang, Yuqi Lin, Shuo Liu, et al. Mmt-bench: A comprehensive multimodal bench-mark for evaluating large vision-language models towards multitask agi. arXiv preprint arXiv:2404.16006 , 2024. 8 [79] Qiying Yu et al. Dapo: An open-source llm reinforcement learning system at scale. arXiv preprint arXiv:2503.14476 ,2025. 8 [80] Tianyu Yu et al. RLHF-V: Towards trustworthy MLLMs via behavior alignment from fine-grained correctional human feedback. In CVPR , 2024. 8 [81] Weihao Yu, Zhengyuan Yang, Linjie Li, Jianfeng Wang, Kevin Lin, Zicheng Liu, Xinchao Wang, and Lijuan Wang. Mm-vet: Evaluating large multimodal models for integrated capabilities. arXiv preprint arXiv:2308.02490 , 2023. 8 [82] Xiang Yue, Yuansheng Ni, Kai Zhang, Tianyu Zheng, Ruoqi Liu, Ge Zhang, Samuel Stevens, Dongfu Jiang, Weiming Ren, Yuxuan Sun, et al. Mmmu: A massive multi-discipline multimodal understanding and reasoning benchmark for ex-pert agi. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 9556– 9567, 2024. 8 [83] Mert Yuksekgonul, Federico Bianchi, Pratyusha Kalluri, Dan Jurafsky, and James Zou. When and why vision-language models behave like bags-of-words, and what to do about it? arXiv preprint arXiv:2210.01936 , 2022. 6 [84] Xiaohua Zhai, Basil Mustafa, Alexander Kolesnikov, and Lucas Beyer. Sigmoid loss for language image pre-training. In Proceedings of the IEEE/CVF International Conference on Computer Vision , pages 11975–11986, 2023. 1 [85] Yuexiang Zhai, Hao Bai, Zipeng Lin, Jiayi Pan, Shengbang Tong, Yifei Zhou, Alane Suhr, Saining Xie, Yann LeCun, Yi Ma, et al. Fine-tuning large vision-language models as decision-making agents via reinforcement learning. arXiv preprint arXiv:2405.10292 , 2024. 8 [86] Jingyi Zhang, Jiaxing Huang, Sheng Jin, and Shijian Lu. Vision-language models for vision tasks: A survey. IEEE Transactions on Pattern Analysis and Machine Intelligence ,2024. 1 [87] Deyao Zhu, Jun Chen, Xiaoqian Shen, Xiang Li, and Mo-hamed Elhoseiny. Minigpt-4: Enhancing vision-language understanding with advanced large language models. arXiv preprint arXiv:2304.10592 , 2023. 8 [88] Jinguo Zhu, Weiyun Wang, Zhe Chen, Zhaoyang Liu, Shen-glong Ye, Lixin Gu, Hao Tian, Yuchen Duan, Weijie Su, Jie Shao, et al. Internvl3: Exploring advanced training and test-time recipes for open-source multimodal models. arXiv preprint arXiv:2504.10479 , 2025. 3, 6, 2 23684

@@ -1,0 +1,272 @@
+Title: Seeing What Matters: A Training-Free Self-Guided Framework for Multimodal Detail Perception and Reasoning
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Ma_Seeing_What_Matters_A_Training-Free_Self-Guided_Framework_for_Multimodal_Detail_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:47:15 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# Seeing What Matters: A Training-Free Self-Guided Framework for Multimodal Detail Perception and Reasoning 
+
+# Mingjie Ma, Yichao Ma, Zhong Yang *, Guohui Li *
+
+# Huazhong University of Science and Technology, Wuhan, China. 
+
+{mamj1031, myc, zhongyang90, guohuili }@hust.edu.cn 
+
+# Abstract 
+
+Multimodal large language models (MLLMs) have achieved remarkable success on diverse visual-language tasks. How-ever, fixed-resolution models face challenges in perceiv-ing fine-grained visual details, particularly due to dis-tracted attention and blurry vision. To address these is-sues, we propose SLoFo , a training-free and self-guided inference framework that mimics the human “ Scan-Lo cate-
+
+Fo cus” process. SLoFo first adopts a dual-branch mech-anism to identify critical image regions: the Semantic branch constructs a gradient-based semantic relevance map, and the Structure branch estimates visual token uniqueness offering complementary and robust evidence. By combining both branches, SLoFo perceives and explic-itly crop critical regions. During inference, with addi-tional cropped sub-image, SLoFo applies a progressive vi-sual token pruning strategy to improve attention focus on key areas while reducing computational overhead. Experi-ments on detail-sensitive and general-purpose benchmarks show that SLoFo consistently improves accuracy (+4.79% on TextVQA, +2.58% on GQA) and robustness (+4.60% on POPE-MSCOCO adversarial) without training or external modules. 
+
+# 1. Introduction 
+
+Multimodal Large Language Models (MLLMs) [9, 15, 30, 41] have significantly advanced in a wide range of multimodal tasks, from general vision-language reasoning tasks—such as visual math reasoning [38, 44] and spatial understanding [17, 39], to more specialized domains includ-ing robotics [33], biomedical analysis [12, 23], and remote sensing [42]. However, as MLLMs are increasingly de-ployed in complex, fine-grained, and real-world scenarios, they face notable challenges in perceiving critical visual de-tails, especially under high-resolution inputs [26, 35]. Figure 1 illustrates an example from a high-resolution   
+
+> *Corresponding Author Distracted Attention:
+> irrelevant regions “attract” attention
+> Blurry Vision:
+> fixed-resolution MLLMs can’t zoom-in to see clearer.
+> ABCDwalk run squat stand
+> What is the pose of the woman with yellow backpack? A. walking B. running C. squatting D. standing
+> MLLM
+> A
+> ❌
+
+Figure 1. An example from high-resolution benchmark V*, demonstrates the distracted attention and blurry vision. 
+
+benchmark V* [36], where the question is “ What is the pose of the woman with the yellow backpack? ”. When human answer such questions, we first scan the image to build con-texts, then locate key regions based the question, and fi-nally by naturally zooming in on the key region to focus 
+
+and choose the correct option “C. squatting”. For large-scale pretrained MLLMs, they are capable of assigning at-tention to relevant regions at a certain level (green box). However, many irrelevant regions (red boxes), even seman-tically unrelated, may receive significant attention. Such 
+
+distracted attention undermines models’ performance in detail-sensitive tasks. And even if the model can locate target region, due to the fixed input resolution (for exam-ple, LLaVA-v1.5 [25] processes images to 336 2 pixels), the 
+
+blurry vision makes models unable to zoom in and inspect closely. As a result, LLaVA-v1.5 eventually select a wrong option A.Inspired by the aforementioned “ Scan-Lo cate-Fo cus ”perceptual process [3], we propose a training-free self-guided inference framework SLoFo for MLLMs. This framework leverages the model’s own capabilities to au-tomatically select critical visual regions before inference (scan-locate ), enlarge them and gradually suppress irrele-vant visual noise during inference ( focus ), thereby enhanc-This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 8727 ing fine-grained perception while balancing efficiency. While training high-resolution-capable models improves performance, it often comes with prohibitive computational cost. Given that pretrained MLLMs already exhibit emer-gent attention patterns, inspired by [7] in LLMs, we treat MLLM’s first generated token as a planning anchor . By back-propagating its loss, we construct a semantic relevance map over visual tokens, enabling explicit question-aware re-gion selection—achieved entirely through the model itself, without external networks or further tuning. However, attention distributions over visual tokens can vary significantly depending on the prompt’s content, for-mat, and length, making semantic-based selection unsta-ble. Moreover, MLLMs often suffer from the attention sink problem [1, 6, 14], where uninformative regions would act as registers and persistently attract high attention. To filter out these regions, we introduce a structure branch that es-timates visual token uniqueness to provide complementary evidence for region selection, where less informative tokens would be scored with zeroes. By fusing semantic and struc-tural maps, we create a more robust Semantic-Structural Im-portance Map (SSIM), to crop the most reasoning-critical sub-images. During inference, these cropped sub-images serve as ad-ditional inputs to improve the model’s local detail focus. Furthermore, to improve the signal from focused tokens, we integrate a progressive visual token reduction strategy. Specifically, we divide the transformer layers of the LLM into multiple phases. At the end of each phase, we prune the least relevant visual tokens based on their attention to the planning anchor, thereby improving attention contrast between foreground and background while reducing token count. This also mitigates the extra overhead caused by sub-images. We validate SLoFo on multiple detail-sensitive tasks. Experimental results show that SLoFo accurately identifies key regions and significantly improves inference accuracy (+4.79% on TextVQA, +12.01% on DocVQA). Compared to non-pruning, SLoFo achieves a better balance between performance and efficiency. SLoFo also yields gains on general-purpose benchmarks such as VQA and GQA. Our main contributions are as follows: • We propose a robust visual region selection mechanism that integrates both semantic and structural cues; • We introduce a visual token reduction strategy under the 
+
+<image, sub-image, prompt > input setting during infer-ence, to enhance signal-to-noise ratio and reduce compu-tational load; • Our framework SLoFo requires no additional training or modules, yet consistently improves performance and scalability across multiple benchmarks. 
+
+# 2. SLoFo Framework 
+
+2.1. Preliminaries 
+
+Given an input pair (I, X ), where I is the image and X
+
+is the textual question, a multimodal large language model (MLLM) parameterized by θ = {θv , θ c, θ t} first processes the image I through a visual encoder θv and a cross-modal connector θc, producing a visual sequence f(θv ,θ c)(I) ∈
+
+RNv ×Dt , where Nv is the number of visual tokens and Dt
+
+is the hidden dimension of language model θt. This visual sequence is then concatenated with a prompt including the question X and task descriptions, and passed into θt, which autoregressively samples a sequence Y with T output to-kens as the answer: 
+
+ˆyi = arg max  
+
+> y
+
+Pθt (y|f(θv ,θ c)(I), X, y <i ). (1) Our goal is to enable the model to select the most rel-evant visual regions before answering the question, and to raise signal-noise ratio during the reasoning process by gradually eliminating irrelevant visual information, thereby achieving both accurate multimodal inference and balance the computation efficiency. 
+
+2.2. Visual Selection for Scan-Locate Stage 
+
+Semantic-based Selection Inspired by the idea that large language models have emerged pre-planning ability before generating their responses, we propose a semantic-based vi-sual selection mechanism. Specifically,we use the last input token ( i.e. , the first token to be generated) as a planning anchor, which encodes global attributes of the entire antici-pated response [7]. As illustrated in Figure 2, we first extract an attention map Ala2v ∈ RNv from the planning anchor to the visual to-kens at layer l of θt. Ala2v captures the semantic relevance between the anticipated answer planning and the visual con-tents. Next, the planning anchor, which represents an abstract of all the information needed to answer the question, is forward-passed through the language model head to sam-ple a pseudo token ˆy0. Although ˆy0 is not used as part of the generated answer, it serves as a semantic supervision signal. We then compute the gradient of ˆy0 with respect to in-termediate variable Ala2v , yielding a sensitivity map Gv =
+
+σ(∇Ala2v ˆy0), where σ(·) truncates negative values to zero. 
+
+Gv indicates how much the variation of each visual token’s attention should contribute to planning anchor, hence the decision-making process. Finally, we compute the actual semantic influence: 
+
+Av = Ala2v ⊙ Gv , (2) where ⊙ is element-wise product. This represents the true 8728 What is written on the guy's jersey that is in white pant and yellow jersey? 
+
+Focus thinking 
+
+> <Image, Prompt> input pair Cropped Sub-image
+
+Phase 1 
+
+Phase K 
+
+Phase 2   
+
+> l-th Transformer Layer PCA & Reconstruction
+> forward pass Attention Map
+> 𝐴 !"# $
+> Gradient
+> 𝐺 #
+> Planning Anchor back-propagation SSIM Structure Branch Semantic Branch Reconstruction Error Gradient-Weighted Attention
+
+Taking a closer look, his jersey says “HALL 17”. 
+
+> Tokens of original image are pruned phase by phase. Tokens of sub-image are kept for better focus.
+> Focused Token Ratio Phases 52.69% 84.31% 93.67% image token prompt token
+
+Scan-Locate 
+
+> 𝐻 #
+> 𝐻 $#
+
+Figure 2. Overview of our framework SLoFo. On the left is the Scan-Locate stage, where SLoFo extracts critical detail-rich sub-image with Semantic and Structure Branches. On the right is the Focus stage, where SLoFo prunes less relevant tokens from the original image and increase the focused token ratio phase-by-phase. 
+
+impact of each visual token on the model’s response plan-ning. 
+
+Structure-based Supplementation Due to the phenom-ena of attention sinks and high-frequency noise boundaries, as discussed in Section 1, non-informative regions may still receive very high Av values. To address this, we introduce a structure-based branch that relies entirely on early-layer’s visual hidden features, offering complementary and more robust region selection evidence. The intuition is that tokens whose features can be well reconstructed using few principal components are typically redundant or background-related, representing dominant colors or flat regions. In contrast, tokens with larger recon-struction errors may carry distinct visual information and are therefore more likely to be informative. Concretely, the hidden states of visual tokens are ex-tracted at layer l′ of θt, denoted as Hv ∈ RNv ×Dt . We apply Principal Component Analysis (PCA) to map the vi-sual features to a lower-dimensional subspace: 
+
+fP CA : RDt → RDP CA , (3) where DP CA is the dimension of principal subspace and 
+
+DP CA ≪ Dt. The PCA is applied because it is lightweight, model-agnostic, and requires no additional training or su-pervision. We then reconstruct the features back to the original di-mension, obtaining ˆHv ∈ RNv ×Dt . The reconstruction er-ror for each token is then computed as: 
+
+Erec = 1
+
+√DtDtX
+
+> d=1
+
+(Hv − ˆHv )2 ∈ RNv . (4) Tokens with larger reconstruction errors are deemed more unique and thus structurally important, while those with lower errors are considered redundant. 
+
+Sub-Image Cropping To fuse the semantic and structural signals, we balance them with a coefficient and obtain the Semantic and Structure Importance Map (SSIM) as crop-ping evidence: ASSIM = βsAv + (1 − βs)Erec . We then perform a sliding window search over several window sizes to identify the subregion with the highest cumulative evi-dence. Among all candidates, we choose the window that exhibits the largest internal-to-adjacent contrast, i.e., where the average evidence within the region is maximally differ-ent from that of its surroundings. This helps avoid overly 8729 large windows or bounding boxes’ tendency to cling to im-age edges. A sub-image Isub is thus cropped from the original im-age by the selected window. We then input the new tuple 
+
+(I, I sub , X ) to MLLMs for actual inference. 
+
+2.3. Phase-by-Phase Token Pruning for Focus Stage 
+
+While the added sub-image offers clearer visual details and the original image preserves contextual information, the input (I, I sub , X ) also introduces additional visual tokens (e.g. , 576 tokens for LLaVA-like models). To recollect the redundant attentions from the background of the original image, re-cast them to important visual information, and mitigate the computational overhead, we introduce a phase-wise token pruning strategy during inference, as shown on the right side of Figure 2. The strategy is motivated by two empirical observations: (1) Visual information is mostly utilized in the early layers of the LLM, with decreasing impact in deeper layers [37]; (2) MLLMs are capable of distinguishing informative to-kens from redundant ones based on both semantic and struc-tural signals. We divide the transformer layers of θt into K phases. At the last layer lj of each phase j (j = 1 , ..., K −1) , the atten-tion scores Alj 
+
+> a2v
+
+from the planning anchor to all remaining tokens of the original image are extracted. Tokens with the lowest attention scores ( i.e. , those rank in the bottom βj
+
+> 2
+
+percentile) are identified as least relevant, and pruned from further computation in the next phase. This progressive truncation increases the signal-noise ratio between attention values cast to informative regions and back-ground ones, and reduces the inference burden— achieving the dual goal of clearer vision and fewer distrac-tions. 
+
+# 3. Experiment 
+
+3.1. Benchmarks and Comparing Methods 
+
+To comprehensively evaluate the effectiveness of proposed SLoFo framework, we conduct experiments across 12 benchmarks from two major categories: (1) detail-sensitive benchmarks, which emphasize perception of fine-grained visual information, and (2) general-purpose visual reason-ing benchmarks, which focus on holistic vision-language understanding. Detail-sensitive tasks are designed to test the model’s ability to capture small objects, subtle visual cues, and lo-calized image features, making them ideal for validating our region-aware visual selection and sub-image augmentation. We classify detail-sensitive datasets into two sets by their images’ average resolution and relative target sizes: • Small Detail Perception Tasks , including TextVQA [32], POPE [21], DocVQA [29], and V* [36]. These tasks require understanding texts, document structures or per-ception biases in complex high-resolution image settings (typically under or around 2K resolution), where precise visual grounding is critical. • Tiny Detail Perception Tasks , including HR-Bench-4K and HR-Bench-8K [35] to evaluate MLLMs on ultra-high-resolution images. General-purpose visual reasoning benchmarks help val-idate the generalizability of our SLoFo across diverse vision-language tasks, including GQA [13], SEED-Bench (Image) [16], VQAv2 [10], ScienceQA (Image) [28], VizWiz [11], and MME [8]. We compare with several representative and repro-ducible MLLMs with similar parameter size, including InstructBLIP-Vicuna-7B [5], MiniGPT4-Vicuna-7B [43], DeepSeek-VL-7B [27], and LLaVA-v1.5-7B [25]. We also compare with several other multimodal reasoning methods based on visual grounding or searching, including ViCrop-LLaVA [40], DyFO-LLaVA [18], and SEAL [36]. 
+
+3.2. Implementation details 
+
+We verify the effectiveness of the proposed SLoFo by ex-periment on the most widely used and evaluated open-source MLLM—LLaVA-v1.5-7B. LLaVA-v1.5 is a fixed-resolution model, and maps image tokens processed by a CLIP vision encoder to the language model Vicuna’s hid-den space. We choose the transformer layer l = 14 for semantic branch visual selection, and an earlier layer l′ = 7 
+
+for structure-based information supplementation. The di-mension of principal component subspace DP CA is set to 20 and the balance coefficient βs = 0 .7 for both regular and high-res setting. During inference stage, the transformer layers are equally divided into K = 4 phases, and 50% of the remaining original image tokens are pruned. We also tested SLoFo high-resolution scalability (de-noted as “SLoFo high-res”). During Scan-Locate , we split high-resolution image to smaller pieces close to square, per-form SLoFo pipeline and collect SSIMs on each piece for a global SSIM to crop sub-image. During Focus , both im-ages are processed at default resolution ( 336 2 pixels). More details are included in Appendix 8. 
+
+3.3. Main Results 
+
+Detail-Sensitive Tasks We first evaluate the effective-ness of SLoFo in enhancing the fine-grained perception of MLLMs on detail-sensitive tasks. As shown in Table 1, SLoFo consistently outperforms all baselines across all datasets, demonstrating its capability to improve MLLMs focus in complex visual scenes. In the Small Detail Perception Tasks, SLoFo achieves 63.02% accuracy on TextVQA, surpassing the LLaVA-v1.5 baseline by 4.79% and ViCrop-LLaVA by 1.46%. On POPE and DocVQA, SLoFo reaches 88.19% and 27.69%, respec-8730 Models Small Detail Perception Tasks Tiny Detail Perception Tasks TextVQA POPE DocVQA V* HR-Bench 4K HR-Bench 8K InstructBLIP 50.12 84.71 9.31 35.60 28.875 25.625 QwenVL-chat 62.66 86.25 37.25 19.37 30.125 28.475 MiniGPT4 47.84 73.90 14.73 30.43 25.50 24.125 DeepSeek-VL ∗ 57.93 88.10 19.85 48.72 35.50 32.125 LLaVA-v1.5 58.23 85.31 15.68 42.41 35.125 31.25 ViCrop-LLaVA 61.56 87.12 19.84 56.02 42.25 33.875 DyFo-LLaVA - 87.71 - 59.16 - -SEAL 36.30 82.40 5.31 75.30 38.125 35.625 SLoFo 63.02 88.19 27.69 57.59 44.25 36.875 SLoFo high-res 64.67 88.55 29.16 61.78 46.125 38.625    
+
+> Table 1. Accracy (%) on Detail-Sensitive Tasks. InstructBLIP and SEAL use 224 2image resolution, QwenVL-chat uses 448 2, and others
+> 336 2. POPE accuracy is average on 3 subtasks under MSCOCO setting.
+
+Models GQA SEED I VQAv2 SQA I VizWiz MME perception cognition Baseline 60.32 66.17 75.24 69.15 47.36 1495.51 327.14 SLoFo 61.78 66.89 79.44 69.43 48.20 1498.35 331.43 SLoFo high-res 62.90 67.91 79.49 69.77 48.31 1506.67 335.36 
+
+> Table 2. Performance on General Purpose Tasks. We report scores on MME and accuracy (%) on other tasks.
+
+tively, indicating its effectiveness not only in OCR-heavy tasks but also in complex document semantic and structure understanding scenarios. In the V* visual grounding benchmark, default SLoFo achieves 57.59%, slightly below DyFo-LLaVA (59.16%). However, DyFo requires multiple rounds of visual search-ing and additional modules, while SLoFo maintains a one-time search pipeline. Notably, in the high-resolution setting, the SLoFo achieves 61.78%, outperforming all training-free baselines including DyFo-LLaVA, further validating the benefit of explicit sub-image cropping for enhancing vi-sual alignment. In the more challenging Tiny Detail Perception Tasks, our SLoFo achieves 44.25% and 36.875% on HR-Bench-4K and -8K, respectively, improving over the baseline by 9.125% and 5.625%. Under the high-res configura-tion, performance further increases to 46.125% (4K) and 38.625% (8K), highlighting the complementary strengths of our SSIM scoring mechanism and phase-wise token pruning strategy in high-resolution images. The best or second-to-best results of SLoFo high-res and its improvements over default and baseline settings validating the scalability. 
+
+General-Purpose Tasks To further assess the generaliz-ability of SLoFo, we evaluate it on standard vision-language reasoning benchmarks, as shown in Table 2. SLoFo yields consistent improvements on several tasks. For instance, we observe improvements of 1.46% (2.58% high-res) on GQA and 0.72% on SEED under default resolution, as well as over 4% gain on VQAv2. This suggests that although our design is tailored for detail enhancement, the additional visual signals also provide auxiliary benefits for broader vision-language understanding. Interestingly, on VizWiz, which focuses on assisting blind users in understanding visually impaired or low-quality images, SLoFo achieves 48.20%, a slight improve-ment over the baseline. And high-resolution processing does not yield further gains on tasks like SQA or VizWiz, possibly due to the inherent lower quality images and lack of high-frequency visual structure in their data, limiting the effectiveness of sub-image enhancement and pruning. 
+
+3.4. Ablation Analysis 
+
+To validate the contribution of each component in the SLoFo framework, we conduct systematic ablation stud-ies as shown in Table 3. We decompose SLoFo into three main components: (S1 ) the Semantic-based Visual Se-lection Branch, ( S2 ) the Structure-based Supplementation Branch, and ( TP ) the Phase-Wise Token Pruning Mecha-nism. Evaluations are performed with LLaVA-v1.5-7B as our baseline, under default resolution on five representative 8731 S1 S2 TP TextVQA ∆ POPE ∆ DocVQA ∆ V* ∆ VQAv2 ∆
+
+Baseline 58.23 - 85.31 - 15.68 - 42.41 - 75.24 -
+
+✓ 61.71 3.48 86.64 1.33 25.29 9.61 56.07 14.66 76.11 0.87 
+
+✓ ✓ 62.67 4.44 87.23 1.92 26.45 10.77 57.23 14.82 78.23 2.99 
+
+✓ ✓ 62.73 4.50 88.01 2.70 26.71 11.03 57.16 14.75 77.90 2.66 
+
+✓ ✓ ✓ 63.02 4.79 88.19 2.88 27.69 12.01 57.59 15.18 79.44 4.20 
+
+S1 pure att 60.98 2.75 86.28 0.97 16.29 0.61 51.31 8.90 76.09 0.85 
+
+> Table 3. Ablation studies on four small detail perception tasks and one general purpose task VQAv2. We report accuracies (%) through all ablation setting.
+
+Setting Model MSCOCO A-OKVQA GQA Acc P R F1 Acc P R F1 Acc P R F1 
+
+rand. 
+
+Baseline 87.63 96.12 79.62 87.10 90.03 89.33 90.93 90.12 88.67 89.94 87.07 88.48 SLoFo 89.73 96.80 82.80 89.26 91.43 91.85 90.93 91.39 90.77 91.57 89.80 90.68 SLoFo hr 90.00 96.61 83.53 89.60 91.97 91.94 92.00 91.97 90.93 92.11 89.53 90.80 
+
+pop. 
+
+Baseline 86.53 92.60 79.82 85.73 85.90 82.70 90.80 86.56 82.57 79.41 87.93 83.45 SLoFo 88.67 93.81 82.80 87.96 86.93 84.20 90.93 87.44 84.47 81.14 89.80 85.25 SLoFo hr 89.27 94.35 83.54 88.61 87.90 85.46 91.33 88.30 85.20 82.04 90.13 85.90 
+
+adver. 
+
+Baseline 81.83 84.86 77.98 81.28 79.07 73.54 90.80 81.26 79.93 75.29 88.13 81.20 SLoFo 85.97 88.40 82.80 85.51 80.27 74.95 90.93 82.17 81.57 77.10 89.80 82.97 SLoFo hr 86.43 88.68 83.53 86.03 81.50 76.41 91.13 83.02 82.60 78.33 90.13 83.82           
+
+> Table 4. Results on POPE. Baseline denotes that LLaVA-v1.5-7B answers questions directly based on input images, and SLoFo denotes the framework over LLaVA-v1.5-7B. Acc, P, R and F1 are short for Accuracy, Precision, Recall and F1 Score. rand. pop. and adver. are abbreviation for random ,popular and adversarial settings. The best performances under each setting are bolded .
+
+benchmarks: TextVQA, POPE, DocVQA, V*, and VQAv2. Since the structure-based branch (S2) provides structural rather than semantic information, it cannot independently identify task-relevant regions. Its role is to complement the semantic branch by enhancing robustness against attention instability. Therefore, conducting a “structure-only” abla-tion is not meaningful or comparable, as it would lack se-mantic grounding for region selection. 
+
+S1-only Semantic-based Branch already brings notable gains across tasks. For example, accuracy on TextVQA im-proves by 3.48%, and V* improves by 14.66%, demonstrat-ing the semantic-based branch’s effectiveness in identifying semantically relevant regions guided by the language model itself. 
+
+S1 + S2 Using both Semantic- and Structure-based Branch further enhances performance. For instance, TextVQA increases from 61.71% to 62.67%, and DocVQA from 25.29% to 26.45%. This confirms the value of structure-based evidence as a complementary signal to se-mantic attention, especially in high-resolution images or those with texture-rich backgrounds. 
+
+S1 + TP also leads to further gains. For example, DocVQA improves from 25.29% to 26.71%. And Note that it improves from S1 + S2 setting through TextVQA, POPE and DocVQA benchmarks, indicating that given the detailed sub-image while progressively removing irrelevant tokens during inference might help improve the signal-noise ratio, with bonus alleviation on computational burden. 
+
+Combining all three modules is our proposed SLoFo framework and it yields the best results over all detail per-ception tasks. On VQAv2, performance rises from the base-line 75.24% to 79.44%, a 4.20% increase, demonstrating strong synergy across components. 
+
+S1 pure att denotes the variant where only the semantic-based branch is applied during the Scan-Locate , via using only raw attention scores instead of gradient-weighted at-tention. Specifically, we directly extract the attention scores from the same layer l as our proposed semantic branch and use them as the evidence map for visual region selection. As shown in Table 3, while pure attention also benefits with cropped sub-image, its improvement is relatively lim-ited. This is mainly due to the attention sink phenomenon, where less relevant regions undesirably receive high atten-tion scores. This result validates that the gradient-weighted 8732 Figure 3. Hyper-parameter experiment over semantic-based branch attention layer l. Check for more details in Appendix A. 
+
+attention provides a more reliable and causally grounded evidence map for region selection. 
+
+3.5. Further Analysis 
+
+3.5.1. Detailed Performance on POPE 
+
+To comprehensively assess the performance and generaliza-tion of SLoFo, we further evaluate POPE performance on three datasets: MSCOCO, A-OKVQA, and GQA, each un-der random, popular, and adversarial settings. As shown in Table 4, our method SLoFo consistently improves the baseline across all metrics, with SLoFo high-res achiev-ing the best in most cases. Notably, the performance gain is more prominent under adversarial high-res settings (e.g., F1 +4.75 on MSCOCO and +2.62 on GQA), indicat-ing improved robustness against perturbations. The results demonstrate the effectiveness of SLoFo in enhancing fine-grained grounding and reasoning across diverse and chal-lenging conditions. 
+
+3.5.2. Hyper-parameter l
+
+We conduct hyper-parameter experiments on the attention layer l = 3 , ..., 16 using only the semantic-based branch (without structural supplementation). As shown in Fig-ure 3, performance on TextVQA improves progressively with deeper layers, indicating a steady enhancement in fine-grained perception. The attention maps from early lay-ers tend to be coarse, leading to instability in gradient-weighted-based localization. Middle layers (11 to 14) demonstrate better guidance and stability. Notably, the 14th layer yields the highest accuracy (60.21%), which is adopted as the default layer. 
+
+3.5.3. Hyper-parameter l′ and βs
+
+To explore the optimal configuration of the structure-aware branch and its supplementation, we performed a two-dimensional grid search: (1)layer l′ where hidden states are extracted. Considering that early layers tend to capture richer information [37], l′ ranges from 2 to 10. And (2) balance factor βs, varying from 0.99 to 0.60. βs controls the influence of the structural supplementation to the final    
+
+> Figure 4. Grid Search for hyper-parameters l′and βs. Check for more details in Appendix 11.
+
+importance map SSIM, where higher βs means less contri-bution of structure branch. We evaluated all (l′, β s) combinations on a subset of TextVQA, and visualize the results in Figure 4. The heatmap shows a clear trend that shallow layers (e.g., l′ =7) combined with a moderately large fusion weight (e.g., 
+
+βs = 0 .70 ) benefit performance. This supports the intuition that early-layer structural features are informative, yet their influence should be carefully moderated. On such basis, we fix l′ = 7 and βs = 0 .70 in all subsequent experiments. 
+
+3.5.4. Inference Overhead 
+
+The average inference time overhead of our proposed SLoFo framework includes overhead in Scan-Locate and Focus stages. On single GPU (RTX4090 24GB) and TextVQA task, SLoFo-L requires 0.34s per sample during the Scan-Locate stage, and 0.23s in Focus stage, result-ing in a total average overhead of 0.57s, compared with 0.79s for ViCrop under the same setting. On CPU (In-tel(R) Xeon(R) Silver 4310 @ 2.10GHz) SLoFo-L requires 35.01s and 12.91s for each stage and 47.92s overall, com-pared with 77.58s for ViCrop. More analyses are included in Appendix 12. 
+
+3.5.5. Case Study 
+
+We present two representative cases from TextVQA and V* dataset in Figure 5. In the first example, when asked for the beer brand on a yellow sign, the baseline LLaVA-v1.5-7B incorrectly answers “bud light”, while SLoFo accurately identifies the “Corona” sign, with its SSIM highlighting the yellow sign region. In the second case, it involves the color of a tissue box inside a truck. The baseline fails to locate the object due to its small scale. Under high-resolution sce-nario, SLoFo successfully focuses on the tissue box and an-swers correctly. These examples demonstrate SLoFo’s abil-ity to focus on visually subtle but critical regions. 8733 Q: What beer is the yellow sign advertising? LLaVA-v1.5-7B: bud light SLoFo: corona ❌ 
+
+> Q: What is the color of the tissue box? A. gray B. white C. black D. blue LLaVA-v1.5-7B: B SLoFo: D ❌Figure 5. Cases from TextVQA and V* (More examples in Ap-pendix 11), where SLoFo improves baseline with detail percep-tion. Left: the original image, blue bounding box shows SLoFo cropped region; we zoom in for better presentation. Right: SSIM output by SLoFo.
+
+# 4. Related Works 
+
+Multimodal Large Language Models (MLLMs) are foundation models capable of handling multimodal tasks. In this work, we focus on their capabilities in image-text scenarios. Early multimodal models such as CLIP [31], ALBEF [19], and UNITER [4] typically adopt end-to-end joint pretraining strategies to learn cross-modal represen-tations from large-scale image-text pairs. More recent ap-proaches leverage pretrained vision and language models, aligning them via lightweight connectors, to avoid train-ing from scratch. For example, BLIP-2 [20] and Instruct-BLIP [5] introduce a Transformer-based connector between a frozen vision encoder and an LLM, mapping visual tokens into the space of the LLM. Qwen-VL [2] uses a single-layer cross-attention connector and trains the LLM; its succes-sor Qwen2-VL [34] adopts a three-stage training strategy, including a full end-to-end multimodal pretraining. The widely studied LLaVA series [24–26] employ simple linear projections or MLPs as connectors and achieves strong mul-timodal understanding through instruction tuning. We pro-pose a detail-enhancement mechanism without any training or external modules, leveraging the MLLM itself to guide the discovery of critical regions in images, to improve the model’s detail perception and reasoning performance. 
+
+Detail Awareness and Visual Search in MLLMs 
+
+MLLMs have demonstrated strong semantic understand-ing across various tasks, yet they still struggle with fine-grained perception and precise visual focusing [22, 34]. Prior work [40] has introduced explicit visual selection mechanisms to enhance this capability. For example, [36] integrates localization modules and visual working mem-ory to guide attention, but it requires additional training. [18] is a training-free method that selectively magnifies important visual information, but like SEAL, it relies on multi-step visual search, leading to increased computational cost. [40] performs sub-image cropping before inference using attention maps from a single forward pass, and intro-duces relative attention to mitigate the “attention-sink” is-sue [1, 6, 14]. However, as previously discussed, attention-based semantic selection can be unstable, resulting in no-table performance gaps between automatic and manually cropped inputs. SLoFo proposes a more robust sub-image extraction strategy with a structure-based supplementation branch. Furthermore, we introduce a semantic-based token pruning mechanism over the original image tokens during inference, which enhances focus on critical regions while alleviating computational overhead. 
+
+# 5. Conclusion 
+
+We present a training-free self-guided reasoning framework SLoFo for enhancing detail perception in MLLMs. By mimicking human “Scan-Locate-Focus” process, SLoFo can scan and locate critical visual detail with a fused semantic-structural importance map (SSIM), and progres-sively improves attention focusing during inference. SLoFo is easily adaptable, and broadly applicable to various detail-sensitive tasks. Extensive experiments demonstrate that SLoFo boosts both accuracy and robustness of MLLMs de-tail perception in high-resolution and complex scenarios. 
+
+# 6. Limitations and Future Work 
+
+Despite the strong performance of our method across var-ious tasks, several limitations remain. First, while sub-image cropping significantly improves accuracy on detail-sensitive tasks, it introduces additional visual inputs, lead-ing to increased computational cost; it’s promising to ex-plore adaptive-resolution strategies to enhance efficiency. Second, the current single-sub-image design limits perfor-mance on relational reasoning and counting problems; in-corporating multiple dynamic sub-images or selecting be-tween sub-image and original image may improve flexibil-ity. Third, our method is primarily evaluated on VQA-style tasks; its generalization to more complex multimodal sce-narios such as open-ended dialogue and multi-turn reason-ing needs future investigation. 8734 7. Acknowledgment 
+
+This research was supported by the National Natural Sci-ence Foundation of China (Grant No. 62272176 and No. 62302180), and Equipment Pre-research Joint Fund Project of the Ministry of Education of China (No. 8091B02072302). 
+
+# References 
+
+[1] Wenbin An, Feng Tian, Sicong Leng, Jiahao Nie, Haonan Lin, Qianying Wang, Ping Chen, Xiaoqin Zhang, and Shijian Lu. Mitigating object hallucinations in large vision-language models with assembly of global and local attention. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 29915–29926, 2025. 2, 8 [2] Jinze Bai, Shuai Bai, Shusheng Yang, Shijie Wang, Sinan Tan, Peng Wang, Junyang Lin, Chang Zhou, and Jingren Zhou. Qwen-vl: A versatile vision-language model for un-derstanding, localization, text reading, and beyond, 2023. 8 [3] Xianyu Chen, Ming Jiang, and Qi Zhao. Predicting human scanpaths in visual question answering. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 10876–10885, 2021. 1 [4] Yen-Chun Chen, Linjie Li, Licheng Yu, Ahmed El Kholy, Faisal Ahmed, Zhe Gan, Yu Cheng, and Jingjing Liu. Uniter: Universal image-text representation learning. In ECCV 2020 ,pages 104–120. Springer International Publishing, 2020. 8 [5] Wenliang Dai, Junnan Li, Dongxu Li, Anthony Tiong, Junqi Zhao, Weisheng Wang, Boyang Li, Pascale Fung, and Steven Hoi. Instructblip: Towards general-purpose vision-language models with instruction tuning. In Advances in Neural In-formation Processing Systems , pages 49250–49267. Curran Associates, Inc., 2023. 4, 8 [6] Timoth´ ee Darcet, Maxime Oquab, Julien Mairal, and Piotr Bojanowski. Vision transformers need registers. In The Twelfth International Conference on Learning Representa-tions , 2024. 2, 8 [7] Zhichen Dong, Zhanhui Zhou, Zhixuan Liu, Chao Yang, and Chaochao Lu. Emergent response planning in LLMs. In 
+
+International Conference on Machine Learning , 2025. 2 [8] Chaoyou Fu, Peixian Chen, Yunhang Shen, Yulei Qin, Mengdan Zhang, Xu Lin, Jinrui Yang, Xiawu Zheng, Ke Li, Xing Sun, Yunsheng Wu, and Rongrong Ji. Mme: A compre-hensive evaluation benchmark for multimodal large language models, 2024. 4 [9] Gemini Team Google. Gemini 1.5: Unlocking multimodal understanding across millions of tokens of context, 2024. 1 [10] Yash Goyal, Tejas Khot, Douglas Summers-Stay, Dhruv Ba-tra, and Devi Parikh. Making the V in VQA matter: Ele-vating the role of image understanding in Visual Question Answering. In Conference on Computer Vision and Pattern Recognition (CVPR) , 2017. 4 [11] Danna Gurari, Qing Li, Abigale J. Stangl, Anhong Guo, Chi Lin, Kristen Grauman, Jiebo Luo, and Jeffrey P. Bigham. Vizwiz grand challenge: Answering visual questions from blind people. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition , 2018. 4 [12] Xiaoshuang Huang, Lingdong Shen, Jia Liu, Fangxin Shang, Hongxiang Li, Haifeng Huang, and Yehui Yang. Towards a multimodal large language model with pixel-level insight for biomedicine. In AAAI-25, Sponsored by the Association for the Advancement of Artificial Intelligence, February 25 - March 4, 2025, Philadelphia, PA, USA , pages 3779–3787. AAAI Press, 2025. 1 [13] Drew A. Hudson and Christopher D. Manning. Gqa: A new dataset for real-world visual reasoning and compositional question answering. In Proceedings of the IEEE/CVF Con-ference on Computer Vision and Pattern Recognition , 2019. 4[14] Seil Kang, Jinyeong Kim, Junhyeok Kim, and Seong Jae Hwang. See what you are told: Visual attention sink in large multimodal models. In The Thirteenth International Confer-ence on Learning Representations , 2025. 2, 8 [15] Kimi, Angang Du, Bofei Gao, Bowei Xing, Changjiu Jiang, Cheng Chen, Cheng Li, Chenjun Xiao, Chenzhuang Du, Chonghua Liao, Chuning Tang, and et al. Kimi k1.5: Scaling reinforcement learning with llms, 2025. 1 [16] Bohao Li, Rui Wang, Guangzhi Wang, Yuying Ge, Yixiao Ge, and Ying Shan. Seed-bench: Benchmarking multimodal llms with generative comprehension, 2023. 4 [17] Fangjun Li, David C. Hogg, and Anthony G. Cohn. Advanc-ing spatial reasoning in large language models: An in-depth evaluation and enhancement using the stepgame benchmark. In Thirty-Eighth AAAI Conference on Artificial Intelligence, (AAAI) , pages 18500–18507. AAAI Press, 2024. 1 [18] Geng Li, Jinglin Xu, Yunzhen Zhao, and Yuxin Peng. Dyfo: A training-free dynamic focus visual search for enhancing lmms in fine-grained visual understanding. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 9098–9108, 2025. 4, 8 [19] Junnan Li, Ramprasaath Selvaraju, Akhilesh Gotmare, Shafiq Joty, Caiming Xiong, and Steven Chu Hong Hoi. Align before fuse: Vision and language representation learn-ing with momentum distillation. In Advances in Neural In-formation Processing Systems , pages 9694–9705, 2021. 8 [20] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi. BLIP-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. In Pro-ceedings of the 40th International Conference on Machine Learning , pages 19730–19742. PMLR, 2023. 8 [21] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucination in large vision-language models. In The 2023 Conference on Empirical Methods in Natural Language Processing , 2023. 4, 1 [22] Zhang Li, Biao Yang, Qiang Liu, Zhiyin Ma, Shuo Zhang, Jingxu Yang, Yabo Sun, Yuliang Liu, and Xiang Bai. Mon-key: Image resolution and text label are important things for large multi-modal models. In IEEE/CVF Conference on Computer Vision and Pattern Recognition, CVPR 2024, Seattle, WA, USA, June 16-22, 2024 , pages 26753–26763, 2024. 8 [23] Fenglin Liu, Tingting Zhu, Xian Wu, Bang Yang, Chenyu You, Chenyang Wang, Lei Lu, Zhangdaihong Liu, Yefeng 8735 Zheng, Xu Sun, Yang Yang, Lei A. Clifton, and David A. Clifton. A medical multimodal large language model for fu-ture pandemics. npj Digit. Medicine , 6, 2023. 1 [24] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. In Advances in Neural Information Processing Systems , pages 34892–34916. Curran Associates, Inc., 2023. 8 [25] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 26296–26306, 2024. 1, 4, 3 [26] Haotian Liu, Chunyuan Li, Yuheng Li, Bo Li, Yuanhan Zhang, Sheng Shen, and Yong Jae Lee. Llava-next: Im-proved reasoning, ocr, and world knowledge, 2024. 1, 8 [27] Haoyu Lu, Wen Liu, Bo Zhang, Bingxuan Wang, Kai Dong, Bo Liu, Jingxiang Sun, Tongzheng Ren, Zhuoshu Li, Hao Yang, Yaofeng Sun, Chengqi Deng, Hanwei Xu, Zhenda Xie, and Chong Ruan. Deepseek-vl: Towards real-world vision-language understanding, 2024. 4 [28] Pan Lu, Swaroop Mishra, Tony Xia, Liang Qiu, Kai-Wei Chang, Song-Chun Zhu, Oyvind Tafjord, Peter Clark, and Ashwin Kalyan. Learn to explain: Multimodal reasoning via thought chains for science question answering. In The 36th Conference on Neural Information Processing Systems ,2022. 4 [29] Minesh Mathew, Dimosthenis Karatzas, and C.V. Jawahar. Docvqa: A dataset for vqa on document images. In Proceed-ings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV) , pages 2200–2209, 2021. 4, 1 [30] OpenAI. Gpt-4o system card, 2024. 1 [31] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, and Ilya Sutskever. Learning transferable visual models from natural language supervision. In Proceedings of the 38th International Conference on Machine Learning ,pages 8748–8763. PMLR, 2021. 8 [32] Amanpreet Singh, Vivek Natarjan, Meet Shah, Yu Jiang, Xinlei Chen, Devi Parikh, and Marcus Rohrbach. Towards vqa models that can read. In Proceedings of the IEEE Con-ference on Computer Vision and Pattern Recognition , pages 8317–8326, 2019. 4, 1 [33] Andrew Szot, Bogdan Mazoure, Omar Attia, Aleksei Tim-ofeev, Harsh Agrawal, Devon Hjelm, Zhe Gan, Zsolt Kira, and Alexander Toshev. From multimodal llms to generalist embodied agents: Methods and lessons. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 10644–10655, 2025. 1 [34] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Yang Fan, Kai Dang, Mengfei Du, Xuancheng Ren, Rui Men, Dayiheng Liu, Chang Zhou, Jingren Zhou, and Jun-yang Lin. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution, 2024. 8 [35] Wenbin Wang, Liang Ding, Minyan Zeng, Xiabin Zhou, Li Shen, Yong Luo, Wei Yu, and Dacheng Tao. Divide, conquer and combine: A training-free framework for high-resolution image perception in multimodal large language models. In 
+
+Proceedings of the AAAI Conference on Artificial Intelli-gence , pages 7907–7915, 2025. 1, 4 [36] Penghao Wu and Saining Xie. V*: Guided visual search as a core mechanism in multimodal llms. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 13084–13094, 2024. 1, 4, 8 [37] Long Xing, Qidong Huang, Xiaoyi Dong, Jiajie Lu, Pan Zhang, Yuhang Zang, Yuhang Cao, Conghui He, Jiaqi Wang, Feng Wu, and Dahua Lin. Pyramiddrop: Accelerating your large vision-language models via pyramid visual redundancy reduction, 2025. 4, 7 [38] Yibo Yan, Jiamin Su, Jianxiang He, Fangteng Fu, Xu Zheng, Yuanhuiyi Lyu, Kun Wang, Shen Wang, Qingsong Wen, and Xuming Hu. A survey of mathematical reasoning in the era of multimodal large language model: Benchmark, method & challenges, 2025. 1 [39] Jihan Yang, Shusheng Yang, Anjali W Gupta, Rilyn Han, Li Fei-Fei, and Saining Xie. Thinking in space: How mul-timodal large language models see, remember, and recall spaces, 2025. 1 [40] Jiarui Zhang, Mahyar Khayatkhoei, Prateek Chhikara, and Filip Ilievski. MLLMs know where to look: Training-free perception of small visual details with multimodal LLMs. In 
+
+The Thirteenth International Conference on Learning Rep-resentations , 2025. 4, 8, 1, 3 [41] Pan Zhang, Xiaoyi Dong, Bin Wang, Yuhang Cao, Chao Xu, Linke Ouyang, Zhiyuan Zhao, Haodong Duan, Songyang Zhang, Shuangrui Ding, Wenwei Zhang, Hang Yan, Xinyue Zhang, Wei Li, Jingwen Li, Kai Chen, Conghui He, Xingcheng Zhang, Yu Qiao, Dahua Lin, and Jiaqi Wang. Internlm-xcomposer: A vision-language large model for ad-vanced text-image comprehension and composition, 2023. 1 [42] Wei Zhang, Miaoxin Cai, Tong Zhang, Yin Zhuang, and Xuerui Mao. Earthgpt: A universal multimodal large lan-guage model for multisensor image comprehension in re-mote sensing domain. IEEE Transactions on Geoscience and Remote Sensing , 62:1–20, 2024. 1 [43] Deyao Zhu, Jun Chen, Xiaoqian Shen, Xiang Li, and Mo-hamed Elhoseiny. MiniGPT-4: Enhancing vision-language understanding with advanced large language models. In 
+
+The International Conference on Learning Representations ,2024. 4 [44] Wenwen Zhuang, Xin Huang, Xiantao Zhang, and Jin Zeng. Math-puma: Progressive upward multimodal alignment to enhance mathematical reasoning. In AAAI-25, Sponsored by the Association for the Advancement of Artificial Intelli-gence, February 25 - March 4, 2025, Philadelphia, PA, USA ,pages 26183–26191, 2025. 1 8736

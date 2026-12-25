@@ -1,0 +1,62 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-omri-gaussianvision-vision-language-alignment-from-compressed-image-representations-using-2d-gaussian-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 1,
+      "index": 1,
+      "width": 802,
+      "height": 543
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-omri-gaussianvision-vision-language-alignment-from-compressed-image-representations-using-2d-gaussian-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 1,
+      "index": 2,
+      "width": 466,
+      "height": 607
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-omri-gaussianvision-vision-language-alignment-from-compressed-image-representations-using-2d-gaussian-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 1,
+      "index": 3,
+      "width": 2660,
+      "height": 609
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-omri-gaussianvision-vision-language-alignment-from-compressed-image-representations-using-2d-gaussian-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 1,
+      "index": 4,
+      "width": 735,
+      "height": 334
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-omri-gaussianvision-vision-language-alignment-from-compressed-image-representations-using-2d-gaussian-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 4,
+      "index": 5,
+      "width": 2400,
+      "height": 1254
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-omri-gaussianvision-vision-language-alignment-from-compressed-image-representations-using-2d-gaussian-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 5,
+      "index": 6,
+      "width": 1224,
+      "height": 968
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-omri-gaussianvision-vision-language-alignment-from-compressed-image-representations-using-2d-gaussian-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 8,
+      "index": 7,
+      "width": 7766,
+      "height": 2610
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-ilhan-attention-aware-inference-optimizations-for-large-vision-language-models-with-memory-efficient-decoding-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 3,
+      "index": 1,
+      "width": 2414,
+      "height": 1244
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-ilhan-attention-aware-inference-optimizations-for-large-vision-language-models-with-memory-efficient-decoding-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 4,
+      "index": 2,
+      "width": 1080,
+      "height": 805
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-ilhan-attention-aware-inference-optimizations-for-large-vision-language-models-with-memory-efficient-decoding-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 4,
+      "index": 3,
+      "width": 511,
+      "height": 655
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-ilhan-attention-aware-inference-optimizations-for-large-vision-language-models-with-memory-efficient-decoding-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 6,
+      "index": 4,
+      "width": 700,
+      "height": 300
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-ilhan-attention-aware-inference-optimizations-for-large-vision-language-models-with-memory-efficient-decoding-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 7,
+      "index": 5,
+      "width": 2000,
+      "height": 1000
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-ilhan-attention-aware-inference-optimizations-for-large-vision-language-models-with-memory-efficient-decoding-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 7,
+      "index": 6,
+      "width": 1172,
+      "height": 482
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-ilhan-attention-aware-inference-optimizations-for-large-vision-language-models-with-memory-efficient-decoding-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 8,
+      "index": 7,
+      "width": 2125,
+      "height": 797
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-ilhan-attention-aware-inference-optimizations-for-large-vision-language-models-with-memory-efficient-decoding-cvpr-2026-paper/fig-008.webp",
+      "caption": "",
+      "page": 8,
+      "index": 8,
+      "width": 1466,
+      "height": 766
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-ilhan-attention-aware-inference-optimizations-for-large-vision-language-models-with-memory-efficient-decoding-cvpr-2026-paper/fig-009.webp",
+      "caption": "",
+      "page": 8,
+      "index": 9,
+      "width": 1438,
+      "height": 475
+    }
+  ]
+}

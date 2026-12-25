@@ -1,0 +1,292 @@
+Title: Towards Unified Human Perception and Machine Understanding: Token Flow Guided Compression Framework
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Xu_Towards_Unified_Human_Perception_and_Machine_Understanding_Token_Flow_Guided_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:48:41 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Towards Unified Human Perception and Machine Understanding: Token Flow Guided Compression Framework 
+
+# Li Xu, Yingfu Zhang, Kepeng Xu, Gang He *, Yunsong Li Xidian University, Xi’an, Shaanxi, China 
+
+xuli@xidian.edu.cn, zhangyingfu@stu.xidian.edu.cn, kepengxu11@gmail.com, ghe@xidian.edu.cn, ysli@mail.xidian.edu.cn 
+
+# Abstract 
+
+With the rapid rise of Large Vision Language Models (LVLMs) for image understanding, the objective of image compression is gradually shifting from human visual per-ception to machine-oriented semantic understanding. How-ever, conventional learned compression techniques are op-timized for pixel-level fidelity and typically operate at fixed or rigid bitrate points, misaligned with the semantic con-sistency and flexible bitrate control. This gap becomes crit-ical in ultra-low-bitrate regimes, where latent representa-tions often ignore semantic relevance and struggle to dis-entangle meaningful content from redundant visual details as the bitrate varies. To address these challenges, we de-velop a token-based flexible compression framework, Token Flow Guided Compression (TFGC), which unifies human-and machine-oriented objectives. TFGC supports variable bitrate control in ultra-low bitrate regimes and enables LVLMs to directly process compressed tokens without im-age reconstruction. Specifically, we explore the token flow phenomenon in 1D token sequences and exploit it to design token flow propagation, which predicts missing tokens by propagating contextual information from unmasked tokens. Moreover, token semantic guidance aligns compressed rep-resentations with LVLM semantic space, while a progres-sive semantic alignment training strategy further bridges the gap between perceptual reconstruction and semantic reasoning. Experiments show that our framework achieves state-of-the-art LVLMs understanding at comparable bi-trates while maintaining satisfactory perceptual quality. 
+
+# 1. Introduction 
+
+Large Vision-Language Models [1, 3, 32, 38, 66] (LVLMs) have significantly advanced multi-task image understanding by integrating visual features into LLMs, redefining how vi-sual data are consumed by both humans and machines. This      
+
+> *Corresponding author. 33.44 14.31 32.02 12.33 23.08 19.30 18.18 52.14 70.22 29.61 39.80 23.22 49.50 39.54 47.39 64.91 41.74 78.28 79.78 42.31 33.53 37.06 17.15 47.83 38.31 44.57 64.28 41.73 39.10 22.27 36.78 20.55 49.36 39.21 45.77 59.22 35.95 77.11 39.00 16.45 38.60 19.75 55.70 45.53 54.14 66.92 42.74 80.64 43.28 49.94 82.73 39.04 27.29 56.35 45.74 52.29 66.41 85.96
+
+Figure 1. Comparison of TFGC with existing state-of-the-art methods on machine-oriented benchmarks at 0.06 bpp. Each axis corresponds to a dataset and its respective evaluation metric, where higher values indicate better performance. 
+
+shift fundamentally changes the objective of image com-pression, which must now preserve not only perceptual fi-delity but also semantic consistency for machine reasoning [28, 58]. Meanwhile, real-world scenarios such as satellite transmission and edge devices demand ultra-low and vari-able bitrate compression under constrained bandwidth and computation [19, 25, 35, 52, 54]. Existing learned autoencoder-based image compression methods can be categorized as follows. Typical approaches [17, 18, 20, 26, 49, 67] employ an autoencoder framework [21] that jointly optimizes, achieving superior performance over traditional codecs such as BPG [4], and VVC [6]. However, these models are usually trained for a specific bi-trate by tuning the rate–distortion coefficient λ in the loss 
+
+R + λD , requiring retraining or storing separate check-This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 17630 points for different operating points. To address this limita-tion, QVRF [52] introduces a quantization-regulator vector for controlling latent quantization error, while Hanyue [54] employs a lightweight multi-scale invertible transform for unified bitrate control. With the rise of LVLMs, recent works [28, 39] attempt to incorporate semantic priors into compression. However, these methods still rely on reconstructed images, creating a modality gap between perceptual fidelity and machine un-derstanding. This issue becomes more pronounced in ultra-low bitrate regimes [25, 30, 53, 59], where semantic degra-dation severely impacts downstream reasoning. This under-scores the necessity of maintaining semantic integrity when operating in ultra-low-bitrate regimes. Recent Vector-Quantized (VQ) based approaches [23, 41, 44] transmit discrete token indices but typically rely on dense 2D token grids, limiting compression flexibility. In contrast, our approach employs a tokenizer-based 1D to-ken representation that is both more compact and semanti-cally enriched, yielding higher compression efficiency and a more informative latent stream for LVLM-based image un-derstanding. To further explore the structural and semantic characteristics of these 1D tokens, we conduct token infor-mation perturbation analyses, as shown in Fig.3. By com-paring the effects of injecting different types of perturba-tions, we observe a unique property of 1D tokens— token flow —which reflects their inherent ability to preserve global consistency across the sequence. Leveraging this insight, we propose Token Flow Guided Compression (TFGC), a unified compression framework jointly optimized for hu-man perception and machine understanding. Main contri-butions are summarized as follows: 
+
+• We explore an inherent phenomenon in 1D token repre-sentations, termed “token flow”, which describes the dy-namic propagation of semantic information across token sequences. Building on this insight, we develop the Token Flow Guided Compression (TFGC) framework, enabling variable-bitrate adaptation and direct LVLM consumption of the compressed bitstream. 
+
+• We design a Token Flow Propagation (TFP) module tai-lored for variable-bitrate settings. By modeling masked tokens as conditional Gaussian distributions and adap-tively transforming a standard Gaussian prior into target conditionals, TFP achieves fine-grained bitrate modula-tion within a single model. 
+
+• We introduce a lightweight Token Semantic Guidance (TSG) module that aligns visual tokens with the semantic features expected by LVLMs. By bypassing the redun-dant “decode-then-encode” process, TSG enables direct token-based reasoning and substantially enhances under-standing performance under ultra-low bitrates. 
+
+# 2. Related Work 
+
+Image Compression. End-to-end neural compression, par-ticularly autoencoder-based methods [12, 42, 46], has sub-stantially improved over classical codecs but often yields overly smooth reconstructions and missing details at ultra-low bitrates [22]. [7, 25, 35] leverage diffusion-based gener-ation to synthesize fine details at extremely low rates. How-ever, most end-to-end models lack flexible variable-bitrate control and typically require retraining or maintaining sepa-rate models per bitrate, incurring substantial computational and storage costs. To address variable bitrate requirements, other approaches [52, 54] leverage conditioning vectors or scale-adaptive transforms to modulate the latent features, enabling operating different bitrates without retraining sep-arate models. 
+
+Token Compression. Vector-quantized (VQ) token–based compression, which transmits discrete token indices rather than quantized features, has recently attracted growing at-tention. Such approaches typically use encoders that fall into 2D autoencoders and 1D tokenizers. The 2D autoen-coders [13, 27, 50, 55] preserve spatial alignment by map-ping image patches to latent tokens, whereas 1D tokeniz-ers [2, 8, 47, 61] leverage Transformer-based [56] archi-tectures to capture more compact semantic information of image. To further compress token sequence, existing meth-ods either employ non-learned approaches such as cluster-ing or folding to modify the sequence’s geometric structure [29, 31, 48, 64], or introduce learnable masking guided by external textual cues or static token registers to refine the sequence’s content [2, 40, 62]. These methods lack flexi-bility in token-sequence compression and recovery. In our work, we employ a token dropout strategy to reduce se-quence length and introduce a token flow propagated pre-diction strategy to recover the complete sequence, enabling adaptive and effective variable bitrate compression. 
+
+Compression for Machine. Recently, compression for ma-chine perception has gained increasing attention. Some ap-proaches [33, 34, 51, 63] train compression systems with specific downstream networks to optimize performance for targeted tasks. However, such methods are task-specific, re-quiring retraining for each new application. With LVLMs unifying diverse vision tasks, [28, 39] add semantic pre-editing or pre-selection to make compressed images ori-ented toward LVLMs. In our work, our framework uses lightweight semantic guidance to bypass redundant decode-then-encode steps, allowing the compressed token bitstream to be directly interpreted as visual features for LLMs. 
+
+# 3. Method 
+
+3.1. Overall Architecture 
+
+In this study, we investigate a unified variable bitrate image compression framework, Token Flow Guided Compression 17631 “Provide one sentence to describe the picture.” “What color are the bird's feathers?” “Provide the coordinates of the bird.”   
+
+> Caption VQA Grounding
+> Tokenizer Detokenizer  Human Orientation Machine Orientation
+> A: “The image shows a magpie with blue and white feathers perched on a tree branch. ”
+> LLMA: “Blue with touches of white and black. ”
+> …
+> 139…
+> 203Variable Token Masker Arithmetic Encoder TFP
+> …× ×
+> TSG Text Tokenizer : Unmasked Token
+> × : Masked Token : Conditional Mapped Token : Sampled Token
+
+…
+
+> A: “a blue bird perched on a branch. ”
+> A: “Blue and white. ”
+> A: “[30,50,220,210] ”
+> A: “[20,40,200,220] ”
+> ………
+> Arithmetic Decoder 1393
+> × × ×
+
+Transmitter Human Receiver Machine Receiver Prediction TFP : Token Flow Propagation TSG : Token Semantic Guidance 
+
+> LLM : Large Language Model
+
+Legends 0.06 bpp 0.04 bpp 0.02 bpp 
+
+……
+
+> 139
+> …
+
+…
+
+> 1393
+> …
+> 139
+> …
+> 02
+
+… 
+
+> 1393023…
+> 139
+> …
+
+Figure 2. Overview of the proposed TFGC framework . The image is first tokenized into a 1D sequence. A variable token masker removes a controllable portion of tokens according to the target bitrate, and the remaining tokens are entropy-coded into a bitstream via an arithmetic encoder. At the decoder, the bitstream is recovered by the arithmetic decoder and passed to the TFP module, which predicts the missing tokens and reconstructs the complete token sequence. 
+
+(TFGC), that jointly supports human visual perception and machine understanding under extremely low-bitrate con-straints. As shown in Fig. 2, TFGC consists of four key components: (1) a 1D tokenizer–detokenizer for visual to-kenization and reconstruction, (2) a variable bitrate control module based on Token Flow Propagation (TFP), (3) a To-ken Semantic Guidance (TSG) module for semantic align-ment, and (4) a large language model (LLM) for down-stream understanding. Specifically, at the encoder side, the image is first converted into 1D token sequences by the tok-enizer. A variable token masker removes a controllable por-tion of tokens based on the target bitrate, and the remaining unmasked tokens are entropy-coded into a bitstream using an arithmetic encoder. At the decoder side, the transmitted bitstream is recovered by the arithmetic decoder, followed by the TFP module, which predicts the missing tokens to reconstruct the full token sequence. This reconstructed to-ken sequence serves two parallel pathways: (i) image re-construction through the detokenizer for human-oriented perception, and (ii) semantic adaptation through the TSG module for LLM-based understanding. 
+
+3.2. Token Flow Perceptual Reconstruction 
+
+3.2.1. Token Flow 
+
+The 1D token sequence removes the spatial correspondence inherent in 2D tokens, resulting in a highly compressed rep-resentation [2, 61], which is mainly manifested in its “fea-ture representation” properties. [5] pointed out the posi-tional property of feature representation, which means to-kens at specific positions tend to encode specific attributes such as color, pose, background, etc. [2] highlighted the se-quential property of feature representation, noting that to-kens at the beginning of the sequence tend to encode global features, while tokens toward the end capture fine-grained details. In this paper, we emphasize the holistic property 
+
+of feature representation: the entire token sequence jointly carries the semantic and structural information of the image, making token-based variable-rate control possible. Moreover, the Transformer-based architecture of the 1D tokenizer naturally introduces a self-attention mechanism, which transforms this holistic representation into a dynamic process of information exchange. This mechanism compen-sates for the loss of explicit spatial relationships caused by flattening 2D features into a 1D sequence, allowing tokens to communicate globally and model long-range dependen-cies. We refer to this as token flow , which describes how visual information is globally propagated and contextually recovered within the 1D token sequence. We conducted token flow perturbation experiments to verify the holistic property in 1D token representations. As shown in Fig. 3, two perturbation types are explored: ob-struction tokens that introduce foreign information relative to the original token sequence, and uninformative tokens that simply remove information without inserting new con-tent. For obstruction tokens, we replace the tail tokens of the original sequence with randomly sampled tokens from the codebook. When only a few obstruction tokens are in-serted, the reconstructed image maintains a stable overall style; however, increasing their proportion gradually dis-rupts the information flow, leading to severe degradation. In contrast, for uninformative tokens, we directly remove to-kens at the end or at random positions. We find that this usu-17632 Figure 3. Token information perturbation analysis. The first row shows the Ground-Truth (GT) image and its reconstruction from complete tokens. The second row illustrates the cases where obstruction tokens are introduced at the end. The third and fourth rows depict cases where uninformative tokens are injected at the end and at random positions, respectively. The columns from left to right correspond to introduction ratios of 3%, 11%, and 20%. Quantitative results (PSNR ↑/LPIPS ↓) are annotated in each image. 
+
+ally causes less disruption than introducing the same num-ber of obstruction tokens. This arises from the token flow in the 1D tokenizer, which allows remaining valid tokens that carry holistic features to propagate contextual information globally. However, when excessive obstruction tokens are introduced, their interference overwhelms meaningful in-formation exchange, whereas uninformative tokens merely remove information without injecting conflicting noise. 
+
+3.2.2. Token Flow Propagation 
+
+Several techniques have been developed for compressing 1D token sequences—such as pixelshuffle, token folding, clustering, and dropout—enabling a single model to gener-ate representations at multiple compression levels by adjust-ing the number of retained tokens. Nevertheless, these ap-proaches mainly emphasize token reduction while neglect-ing the modeling of information prediction or recovery from the compressed representations. This limitation becomes critical in variable-bitrate scenarios, where reliable recov-ery of the full token sequence from reduced representations Layer Norm Self-Attention MLP Mapping 
+
+1 3 9 … 3 × × 
+
+> C
+
+# …
+
+2 01 3 9 … 2 03      
+
+> Figure 4. Structure of Token Flow Propagation (TFP). The TFP module models masked tokens xmconditioned on unmasked to-kens xuas samples from a conditional Gaussian distribution.
+
+is essential for maintaining content consistency across dif-ferent bitrate levels. This inspires us to explore methods to maximize informative content transmission while minimiz-ing the introduction of external disruptive noise. However, existing token prediction techniques [2, 40, 62]—whether implemented as a single learnable token or as a set of learnable tokens with positional encoding to supplement the original token sequence—are inherently static, mean-ing that they operate independently of other tokens. Con-sequently, the model is forced to learn a replacement token distribution that is applied across all contexts, which weak-ens the information flow capability of 1D tokens. Let the original token sequence be x = ( x1, x 2, ..., x N ),and partition it into unmasked part xu = ( x1, x 2, ..., x n)
+
+and masked part xm = (x(n+1) , x (n+2) , ..., x N ). Let the true joint distribution be P (x) = P (xu, x m) =
+
+P (xu)P (xm|xu), and let F (xm) be an arbitrary context-free distribution. A static token filling strategy corresponds to a joint distribution Q(x) = P (xu)F (xm). The distance between the true distribution and the static token joint dis-tribution can be expressed via KL divergence: 
+
+DKL (P || Q) = Ex∼P [log P (x)
+
+Q(x) ]= Ex∼P [log P (xu)P (xm|xu)
+
+P (xu)F (xm)= Ex∼P [log P (xm|xu) − log F (xm)] = Exu∼P (xu)
+
+
+
+Exm∼P (·| xu)
+
+
+
+log P (xm|xu)
+
+F (xm)
+
+ 
+
+= Exu∼P (xu)
+
+DKL (P (xm|xu)|| F ).
+
+(1) That is, the discrepancy caused by replacement equals the average KL divergence between the conditional distribution 
+
+P (xm|xu) and the replacement distribution F . As long as the unmasked part xu and the masked part xm are not in-17633 dependent, any F unrelated to the conditional distribution will generally make the above expression positive and sig-nificant. This proves that replacing with context-free static tokens disrupts the original global feature structure. To preserve the inter-token dependencies induced by to-ken flow, we instead aim to model the conditional distri-bution P (xm|xu). For analytical tractability, we assume that the joint distribution P (xu, x m) follows a multivariate Gaussian form, which provides a closed-form expression for its conditional: P (xm|xu) = N (μm|u, Σm|u), where 
+
+μm|u = μm + Σ mu Σ−1 
+
+> uu
+
+(xu − μu),
+
+Σm|u = Σ mm − Σmu Σ−1 
+
+> uu
+
+Σum . (2) The conditional mean μm|u, being an affine function of xu,supports the theoretical foundation for predicting the miss-ing tokens xm from the unmasked tokens xu. The condi-tional covariance Σm|u is independent of xu, implying that a single scale is sufficient to characterize the uncertainty of the missing region. This property supports a parameterized conditional modeling framework that captures both predic-tion and uncertainty. In practice, we adopt a parameterized conditional distri-bution strategy: let μθ (xu) denote the network prediction that approximates the true conditional mean μm|u and let 
+
+σθ (xu) denote a network output that parameterizes the con-ditional scale, relaxing the fixed-covariance assumption of the strict Gaussian model. Sampling from the learned con-ditional is done via reparameterization: 
+
+ˆxm = μθ (xu) + σθ (xu) ⊙ y, y ∼ N (0 , 1) , (3) where ⊙ denotes elemen-wise multiplication, ˆxm denotes the conditionally mapped tokens, and y is a standard normal vector of the same dimensionality as xm. Structurally, as shown in Fig.4, we first initialize the masked tokens from a standard normal distribution to serve as the objects for con-ditional mapping, denoted as y. The unmasked tokens are first passed through a normalization layer and then fed into a self-attention layer, allowing token information to propa-gate across the sequence. Next, an MLP predicts the condi-tional mean and variance, and the masked tokens initialized from the standard Gaussian are mapped, using the predicted conditional mean and variance, to the target tokens in the se-quence. Finally, the unmasked tokens xu are concatenated with the conditionally mapped tokens ˆxm to form the recon-structed token sequence. 
+
+3.3. Token Semantic Guided Understanding 
+
+Unlike conventional paradigms [15, 28, 33, 34, 39] that reconstruct images before feeding them into LVLMs, our TFGC framework directly enables LVLMs to perform un-derstanding tasks on reconstructed token sequences. From the token flow perturbation analysis, 1D tokens exhibit a   
+
+> Figure 5. Progressive Semantic Alignment (PSA) training paradigm. Stage I ( Semantic Grounding ): TSG output tokens are aligned with the frozen vision encoder’s features via MSE loss. Stage II ( Instruction Alignment ): semantically grounded tokens are concatenated with text tokens and optimized via combined MSE and cross-entropy objectives for next-token prediction.
+
+holistic property, carrying fine-grained visual details and la-tent semantic potential. While these tokens implicitly con-tain semantic correlations, they remain visually oriented and lack explicit alignment with the linguistic space of LVLMs. By explicitly guiding this latent semantics through the proposed Token Semantic Guidance (TSG) module, the reconstructed token sequence can be directly interpreted by LVLMs without decoding it back into an image. This enables a more efficient, image-independent pathway for machine-oriented understanding. 
+
+TSG Module. For the image reconstruction path, these to-kens primarily capture structural and visual information op-timized for reconstruction rather than semantics. The TSG module injects CLIP-driven semantic priors and projects these tokens into a language-compatible embedding space. Concretely, the reconstructed token sequence is first pro-jected by an MLP into the LLM embedding dimension, then refined by stacked TSG layers—each composed of normal-ization, self-attention, and residual MLP blocks—to propa-gate and align semantic information. Finally, the semanti-cally guided tokens are concatenated with textual prompts and fed into the frozen LLM to produce the final result. This process transforms the information flow from a vision-centric reconstruction pathway to a language-oriented se-mantic reasoning stream, bridging the gap between visual compression and linguistic understanding. 
+
+Progressive Semantic Alignment Training Paradigm. To bridge the modality gap between reconstruction-oriented visual tokens and the linguistic feature manifold, we pro-pose a Progressive Semantic Alignment (PSA) paradigm for training the TSG module. This design ensures stable con-vergence and avoids the instability of directly optimizing a high-dimensional mapping without semantic priors. 
+
+Stage I — Semantic Grounding. The first stage estab-17634 Table 1. Results on machine-oriented benchmarks. “Var.” denotes whether a single model supports variable bitrate control, and “Ave. Bpp” represents the average bits per pixel across all datasets. Each group corresponds to a specific bitrate range, with bitrate variation constrained within ±0.005 bpp. Bold and underlined denote the best and second-best results, respectively.                                                                                                                                                     
+
+> Methods Ave. Bpp Var. Param. Caption (ROUGE-L ↑)Grounding (Acc@0.5 ↑)VQA (Acc ↑)MSCOCO Flickr30k RefCOCO RefCOCOg VQAv2 OKVQA
+> VVC [6] 0.065 ––33.44 32.02 26.53 19.06 52.14 29.61 TiTok sl 256 [61] 0.063 ✗330M 42.31 37.06 51.24 43.88 64.28 41.73 DiffEIC [35] 0.061 ✗1380M 39.00 38.60 62.19 54.09 66.92 42.74 ELIC [19] 0.060 ✗34M 39.80 –56.23 47.00 64.91 41.74 FlexTok [2] 0.063 ✓950M 39.10 36.78 57.00 46.16 59.22 35.95
+> TFGC (Ours) 0.063 ✓332M 49.94 39.04 61.49 54.35 66.41 43.28
+> VVC [6] 0.045 ––31.34 30.34 21.41 14.47 47.63 27.24 DiffEIC [35] 0.039 ✗1380M 38.60 37.25 59.80 51.06 64.50 41.08 FlexTok [2] 0.035 ✓950M 38.62 36.25 55.15 43.56 57.70 34.85
+> TFGC (Ours) 0.035 ✓332M 49.76 38.72 61.22 54.62 66.37 43.25
+> VVC [6] 0.025 ––26.40 25.51 9.78 6.06 41.62 11.03 TiTok bl 128 [61] 0.023 ✗390M 41.43 35.93 48.86 42.06 62.09 39.26 DiffEIC [35] 0.021 ✗1380M 37.90 34.44 54.81 45.09 58.58 37.44 FlexTok [2] 0.023 ✓950M 38.07 35.63 54.22 41.88 56.84 34.01
+> TFGC (Ours) 0.023 ✓332M 48.32 37.60 54.96 47.51 62.37 40.48
+
+lishes an initial semantic anchor between compressed token embeddings and the latent feature space that the LLM’s vi-sual encoder is familiar with. As shown in Fig. 5, the orig-inal image is passed through the frozen LVLM’s vision en-coder and adapter to obtain the reference semantic features 
+
+FV E , which serve as supervision targets. The TSG out-put FT SG is then optimized to align with FV E via a mean squared error (MSE) loss LP SA 1. This semantic grounding step effectively constrains the representation space and pro-vides a warm-up prior that stabilizes training, ensuring the tokens lie on a semantically meaningful manifold. 
+
+Stage II — Instruction Alignment. Once semantically grounded, the focus shifts from feature similarity to func-tional alignment with instruction-level reasoning. Here, 
+
+FT SG is concatenated with the text tokens and fed into the frozen LLM for next-token prediction, enabling the model to learn task-level instruction alignment. This stage uses a joint loss LP SA 2 combining cross-entropy and the seman-tic regularization term. Through this refinement, the TSG output evolves from static semantic resemblance to func-tional compatibility, enabling LVLMs to directly consume compressed token streams for downstream reasoning tasks. 
+
+# 4. Experiments 
+
+4.1. Implementation Details 
+
+TFGC decouples the optimization for human perception and machine understanding into two stages, thus avoiding performance compromise between the two objectives. For human perception optimization, we employ the TiTok-sl256 [61] as our initial 1D tokenizer and detok-enizer, freezing the codebook while training encoder, de-coder, and TFP modules. The overall loss is LT F P =
+
+αL 2 + βL perceptual + γL adv with α=1 .0, β=1 .1, and 
+
+γ=0 .1. The model is trained on ImageNet-1K [10] with batch size 32 on V100 GPUs. For machine understanding optimization, the TSG module is trained using the proposed PSA paradigm while keeping previous components frozen. We build upon InternVL2-1B [9] and use its frozen vision encoder and adapter for MSE supervision. The model is trained on 380k image–text pairs from COCO [37], Ref-COCO/RefCOCOg [24, 43], and VQAv2/OKVQA [16, 45]. 
+
+4.2. Machine-Oriented Evaluation 
+
+Evaluation Protocol. To evaluate TFGC from a machine-oriented perspective, we conduct experiments across multi-ple downstream scenarios, covering diverse visual-language tasks and multiple compression settings to demonstrate ef-fectiveness under varying bitrates and domain shifts. For fair comparison, VVC [6] employs QP values of 48, 50, and 55 ( ≈0.06/0.04/0.02 bpp), TiTok [61] uses TiTok sl 256 
+
+and TiTok bl 128 variants (0.06/0.02 bpp), and FlexTok [2] adopts the d18–d18 configuration. Benchmarks include image captioning (MSCOCO [37], Flickr30k [60]) evalu-ated by ROUGE-L [36]; vision grounding (RefCOCO, Re-fCOCOg [24, 43]) evaluated by Acc@0.5 (IoU ≥0.5 [14]); and VQA (VQAv2, OKVQA [16, 45]) using accuracy. 
+
+Results. As shown in Table 1, TFGC consistently achieves the highest performance across all downstream tasks and bitrate ranges. At the highest bitrate (0.06 bpp), TFGC 17635 Table 2. Results on human-oriented benchmarks. Bold and underlined denote the best and second-best results, respectively. 
+
+Methods Ave. Bpp Var. Param. PSNR ↑ SSIM ↑ LPIPS ↓ DISTS ↓ CLIP-IQA ↑
+
+VVC [6] 0.057 – – 24.46 0.68 0.40 0.29 0.20 DiffEIC [35] 0.059 ✗ 1380M 21.44 0.60 0.19 0.14 0.61 
+
+FlexTok [2] 0.063 ✓ 950M 19.78 0.58 0.20 0.16 0.55 TFGC (Ours) 0.063 ✓ 332M 22.09 0.62 0.12 0.11 0.58 VVC [6] 0.045 – – 23.52 0.66 0.45 0.31 0.17 DiffEIC [35] 0.037 ✗ 1380M 19.51 0.57 0.26 0.17 0.61 
+
+FlexTok [2] 0.035 ✓ 950M 18.76 0.55 0.24 0.17 0.54 TFGC (Ours) 0.035 ✓ 332M 21.86 0.62 0.16 0.13 0.57 VVC [6] 0.026 – – 21.29 0.61 0.60 0.37 0.14 TiTok bl 128 [61] 0.023 ✗ 390M 20.52 0.57 0.16 0.13 0.57 DiffEIC [35] 0.020 ✗ 1380M 17.76 0.52 0.36 0.22 0.61 
+
+FlexTok [2] 0.023 ✓ 950M 17.87 0.53 0.27 0.18 0.54 TFGC (Ours) 0.023 ✓ 332M 20.39 0.59 0.20 0.15 0.56 surpasses existing compression methods on captioning (MSCOCO: 49.94, Flickr30k: 39.04) tasks, while maintain-ing comparable performance to the best single-rate model in grounding and VQA tasks. This indicates that the proposed token-based representation preserves semantic fidelity even under moderate compression. Under the extremely low-bitrate setting (0.02 bpp), where traditional codecs fail to preserve high-level semantics, TFGC still yields compet-itive results—achieving 48.32 ROUGE-L on MSCOCO, 54.96 accuracy@0.5 on RefCOCO, and 62.37 accuracy on VQAv2—surpassing all baselines by a large margin. This demonstrates that the proposed token-semantic design en-ables LVLMs to directly exploit compressed representations for reasoning, avoiding the semantic collapse typically ob-served at ultra-low bitrates. Qualitative grounding results at 0.06 bpp are shown in Fig. 6, further illustrating the superior localization accuracy and semantic consistency of TFGC. Overall, TFGC maintains stable and superior performance across diverse tasks and compression levels, proving its ef-fectiveness in semantic understanding within a single com-pression framework. More detailed results are provided in the Appendix. 
+
+4.3. Human-Oriented Evaluation 
+
+Evaluation Protocol. We conduct systematic experiments on the ImageNet validation set using two reconstruction metrics (PSNR, SSIM) and three perceptual metrics (LPIPS [65], DISTS [11], and CLIP-IQA [57]). LPIPS and DISTS assess perceptual and structural similarity with reference images, while CLIP-IQA captures naturalness and seman-tic alignment without reference. This combination jointly reflects both pixel-level fidelity and perceptual realism. 
+
+Results. As shown in Table 2, TFGC achieves a favorable balance between reconstruction fidelity and perceptual re-Prompt: Please provide the bounding box coordinate of the region this sentence describes: far left man.   
+
+> TFGC: 0.7189 DiffEIC: 0.5308
+> ELIC: 0.3969
+> TiTok: 0.4897
+> FlexTok: 0.4352 VVC: 0.0000
+> Figure 6. Visualization examples of vision grounding at 0.06 bpp. Red and blue boxes denote the ground-truth and predicted bounding boxes, and the IoU [14] values are reported.
+
+alism across all bitrate settings. At 0.06 bpp, it yields the lowest LPIPS (0.12) and DISTS (0.11), indicating supe-rior perceptual similarity and structural consistency among learned compression methods. At 0.04 bpp, TFGC contin-ues to deliver stable perceptual quality, as reflected by the lowest LPIPS and DISTS scores. While VVC reports higher PSNR and SSIM due to its pixel-level optimization, its per-ceptual quality metrics degrade sharply, showing that nu-merical fidelity does not correlate with human visual prefer-ence. Importantly, TFGC is explicitly designed to optimize downstream understanding tasks while preserving human-aligned perceptual quality, prioritizing realistic visual expe-rience and robust semantic understanding under lightweight parameter and bitrate budgets. 17636 Table 3. Complexity comparison. Encoding (Enc.) and decoding (Dec.) time are measured in milliseconds (ms) at 256×256 reso-lution. The parameters (Param.) and parameters per bitrate level (P-Param.) of each model are reported.                                                 
+
+> Methods Enc. (ms) Dec. (ms) Param. P-Param.
+> VVC [6] 2203 148 ––ELIC [19] 19 28 34M 34M DiffEIC [35] 114 1621 1380M 1380M TiTok sl 256 [61] 13 37 330M 330M TiTok bl 128 [61] 16 37 390M 390M FlexTok [2] 223 920 950M 4M TFGC (Ours) 13 38 332M 3M Table 4. Ablation study on the TFP module. Both variants share identical training configurations and the same number of it-erations. Results are averaged across three bitrate levels.
+> Setting PSNR ↑SSIM ↑LPIPS ↓DISTS ↓
+> w/o TFP 20.42 0.59 0.20 0.16 w TFP 20.69 0.60 0.19 0.15
+
+4.4. Complexity Analysis 
+
+Table 3 summarizes the computational efficiency of repre-sentative compression frameworks. TFGC achieves near real-time performance, with 13 ms encoding and 38 ms de-coding per 256×256 image—comparable to the lightweight TiTok baseline and substantially faster than generative codecs such as DiffEIC and FlexTok. Compared with ELIC and FlexTok, TFGC provides a more favorable speed–quality trade-off, maintaining low latency while sup-porting variable-bitrate control. Overall, TFGC combines high compression flexibility with efficient inference, mak-ing it well-suited for bandwidth-constrained or resource-limited scenarios such as satellite links and edge devices. 
+
+4.5. Ablation Study 
+
+Effectiveness of TFP. To evaluate the effectiveness of the TFP module, we conduct an ablation by removing the TFP module and instead learning an unconditional prediction for the masked tokens ˆxm. Specifically, we initialize the masked tokens y by sampling from a standard Gaussian distribution and directly replace the missing positions with the sampled tokens according to the specified mask ratio, forcing the model to learn an unconditional distribution for masked tokens. As shown in Table 4, under identical train-ing settings and the same number of training steps, the model with the TFP module consistently outperforms its counterpart without TFP in both subjective and objective metrics. This validates the effectiveness of TFP in enhanc-ing rate-adaptive representation while preserving perceptual quality under varying bitrate constraints.                              
+
+> Table 5. Ablation study on the TSG module. The aver-age results of MSCOCO (ROUGE-L ↑), RefCOCO (Acc@0.5 ↑), VQAv2 (Acc ↑) across three bitrate levels are reported.
+> Setting MSCOCO RefCOCO VQAv2
+> w/o TSG 33.71 30.12 40.83 w TSG 50.10 48.95 58.11
+> Table 6. Ablation study on the PSA training paradigm. The av-erage results of MSCOCO (ROUGE-L ↑), RefCOCO (Acc@0.5 ↑), VQAv2 (Acc ↑) across three bitrate levels are reported.
+> LP SA 1LP SA 2MSCOCO RefCOCO VQAv2
+> ✓✗43.16 23.53 54.32
+> ✗✓41.18 31.38 47.29
+> ✓✓50.10 48.95 58.11
+
+Effectiveness of TSG. To assess the role of the TSG module in guiding token semantic representation, we re-place TSG with a standard MLP of equivalent parameter count. Table 5 shows that replacing the TSG module with a parameter-equivalent MLP produces large, consistent per-formance drops across all evaluated tasks. These results confirm that TSG effectively aligns compressed token rep-resentations with the LLM’s semantic space, enabling more reliable visual semantic interpretation and yielding signifi-cant improvements under variable bitrate conditions. 
+
+Impact of PSA Training Paradigm. Table 6 shows that the PSA training yields the best performance across down-stream tasks, demonstrating the complementary roles of the two objectives. Specifically, LP SA 1 serves as a semantic anchor that initializes and stabilizes the representation in the LLM-aligned feature space, while LP SA 2 progressively refines task-specific alignment for downstream understand-ing, validating the effective design of the training strategy. 
+
+# 5. Conclusion 
+
+In this paper, we introduce TFGC, a token-based flexible compression framework that effectively unifies human- and machine-oriented perception objectives. By leveraging to-ken flow propagation for variable bitrate and token seman-tic guidance for direct LVLMs consumption, TFGC ad-dresses the critical misalignment of conventional techniques in ultra-low-bitrate regimes, which struggle to preserve se-mantic consistency with flexible bitrate control. Through a coarse-to-fine training strategy, TFGC enables LVLMs to process compressed token streams directly without im-age reconstruction, achieving state-of-the-art machine un-derstanding while maintaining satisfactory perceptual qual-ity. Extensive experiments demonstrate that TFGC provides an efficient and unified solution for visual communication systems that serve both human and machine perception. 17637 Acknowledgements 
+
+This paper is supported by the China Postdoctoral Science Foundation (No.2025M773501). 
+
+# References 
+
+[1] Josh Achiam, Steven Adler, Sandhini Agarwal, Lama Ah-mad, Ilge Akkaya, Florencia Leoni Aleman, Diogo Almeida, Janko Altenschmidt, Sam Altman, Shyamal Anadkat, et al. Gpt-4 technical report. arXiv preprint arXiv:2303.08774 ,2023. 1 [2] Roman Bachmann, Jesse Allardice, David Mizrahi, Enrico Fini, O˘ guzhan Fatih Kar, Elmira Amirloo, Alaaeldin El-Nouby, Amir Zamir, and Afshin Dehghan. Flextok: Resam-pling images into 1d token sequences of flexible length. In 
+
+Forty-second International Conference on Machine Learn-ing , 2025. 2, 3, 4, 6, 7, 8 [3] Jinze Bai, Shuai Bai, Shusheng Yang, Shijie Wang, Sinan Tan, Peng Wang, Junyang Lin, Chang Zhou, and Jingren Zhou. Qwen-vl: A frontier large vision-language model with versatile abilities. arXiv preprint arXiv:2308.12966 , 1(2):3, 2023. 1 [4] Fabrice Bellard. Bpg image format. https://bellard. org/bpg/ , 2014. Accessed: 2025-10-20. 1 [5] L Lao Beyer, Tianhong Li, Xinlei Chen, Sertac Karaman, and Kaiming He. Highly compressed tokenizer can generate without training. arXiv preprint arXiv:2506.08257 , 2025. 3 [6] Benjamin Bross, Ye-Kui Wang, Yan Ye, Shan Liu, Jianle Chen, Gary J Sullivan, and Jens-Rainer Ohm. Overview of the versatile video coding (vvc) standard and its applications. 
+
+IEEE Transactions on Circuits and Systems for Video Tech-nology , 31(10):3736–3764, 2021. 1, 6, 7, 8 [7] Marl` ene Careil, Matthew J. Muckley, Jakob Verbeek, and St´ ephane Lathuili` ere. Towards image compression with perfect realism at ultra-low bitrates. In The Twelfth Inter-national Conference on Learning Representations (ICLR) ,2024. Poster. 2 [8] Hao Chen, Zhi Wang, Xiang Li, et al. Softvq-vae: Effi-cient 1-dimensional continuous tokenizer. In Proceedings of the Computer Vision and Pattern Recognition Conference (CVPR) , pages 28358–28370, 2025. 2 [9] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, Bin Li, Ping Luo, Tong Lu, Yu Qiao, and Jifeng Dai. Intern vl: Scaling up vision foundation models and aligning for generic visual-linguistic tasks. In 
+
+2024 IEEE/CVF Conference on Computer Vision and Pat-tern Recognition (CVPR) , 2024. 6 [10] Jia Deng, Wei Dong, Richard Socher, Li-Jia Li, Kai Li, and Li Fei-Fei. Imagenet: A large-scale hierarchical image database. In 2009 IEEE Conference on Computer Vision and Pattern Recognition , pages 248–255, 2009. 6 [11] Keyan Ding, Kede Ma, Shiqi Wang, and Eero P. Simoncelli. Image quality assessment: Unifying structure and texture similarity. CoRR , abs/2004.07728, 2020. 7 [12] Zhihao Duan, Ming Lu, Jack Ma, Yuning Huang, Zhan Ma, and Fengqing Zhu. Qarv: Quantization-aware resnet vae for lossy image compression. IEEE Transactions on Pattern Analysis and Machine Intelligence , 46(1):436–450, 2023. 2 [13] Patrick Esser, Robin Rombach, and Bjorn Ommer. Taming transformers for high-resolution image synthesis. In Pro-ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 12873–12883, 2021. 2 [14] Mark Everingham, Luc Van Gool, Christopher KI Williams, John Winn, and Andrew Zisserman. The pascal visual object classes (voc) challenge. International Journal of Computer Vision , 88(2):303–338, 2010. 6, 7 [15] Jiannan Ge, Hongtao Xie, Pandeng Li, Lingxi Xie, Shaobo Min, and Yongdong Zhang. Towards discriminative feature generation for generalized zero-shot learning. IEEE Trans-actions on Multimedia , 26:10514–10529, 2024. 5 [16] Yash Goyal, Tejas Khot, Douglas Summers-Stay, Dhruv Ba-tra, and Devi Parikh. Making the v in vqa matter: Elevating the role of image understanding in visual question answer-ing. In 2017 IEEE Conference on Computer Vision and Pat-tern Recognition (CVPR) , pages 6325–6334, 2017. 6 [17] Ziheng Guo, Zongyu Zhang, Renjie Feng, and Zhibo Chen. Soft then hard: Rethinking the quantization in neural im-age compression. In International Conference on Machine Learning , pages 3920–3929. PMLR, 2021. 1 [18] Di He, Yang Zheng, Bo Sun, Yaqi Wang, and Hongwei Qin. Checkerboard context model for efficient learned image compression. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 14771– 14780, 2021. 1 [19] Dailan He, Ziming Yang, Weikun Peng, Rui Ma, Hongwei Qin, and Yan Wang. Elic: Efficient learned image compres-sion with unevenly grouped space-channel contextual adap-tive coding. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 5718–5727, 2022. 1, 6, 8 [20] Di He, Zhizheng Yang, Wei Peng, Runnan Ma, Hongwei Qin, and Yaqi Wang. Elic: Efficient learned image compres-sion with unevenly grouped space-channel contextual adap-tive coding. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 5718– 5727, 2022. 1 [21] Geoffrey E Hinton and Richard R Salakhutdinov. Reducing the dimensionality of data with neural networks. Science ,313(5786):504–507, 2006. 1 [22] Xiem HoangVan, Hieu Bui Minh, Sang NguyenQuang, and Wen-Hsiao Peng. Enhancing quality for vvc compressed videos with omniscient quality enhancement model. In 
+
+2024 International Conference on Advanced Technologies for Communications (ATC) , pages 544–549. IEEE, 2024. 2 [23] Zhaoyang Jia, Jiahao Li, Bin Li, Houqiang Li, and Yan Lu. Generative latent coding for ultra-low bitrate image com-pression. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 26088–26098, 2024. 2 [24] Sahar Kazemzadeh, Vicente Ordonez, Mark Matten, and Tamara L. Berg. Referitgame: Referring to objects in pho-17638 tographs of natural scenes. In Proceedings of the 2014 Con-ference on Empirical Methods in Natural Language Process-ing (EMNLP) , pages 787–798, Doha, Qatar, 2014. Associa-tion for Computational Linguistics. 6 [25] Anle Ke, Xu Zhang, Tong Chen, Ming Lu, Chao Zhou, Ji-awen Gu, and Zhan Ma. Ultra lowrate image compression with semantic residual coding and compression-aware diffu-sion. arXiv preprint arXiv:2505.08281 , 2025. 1, 2 [26] Jong Hwan Kim, Byeongho Heo, and Jong-Seok Lee. Joint global and local hierarchical priors for learned image com-pression. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 5992– 6001, 2022. 1 [27] Diederik P Kingma and Max Welling. Auto-encoding varia-tional bayes. arXiv preprint arXiv:1312.6114 , 2013. 2 [28] Binzhe Li, Shurun Wang, Shiqi Wang, and Yan Ye. High effi-ciency image compression for large visual-language models. 
+
+IEEE Transactions on Circuits and Systems for Video Tech-nology , 2024. 1, 2, 5 [29] Bo Li, Yuanhan Zhang, Liangyu Chen, Jinghao Wang, Fanyi Pu, Joshua Adrian Cahyono, Jingkang Yang, Chunyuan Li, and Ziwei Liu. Otter: A multi-modal model with in-context instruction tuning. IEEE Transactions on Pattern Analysis and Machine Intelligence , 2025. 2 [30] Han Li, Shaohui Li, Shuangrui Ding, Wenrui Dai, Maida Cao, Chenglin Li, Junni Zou, and Hongkai Xiong. Image compression for machine and human vision with spatial-frequency adaptation. In European Conference on Computer Vision , pages 382–399. Springer, 2024. 2 [31] Hao Li, Changyao Tian, Jie Shao, Xizhou Zhu, Zhaokai Wang, Jinguo Zhu, Wenhan Dou, Xiaogang Wang, Hong-sheng Li, Lewei Lu, et al. Synergen-vl: Towards synergistic image understanding and generation with vision experts and token folding. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 29767–29779, 2025. 2[32] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi. Blip-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. In In-ternational conference on machine learning , pages 19730– 19742. PMLR, 2023. 1 [33] Pandeng Li, Chen-Wei Xie, Hongtao Xie, Liming Zhao, Lei Zhang, Yun Zheng, Deli Zhao, and Yongdong Zhang. Mo-mentdiff: Generative video moment retrieval from random to real. Advances in neural information processing systems ,36:65948–65966, 2023. 2, 5 [34] Pandeng Li, Chen-Wei Xie, Liming Zhao, Hongtao Xie, Jiannan Ge, Yun Zheng, Deli Zhao, and Yongdong Zhang. Progressive spatio-temporal prototype matching for text-video retrieval. In Proceedings of the IEEE/CVF inter-national conference on computer vision , pages 4100–4110, 2023. 2, 5 [35] Zhiyuan Li, Yanhui Zhou, Hao Wei, Chenyang Ge, and Jing-wen Jiang. Towards extreme image compression with latent feature guidance and diffusion prior. IEEE Transactions on Circuits and Systems for Video Technology , 2024. 1, 2, 6, 7, 8[36] Chin-Yew Lin. Rouge: A package for automatic evaluation of summaries. In Text summarization branches out , pages 74–81. ACL, 2004. 6 [37] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ ar, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In Eu-ropean Conference on Computer Vision (ECCV) , pages 740– 755, 2014. 6 [38] Haotian Liu, Chunyuan Li, Yuheng Li, Bo Li, Yuanhan Zhang, Sheng Shen, and Yong Jae Lee. Llavanext: Improved reasoning, ocr, and world knowledge, 2024. 1 [39] Jinming Liu, Yuntao Wei, Junyan Lin, Shengyang Zhao, Heming Sun, Zhibo Chen, Wenjun Zeng, and Xin Jin. Tell codec what worth compressing: Semantically disentangled image coding for machine with lmms. In 2024 IEEE Inter-national Conference on Visual Communications and Image Processing (VCIP) , pages 1–5, 2024. 2, 5 [40] Zhihang Liu, Chen-Wei Xie, Pandeng Li, Liming Zhao, Longxiang Tang, Yun Zheng, Chuanbin Liu, and Hongtao Xie. Hybrid-level instruction injection for video token com-pression in multi-modal large language models. In Proceed-ings of the Computer Vision and Pattern Recognition Con-ference , pages 8568–8578, 2025. 2, 4 [41] Lei Lu, Yanyue Xie, Wei Jiang, Wei Wang, Xue Lin, and Yanzhi Wang. Hybridflow: Infusing continuity into masked codebook for extreme low-bitrate image compression. In 
+
+Proceedings of the ACM International Conference on Mul-timedia (MM) , 2024. 2 [42] Ming Lu, Peiyao Guo, Huiqing Shi, Chuntong Cao, and Zhan Ma. Transformer-based image compression. arXiv preprint arXiv:2111.06707 , 2021. 2 [43] Jiasen Mao, Qingxing Huang, Alexander Toshev, Olimpia Camburu, Alan Yuille, and Kevin Murphy. Generation and comprehension of unambiguous object descriptions. In Pro-ceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR) , pages 11–20, 2016. 6 [44] Qi Mao, Tinghan Yang, Yinuo Zhang, Zijian Wang, Meng Wang, Shiqi Wang, and Siwei Ma. Extreme image compression using fine-tuned vqgans. In arXiv preprint arXiv:2307.08265 , 2023. Preprint. 2 [45] Kenneth Marino, Mohammad Rastegari, Ali Farhadi, and Roozbeh Mottaghi. Ok-vqa: A visual question answering benchmark requiring external knowledge. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2019. 6 [46] David Minnen, Johannes Ball´ e, and George D Toderici. Joint autoregressive and hierarchical priors for learned im-age compression. Advances in neural information processing systems , 31, 2018. 2 [47] Keita Miwa et al. One-d-piece: Image tokenizer meets quality-controllable compression. In Tokenization Workshop ,2025. 2 [48] Vishvak Murahari, Carlos Jimenez, Runzhe Yang, and Karthik Narasimhan. Datamux: Data multiplexing for neu-ral networks. Advances in Neural Information Processing Systems , 35:17515–17527, 2022. 2 17639 [49] Ye Qian et al. Learning accurate entropy model with global reference for image compression. arXiv preprint arXiv:2010.08321 , 2020. 1 [50] Ali Razavi, Aaron Van den Oord, and Oriol Vinyals. Gener-ating diverse high-fidelity images with vq-vae-2. Advances in neural information processing systems , 32, 2019. 2 [51] Longxiang Tang, Zhuotao Tian, Kai Li, Chunming He, Han-tao Zhou, Hengshuang Zhao, Xiu Li, and Jiaya Jia. Mind the interference: Retaining pre-trained knowledge in param-eter efficient continual learning of vision-language models. In European conference on computer vision , pages 346–365. Springer, 2024. 2 [52] Kedeng Tong, Yaojun Wu, Yue Li, Kai Zhang, Li Zhang, and Xin Jin. Qvrf: A quantization-error-aware variable rate framework for learned image compression. In 2023 IEEE International Conference on Image Processing (ICIP) , pages 1310–1314. IEEE, 2023. 1, 2 [53] Hanyue Tu, Li Li, Wengang Zhou, and Houqiang Li. Reconstruction-free image compression for machine vision via knowledge transfer. ACM Trans. Multimedia Comput. Commun. Appl. , 20(10), 2024. 2 [54] Hanyue Tu, Siqi Wu, Li Li, Wengang Zhou, and Houqiang Li. Multi-scale invertible neural network for wide-range variable-rate learned image compression. arXiv preprint arXiv:2503.21284 , 2025. 1, 2 [55] Aaron Van Den Oord, Oriol Vinyals, et al. Neural discrete representation learning. Advances in neural information pro-cessing systems , 30, 2017. 2 [56] Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszko-reit, Llion Jones, Aidan N Gomez, Łukasz Kaiser, and Illia Polosukhin. Attention is all you need. Advances in neural information processing systems , 30, 2017. 2 [57] Jianyi Wang, Kelvin C.K. Chan, and Chen Change Loy. Ex-ploring clip for assessing the look and feel of images. In Pro-ceedings of the AAAI Conference on Artificial Intelligence (AAAI) , 2023. 7 [58] Shurun Wang, Shiqi Wang, and Yan Ye. Overview of vi-sual signal compression towards machine vision. In Proceed-ings of the 3rd Mile-High Video Conference , pages 126–127, 2024. 1 [59] Mingyi Yang, Luis Herranz, Fei Yang, Luka Murn, Marc Gorriz Blanch, Shuai Wan, Fuzheng Yang, and Marta Mrak. Semantic preprocessor for image compression for ma-chines. In ICASSP 2023 - 2023 IEEE International Confer-ence on Acoustics, Speech and Signal Processing (ICASSP) ,pages 1–5, 2023. 2 [60] Peter Young, Alice Lai, Micah Hodosh, and Julia Hocken-maier. From image descriptions to visual denotations: New similarity metrics for semantic inference over event descrip-tions. Transactions of the Association for Computational Linguistics , 2:67–78, 2014. 6 [61] Qihang Yu, Mark Weber, Xueqing Deng, Xiaohui Shen, Daniel Cremers, and Liang-Chieh Chen. An image is worth 32 tokens for reconstruction and generation. Advances in Neural Information Processing Systems , 37:128940– 128966, 2024. 2, 3, 6, 7, 8 [62] Kaiwen Zha, Lijun Yu, Alireza Fathi, David A Ross, Cordelia Schmid, Dina Katabi, and Xiuye Gu. Language-guided image tokenization for generation. In Proceedings of the Computer Vision and Pattern Recognition Conference ,pages 15713–15722, 2025. 2, 4 [63] Boqiang Zhang, Hongtao Xie, Zuan Gao, and Yuxin Wang. Choose what you need: Disentangled representation learning for scene text recognition removal and editing. In Proceed-ings of the IEEE/CVF conference on computer vision and pattern recognition , pages 28358–28368, 2024. 2 [64] Hang Zhang, Xin Li, and Lidong Bing. Video-llama: An instruction-tuned audio-visual language model for video un-derstanding. arXiv preprint arXiv:2306.02858 , 2023. 2 [65] Richard Zhang, Phillip Isola, Alexei A. Efros, Oliver Shecht-man, and Oliver Wang. The unreasonable effectiveness of deep features as a perceptual metric. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2018. 7 [66] Deyao Zhu, Jun Chen, Xiaoqian Shen, Xiang Li, and Mo-hamed Elhoseiny. Minigpt-4: Enhancing vision-language understanding with advanced large language models. arXiv preprint arXiv:2304.10592 , 2023. 1 [67] Ruoyu Zou, Congyu Song, and Zongyu Zhang. The devil is in the details: Window-based attention for image compres-sion. In Proceedings of the IEEE/CVF Conference on Com-puter Vision and Pattern Recognition , pages 17492–17501, 2022. 1 17640

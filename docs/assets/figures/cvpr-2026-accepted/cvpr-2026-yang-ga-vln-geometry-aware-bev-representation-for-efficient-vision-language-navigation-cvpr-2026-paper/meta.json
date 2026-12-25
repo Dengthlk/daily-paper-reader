@@ -1,0 +1,134 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 3,
+      "index": 1,
+      "width": 756,
+      "height": 434
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 8,
+      "index": 2,
+      "width": 763,
+      "height": 429
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 8,
+      "index": 3,
+      "width": 764,
+      "height": 429
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 8,
+      "index": 4,
+      "width": 764,
+      "height": 429
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 8,
+      "index": 5,
+      "width": 764,
+      "height": 429
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 8,
+      "index": 6,
+      "width": 764,
+      "height": 429
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 8,
+      "index": 7,
+      "width": 764,
+      "height": 429
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-008.webp",
+      "caption": "",
+      "page": 8,
+      "index": 8,
+      "width": 764,
+      "height": 429
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-009.webp",
+      "caption": "",
+      "page": 8,
+      "index": 9,
+      "width": 764,
+      "height": 429
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-010.webp",
+      "caption": "",
+      "page": 8,
+      "index": 10,
+      "width": 764,
+      "height": 429
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-011.webp",
+      "caption": "",
+      "page": 8,
+      "index": 11,
+      "width": 764,
+      "height": 429
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-012.webp",
+      "caption": "",
+      "page": 8,
+      "index": 12,
+      "width": 521,
+      "height": 511
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-013.webp",
+      "caption": "",
+      "page": 8,
+      "index": 13,
+      "width": 521,
+      "height": 511
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-014.webp",
+      "caption": "",
+      "page": 8,
+      "index": 14,
+      "width": 521,
+      "height": 511
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-015.webp",
+      "caption": "",
+      "page": 8,
+      "index": 15,
+      "width": 520,
+      "height": 511
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-yang-ga-vln-geometry-aware-bev-representation-for-efficient-vision-language-navigation-cvpr-2026-paper/fig-016.webp",
+      "caption": "",
+      "page": 8,
+      "index": 16,
+      "width": 520,
+      "height": 511
+    }
+  ]
+}

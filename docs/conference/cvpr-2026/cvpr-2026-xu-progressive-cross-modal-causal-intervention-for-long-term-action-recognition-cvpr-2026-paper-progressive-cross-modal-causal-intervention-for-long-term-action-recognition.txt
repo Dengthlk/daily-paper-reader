@@ -1,0 +1,310 @@
+Title: Progressive Cross-Modal Causal Intervention for Long-Term Action Recognition
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Xu_Progressive_Cross-Modal_Causal_Intervention_for_Long-Term_Action_Recognition_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:51:55 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# Progressive Cross-Modal Causal Intervention for Long-Term Action Recognition 
+
+## Shaowu Xu 1, Xibin Jia 1*, Chao Fan 1, Junyu Gao 2, Jing Chang 3, Qianmei Sun 31College of Computer Science, Beijing University of Technology, China 
+
+> 2
+
+## Institute of Automation, Chinese Academy of Sciences, China 
+
+> 3
+
+## Beijing Chao-yang Hospital, Capital Medical University, China 
+
+## Abstract 
+
+Intricate correlations among atomic actions and inherent visual confounders in long-term action recognition (LTAR) contribute to the persistent challenges in this domain. While methods based on vision-language models that employ la-bel text for supervision offer potential for handling visual confounders, their reliance on statistical correlations rather than causal mechanisms introduces two vulnerabilities: (1) spurious alignments with non-causal co-occurring visual features during cross-modal interaction, and (2) misinter-pretation of codependencies among actions. To address these limitations, this paper introduces Progressive Cross-Modal Causal Intervention (PCMCI). PCMCI first miti-gates co-occurrence hallucination via causal intervention grounded in optimal transport theory. Subsequently, an ac-tion relation-aware mechanism counters the backdoor path induced by codependency illusion, enabling the derivation of deconfounded text embeddings. Finally, these decon-founded embeddings serve as mediator to implement front-door adjustment to remove visual confounders. This pro-gressive causal intervention framework facilitates learn-ing robust representations for LTAR. Experiments on three long-term action benchmarks demonstrate the effectiveness of the proposed model. 
+
+## 1. Introduction 
+
+A long-term action comprises sequences of atomic actions [9, 49]. Long-term action recognition (LTAR) is particu-larly challenging due to complex atomic action correlations over extended durations and visual confounders ( e.g ., scene backgrounds or attire) [10, 48]. Vision-language models (VLMs) [5, 14, 15, 43, 46] indeed show great promise since action labels are concise and semantically complete, en-abling cross-modal supervision to counteract visual con-founders. Consequently, introducing a video encoder to process the visual output of pre-trained VLMs has proven *Corresponding author: jiaxibin@bjut.edu.cn Codes: https://github.com/xushaowu/PCMCI  
+
+> mask
+> Vision-Language Model Vision-Language Model
+> Causal Factor Visual Confounder milk, sandwich, scrambled egg, juice, salat, ...
+> Action Labels
+
+Figure 1. An example from the VLM-based method [42] illustrates a case of co-occurrence hallucination. highly effective for action recognition [1, 42]. However, recent studies [34, 45] reveal that VLMs often rely on spurious correlations, such as associating frequently co-occurring visual confounders with actions, rather than lever-aging the essential atomic actions to identify long-term ac-tions. This substantially hinders their ability to reliably dis-cover invariant latent factors essential for robust LTAR. This reliance on spurious correlations gives rise to three latent yet critical issues for LTAR. First, co-occurrence hal-lucination occurs when causally irrelevant visual objects frequently appear alongside target actions. As a result, text embeddings may align more closely with visual em-beddings containing these confounders than with embed-dings of truly causal features. As illustrated in Fig. 1, masking causal regions ( e.g ., stove region with red box) while retaining confounders ( e.g ., chef attire with green box) paradoxically increases the text-video matching score for “scrambled egg.” This suggests that recognition relies on confounding elements rather than essential causal fac-tors. Second, codependency illusion stems from unmodeled action relationships (Fig. 2), differing from hallucination by reflecting dependency modeling failures rather than mis-learned patterns. While exclusive actions offer strong dis-crimination but suffer from visual similarity, shared actions This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 31186 take egg butter pan crack egg add salt&peppr fry egg take plate put egg to plate                  
+
+> crack egg stir dough pour dough take plate fry pancake spoon flour butter pan make pancake make scrambled egg
+> sequentiality sharedness visual similarity co-occurence exclusivity
+> Figure 2. The long-term actions “make fried egg” and “make pancake” consist of multiple atomic actions with intricate correlations. Compositionally, actions like “crack egg” and “butter pan” show sharedness across long-term actions, while “put egg to plate” and “fry pancake” exhibit exclusivity to specific long-term actions. Temporally, atomic actions may demonstrate sequentiality or co-occurrence .Visually, they may display similarity despite differing semantics.
+
+like ”crack egg” and ”butter pan” provide weak individual discriminability yet crucial sequential cues ( e.g ., reversed order in “make scrambled egg” vs. “make pancake”). Cur-rent VLM-based methods [1, 41] are unable to model these codependencies, as they generally treat text labels in isola-tion. Third, as shown in both aforementioned figures, visual confounders persist throughout long-term actions. When text embeddings become entangled with hallucination and illusion, their discriminative power diminishes, weakening their supervisory role and increasing susceptibility to visual confounders, ultimately impairing LTAR performance. To address these challenges, we propose Progressive 
+
+Cross-Modal Causal Intervention (PCMCI), a novel frame-work that systematically enhances cross-modal reasoning for LTAR. By progressively applying causal interventions across modalities, PCMCI integrates textual and visual in-formation through a multi-stage design principle that ex-plicitly models causal relationships, thereby addressing la-tent confounders. The framework achieves deconfounded representations through three causal intervention stages: 1) an intervention targeting co-occurrence hallucinations to mitigate spurious cross-modal correlations; 2) an interven-tion addressing codependency illusions, which explicitly models semantic dependencies between actions; and 3) a final intervention that isolates visual representations from confounders, enabling robust and generalizable long-term action recognition. Our main contributions are as follows: • We propose Progressive Cross-Modal Causal Interven-tion (PCMCI), a framework that employs a multi-stage causal intervention strategy to address latent confounders in vision-language fusion, enabling robust and semanti-cally consistent long-term action recognition. • We develop three causal intervention modules: opti-mal transport-augmented back-door adjustment for co-occurrence hallucination mitigation; relation-aware inter-vention blocking codependency illusion back-door paths; and cross-modal front-door adjustment for visual con-founder removal. • Extensive experiments demonstrate state-of-the-art per-formance on Breakfast, COIN, and Charades, validating PCMCI’s effectiveness across diverse scenarios. 
+
+## 2. Related Work 2.1. Cross-Modal Long-term Action Recognition 
+
+Vision-language models (VLMs) have significantly ad-vanced long-term action recognition (LTAR), surpassing traditional methods that rely on fixed temporal patterns [3, 48] or attention-based mechanisms [12, 49]. Existing VLM-based methods can be broadly categorized by their strate-gies for modeling cross-modal interactions. Explicit in-teraction methods, such as BIKE [41] and Text4Vis [42], enhance visual representations via text-guided supervision from VLMs. While effective at mitigating visual con-founders, they rely heavily on prior knowledge and lack ex-plicit modeling of inter-action dynamics, making them vul-nerable to co-occurrence hallucination and codependency illusion. In contrast, implicit interaction methods like MA-LMM [10] and HierarQ [1] treat VLM-generated visual to-kens as textual inputs for large language models (LLMs), fa-cilitating action relationship modeling in a modality-shared space. These methods address the codependency illusion but may increase sensitivity to visual confounders. Our 31187 framework bridges these two paradigms by introducing multi-stage causal interventions. This design preserves VLM knowledge and explicitly uncovers causal structures for robust LTAR, thereby jointly mitigating all three con-founding challenges. 
+
+2.2. Causal Intervention in Video Classification 
+
+Causal intervention techniques [25, 35] overcome limi-tations of statistical correlations by enabling counterfac-tual reasoning. Grounded in Structural Causal Models (SCMs) [27, 31], these methods formalize causal rela-tionships via directed acyclic graphs to learn representa-tions invariant to distribution shifts [21, 40]. While sta-tistical dependencies capture surface patterns ( e.g ., “take egg” implies “make scrambled egg”), SCM-based inter-ventions enable counterfactual reasoning ( e.g ., predicting “make scrambled egg” without observed ”take egg”). In video classification, causal interventions show promise for learning deconfounded representations. Existing works ei-ther discover invariant mechanisms [4, 26] or recover causal features [17, 37], but their application to vision-language learning remains limited. While methods like [18, 19, 37] design cross-modal architectures, their SCM fail to ac-count for cross-modal confounders. Conversely, methods such as [45] model cross-modal confounders but neglect modality-specific factors like textual codependency illu-sions. Our work bridges this gap through a multi-stage causal intervention framework that progressively addresses both cross-modal and modality-specific confounders, en-abling the learning of deconfounded, semantically aligned representations and advancing LTAR performance. 
+
+## 3. Method 
+
+As shown in Fig. 3(a), we establish an SCM for VLM-based LTAR. We demonstrate that it is feasible to con-struct the intrinsic causal mechanisms if the causal factors are given. However, it is difficult to exactly recover the causal factors since they are unobservable. Therefore, we propose the Progressive Cross-Modal Causal-Intervention (PCMCI) framework (see the bottom of Fig. 3) to disentan-gle spurious correlations from confounding factors. 
+
+3.1. Structural Causal Model in VLM-based LTAR 
+
+Fig. 3(a) shows the established SCM that captures the causal effects between video-text pairs and their labels. Directed edges represent causal relationships, which include the fol-lowing causal paths: 
+
+Y ← T → V → Y : The deconfounded text feature of actions represents the fundamental characteristics of ac-tions due to the concise and semantically complete nature of action text. However, in practice, confounders within the encoder introduce back-door paths, preventing T from di-rectly serving as a causal feature for subsequent prediction. 
+
+{T, V } ← H → Y : Co-occurrence hallucination ( H)arises from pretrained VLMs, where text features are spu-riously associated with frequently co-occurring non-causal visual features. This induces a back-door path affecting both T and V , leading to spurious correlations with Y .
+
+T ← I → Y : Codependency illusion ( I) originates from VLMs’ lack of relational encoding in the action label text embeddings during training. This creates a back-door path, introducing spurious associations between T and Y .
+
+V ← C → Y : Visual confounders ( C) are inherent to visual objects, encompassing factors such as background, actor attire, or the personal habits involved in long-term ac-tions. These visual confounders create a back-door path that impacts the causal relationship between V and Y .
+
+3.2. Progressive Cross-Modal Causal Intervention 
+
+To learn a robust LTAR model, it must predict Y from V
+
+and T while avoiding spurious correlations from H, I, and 
+
+C. The proposed PCMCL framework progressively extracts deconfounded text and video features through causal inter-ventions, enabling robust LTAR. The detailed components are described below. 
+
+3.2.1. Intervention for Co-occurrence Hallucination 
+
+As shown in Fig. 3(b), we perform two operations to elim-inate the back-door path from co-occurrence hallucination (H). On the one hand, the Intervention for Co-occurrence Hallucination (ICH) introduces a VLM-independent video encoder to directly extract video features from the input, thereby blocking the path H → V . On the other hand, ICH adopts a back-door adjustment strategy to block the path H → T . The interventional distribution under the do-operation on T , removing the effect of H, is given by:             
+
+> P(Y|V, do (T)) ≈∑
+> h∈H
+> P(Y|V, do (T), h )P(h).(1)
+
+However, H itself is unobservable, hindering the im-plementation of the back-door adjustment. Since the hal-lucination is essentially a cross-modal confounder derived from the pre-trained VLM, the VLM-generated vision fea-tures could serve as visual prompts to obtain the surro-gate of H. But the implicit nature of co-occurrence hal-lucination raises reliability concerns. To address this, ICH incorporates Optimal Transport (OT) theory [6, 23] to re-fine the intervention. OT is a mathematical framework for transporting mass between distributions in a way that min-imizes total cost. Within our intervention design, OT aims to detect overly co-occurring cross-modal features. Specif-ically, we first compute cross-modal similarity between vi-sion prompts V P ∈ RL×D and text features T ∈ RN ×D.Then, OT plan is applied to semantically augment the sim-ilarity. The optimization objective for the OT plan P ∗ is formulated as follows:                    
+
+> P∗= arg min
+> P∈U
+> 〈P, −log S〉+λH(P),(2) 31188 HTIVCYHTIVCYHTIVCYMHTIVCYTVY
+> Relation-Aware Backdoor Adjustment
+> T'
+> T*
+> Cross-Modal Frontdoor Adjustment
+> Make scrambled egg, Make pancake, Take eggs, Pour milk, Butter pan, Fry egg, ...
+> Action Labels
+> VLM Text Branch VLM Vision Branch Cross-Modal  Inference OT-Augmented Backdoor Adjustment VLM-Independent Video Encoder
+> VP
+> T
+> T'
+> Pretrained VLM ICH stage ICI stage Intervention for Confounder Input
+> TVP
+> T'
+> VT*(b) SCM after causal intervention for co-occurrence hallucination (c) SCM after causal intervention for codependency illusion (d) SCM after causal intervention for visual confounder Output
+> V*IVC stage
+> k
+> (a) Original SCM (e) Deconfounded SCM
+> VT*
+> V*
+> k
+> H: Co-occurrence Hallucination
+> I: Codependency Illusion
+> C: Visual Confounder
+> T: Text Feature
+> V: Video Feature
+> Y: Label
+
+Figure 3. Overview of the PCMCI framework. The upper section shows the evolution of the SCM through intervention stages (a–e), while the lower section depicts the corresponding modules implementing each causal intervention. This vertical alignment illustrates how theoretical causal operations are translated into computational mechanisms for robust representation learning. where 〈· , ·〉 denotes the Frobenius inner product, and S =
+
+〈T, V P 〉 ∈ RN ×L is the cross-modal similarity matrix. The set U denotes the feasible transport plans satisfying the marginal constraints, and λ > 0 is a regularization param-eter that controls the entropy term H(P ). Solving the OT plan minimizes the transport cost between V P and T , re-vealing disproportionately aligned cross-modal features as a surrogate for H, i.e., H = SV P ∈ RN ×D.In the ICH stage, the framework employs a learnable weight matrix W H ∈ R2D×D to encode the influence of the confounder H. It then applies the Normalized Weighted Geometric Mean (NWGM) [44] to approximate the decon-founded prediction with the effect of H removed. This ap-proximation is formulated as follows: 
+
+P (Y | V, do (T )) NWGM 
+
+≈ P (Y | V, ∑
+
+> H
+
+(do (T ), h )P (h)) 
+
+≈ P (Y | V, [T, H ]W H ) = P (Y | V, T ′),
+
+(3) where [·, ·] denotes concatenation, and T ′ represents the text embeddings after back-door adjustment of H.
+
+3.2.2. Intervention for Codependency Illusion 
+
+The second stage, Intervention for Codependency Illusion (ICI), follows the ICH stage to specifically address textual back-door paths from codependency illusion I (Fig. 3(c)). Building upon ICH’s mitigation of cross-modal confounder 
+
+H, ICI refines intermediate text embeddings T ′ into de-confounded T ∗. To this end, ICI employs a relation-aware mechanism to perform back-door adjustment for the con-founding effect of I. The interventional distribution is for-mulated as: 
+
+P (Y | V, do (T )) ≈ ∑
+
+> i∈I
+
+P (Y | V, do (T ′), i )P (i). (4) To characterize the codependency illusion, ICI leverages a relation-aware transformation R, which projects T ′ into a latent relational space. Specifically, we define a non-linear operator R : RN ×D → RN ×D that encapsulates multi-faceted codependencies among text features. This operator is parameterized by a set of K relational basis functions, each modeling a distinct latent interaction i ∈ I. The trans-formation is formulated as: 
+
+R(T ′) = ( 
+
+> K
+
+⊕
+
+> k=1
+
+Gk(T ′; Θ k)) W R, (5) where ⊕ denotes a compositional aggregation over K re-lational projections, Gk : RN ×D → RN ×DR is the k-th relational basis function parameterized by Θk, W R ∈
+
+RKD R×D is a learnable transformation matrix, and DR =
+
+D/K is the per-relation dimensionality. Each Gk(T ′; Θ k)
+
+captures a unique latent relationship, collectively serving as a surrogate for I. The relational basis functions Gk are de-signed to model codependencies by attending to pairwise feature interactions within T ′, implicitly encoding the struc-tural effects of I.After the ICI stage, the predictions of Y with the con-founding effect of I removed is formulated as follows: 
+
+P (Y | V, do (T )) ≈ P (Y | V, [T ′, R(T ′)] W I ) = P (Y | V, T ∗),
+
+(6) 31189 where W I ∈ R2N ×N is a learnable weight matrix to ap-proximate the marginal distribution P (I), and T ∗ repre-sents the deconfounded text embeddings. 
+
+3.2.3. Intervention for Visual Confounder 
+
+Visual confounders span multiple levels of granularity, ranging from fine-grained actor attire to coarse-grained personal habits, which are difficult to localize within vi-sual representations. This makes back-door adjustment, as adopted in ICH and ICI, ineffective for mitigating back-door paths caused by C. To address this, the Intervention for Visual Confounder (IVC) stage employs a front-door ad-justment strategy, as shown in Fig. 3(d), where the mediator 
+
+M must satisfy two critical conditions: being d-separated from C to block back-door paths and having a direct causal effect on Y . IVC is positioned as the final stage because the deconfounded text embeddings T ∗ meet these criteria: being deconfounded from co-occurrence hallucinations and codependency illusions at the previous two stages, T ∗ cap-tures essential action semantics independent of C; simul-taneously, as semantic essence of action text, T ∗ directly determines Y . Thus, we set M = T ∗ and derive the cross-modal front-door interventional distribution as:                          
+
+> P(Y|do (V), T ) = ∑
+> v′∈V′
+> P(Y|do (M), v ′, T )P(v′)=∑
+> m∈T∗
+> ∑
+> v′∈V′
+> P(Y|m, v ′, T )P(m|V)P(v′).
+> (7)
+
+where V ′ represents the set of visually emphasized features conditioned on M , thereby weakening the direct effect of visual features on the outcome. This ensures that the causal estimate is not confounded by C. To formalize this pro-cess, we introduce a conditional transformation operator 
+
+T : RL×D → RN ×D, which refines the visual features by integrating spatio-temporal dependencies conditioned on the mediator M , yielding the deconfounded visual features 
+
+V ′ ∈ RN ×D. This transformation is defined as:               
+
+> V′=T(V, M ; Θ M) = σ(A(M, F(V); Θ M)) F(V),(8)
+
+where F : RL×D → RL×D is a hierarchical relational en-coder analogous to R(·) in the ICI stage. The alignment function A : RN ×D × RL×D → RN ×L quantifies the rel-evance of visual features to the mediator using parameters 
+
+ΘM , while σ(·) normalizes the scores to reweight features accordingly. Crucially, the effectiveness of T in producing 
+
+V ′ lies in its use of F to model inter-action codependencies in V that are structurally aligned with the relational pat-terns of the text modality. This modeling yields a structured visual representation that aligns with the semantic depen-dencies encoded in M , allowing A to project F(V ) into the mediator’s feature space for relevance quantification. As a result, V ′ becomes conditionally independent of C, thereby satisfying the criteria for valid front-door adjustment. Following the previous formulation, Eq. (7) can be fur-ther implemented with NWGM approximation, yielding:                     
+
+> P(Y|do (V), T )≈P(Y|[M, V ′]WC, T ) = P(Y|V∗, T ),
+> (9)
+
+where W C ∈ R2N ×N is a learnable weight matrix that approximates the marginal distributions P (M | V ) and 
+
+P (V ′), and V ∗ represents the causally deconfounded visual embeddings in the latent space. 
+
+3.2.4. Cross-Modal Inference 
+
+After deriving the deconfounded embeddings V ∗ and T ∗
+
+for the visual and textual modalities, respectively, we em-ploy a cross-modal inference module to predict action classes for long-term action recognition. The cross-modal inference loss is defined as:           
+
+> L(Y, P (Y|do (V, T ))) = −∑
+> y∈Y
+> {Y=y}log( I(V∗, T ∗; Θ I)y),
+> (10)
+
+where Y is the set of action classes, {Y =y} is the indica-tor function for the ground-truth label y, and I : RN ×D ×
+
+RN ×D → R|Y| is the inference operator parameterized by ΘI. The inference operator I first computes a cross-modal representation by attending T ∗ over V ∗, treating T ∗
+
+as queries and V ∗ as keys and values, and then applies a grouped linear mapping to project the resulting features into the class probability space. 
+
+## 4. Experiments 4.1. Datasets and Implementation details 
+
+We evaluate on three established long-term action recog-nition benchmarks. Breakfast [13]: 1,712 cooking videos (average 2.3 minutes) with 48 atomic actions (6 instances per video) from 52 actors. Following [10], we use the 1,357/355 training/testing split. COIN [36]: 11,827 YouTube videos (average 2.36 minutes) spanning 180 tasks across 12 domains, containing 3.91 atomic actions per video from 778 classes. We adopt the 9,030/2,797 training/testing split from [36]. Charades [33]: 9,848 daily activity videos (average 30 seconds) with 6.8 atomic actions from 157 classes. Following [42], we use the 7,985/1,863 train-ing/testing split. We employ CLIP [28] as a frozen VLM backbone and TimeSformer [2] for VLM-independent video encoding. We optimize the models for 100 epochs with Adam (learn-ing rate = 1e−5) and cosine decay. Following LTAR proto-cols [49], we report both mean average precision (mAP) and accuracy (Acc) metrics: mAP captures multi-label perfor-mance by modeling concurrent spatiotemporal dependen-cies among atomic actions, while Acc measures single-label 1Since the official implementation of HierarQ is unavailable, its re-ported results (including FLOPs and Params) are derived from our re-implementation built upon MA-LMM, a prior work from the same insti-tution, and have been carefully tuned for fair comparison. 31190 Table 1. Comparison of Acc (%) and mAP (%) with SOTA methods on Breakfast and COIN. “w/” and “w/o” VLMs denote use of large-scale pre-trained VLMs. FLOPs (G, ×10 9) and Params (M, ×10 6) indicate inference-time computational costs. Method Venue Pre-training Breakfast COIN FLOPs Params Acc mAP Acc mAP 
+
+> w/o VLMs
+
+I3D [3] CVPR’17 - 58.61 47.05 - - - -ActionVLAD [8] CVPR’19 K400 65.48 60.20 - - - -GHRM [48] CVPR’21 K400 75.49 65.86 - - - -ViS4mer [11] ECCV’22 K600 88.20 - 88.40 - - -TwinFormer [49] TMM’23 K400 79.16 67.64 - 67.81 - -CMCIR [18] TPAMI’23 IN-22K+K600 89.01 - 89.02 - - -TranS4mer [12] CVPR’23 K600 90.27 - 89.23 - - -S5 [38] CVPR’23 K600 90.70 - 90.80 - - -VideoMamba [16] ECCV’24 K400 94.30 - 86.20 - - -KCMM [20] PR’25 K400 93.45 - 88.11 - - -
+
+> w/ VLMs
+
+BIKE [41] CVPR’23 WIT-400M+K400 95.77 59.96 90.63 65.15 835 287 Text4Vis [42] IJCV’24 WIT-400M+K400 95.49 60.49 91.98 63.39 835 287 MA-LMM [10] CVPR’24 LAION-400M 93.00 71.84 93.20 67.67 29063 7526 HierarQ [1] 1 CVPR’25 LAION-400M 97.18 76.32 94.78 70.10 37877 7881 PCMCI (Ours) WIT-400M+K400 97.46 90.51 94.53 86.54 650 211 accuracy. All experiments are conducted on an NVIDIA RTX 4090D GPU. 
+
+4.2. Comparative Experiments 
+
+Tab. 1 presents comparisons with state-of-the-art (SOTA) methods on Breakfast and COIN. VLM-based methods show significant Acc advantages over methods that do not use large-scale pre-trained VLMs. Although CMCIR in-corporates causal modeling, its lack of large-scale pre-training and cross-modal causal intervention limits perfor-mance compared to VLM-based methods. However, in terms of mAP, some methods that do not rely on pre-trained VLMs for LTAR ( e.g ., GHRM and TwinFormer) outper-form certain VLM-based methods, highlighting the impor-tance of relational modeling in long-term action recogni-tion. Our PCMCI achieves SOTA results on both metrics through its multi-stage causal intervention framework that simultaneously addresses feature learning and action code-pendencies. Tab. 1 also compares computational costs. Since PCMCI is primarily designed for recognition tasks, it does not re-quire LLMs for generation, unlike MA-LMM and HierarQ, resulting in a significantly smaller model size. Moreover, our task-specific module design yields lower computational costs than other recognition-oriented VLM-based methods (e.g ., BIKE and Text4Vis). Charades poses unique challenges due to temporally overlapping atomic actions, which explains the strong ad-vantage of methods trained with pre-trimmed videos such as AssembleNet [29] and TokenLearner [30], as shown in Tab. 2. Despite not relying on pre-trimmed video training, PCMCI achieves state-of-the-art performance, effectively mitigating text–visual overfitting to non-causal cues and ex-plicitly modeling action co-dependencies. Notably, PCMCI even surpasses several VLM-based approaches that benefit from pre-trimmed supervision, highlighting its robustness under complex temporal dynamics. 
+
+4.3. Analytical Experiments Visualization Comparison. Visualizations in Fig. 4demonstrate the effects of our three-stage intervention. Fig. 4(a) shows that PCMCI mitigates co-occurrence hal-lucinations caused by spurious correlations. When causal regions ( e.g ., stove, pan) are masked in the input video frames, the baseline’s fixed text features align more closely with irrelevant visual features in the embedding space. Con-versely, PCMCI’s dynamic text features show a greater dis-tance from the masked video features. Fig. 4(b) demon-strates PCMCI’s effectiveness in mitigating codependency illusions. The baseline model incorrectly co-predicts un-related actions ( e.g ., “add salt & pepper” with “fry pan-cake”), whereas PCMCI produces associations that better align with real-world cooking practices. For example, “but-ter pan” is more frequently involved in preparing scrambled eggs than pancakes, “add salt & pepper” naturally co-occurs with “stirfry egg,” and “put dough to pan” is correctly as-sociated with “fry pancake.” These results indicate that PCMCI captures semantically coherent atomic-action struc-tures rather than superficial co-occurrence cues. Fig. 4(c) illustrates PCMCI’s suppression of visual confounders’ in-fluence. Baseline attention disperses across confounders (e.g ., attire, background), while PCMCI focuses precisely on causal regions, such as hand-object interactions, effec-tively extracting semantically meaningful features. 31191 Original w/o PCMCI w PCMCI        
+
+> Time w/o PCMCI w PCMCI
+> Video Video (masked) Text Text (masked)
+> 1.0 0.2
+> w/o PCMCI w PCMCI
+> (a) Comparison of t-SNE (b) Comparison of co-prediction probability (c) Comparison of Grad-CAM
+
+Figure 4. Visualization comparison. (a) t-SNE [22] of video/text embeddings for “make scrambled egg”: Text4Vis [42] (left) vs. PCMCI (right). The “masked” indicates videos with manually masked causal regions (cf. the illustration in Fig. 1). (b) Normalized co-prediction probability matrices between atomic actions. Each entry (i, j ) indicates P (action i | action j). (c) Grad-CAM attention maps [32] for “make scrambled egg”. 
+
+> Acc on Breakfast mAP on Breakfast mAP on Charades
+
+Figure 5. Comparison of the impacts of using different numbers of relations. PCMCI achieves the best results on both Charades and Breakfast when using eight relations. 
+
+Ablation Study. Tab. 3 evaluates component contributions in a SOTA setup. Variant 2 consistently outperforms Vari-ant 3, indicating that cross-modal co-occurrence hallucina-tion impacts accuracy more significantly than textual code-pendency modeling. Variants 2-4 achieve a higher Acc but a lower mAP than Variant 5. This divergence stems from metric characteristics: Acc measures holistic action under-standing, where removing textual confounder enhances fea-ture precision. Conversely, mAP evaluates inter-action re-lationships, where visual confounders cause spatiotempo-ral confusion mitigated by IVC. However, IVC’s front-door adjustment relies on textual guidance, which limits mAP without ICH and ICI. Our PCMCI progressively integrates all three interventions, achieving optimal performance. 
+
+Intervention Order Analysis. Tab. 4 compares the perfor-mance of different intervention orders in our causal frame-work. Notably, the model achieves the highest performance when IVC is applied in the final stage of the PCMCI or-der, whereas applying IVC first (Orders 1 and 2) results in significant performance drops. This indicates that the front-door adjustment critically depends on the d-separation be-tween the mediator and visual confounders. Order 3 ex-hibits unstable performance because ICH is deferred until the last stage, while ICI is applied before cross-modal spu-rious correlations are removed, preventing the front-door conditions from being fully satisfied. Orders 4 and 5 yield Table 2. Comparisons on Charades. “Pre-trimmed” indicates the model is trained with pre-trimmed single-label videos (each video corresponds to one atomic action) instead of complete videos with multiple labels. Only mAP is reported as Charades exclusively provides atomic action labels. Method Pre-trimmed mAP 
+
+> w/o VLMs
+
+ActionVLAD [8]  21.0 Rhyrnn [47]  25.4 I3D [3]  32.9 MViT-B [7]  43.9 AssembleNet [29]  58.6 TokenLearner [30]  66.3 
+
+GHRM [48] × 38.3 TwinFormer [49] × 43.6 
+
+> w/ VLMs
+
+ActionCLIP [39]  44.3 Text4Vis [42]  46.0 BIKE [41]  50.4 MSQNet [24] × 47.6 MA-LMM [10] × 48.7 PCMCI (Ours) × 53.3 
+
+Table 3. Comparison of accuracy and mAP for the ablation study on PCMCI’s causal intervention stages. Method ICH ICI IVC Breakfast COIN Acc mAP Acc mAP Variant 1 × × × 91.55 80.23 87.77 76.93 Variant 2  × × 94.93 84.17 92.56 80.38 Variant 3 ×  × 93.80 83.64 91.74 79.91 Variant 4   × 95.77 85.59 93.60 82.25 Variant 5 × ×  93.24 88.31 90.38 84.13 PCMCI    97.46 90.51 94.53 86.54 
+
+intermediate results, reflecting the influence of perform-ing textual intervention before or after cross-modal decon-founding. Overall, only when cross-modal spurious correla-31192 Table 4. Comparison of accuracy and mAP across different inter-vention orders on the Breakfast dataset. Intervention Order Acc mAP Order 1 IVC → ICH → ICI 92.96 81.76 Order 2 IVC → ICI → ICH 92.39 80.94 Order 3 ICI → IVC → ICH 94.08 83.13 Order 4 ICI → ICH → IVC 95.49 87.43 Order 5 ICH → IVC → ICI 96.34 89.72 PCMCI ICH → ICI → IVC 97.46 90.51 
+
+> Table 5. Comparison of accuracy and mAP across different medi-ator setups in the IVC stage on the Breakfast and COIN datasets.
+
+Mediator Setup Breakfast COIN Acc mAP Acc mAP PCMCI w/ Setup 1 [40] 95.77 85.23 90.60 81.45 PCMCI w/ Setup 2 [18] 96.06 87.14 91.96 83.12 PCMCI w/ Setup 3 [45] 96.62 88.75 93.31 84.92 PCMCI (Ours) 97.46 90.51 94.53 86.54 
+
+> Table 6. Comparison of accuracy and mAP across different back-bones on the Breakfast and COIN datasets.
+
+Backbone Breakfast COIN FLOPs Params Acc mAP Acc mAP CLIP [28] 97.46 90.51 94.53 86.54 650 211 
+
+BLIP [14] 97.75 91.02 94.64 86.93 1335 428 BLIP2 [15] 98.03 91.43 94.89 87.20 4532 1214 tions (handled in ICH) and textual codependencies (handled in ICI) are removed first is the text embedding effectively d-separated from visual confounders, allowing the media-tor to correctly transmit the causal effect (V → Y ). Con-sequently, even though the proposed SCM cannot exhaus-tively enumerate all potential confounders, the model can effectively eliminate the key sources of spurious correla-tions, achieving near-optimal LTAR performance. 
+
+Role of the Mediator Setup. Tab. 5 compares mediator setups for front-door adjustment in the IVC stage. Setup 1 [40] adopts an updatable memory bank as the mediator, while Setup 2 [18] employs a forward network with multi-scale attention. Both rely solely on visual features without involving cross-modal signals. In contrast, Setup 3 [45] and our PCMCI utilize deconfounded text embeddings as me-diators and achieve higher accuracy. This advantage is at-tributed to the semantic compactness and stability of action labels, which provide robust supervision and reduce sen-sitivity to unseen visual confounders. Critically, whereas Setup 3 aligns visual features with text embeddings without internal structure modeling, PCMCI introduces relational modeling within the visual modality. This mirrors the rela-tionship modeling applied in the textual modality, promot-ing consistency in semantic abstraction across modalities. Such structural alignment not only enhances cross-modal compatibility but also produces representations that better satisfy the conditional requirements for effective front-door adjustment, ultimately leading to improved performance. 
+
+Relation-Aware Design. As described in the Method sec-tion, relation-aware mechanisms are integrated into both the ICI and IVC stages (Eq. (5) and Eq. (8)). To ensure con-sistent and robust modeling of interaction codependencies across modalities, the number of relations is maintained the same during both training and testing. Fig. 5 illustrates the effect of varying the number of relations within PCMCI’s relation-aware design. The results show that using 8 rela-tions yields optimal performance, suggesting that this con-figuration most effectively captures the underlying latent in-teraction codependencies. 
+
+Backbone Selection. Tab. 6 demonstrates that advanced VLMs (BLIP [14], BLIP2 [15]) consistently enhance per-formance when integrated into our framework, achieving significant accuracy gains across datasets. Although per-formance improvements vary across datasets, we attribute this variation to the experimental constraint of keeping other components fixed, which may limit the full exploitation of advanced backbones’ representational capabilities. The ob-served differences highlight the need for co-optimization of backbone architectures with our causal intervention mod-ules. Crucially, while advanced backbones incur higher computational costs, our results confirm their value for ro-bust representation learning. Inspired by these experimen-tal findings, future work will explore strategies to balance representational power and computational efficiency, max-imizing performance gains across diverse LTAR scenarios. 
+
+## 5. Conclusion 
+
+In this paper, we introduce Progressive Cross-Modal 
+
+Causal Intervention (PCMCI), a unified framework de-signed to tackle the core challenges of long-term action recognition via multi-stage causal interventions. PCMCI sequentially incorporates (1) optimal transport-based back-door adjustment to mitigate co-occurrence hallucination, (2) relation-aware intervention to eliminate codependency illusion, and (3) cross-modal front-door adjustment to sup-press visual confounders. This progressive design enables effective disentanglement of spurious cross-modal corre-lations and promotes causally aligned, semantically co-herent representations. Extensive experiments on Break-fast, COIN, and Charades validate PCMCI’s effectiveness, achieving state-of-the-art performance and demonstrating its ability to model complex causal dependencies in long-term action scenarios. 31193 Acknowledgements 
+
+This work was supported by the National Natural Sci-ence Foundation of China (Nos. 62476015, 62476181 and 62171298). 
+
+## References 
+
+[1] Shehreen Azad, Vibhav Vineet, and Yogesh Singh Rawat. Hierarq: Task-aware hierarchical q-former for enhanced video understanding. In Proceedings of the Computer Vi-sion and Pattern Recognition Conference , pages 8545–8556, 2025. 1, 2, 6 [2] Gedas Bertasius, Heng Wang, and Lorenzo Torresani. Is space-time attention all you need for video understanding? In ICML , page 4, 2021. 5 [3] Joao Carreira and Andrew Zisserman. Quo vadis, action recognition? a new model and the kinetics dataset. In pro-ceedings of the IEEE Conference on Computer Vision and Pattern Recognition , pages 6299–6308, 2017. 2, 6, 7 [4] Long Chen, Yuhang Zheng, Yulei Niu, Hanwang Zhang, and Jun Xiao. Counterfactual samples synthesizing and training for robust visual question answering. IEEE Transactions on Pattern Analysis and Machine Intelligence , 45(11):13218– 13234, 2023. 3 [5] Yifei Chen, Dapeng Chen, Ruijin Liu, Sai Zhou, Wenyuan Xue, and Wei Peng. Align before adapt: Leveraging entity-to-region alignments for generalizable video action recogni-tion. In Proceedings of the IEEE/CVF Conference on Com-puter Vision and Pattern Recognition , pages 18688–18698, 2024. 1 [6] David A Edwards. On the kantorovich–rubinstein theorem. 
+
+Expositiones Mathematicae , 29(4):387–398, 2011. 3 [7] Haoqi Fan, Bo Xiong, Karttikeya Mangalam, Yanghao Li, Zhicheng Yan, Jitendra Malik, and Christoph Feichten-hofer. Multiscale vision transformers. In Proceedings of the IEEE/CVF international conference on computer vision ,pages 6824–6835, 2021. 7 [8] Rohit Girdhar, Deva Ramanan, Abhinav Gupta, Josef Sivic, and Bryan Russell. Actionvlad: Learning spatio-temporal aggregation for action classification. In Proceedings of the IEEE conference on computer vision and pattern recogni-tion , pages 971–980, 2017. 6, 7 [9] Hongji Guo, Hanjing Wang, and Qiang Ji. Uncertainty-guided probabilistic transformer for complex action recog-nition. In Proceedings of the IEEE/CVF conference on com-puter vision and pattern recognition , pages 20052–20061, 2022. 1 [10] Bo He, Hengduo Li, Young Kyun Jang, Menglin Jia, Xue-fei Cao, Ashish Shah, Abhinav Shrivastava, and Ser-Nam Lim. Ma-lmm: Memory-augmented large multimodal model for long-term video understanding. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 13504–13514, 2024. 1, 2, 5, 6, 7 [11] Md Mohaiminul Islam and Gedas Bertasius. Long movie clip classification with state-space video models. In European Conference on Computer Vision , pages 87–104. Springer, 2022. 6 [12] Md Mohaiminul Islam, Mahmudul Hasan, Kishan Shamsun-dar Athrey, Tony Braskich, and Gedas Bertasius. Efficient movie scene detection using state-space transformers. In 
+
+Proceedings of the IEEE/CVF Conference on Computer Vi-sion and Pattern Recognition , pages 18749–18758, 2023. 2, 6[13] Hilde Kuehne, Ali Arslan, and Thomas Serre. The language of actions: Recovering the syntax and semantics of goal-directed human activities. In Proceedings of the IEEE con-ference on computer vision and pattern recognition , pages 780–787, 2014. 5 [14] Junnan Li, Dongxu Li, Caiming Xiong, and Steven Hoi. Blip: Bootstrapping language-image pre-training for unified vision-language understanding and generation. In Interna-tional conference on machine learning , pages 12888–12900. PMLR, 2022. 1, 8 [15] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi. Blip-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. In In-ternational conference on machine learning , pages 19730– 19742. PMLR, 2023. 1, 8 [16] Kunchang Li, Xinhao Li, Yi Wang, Yinan He, Yali Wang, Limin Wang, and Yu Qiao. Videomamba: State space model for efficient video understanding. In European Conference on Computer Vision , pages 237–255. Springer, 2024. 6 [17] An-An Liu, Chenxi Huang, Ning Xu, Hongshuo Tian, Jing Liu, and Yongdong Zhang. Counterfactual visual dialog: Robust commonsense knowledge learning from unbiased training. IEEE Transactions on Multimedia , 26:1639–1651, 2023. 3 [18] Yang Liu, Guanbin Li, and Liang Lin. Cross-modal causal relational reasoning for event-level visual question answer-ing. IEEE Transactions on Pattern Analysis and Machine Intelligence , 45(10):11624–11641, 2023. 3, 6, 8 [19] Yang Liu, Fang Liu, Licheng Jiao, Qianyue Bao, Lingling Li, Yuwei Guo, and Puhua Chen. A knowledge-based hierar-chical causal inference network for video action recognition. 
+
+IEEE Transactions on Multimedia , 2024. 3 [20] Yang Liu, Fang Liu, Licheng Jiao, Qianyue Bao, Shuo Li, Lingling Li, and Xu Liu. Knowledge-driven compositional action recognition. Pattern Recognition , 163:111452, 2025. 6[21] Fangrui Lv, Jian Liang, Shuang Li, Bin Zang, Chi Harold Liu, Ziteng Wang, and Di Liu. Causality inspired represen-tation learning for domain generalization. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 8046–8056, 2022. 3 [22] Laurens van der Maaten and Geoffrey Hinton. Visualizing data using t-sne. Journal of machine learning research , 9 (Nov):2579–2605, 2008. 7 [23] J´ er´ emie Messud, Rapha¨ el Poncet, and Gilles Lambar´ e. Opti-mal transport in full-waveform inversion: analysis and prac-tice of the multidimensional kantorovich–rubinstein norm. 
+
+Inverse Problems , 37(6):065012, 2021. 3 [24] Anindya Mondal, Sauradip Nag, Joaquin M Prada, Xia-tian Zhu, and Anjan Dutta. Msqnet: Actor-agnostic ac-tion recognition with multi-modal query. arXiv preprint arXiv:2307.10763 , 2023. 7 31194 [25] Leland Gerson Neuberg. Causality: models, reasoning, and inference, by judea pearl, cambridge university press, 2000. 
+
+Econometric Theory , 19(4):675–685, 2003. 3 [26] Yulei Niu, Kaihua Tang, Hanwang Zhang, Zhiwu Lu, Xian-Sheng Hua, and Ji-Rong Wen. Counterfactual vqa: A cause-effect look at language bias. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition ,pages 12700–12710, 2021. 3 [27] Judea Pearl. Causal inference in statistics: a primer . John Wiley & Sons, 2016. 3 [28] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from natural language supervi-sion. In International conference on machine learning , pages 8748–8763. PMLR, 2021. 5, 8 [29] Michael S Ryoo, AJ Piergiovanni, Mingxing Tan, and Anelia Angelova. Assemblenet: Searching for multi-stream neu-ral connectivity in video architectures. arXiv preprint arXiv:1905.13209 , 2019. 6, 7 [30] Michael S Ryoo, AJ Piergiovanni, Anurag Arnab, Mostafa Dehghani, and Anelia Angelova. Tokenlearner: What can 8 learned tokens do for images and videos? arXiv preprint arXiv:2106.11297 , 2021. 6, 7 [31] Bernhard Sch¨ olkopf. Causality for machine learning. In 
+
+Probabilistic and causal inference: The works of Judea Pearl , pages 765–804. 2022. 3 [32] Ramprasaath R Selvaraju, Michael Cogswell, Abhishek Das, Ramakrishna Vedantam, Devi Parikh, and Dhruv Batra. Grad-cam: Visual explanations from deep networks via gradient-based localization. In Proceedings of the IEEE in-ternational conference on computer vision , pages 618–626, 2017. 7 [33] Gunnar A Sigurdsson, G¨ ul Varol, Xiaolong Wang, Ali Farhadi, Ivan Laptev, and Abhinav Gupta. Hollywood in homes: Crowdsourcing data collection for activity under-standing. In Computer Vision–ECCV 2016: 14th Euro-pean Conference, Amsterdam, The Netherlands, October 11– 14, 2016, Proceedings, Part I 14 , pages 510–526. Springer, 2016. 5 [34] Zeen Song, Siyu Zhao, Xingyu Zhang, Jiangmeng Li, Changwen Zheng, and Wenwen Qiang. Learning invari-ant causal mechanism from vision-language models. arXiv preprint arXiv:2405.15289 , 2024. 1 [35] Peter Spirtes, Clark Glymour, and Richard Scheines. Causa-tion, prediction, and search . MIT press, 2001. 3 [36] Yansong Tang, Dajun Ding, Yongming Rao, Yu Zheng, Danyang Zhang, Lili Zhao, Jiwen Lu, and Jie Zhou. Coin: A large-scale dataset for comprehensive instructional video analysis. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 1207– 1216, 2019. 5 [37] Junyan Wang, Yiqi Jiang, Yang Long, Xiuyu Sun, Maurice Pagnucco, and Yang Song. Deconfounding causal inference for zero-shot action recognition. IEEE Transactions on Mul-timedia , 2023. 3 [38] Jue Wang, Wentao Zhu, Pichao Wang, Xiang Yu, Linda Liu, Mohamed Omar, and Raffay Hamid. Selective structured state-spaces for long-form video understanding. In Proceed-ings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 6387–6397, 2023. 6 [39] Mengmeng Wang, Jiazheng Xing, and Yong Liu. Actionclip: A new paradigm for video action recognition. arXiv preprint arXiv:2109.08472 , 2021. 7 [40] Wei Wang, Junyu Gao, and Changsheng Xu. Weakly-supervised video object grounding via causal intervention. 
+
+IEEE Transactions on Pattern Analysis and Machine Intelli-gence , 45(3):3933–3948, 2022. 3, 8 [41] Wenhao Wu, Xiaohan Wang, Haipeng Luo, Jingdong Wang, Yi Yang, and Wanli Ouyang. Bidirectional cross-modal knowledge exploration for video recognition with pre-trained vision-language models. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 6620–6630, 2023. 2, 6, 7 [42] Wenhao Wu, Zhun Sun, Yuxin Song, Jingdong Wang, and Wanli Ouyang. Transferring vision-language models for visual recognition: A classifier perspective. International Journal of Computer Vision , 132(2):392–409, 2024. 1, 2, 5, 6, 7 [43] Haojun Xu, Yan Gao, Zheng Hui, Jie Li, and Xinbo Gao. Language knowledge-assisted representation learning for skeleton-based action recognition. IEEE Transactions on Multimedia , 2025. 1 [44] Kelvin Xu, Jimmy Ba, Ryan Kiros, Kyunghyun Cho, Aaron Courville, Ruslan Salakhudinov, Rich Zemel, and Yoshua Bengio. Show, attend and tell: Neural image caption gen-eration with visual attention. In Proceedings of the 32nd In-ternational Conference on Machine Learning , pages 2048– 2057, Lille, France, 2015. PMLR. 4 [45] Shaowu Xu, Xibin Jia, Junyu Gao, Qianmei Sun, Jing Chang, and Chao Fan. Cross-modal dual-causal learning for long-term action recognition. In Proceedings of the 33rd ACM International Conference on Multimedia , pages 2919– 2928, 2025. 1, 3, 8 [46] Adeel Yousaf and Mubarak Shah. Enhancing vision-language models for zero-shot video action recognition via visual-textual refinement and improved interpretability. In 
+
+Proceedings of the IEEE/CVF International Conference on Computer Vision , pages 331–340, 2025. 1 [47] Tianshu Yu, Yikang Li, and Baoxin Li. Rhyrnn: Rhythmic rnn for recognizing events in long and complex videos. In 
+
+Computer Vision–ECCV 2020: 16th European Conference, Glasgow, UK, August 23–28, 2020, Proceedings, Part X 16 ,pages 127–144. Springer, 2020. 7 [48] Jiaming Zhou, Kun-Yu Lin, Haoxin Li, and Wei-Shi Zheng. Graph-based high-order relation modeling for long-term ac-tion recognition. In Proceedings of the IEEE/CVF Confer-ence on Computer Vision and Pattern Recognition , pages 8984–8993, 2021. 1, 2, 6, 7 [49] Jiaming Zhou, Kun-Yu Lin, Yu-Kun Qiu, and Wei-Shi Zheng. Twinformer: Fine-to-coarse temporal modeling for long-term action recognition. IEEE Transactions on Multi-media , 2023. 1, 2, 5, 6, 7 31195

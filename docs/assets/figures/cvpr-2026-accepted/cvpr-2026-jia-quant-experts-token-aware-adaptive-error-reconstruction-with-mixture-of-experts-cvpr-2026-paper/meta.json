@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-jia-quant-experts-token-aware-adaptive-error-reconstruction-with-mixture-of-experts-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 3,
+      "index": 1,
+      "width": 1084,
+      "height": 308
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-jia-quant-experts-token-aware-adaptive-error-reconstruction-with-mixture-of-experts-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 3,
+      "index": 2,
+      "width": 1084,
+      "height": 308
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-jia-quant-experts-token-aware-adaptive-error-reconstruction-with-mixture-of-experts-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 8,
+      "index": 3,
+      "width": 461,
+      "height": 461
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-jia-quant-experts-token-aware-adaptive-error-reconstruction-with-mixture-of-experts-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 8,
+      "index": 4,
+      "width": 461,
+      "height": 461
+    }
+  ]
+}

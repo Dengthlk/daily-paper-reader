@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-shin-m3docdep-multi-modal-multi-page-multi-document-dependency-chunking-with-large-vision-language-models-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 8,
+      "index": 1,
+      "width": 645,
+      "height": 322
+    }
+  ]
+}

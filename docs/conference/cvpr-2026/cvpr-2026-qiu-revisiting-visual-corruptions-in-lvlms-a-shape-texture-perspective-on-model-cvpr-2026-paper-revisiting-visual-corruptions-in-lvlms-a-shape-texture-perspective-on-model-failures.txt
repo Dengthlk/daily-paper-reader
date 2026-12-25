@@ -1,0 +1,251 @@
+Title: Revisiting Visual Corruptions in LVLMs: A Shape-Texture Perspective on Model Failures
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Qiu_Revisiting_Visual_Corruptions_in_LVLMs_A_Shape-Texture_Perspective_on_Model_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:54:08 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# Revisiting Visual Corruptions in LVLMs: A Shape–Texture Perspective on Model Failures 
+
+# Xinkuan Qiu 1,3,5 , Meina Kan 2, Zhenliang He 2, Yongbin Zhou 1,4 , Shiguang Shan 2    
+
+> 1Institute of Information Engineering, Chinese Academy of Sciences, Beijing, 100085, China
+> 2Institute of Computing Technology, Chinese Academy of Sciences, Beijing, 100190, China
+> 3School of Cyber Security, University of Chinese Academy of Sciences, Beijing, 100049, China
+> 4School of Cyber Science and Engineering, Nanjing University of Science and Technology, Nanjing, 210094, China
+> 5State Key Laboratory of Cyberspace Security Defense, Beijing, 100085, China
+> qiuxinkuan@iie.ac.cn, {kanmeina, hezhenliang, sgshan }@ict.ac.cn, zhouyongbin@njust.edu.cn
+
+# Abstract 
+
+Large vision–language models (LVLMs) are highly vul-nerable to visual corruptions, compromising their reliabil-ity and limiting real-world deployment. Prior work has attributed this degradation primarily to insufficient visual grounding and overreliance on language priors. However, these explanations often overlook the heterogeneous nature of corruptions, which perturb model perception in funda-mentally different ways. We revisit this problem from a corruption-centric view and show that diverse corruptions can be organized along two complementary perceptual di-mensions— shape and texture —which induce distinct fail-ure modes. To address them, we propose Shape–Texture Dual-Path Contrastive Decoding (ST-CD) , a training-free inference framework that constructs complementary con-trastive views to diagnose and correct shape- and texture-induced biases through adaptive fusion. Experiments across multiple LVLMs and robustness benchmarks demon-strate that ST-CD consistently improves robustness under heterogeneous corruptions, suggesting that leveraging the complementarity between shape and texture provides a gen-eral and effective principle for robust multimodal models. 
+
+# 1. Introduction 
+
+Large vision–language models (LVLMs) have made re-markable progress in open-ended visual reasoning and mul-timodal understanding, exhibiting strong generalization, es-pecially in zero-shot scenarios [21, 27, 35, 37, 39]. How-ever, their performance heavily depends on the assumption of high-quality visual inputs. Recent studies reveal that LVLMs are highly vulnerable to image corruptions such as noise, blur, and geometric distortions [9, 24, 33, 41], posing serious risks in safety-critical applications. Prior work attributes this degradation to insufficient vi-sual grounding, over-reliance on linguistic priors, or mis-alignment between visual and textual representations [9, 16, 41]. Despite these insights, most approaches treat corrup-tion as a monolithic form of “visual noise,” without exam-ining how different corruption mechanisms interact with the perceptual structure of LVLMs. In this work, we take a corruption-centric perspec-tive and revisit LVLM behavior under heterogeneous cor-ruptions . Through an analysis of representation shifts in a shape–texture perceptual subspace, we find that vi-sually diverse corruptions naturally cluster into two cate-gories: (i) shape-degraded corruptions (e.g., blur, geomet-ric distortions) that mainly impair global structural infor-mation, and (ii) texture-degraded corruptions (e.g., noise, color shifts) that disrupt local appearance cues. A com-plementary study further reveals two corresponding failure patterns (Figure 1): shape-degraded corruptions bias pre-dictions toward texture-similar but shape-mismatched cat-egories, whereas texture-degraded corruptions induce the opposite effect. Together, these observations establish a co-herent perceptual framework for understanding corruption-induced failures in LVLMs. Motivated by these findings, we propose Shape–Texture Dual-Path Contrastive Decoding (ST-CD), a training-free inference framework that explicitly disentangles and cor-rects shape- and texture-degradation induced failure modes. ST-CD constructs two semantically grounded contrastive views—an edge-extracted view that emphasizes global con-tours and a jigsaw-permuted view that preserves local tex-ture statistics—serving as diagnostic probes to amplify spe-cific degradation effects. By comparing logits from the original and contrastive inputs, ST-CD derives shape- and texture-specific correction signals and fuses them via an adaptive entropy-based weighting scheme. This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 40845 Figure 1. Different failure modes induced by heterogeneous corruptions. Line plots show the logit values of top candidate classes under increasing corruption severity. Left: Blur and geometric distortions primarily degrade shape cues, forcing the model to rely more on texture and leading to misclassifications such as bear or sheep . Right: Noise and color corruptions mainly degrade texture cues, shifting predictions toward shape-similar classes such as wolf .
+
+We evaluate ST-CD on three representative LVLMs (LLaVA-1.5, Qwen-VL, mPLUG-Owl2) and four robust-ness benchmarks (ImageNet10-C, MMBench-C, POPE-MSCOCO-C, and the real-world RWIC-VQA). Across ar-chitectures, tasks, and corruption types, ST-CD consistently achieves state-of-the-art or second-best robustness, while incurring only modest inference overhead. The key contributions of this work are as follows: • We present a corruption-centric analysis of LVLM ro-bustness, showing that heterogeneous corruptions can be organized along two perceptual dimensions—shape and texture—leading to complementary failure modes. • We introduce ST-CD, a shape–texture dual-path con-trastive decoding framework that constructs semantically grounded contrastive views and adaptively fuses their cor-rections, all in a training-free manner. • We conduct extensive experiments across multiple LVLMs and benchmarks, demonstrating consistent ro-bustness gains. We provide diagnostic case studies and ablations that validate the effectiveness and interpretabil-ity of the proposed approach. To facilitate reproducibility, we release the code and dataset at https://github. com/EdyQiu/ST-CD .
+
+# 2. Related Work 
+
+Shape–Texture Representations and Model Robustness. 
+
+The interplay between shape and texture cues has been ex-tensively explored in visual recognition [2, 8, 11, 30, 42], with mounting evidence that these cues contribute differ-ently to model robustness. Geirhos et al. [7] showed that shape-biased models generalize better under diverse corrup-tions, whereas texture-biased models tend to overfit super-ficial appearance patterns. Building on this, Shi et al. [32] explicitly disentangled shape and texture features via self-information, selectively suppressing texture-dominated re-gions. Conversely, Li et al. [19] argued that excessive re-liance on either cue can lead to brittle behavior and ad-vocated for balanced representation learning using cue-conflicting datasets. More recently, Qiu et al. [29] observed that under certain corruptions such as blur or elastic defor-mation, texture information may even prove more reliable than shape information. These studies collectively suggest that shape and texture provide complementary perceptual cues for visual robustness. While prior work integrates these cues during training—at either the image or feature level—our work is the first to exploit their complementarity in an inference-time decoding framework. 
+
+Visual Contrastive Decoding. Contrastive decoding has recently emerged as a training-free approach to enhance output reliability in large language models [12, 18, 34], and has been extended to LVLMs to mitigate object hal-lucinations by reducing over-reliance on language priors. Leng et al. [16] introduced Visual Contrastive Decoding (VCD), which constructs contrastive logits from noisy im-age variants to suppress overconfident or biased predic-tions. Subsequent work explores alternative contrastive sig-nals: M3ID [4] and Image Contrastive Decoding (ICD) [36] rely on text-only contexts; Language Contrastive Decod-ing (LCD) [25] introduces misleading instructions as con-trastive prompts; and Visual Augmented Contrastive De-coding (VACoDe) [14] and Lee et al. [15] employ diverse image augmentations. 40846 Overall, our work bridges these two lines of re-search by integrating perceptual shape–texture analysis with contrastive decoding, yielding a unified framework for corruption-robust inference. Unlike prior methods that rely on semantic perturbations or stochastic augmentations, our approach introduces two semantically grounded and perceptually complementary contrastive views—edge ex-traction and jigsaw permutation—to explicitly disentangle shape- and texture-degraded failure modes. 
+
+# 3. Failure Modes under Visual Corruptions 
+
+Prior studies have attributed the degradation of LVLMs under visual perturbations to factors such as insufficient grounding in visual evidence , over-reliance on linguistic priors , and misalignment between visual and linguistic rep-resentations [9, 16, 41]. However, these perspectives over-look the heterogeneity of visual corruptions : different corruption types stem from distinct degradation mecha-nisms and thus interfere with perception in fundamentally different ways. From this standpoint, we adopt a corruption-centric view to revisit LVLM behavior under heterogeneous corrup-tions. In Section 3.1, we analyze representation shifts within a shape–texture perceptual subspace and show that diverse corruption types naturally cluster into two cate-gories, shape-degraded and texture-degraded , depending on whether they primarily destroy global structure or local appearance cues. In Section 3.2, we further demonstrate that these two corruption groups give rise to distinct predic-tion behaviors, revealing two characteristic failure mecha-nisms of LVLMs. Together, these analyses establish a co-herent perceptual framework for understanding corruption-induced failures. 
+
+## 3.1. Shape- and Texture-Degraded Corruptions 
+
+Existing robustness benchmarks introduce a large variety of corruption types, such as MSRVTT-P [31] (19 types), MMRobustness [28] (29 types), and MMCBench [40] (17 types). Although these perturbations appear diverse, they can be interpreted through a unified perceptual lens: they degrade visual information along two fundamental dimen-sions— shape structure and texture appearance . We adopt shape and texture as the two principal perceptual dimen-sions for two reasons: (i) together they span the full space of spatial visual information, and (ii) they represent semanti-cally meaningful and complementary cues that jointly guide perception and decision-making. Following Geirhos et al. [7], we define shape as the set of contours that describe an object’s 3D form. Edge detection methods naturally capture this 2D projection; we employ the Canny detector for its clear delineation of object bound-aries. Inspired by Feng et al. [5], we define texture as the shape-independent component of the image. Following the   
+
+> Figure 2. Corruption-induced feature shifts in shape–texture subspace. Each color denotes a corruption type, and stars mark cluster centers.
+
+jigsaw puzzle approach [3, 26], we use permuted patches to represent texture, where global shape information is largely destroyed while local texture statistics are preserved. We construct a 10-class subset of ImageNet as the base dataset and apply eight corruption types—Gaussian and speckle noise, motion and defocus blur, shearing and elastic transformations, color inversion and channel shuf-fling—each with five severity levels, resulting in 40 cor-rupted subsets. We use LLaVA to extract image features and compute the mean feature vector, yielding fclean for the clean dataset, fedge and fjigsaw for the edge-extracted and jigsaw-permuted views, and fc for each corrupted sub-set c. The displacement vectors vshape = fedge − fclean 
+
+and vtexture = fjigsaw − fclean capture how model repre-sentations shift when emphasizing shape or texture cues, respectively. We orthogonalize these two directions via the Gram–Schmidt process to obtain an orthonormal basis 
+
+{ushape , u texture }, defining a shape–texture perceptual sub-space . For each corruption subset c, we compute the mean feature displacement ∆fc = fc − fclean and project it onto this subspace, yielding coordinates xc = ∆ f ⊤ 
+
+> c
+
+ushape and 
+
+yc = ∆ f ⊤ 
+
+> c
+
+utexture .As shown in Fig. 2, blur and geometric distortions exhibit negative displacements along the x-axis, indicat-ing reduced similarity to the edge-extracted view and are thus characterized as shape-degraded corruptions. Con-versely, noise and color corruptions shift negatively along the y-axis, reflecting diminished similarity to the jigsaw-permuted view and are consequently identified as texture-degraded corruptions. The near-orthogonality of these dis-placement directions confirms that heterogeneous corrup-tions perturb LVLM perception along two complementary dimensions— shape and texture .40847 Figure 3. Overview of Shape–Texture Dual-Path Contrastive Decoding (ST-CD). ST-CD extends visual contrastive decoding to handle unknown or mixed corruptions by introducing two specialized branches: a shape-aware path based on edge extraction and a texture-aware path based on jigsaw permutation. Their calibration signals are adaptively fused based on prediction uncertainty, enabling robust and corruption-agnostic inference in real-world scenarios. 
+
+## 3.2. Shape- and Texture-Degraded Failure Modes 
+
+To verify that heterogeneous corruptions induce distinct failure modes, we conduct a qualitative pilot study using ImageNet images corrupted by four representative types: blur, noise, color shifts, and geometric distortions. We an-alyze the model’s logit distributions as corruption severity increases from level 1 to 5. Figure 1 illustrates a represen-tative example: for a dog image, blur and geometric distor-tions shift predictions toward bear and sheep , while noise and color corruptions bias predictions toward wolf , reveal-ing two distinct failure patterns. This phenomenon can be explained by the differential loss of shape and texture information. Blur and geometric corruptions primarily degrade shape cues, forcing the model to rely more on texture and favor categories with similar tex-ture characteristics (e.g., bear ). Conversely, noise and color corruptions disrupt texture cues, increasing dependence on shape and shifting predictions toward categories with sim-ilar global structures (e.g., wolf ). These observations con-firm that heterogeneous corruptions interfere with LVLM perception along distinct perceptual axes by disproportion-ately damaging either shape or texture information. 
+
+# 4. Methods 
+
+In the previous section, we showed that heterogeneous image corruptions induce two distinct failure modes in LVLMs by disproportionately degrading either shape or tex-ture cues. Building upon this, we propose Shape–Texture Dual-Path Contrastive Decoding (ST-CD) , an inference-time framework that explicitly disentangles and corrects these perceptual biases. Unlike conventional contrastive de-coding, which relies on a single augmentation, ST-CD con-structs two complementary decoding paths—one emphasiz-ing shape and the other texture —and adaptively fuses their corrective signals based on corruption characteristics. This design provides a minimal yet sufficient perceptual basis for robust reasoning under unknown corruptions. 
+
+## 4.1. Overview 
+
+As shown in Fig. 3, the ST-CD pipeline include three stages: 1. Logit Generation. Given a corrupted image V , the LVLM produces its base logits Lo = f (V ). Two con-trastive views are then constructed to emphasize com-plementary perceptual cues: • Shape path: an edge-extracted image Vs that pre-serves global contours while suppressing fine texture. The resulting logits Ls = f (Vs) amplify the failure mode induced by shape degradation. • Texture path: a jigsaw-permuted image Vt that re-tains local texture statistics but destroys spatial struc-ture. The resulting logits Lt = f (Vt) amplify the fail-ure mode induced by texture degradation. 2. Contrastive Calibration. Each branch quantifies the bias arising from unreliable shape or texture cues via logit differences: 
+
+∆s = Lo − Ls, ∆t = Lo − Lt.
+
+3. Adaptive Fusion. ST-CD integrates the two correction terms into a unified prediction: 
+
+˜L = Lo + Eo
+
+Es
+
+(Lo − Ls) + Eo
+
+Et
+
+(Lo − Lt), (1) 40848 where Eo, Es, and Et denote the entropies of the origi-nal and contrastive logits. The ratios Eo 
+
+> Es
+
+and Eo 
+
+> Et
+
+serve as adaptive weights that modulate correction strength based on prediction confidence and contrastive reliability. 
+
+## 4.2. Case Study: Shape-Degraded Corruption 
+
+To illustrate how ST-CD operates, we present a step-by-step example on a shape-degraded corruption, shown in Fig-ure 3. Given a corrupted input V (e.g., a dog image distorted by elastic transformation) where shape information is heav-ily degraded, the LVLM’s prediction Lo = f (V ) tends to favor texture-similar categories (e.g., bear ). To diagnose and correct this bias, we generate two con-trastive views. A shape-targeted image Vs is obtained via edge extraction, which amplifies shape-related biases; the resulting logits Ls = f (Vs) show an exaggerated prefer-ence for bear , reflecting the model’s overreliance on cor-rupted shape cues. A texture-targeted image Vt is cre-ated through jigsaw permutation, which disrupts both global structure (due to elastic transformation) and local consis-tency (due to patch shuffling). As a result, its logits Lt =
+
+f (Vt) are nearly uniform across classes, providing little dis-criminative information. The contrastive differences ∆s = Lo − Ls and ∆t =
+
+Lo −Lt represent correction signals from the shape and tex-ture perspectives, respectively. In this case, ∆s captures a meaningful correction against shape degradation, suppress-ing the inflated logit of the bear class, whereas ∆t carries little useful signal due to the high uncertainty of Lt.ST-CD fuses both corrections into a unified prediction 
+
+˜L. Because Lt exhibits high entropy (indicating low reli-ability), its contribution is downweighted by the entropy-based fusion, while the shape correction term Eo 
+
+> Es
+
+(Lo − Ls)
+
+is emphasized. This adaptive mechanism ensures that ST-CD selectively amplifies corrections relevant to the actual degradation type, recovering the correct class prediction. Overall, this process disentangles misleading shape cues from more reliable texture information. By comparing pre-dictions on original and contrastive views, the model quan-tifies shape-induced bias and introduces a corrective term to counteract it, effectively serving as a shape-bias regularizer 
+
+that mitigates overreliance on corrupted structural features. 
+
+## 4.3. Comparison with Existing VCD Methods 
+
+Recent works such as Visual Contrastive Decoding (VCD) [16] and Visual-Augmented Contrastive Decoding (VACoDe) [14] differ from our method in both objective and design focus. VCD mitigates language-induced hallu-cinations by contrasting logits from semantically perturbed inputs, emphasizing semantic-level calibration between vi-sual and linguistic modalities. VACoDe, in contrast, ag-gregates multiple stochastic augmentations (e.g., cropping, flipping, and noise) to improve robustness through statisti-cal diversity. Our method is motivated by a different perspective: visual corruptions are heterogeneous and should not be treated with a single generic perturbation or a collection of common augmentations. Instead, we organize corruption effects along a compact and near-orthogonal shape–texture 
+
+perceptual axis, which captures two dominant failure modes in corrupted visual inputs. This explicitly models corrup-tion characteristics rather than relying on semantic debias-ing or augmentation diversity alone. ST-CD is a principled instantiation of this perspective. It extends contrastive decoding from semantic/augmentation-level calibration toward perceptual-level correction for cor-ruption robustness. Our ablation studies further support this design: the proposed shape–texture decomposition consis-tently outperforms alternative contrastive dimensions and the two probes show strong complementarity. The main re-sults across multiple backbones and benchmarks also vali-date the effectiveness and generality of this perceptual con-trastive formulation. 
+
+## 4.4. Entropy-Based Weighting Scheme 
+
+We introduce an entropy-based weighting strategy that implements a confidence-aware, self-adaptive correction mechanism. The entropy of the original prediction, Eo,measures the model’s confidence and determines whether external calibration is needed. A higher Eo indicates greater uncertainty and potential distribution shift, prompt-ing stronger contrastive correction, whereas a lower Eo sug-gests confident predictions where correction should be sup-pressed to avoid over-adjustment. Similarly, the entropies 
+
+Es and Et estimate the reliability of shape- and texture-based corrections, respectively: lower entropy implies con-fident and discriminative responses, while higher entropy denotes unreliable signals. Consequently, the weighting ratios Eo 
+
+> Es
+
+and Eo 
+
+> Et
+
+achieve 
+
+bidirectional confidence modulation : they amplify reli-able corrections when the model is uncertain and attenuate them when it is confident. This adaptive mechanism allows ST-CD to dynamically regulate calibration strength at the sample level. We further evaluate alternative fusion strate-gies in ablation, including fixed, distance-based, entropy-based, and learnable weightings. 
+
+# 5. Experiments 
+
+## 5.1. Experimental Settings 
+
+Comparative Methods. To the best of our knowledge, ST-CD is the first method specifically designed to enhance the robustness of LVLMs under visual corruptions. For fair comparison, we evaluate ST-CD against representa-tive VCD-based methods, including VCD [16], ICD [36], LCD [25], and VACoDe [14]. 40849 Evaluated Models. We assess performance on three rep-resentative LVLMs—LLaVA-1.5 [22], Qwen-VL [1], and mPLUG-Owl2 [38]—to ensure generality across architec-tures. These models are widely adopted in recent LVLM benchmarks [6, 17] and prior VCD-based studies, provid-ing a strong and consistent basis for comparison. The com-puting environment and implementation details are docu-mented in Appendix B1 and B2, respectively. 
+
+Datasets. Our primary experiments are conducted on ImageNet10-C, a 10-class subset of ImageNet-C [7] across eight corruption types. While ImageNet-C was originally designed for classification tasks, we adapt it to the LVLM setting by prompting the model to identify the main object in each image from a fixed 10-class textual list. This avoids lengthy prompts and mitigates instruction-following issues. To evaluate generalization beyond classification, we further test on MMBench-C and POPE-MSCOCO-C, the corrupted versions of MMBench [23] and POPE-MSCOCO [20], respectively. MMBench covers 4,329 QA pairs across 20 fine-grained vision-language tasks, while POPE-MSCOCO focuses on object hallucination with 9,000 QA samples. We apply the same eight corrup-tion types as used in ImageNet10-C for consistency, using the imgaug library [13]. To better evaluate real-world ro-bustness, we construct Real-World Image Corruption VQA dataset (RWIC-VQA), a validation set of 1,153 samples derived from public image restoration datasets. It covers five common degradations (noise, blur, rain, snow, haze) and seven fine-grained perception tasks following the MM-Bench format. RWIC-VQA serves as a realistic testbed for assessing LVLM perception robustness, with design details provided in Appendix A1. Together, these four datasets provide a comprehensive evaluation protocol spanning dataset diversity, task variety, and synthetic-to-real shifts. Illustrations of QA pairs and the corruption generation code are provided in Appendix A2 and C1, respectively. 
+
+## 5.2. Experimental Results 
+
+The top-left panel of Table 1 presents the performance comparison of various methods across four corruption scenarios on the ImageNet10-C dataset. The best and second-best results are highlighted in bold and underline. As shown, the proposed ST-CD consistently outperforms existing approaches across three representative LVLM architectures—LLaVA-1.5, Qwen-VL, and mPLUG-Owl2. Specifically, ST-CD achieves the best or second-best per-formance in all scenarios, improving average accuracy over the baseline models by 10.0%, 6.5%, and 8.4%, respec-tively. Compared to the standard VCD method, ST-CD fur-ther yields gains of 3.2%, 3.1%, and 4.7% on the three ar-chitectures, validating its effectiveness in mitigating errors caused by shape and texture degradations. A closer examination of competing methods reveals that existing contrastive decoding variants exhibit architecture-and corruption-dependent strengths, with no single method consistently dominating across all corruption types. For ex-ample, under the LLaVA-1.5 backbone, VCD performs best on blur corruptions, LCD excels under color transforma-tions, while VACoDe achieves higher accuracy on noise and geometric transformations. This diversity further highlights the stability of ST-CD, whose consistent performance aligns with its design goal of addressing heterogeneous corruption types through shape–texture disentanglement. Importantly, the improvements of ST-CD do not stem from simply adding more contrastive branches, but from its principled dual-path design that explicitly decouples shape and texture cues. In contrast, although VACoDe integrates up to seven contrastive views, it still lags behind ST-CD with a 4.2 × inference cost of standard VCD, whereas ST-CD achieves substantial robustness gains with only 1.5 ×
+
+computational overhead, striking a favorable balance be-tween accuracy and efficiency. Details on inference effi-ciency and latency are provided in Appendix B3. Tables 1 further report robustness evaluations on the MMBench-C, POPE-MSCOCO-C, and RWIC-VQA benchmarks. We also evaluated the performance of ST-CD in broader settings like mixed corruption, additional corrup-tion, and longer text generation in Appendix B4. Across diverse tasks, datasets, architectures, and corruption types, ST-CD maintains consistent superiority, achieving the high-est average robustness scores. Notably, its strong perfor-mance on the real-world RWIC-VQA dataset underscores the practical applicability of ST-CD and demonstrates its exceptional generalization ability in challenging, heteroge-neous test environments. 
+
+# 6. Ablation Study 
+
+## 6.1. Effectiveness of Contrastive Image Generation 
+
+A core strength of ST-CD lies in its ability to explicitly expose shape- and texture-induced failure modes through carefully designed contrastive images. To assess the effec-tiveness of our generation strategy, we compare our Edge Extraction and Jigsaw Permutation designs with six al-ternative contrastive image construction methods adapted from prior work: Diffusion Noise [16], Blank Image [4, 25], 
+
+Downsample [15], and standard Crop , Erase , and Flip aug-mentations [14]. All methods are integrated into a standard single-path VCD framework and evaluated under identical settings using LLaVA-1.5 on the ImageNet10-C dataset. As shown in Table 2, our proposed edge and jigsaw 
+
+strategies consistently outperform all alternatives across di-verse corruption types. Edge-based views achieve the high-est accuracy under blur and geometric distortions, effec-40850 Model Method ImageNet10-C Avg RWIC-VQA Avg Noise Blur Color Geometric Noise Blur Rain Haze Snow LLaVA-1.5 Baseline 72.2 69.5 82.3 72.3 74.1 62.3 70.3 73.9 54.2 78.9 67.9 ICD 78.1 78.6 90.0 76.4 80.8 69.8 74.3 74.7 60.4 77.8 71.4 VCD 79.6 79.8 89.5 79.3 82.1 69.9 73.9 74.3 61.1 76.7 71.2 LCD 80.0 78.3 91.3 81.1 82.7 73.4 74.9 75.9 57.6 77.8 71.9 VACoDe 80.4 79.7 89.7 81.9 82.9 72.3 76.5 79.5 61.8 83.3 74.7 
+
+Ours 80.4 82.1 90.9 83.1 84.1 74.4 78.3 78.7 65.3 82.2 75.8 
+
+mPLUG-Owl2 Baseline 50.0 64.2 85.6 70.6 67.6 62.9 67.9 69.5 60.4 76.7 67.5 ICD 50.9 68.0 88.5 76.5 71.0 73.6 67.9 72.3 54.2 78.9 69.4 VCD 51.5 69.2 89.3 73.1 70.8 69.9 71.4 71.5 56.9 78.9 69.7 LCD 55.6 71.1 89.2 76.2 73.0 75.1 71.6 75.1 58.3 78.9 71.8 VACoDe 54.1 70.2 88.1 76.0 72.1 72.5 71.2 73.9 56.3 82.2 71.2 
+
+Ours 58.1 71.3 90.3 76.7 74.1 74.8 72.2 76.3 61.1 85.6 74.0 
+
+Qwen-VL Baseline 36.9 51.6 76.2 68.8 58.4 50.6 54.6 59.0 40.3 77.8 56.5 ICD 41.9 53.9 83.7 72.9 63.1 61.1 59.0 64.3 57.6 83.3 65.1 VCD 41.9 58.8 81.8 72.6 63.8 59.8 62.4 73.1 50.7 81.1 65.4 LCD 47.1 58.4 86.7 75.3 66.9 63.2 62.7 71.1 53.5 84.4 67.0 VACoDe 43.5 56.8 78.7 75.7 63.7 61.0 60.1 69.1 51.4 77.8 63.9 
+
+Ours 47.9 63.4 84.3 75.7 67.8 68.8 63.5 74.7 58.3 84.4 69.9 
+
+Model Method MMBench-C Avg POPE-MSCOCO-C Avg Noise Blur Color Geometric Noise Blur Color Geometric LLaVA-1.5 Baseline 57.9 57.9 64.7 62.3 60.7 77.8 77.4 79.0 77.4 77.9 ICD 60.0 59.7 66.4 65.3 62.8 78.2 78.3 79.8 78.4 78.7 VCD 59.5 60.4 66.8 64.3 62.7 79.3 79.5 81.6 79.5 80.0 LCD 60.1 58.5 66.4 64.9 62.5 79.2 80.2 80.6 79.4 79.8 VACoDe 61.3 60.9 66.6 66.1 63.7 79.1 78.9 78.9 79.9 79.2 
+
+Ours 61.7 61.2 66.9 66.3 64.0 81.7 82.4 81.0 81.6 81.7 
+
+mPLUG-Owl2 Baseline 49.8 54.4 66.4 63.0 58.4 74.0 76.0 78.7 76.7 76.4 ICD 50.8 55.6 67.9 63.3 59.4 75.3 77.3 80.2 77.7 77.6 VCD 51.3 56.1 67.6 63.6 59.6 75.8 77.3 79.8 77.4 77.6 LCD 51.3 56.6 68.4 64.4 60.2 75.9 78.9 79.4 77.1 77.8 VACoDe 52.0 55.9 65.8 64.1 59.4 75.8 77.4 76.5 76.9 76.6 
+
+Ours 52.3 56.9 68.3 64.6 60.5 76.8 78.6 81.4 78.9 78.9 
+
+Qwen-VL Baseline 34.8 36.2 48.3 45.9 41.3 65.7 67.6 73.6 70.9 69.4 ICD 38.4 41.5 55.1 51.3 46.6 69.6 69.3 75.7 73.4 72.0 VCD 39.3 42.0 56.0 52.4 47.4 69.2 73.7 76.5 74.8 73.6 LCD 40.1 43.9 55.7 53.7 48.3 71.1 73.8 78.1 74.9 74.5 VACoDe 40.4 42.1 55.6 54.2 48.1 71.7 74.1 76.6 75.6 74.5 
+
+Ours 41.3 43.7 57.5 55.4 49.5 73.6 76.1 77.9 76.6 76.0 
+
+> Table 1. Comparison of ST-CD with VCD-based baselines on ImageNet10-C, RWIC-VQA, MMBench-C, and POPE-MSCOCO-C.
+
+tively capturing shape-degraded failure modes. Jigsaw-based views perform best under noise and color corruptions, correcting texture-degraded biases. While simple augmen-tations such as crop and blank offer moderate gains, their ef-fects are less consistent across corruption categories. These results yield two key insights: (1) Contrastive views that ex-plicitly target shape or texture degradation substantially en-hance VCD robustness; (2) Edge extraction and jigsaw per-mutation are not only individually effective but also com-plementary, validating their integration in the dual-path de-sign of ST-CD. We also claim that ST-CD is framework-level and not tied to Canny/jigsaw; we use them as simple instantia-tions that are plug-and-play. For challenging cases (e.g., very low resolution), the shape probe can be replaced by a learning-based edge extractor (e.g., PiDiNet/DexiNed), yielding more informative cues. 40851 Strategies Blur Geometric Noise Color Avg Defocus Motion Shear Elastic Speckle Gaussian Invert Channel vanilla 68.6 72.8 85.8 56.4 73.6 72.8 74.6 86.8 73.9 Diffusion Noise 77.8 82.0 94.6 62.4 82.8 67.0 87.6 93.0 80.9 Downsample 75.2 81.0 95.0 54.8 82.0 74.2 86.8 94.6 80.5 Crop 77.0 81.6 94.6 66.6 84.6 74.0 86.8 94.8 82.5 Erase 76.6 82.4 95.6 63.6 84.2 73.8 85.6 94.2 82.0 Flip 77.2 82.0 94.2 66.8 83.8 71.2 86.0 93.6 81.9 Blank image 77.2 82.4 96.0 64.8 85.8 73.6 85.8 96.0 82.7 
+
+Canny Edge 79.2 84.4 96.6 68.4 86.6 73.6 83.8 92.0 83.1 
+
+Jigsaw Puzzle 76.6 84.2 96.4 66.2 87.4 74.8 87.8 96.4 83.7 
+
+> Table 2. Ablation on contrastive view generation. Shape-focused views (e.g., Canny Edge) perform best on blur and geometric corruptions, while texture-focused views (e.g., Jigsaw Puzzle) excel under noise and color corruptions.
+
+## 6.2. Exploration of the Weighting Strategy 
+
+We next investigate the impact of different fusion weight-ing schemes for combining shape- and texture-based cor-rections in the ST-CD framework. Specifically, we examine both heuristic and data-driven strategies for determining the weights  αs and  αt, which control the relative contributions of each path. Proper calibration of these coefficients is crit-ical to achieving robustness across diverse corruption types. • Fixed Weights. This baseline adopts constant weights for both paths, following the default VCD setting: 
+
+F ix : αs = 1 , α t = 1 
+
+• Distance-Based Weights. Weights are assigned accord-ing to the distance between contrastive and original logits. A larger distance indicates a stronger corruption effect, prompting a larger corrective term: 
+
+Distance : αs = ∥Lo − Ls∥, αt = ∥Lo − Lt∥
+
+• Entropy-Based Weights. Logit entropy serves as a proxy for prediction confidence, as introduced in Sec. 4.4: 
+
+Entropy : αs = Eo
+
+Es
+
+, αt = Eo
+
+Et
+
+• Learned Weights. This strategy trains a lightweight ResNet-18 [10] predictor  fα on frequency-domain rep-resentations  Xf of 30% corrupted images to regress 
+
+(αs, α t). Frequency-domain inputs highlight corruption-specific patterns (e.g., high-frequency noise), enabling the model to adaptively determine optimal weighting. The predictor is trained using cross-entropy loss to align the fused logits with the ground truth. Training details are provided in Appendix B5. 
+
+Learned : ( αs, α t) = fα(Xf )
+
+All experiments are conducted on the ImageNet10-C dataset using LLaVA-1.5. As shown in Table 3, all tested 
+
+Method Noise Blur Color GM Avg 
+
+Fix 80.0 81.4 89.9 82.5 83.5 Distance 80.5 81.2 89.8 82.7 83.6 Entropy (ours) 80.4 82.1 90.9 83.1 84.1 Learned 83.2 84.9 92.9 84.1 86.3 
+
+> Table 3. Ablation on weighting strategies.
+
+strategies yield competitive results, reflecting the inherently complementary nature of shape- and texture-based calibra-tions. Among heuristic approaches, the Entropy strategy achieves the highest average accuracy of 84.1%, validating the effectiveness of uncertainty-aware weighting. The best overall performance is achieved by the data-driven Learned variant, which attains an average accu-racy of 86.3%, surpassing rule-based methods by over 2 percentage points. This result highlights the potential of lightweight, data-driven modules to capture corruption-specific patterns for dynamic fusion. However, it also as-sumes access to a small portion of corrupted validation data, which may be impractical in zero-shot settings. In such cases, entropy-based weighting provides a strong model-agnostic alternative, requiring no additional data or fine-tuning while maintaining competitive robustness. 
+
+# 7. Conclusion 
+
+In this work, we revisited the robustness of LVLMs from a corruption-centric perspective and revealed that heteroge-neous visual corruptions can be systematically organized along two complementary perceptual dimensions—shape and texture—each inducing distinct failure modes. Build-ing on this insight, we proposed ST-CD, a training-free framework that constructs shape- and texture-oriented con-trastive views and adaptively fuses their corrections via entropy-based weighting. The superior results of ST-CD across multiple settings highlight the importance of lever-aging shape–texture complementarity as a general and ef-fective principle for improving multimodal robustness. 40852 Acknowledgements 
+
+This work is partially supported by the National Natural Science Foundation of China (Nos.U2336205, 62495082 and 62495084) and the China Postdoctoral Science Foun-dation (2025T180415). 
+
+# References 
+
+[1] Jinze Bai, Shuai Bai, Yunfei Chu, Zeyu Cui, Kai Dang, Xi-aodong Deng, Yang Fan, and et al. Qwen technical report. 
+
+arXiv preprint arXiv:2309.16609 , 2023. 6 [2] Nicholas Baker, Hongjing Lu, Gennady Erlikhman, and Philip J Kellman. Deep convolutional networks do not clas-sify based on global object shape. PLoS Computational Bi-ology , 14(12):e1006613, 2018. 2 [3] Silvia Bucci, Antonio D’Innocente, Yujun Liao, Fabio M. Carlucci, Barbara Caputo, and Tatiana Tommasi. Self-supervised learning across domains. IEEE Transactions on Pattern Analysis and Machine Intelligence , 44(9):5516– 5528, 2021. 3 [4] Alessandro Favero, Luca Zancato, Matthew Trager, Sid-dharth Choudhary, Pramuditha Perera, Alessandro Achille, Ashwin Swaminathan, and Stefano Soatto. Multi-modal hallucination control by visual information grounding. In 
+
+IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 14303–14312, 2024. 2, 6 [5] Zeyu Feng, Chang Xu, and Dacheng Tao. Self-supervised representation learning by rotation feature decoupling. In 
+
+Proceedings of the IEEE/CVF Conference on Computer Vi-sion and Pattern Recognition , pages 10364–10374, 2019. 3 [6] Chaoyou Fu, Yi-Fan Zhang, Shukang Yin, Bo Li, Xinyu Fang, Sirui Zhao, Haodong Duan, et al. Mme-survey: A comprehensive survey on evaluation of multimodal llms. 
+
+arXiv preprint arXiv:2411.15296 , 2024. 6 [7] Robert Geirhos, Patricia Rubisch, Claudio Michaelis, Matthias Bethge, Felix A. Wichmann, and Wieland Brendel. Imagenet-trained cnns are biased towards texture; increasing shape bias improves accuracy and robustness. International Conference on Learning Representations , 2018. 2, 3, 6 [8] Robert Geirhos, J¨ orn-Henrik Jacobsen, Claudio Michaelis, Richard Zemel, Wieland Brendel, Matthias Bethge, and Fe-lix A Wichmann. Shortcut learning in deep neural networks. 
+
+Nature Machine Intelligence , 2(11):665–673, 2020. 2 [9] Zhongyi Han, Guanglin Zhou, Rundong He, Jindong Wang, Tailin Wu, Yilong Yin, Salman Khan, Lina Yao, Tongliang Liu, and Kun Zhang. How well does gpt-4v (ision) adapt to distribution shifts? a preliminary investigation. ICLR Workshop on Mathematical and Empirical Understanding of Foundation Models , 2024. 1, 3 [10] Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. Deep residual learning for image recognition. In IEEE con-ference on Computer Vision and Pattern Recognition , pages 770–778, 2016. 8 [11] Katherine Hermann, Ting Chen, and Simon Kornblith. The origins and prevalence of texture bias in convolutional neural networks. In Advances in Neural Information Processing Systems , pages 19000–19015, 2020. 2 [12] Lei Huang, Weijiang Yu, Weitao Ma, Weihong Zhong, Zhangyin Feng, Haotian Wang, Qianglong Chen, et al. Asurvey on hallucination in large language models: Principles, taxonomy, challenges, and open questions. ACM Transac-tions on Information Systems , 43(2):1–55, 2025. 2 [13] Alexander B. Jung, Kentaro Wada, Jon Crall, et al. imgaug: Image augmentation library. https://github.com/ aleju/imgaug , 2020. 6 [14] Sihyeon Kim, Boryeong Cho, Sangmin Bae, Sumyeong Ahn, and Se-Young Yun. Vacode: Visual augmented con-trastive decoding. arXiv preprint arXiv:2408.05337 , 2024. 2, 5, 6 [15] Yi-Lun Lee, Yi-Hsuan Tsai, and Wei-Chen Chiu. Delve into visual contrastive decoding for hallucination mitiga-tion of large vision-language models. arXiv preprint arXiv:2412.06775 , 2024. 2, 6 [16] Sicong Leng, Hang Zhang, Guanzheng Chen, Xin Li, Shijian Lu, Chunyan Miao, and Lidong Bing. Mitigating object hal-lucinations in large vision-language models through visual contrastive decoding. In IEEE/CVF Conference on Com-puter Vision and Pattern Recognition , pages 13872–13882, 2024. 1, 2, 3, 5, 6 [17] Bohao Li, Yuying Ge, Yixiao Ge, Guangzhi Wang, Rui Wang, Ruimao Zhang, and Ying Shan. Seed-bench: Bench-marking multimodal large language models. In IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 13299–13308, 2024. 6 [18] Xiang Lisa Li, Ari Holtzman, Daniel Fried, Percy Liang, Jason Eisner, Tatsunori Hashimoto, Luke Zettlemoyer, and Mike Lewis. Contrastive decoding: Open-ended text gen-eration as optimization. arXiv preprint arXiv:2210.15097 ,2022. 2 [19] Yingwei Li, Qihang Yu, Mingxing Tan, Jieru Mei, Peng Tang, Wei Shen, and Alan Yuille. Shape-texture debiased neural network training. International Conference on Learn-ing Representations , 2020. 2 [20] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucination in large vision-language models. In The 2023 Conference on Empirical Methods in Natural Language Processing , 2023. 6[21] Chia Xin Liang, Pu Tian, Caitlyn Heqi Yin, Yao Yua, Wei An-Hou, Li Ming, Tianyang Wang, Ziqian Bi, and Ming Liu. A comprehensive survey and guide to multimodal large language models in vision-language tasks. arXiv preprint arXiv:2411.06284 , 2024. 1 [22] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. Advances in Neural Information Processing Systems , 2024. 6 [23] Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, and Yike Yuan et al. Mmbench: Is your multi-modal model an all-around player? European Conference on Computer Vision , pages 216–233, 2025. 6 [24] Hashmat Shadab Malik, Fahad Shamshad, Muzammal Naseer, Karthik Nandakumar, Fahad Khan, and Salman Khan. Robust-llava: On the effectiveness of large-scale ro-bust image encoders for multi-modal large language models. 
+
+arXiv preprint arXiv:2502.01576 , 2025. 1 40853 [25] Avshalom Manevich and Reut Tsarfaty. Mitigating hallucinations in large vision-language models (lvlms) via language-contrastive decoding (lcd). arXiv preprint arXiv:2408.04664 , 2024. 2, 5, 6 [26] Mehdi Noroozi and Paolo Favaro. Unsupervised learning of visual representations by solving jigsaw puzzles. In Euro-pean Conference on Computer Vision , pages 69–84, Cham, 2016. Springer International Publishing. 3 [27] OpenAI, Josh Achiam, Steven Adler, Sandhini Agarwal, Lama Ahmad, and et al. Gpt-4 technical report. arXiv preprint arXiv:2303.08774 , 2024. 1 [28] Jielin Qiu, Yi Zhu, Xingjian Shi, Florian Wenzel, Zhiqiang Tang, Ding Zhao, Bo Li, and Mu Li. Benchmarking ro-bustness of multimodal image-text models under distribution shift. Journal of Data-centric Machine Learning Research ,2023. 3 [29] Xinkuan Qiu, Meina Kan, Yongbin Zhou, Yanchao Bi, and Shiguang Shan. Shape-biased cnns are not always superior in out-of-distribution robustness. IEEE/CVF Winter Confer-ence on Applications of Computer Vision , pages 2326–2335, 2024. 2 [30] Samuel Ritter, David GT Barrett, Adam Santoro, and Matt M Botvinick. Cognitive psychology for deep neural networks: A shape bias case study. In International Conference on Ma-chine Learning , 2017. 2 [31] Madeline Schiappa, Shruti Vyas, Hamid Palangi, Yogesh Rawat, and Vibhav Vineet. Robustness analysis of video-language models against visual and language perturbations. In Advances in Neural Information Processing Systems ,pages 34405–34420, 2022. 3 [32] Baifeng Shi, Dinghuai Zhang, Qi Dai, Zhanxing Zhu, Yadong Mu, and Jingdong Wang. Informative dropout for robust representation learning: A shape-bias perspective. In-ternational Conference on Machine Learning , pages 8828– 8839, 2020. 2 [33] Aayush Atul Verma, Amir Saeidi, Shamanthak Hegde, Ajay Therala, Fenil Denish Bardoliya, Nagaraju Machavarapu, Shri Ajay Kumar Ravindhiran, Srija Malyala, Agneet Chat-terjee, Yezhou Yang, and Chitta Baral. Evaluating multi-modal large language models across distribution shifts and augmentations. IEEE/CVF Conference on Computer Vi-sion and Pattern Recognition Workshops , pages 5314–5324, 2024. 1 [34] Boxin Wang, Weixin Chen, Hengzhi Pei, Chulin Xie, Mintong Kang, Chenhui Zhang, Chejian Xu, et al. Decod-ingtrust: A comprehensive assessment of trustworthiness in gpt models. In Advances in Neural Information Processing Systems , 2023. 2 [35] Jiaqi Wang, Hanqi Jiang, Yiheng Liu, Chong Ma, Xu Zhang, Yi Pan, and Mengyuan Liu et al. A comprehen-sive review of multimodal large language models: Perfor-mance and challenges across different tasks. arXiv preprint arXiv:2408.01319 , 2024. 1 [36] Xintong Wang, Jingheng Pan, Liang Ding, and Chris Bie-mann. Mitigating hallucinations in large vision-language models with instruction contrastive decoding. arXiv preprint arXiv:2403.18715 , 2024. 2, 5 [37] Zhengyuan Yang, Linjie Li, Kevin Lin, Jianfeng Wang, Chung-Ching Lin, Zicheng Liu, and Lijuan Wang. The dawn of lmms: Preliminary explorations with gpt-4v(ision). arXiv preprint arXiv:2309.17421 , 2024. 1 [38] Qinghao Ye, Haiyang Xu, Jiabo Ye, Ming Yan, Anwen Hu, Haowei Liu, Qi Qian, Ji Zhang, and Fei Huang. mplug-owl2: Revolutionizing multi-modal large language model with modality collaboration. IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 13040– 13051, 2024. 6 [39] Shukang Yin, Chaoyou Fu, Sirui Zhao, Ke Li, Xing Sun, Tong Xu, and Enhong Chen. A survey on multimodal large language models. National Science Review , 11(12), 2024. 1 [40] Jiawei Zhang, Tianyu Pang, Chao Du, Yi Ren, Bo Li, and Min Lin. Benchmarking large multimodal models against common corruptions. arXiv preprint arXiv:2401.11943 ,2024. 3 [41] Xingxuan Zhang, Jiansheng Li, Wenjing Chu, Junjia Hai, Renzhe Xu, Yuqing Yang, Shikai Guan, Jiazheng Xu, and Peng Cui. On the out-of-distribution generalization of multimodal large language models. arXiv preprint arXiv:2402.06599 , 2024. 1, 3 [42] Yexun Zhang, Ya Zhang, Qinwei Xu, and Ruipeng Zhang. Learning robust shape-based features for domain generaliza-tion. IEEE Access , 8:63748–63756, 2020. 2 40854

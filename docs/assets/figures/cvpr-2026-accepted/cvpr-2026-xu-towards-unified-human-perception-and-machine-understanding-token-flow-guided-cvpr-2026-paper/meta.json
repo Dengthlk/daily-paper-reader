@@ -1,0 +1,62 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xu-towards-unified-human-perception-and-machine-understanding-token-flow-guided-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 1,
+      "index": 1,
+      "width": 1354,
+      "height": 1354
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xu-towards-unified-human-perception-and-machine-understanding-token-flow-guided-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 7,
+      "index": 2,
+      "width": 640,
+      "height": 378
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xu-towards-unified-human-perception-and-machine-understanding-token-flow-guided-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 7,
+      "index": 3,
+      "width": 640,
+      "height": 378
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xu-towards-unified-human-perception-and-machine-understanding-token-flow-guided-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 7,
+      "index": 4,
+      "width": 640,
+      "height": 378
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xu-towards-unified-human-perception-and-machine-understanding-token-flow-guided-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 7,
+      "index": 5,
+      "width": 640,
+      "height": 378
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xu-towards-unified-human-perception-and-machine-understanding-token-flow-guided-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 7,
+      "index": 6,
+      "width": 640,
+      "height": 378
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xu-towards-unified-human-perception-and-machine-understanding-token-flow-guided-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 7,
+      "index": 7,
+      "width": 640,
+      "height": 378
+    }
+  ]
+}

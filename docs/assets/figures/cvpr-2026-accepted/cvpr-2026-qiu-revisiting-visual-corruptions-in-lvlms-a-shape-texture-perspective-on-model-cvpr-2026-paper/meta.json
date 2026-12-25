@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-qiu-revisiting-visual-corruptions-in-lvlms-a-shape-texture-perspective-on-model-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 2,
+      "index": 1,
+      "width": 10953,
+      "height": 4926
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-qiu-revisiting-visual-corruptions-in-lvlms-a-shape-texture-perspective-on-model-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 3,
+      "index": 2,
+      "width": 1770,
+      "height": 1301
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-qiu-revisiting-visual-corruptions-in-lvlms-a-shape-texture-perspective-on-model-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 4,
+      "index": 3,
+      "width": 2263,
+      "height": 934
+    }
+  ]
+}

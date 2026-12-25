@@ -1,0 +1,378 @@
+Title: Residual Decoding: Mitigating Hallucinations in Large Vision-Language Models via History-Aware Residual Guidance
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Chen_Residual_Decoding_Mitigating_Hallucinations_in_Large_Vision-Language_Models_via_History-Aware_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:50:29 GMT
+
+Number of Pages: 12
+
+Markdown Content:
+# Residual Decoding: Mitigating Hallucinations in Large Vision-Language Models via History-Aware Residual Guidance 
+
+## Xinrong Chen 1* Xu Chu 1* Yingmin Qiu 2 Hengyuan Zhang 3† Jing Xiong 3 Shiyu Tang 4
+
+## Shuai Liu 4 Shaokang Yang 4 Cheng Yang 4 Hayden Kwok-Hay So 3 Ngai Wong 3† 1Peking University 2Beijing University of Posts and Telecommunications 
+
+> 3
+
+## University of Hong Kong 4ByteDance Inc. 
+
+## chenxinrong23@stu.pku.edu.cn chuxu@stu.pku.edu.cn 
+
+## Abstract 
+
+Large Vision-Language Models (LVLMs) can reason from image-text inputs and perform well in various multimodal tasks. Despite this success, they are affected by language priors and often produce hallucinations. Hallucinations de-note generated content that is grammatically and syntacti-cally coherent, yet bears no match or direct relevance to visual input. To address this problem, we propose Residual Decoding (ResDec). It is a novel training-free method that uses historical information to aid decoding. The method relies on the internal implicit reasoning mechanism and to-ken logits evolution mechanism of LVLMs to correct biases. Extensive experiments demonstrate that ResDec effectively suppresses hallucinations induced by language priors, sig-nificantly improves visual grounding, and reduces object hallucinations. In addition to mitigating hallucinations, ResDec also performs exceptionally well on comprehensive LVLM benchmarks, highlighting its broad applicability. 
+
+## 1. Introduction 
+
+Large Vision-Language Models (LVLMs) [3, 5, 7, 11, 14, 19, 38, 43, 54, 55, 59, 64, 67, 69, 80] have become a core component of modern artificial intelligence, playing a cru-cial role in various vision-language tasks by seamlessly combining visual perception and language understanding. Despite significant progress in recent years, LVLMs are plagued by hallucinations [9, 21, 24, 32, 41, 58, 68, 77], which impede their reliability and applicability in tasks. Hallucinations in LVLMs can be defined as generating content that is irrelevant to or contradicts the facts in the image [15]. Many studies show that LVLMs hallucinate for three main reasons: statistical pre-training bias [1, 2, 34], weak vision–language alignment [75, 79, 81], and optimiza-                           
+
+> *Equal contribution.
+> †Corresponding author. ABCDABCDABCDABCDABCD
+> language priors
+> How many bananas are there in the image? Options: A: 5, B:4 , C: 3, D: 2
+> ABCD
+> ResDec
+> ABCD
+
+Figure 1. An overview of Residual Decoding. The figure illus-trates the Language-Prior Hallucination by focusing on candidate tokens (i.e. A, B, C, and D), and indicates that Residual Decoding with residual guidance effectively mitigates such hallucinations. 
+
+tion bias [13, 17, 40]. In addition, accumulated language priors [10, 15, 35, 78] during generation further exacerbate these hallucinations. That is, when the model generates re-sponses, textual content gradually fades the visual context, leading to grammatically coherent but visually ungrounded content. This phenomenon can be termed Language-Prior Hallucination. Researchers have explored various approaches to miti-gate Language-Prior Hallucination in LVLMs. Training-based methods include data debiasing [49, 57, 73], modality alignment enhancement [26, 26, 74], and preference align-ment [49, 63, 65]. However, these methods require ad-ditional training and costly annotations, which limit their scalability in practice. Another line of research focuses on training-free methods, aiming to alleviate hallucinations in a cost-effective manner. For example, recent studies pro-pose contrastive decoding strategies [4, 29, 62] that con-trast model outputs under perturbed visual or textual condi-tions to suppress language priors. Other studies intervene This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 25281 within the model architecture, such as in attention mecha-nisms [23, 44, 61, 72], feed-forward networks (FFNs) [82], or at the layer level [12, 22, 36], to enhance visual percep-tion and reduce hallucinations in LVLMs. Despite their ef-fectiveness, these training-free methods still have notable limitations: (i) they require 2× or even more inference time and incur higher GPU memory overhead. (ii) they modify internal components of the model, making them less effi-cient, less concise, and potentially less generalizable. To develop a simple, efficient, and highly generalizable method for mitigating Language-Prior Hallucination, a feasible so-lution is to design a decoding strategy that is less susceptible to language priors. To achieve this, we revisit the decod-ing process of LVLMs and find that signals of the correct answer are already embedded in the logit distributions of preceding tokens before the model explicitly decodes the answer . As shown in Fig.1, when the model sequen-tially generates guiding tokens such as “The”, “answer”, “is”, the logits of the correct answer token “D” are already at relatively high values in the logits of these historical to-kens. However, when generating the token “:”, the model assigns an abnormally high logits value to the hallucinated token “C”, causing its probability score to surpass that of the genuine token “D”. Ultimately, when the model explic-itly decodes the answer, it outputs the incorrect “C”. This observation reveals the essential mechanism of hallucina-tions in LVLMs: hallucinated tokens erroneously emerge in the logit distribution at certain moments, and their probabilities gradually approach or even exceed those of genuine tokens , thereby causing the model to produce hallucinations during final decoding. To address this issue, we propose Residual Decod-ing ( ResDec ), a training-free and plug-and-play decoding strategy. ResDec first utilizes Jensen–Shannon Divergence (JSD) to analyze the logits of historical tokens within a time window and discovers a U-shaped pattern (see § 3.2). On the left side of the JSD valley, the distribution transitions from “chaotic” to “convergent”. Near the valley, the distri-bution becomes smooth and the JSD between adjacent time steps is small, the distribution becomes smooth and the JSD between adjacent time steps is small, indicating a stable log-its distribution. This stability suggests that semantics have largely converged and predictions are less influenced by lan-guage priors. On the right side of the valley, the distribution diverges again as expressions become divergent. Accord-ingly, ResDec selects logits from the post-convergence re-gion (i.e., near and to the right of the JSD valley), since time steps in this region have stable semantics and exert a substantial effect on the output distribution. These se-lected logits are then aggregated with confidence weights, yielding a residual guidance that is fused into the decoding logits to reduce Language-Prior Hallucination. ResDec re-quires only a single forward pass, without any contrastive model or external encoder, and incurs nearly the same in-ference cost as standard decoding. Extensive experiments on multiple LVLM hallucination benchmarks demonstrate that ResDec achieves state-of-the-art performance in reduc-ing model hallucinations. Our contributions can be summa-rized as follows: • We discover that the essence of hallucinations in LVLMs is that hallucinated tokens emerge in the logits during the decoding stage and surpass genuine tokens (see Fig. 1). • We propose Residual Decoding ( ResDec ), an efficient, training-free decoding strategy that incurs negligible in-ference cost for mitigating hallucinations. ResDec uses JSD to analyze the logit distributions of historical tokens, aggregates logits from semantically clear tokens to form a residual stream, and merges it into the logits of the de-coded token, suppressing Language-Prior Hallucination. • Extensive experiments reveal that ResDec reduces hallu-cinations in LVLMs and yields improvements on com-prehensive datasets, highlighting its broad generalization capability. For instance, ResDec achieves an average im-provement of 7.84% in accuracy and 8.01% in F1 over the “Regular” decoding strategy across three LVLMs. 
+
+## 2. Related Work 
+
+2.1. Causes of Hallucinations in LVLMs 
+
+Hallucination [9, 21, 24, 32, 37, 41, 49, 71, 74, 77] has long been a major challenge in Large Vision-Language Models (LVLMs). Recent studies attribute this phenomenon to vari-ous factors, such as statistical pre-training bias [25, 34, 50], weak vision–language alignment [26, 26, 70, 74], and opti-mization objectives [65] that favor linguistic coherence over factual grounding. Notably, language priors [10, 15, 35, 78] that further exacerbate hallucinations induced by the afore-mentioned factors have emerged as the most precisely de-fined and extensively studied cause. Several studies demon-strate that generative VLMs can, in some cases, completely ignore visual inputs while still outperforming previous ap-proaches, highlighting the dominant influence of language priors [26, 39, 76]. Likewise, Lee et al. [28] introduces a benchmark specifically designed to quantify the extent to which models rely on language priors independent of vi-sual evidence. These studies show that language priors can bias LVLMs towards generating linguistically plausible but visually ungrounded outputs, leading to hallucinations. 
+
+2.2. Mitigating Language-Prior Hallucination 
+
+To address hallucinations driven by language priors in LVLMs, Wang et al. [62] contrasted output distributions un-der varied prompts to reduce hallucinated tokens. More-over, Min et al. [47] encouraged the model to prioritize image input by progressively condensing textual context, thereby reducing reliance on linguistic patterns. Wan et al. 25282 [61] proposes modifying attention weights to mitigate the impact of textual biases and enhance visual grounding. Yang et al. [65] employed on-policy human preference data with Direct Preference Optimization (DPO) to refine the generation strategy, reducing the influence of language pri-ors and improving visual grounding. However, these meth-ods face inherent limitations, including additional compu-tational costs, dependence on extra fine-tuning data, and the need for architectural interventions, which compromises their simplicity, efficiency, and generalizability. Against this backdrop, we propose ResDec , a residual decoding strategy tailored to mitigate Language-Prior Hallucination while addressing the aforementioned limitations. 
+
+## 3. Methodology 
+
+3.1. Problem Formulation 
+
+LVLM Decoding. Consider an LVLM parameterized by 
+
+θ, with a general architecture consisting of a vision encoder, a vision–language connector, and a Large Language Model (LLM). Given an image v and query x, the LVLM first en-codes v into visual tokens using the vision encoder, and then concatenates them with the text tokens from x. The com-bined sequence is then fed into the LLM to generate the output sequence y autoregressively: 
+
+yt ∼ pθ (yt | v, x, y <t ) = softmax( logit θ (yt | v, x, y <t )) ,
+
+(1) where yt denotes the t-th generated token, y<t is the se-quence of previously generated tokens, pθ represents the conditional probability distribution parameterized by the LVLM, and logit θ denotes the logit distribution. 
+
+Language Prior. Taking the mathematical interpretation from Lin et al. [39], we view the language prior as the text-only, vision-agnostic conditional distribution P (y | x), i.e., the distribution over outputs y given the textual context x
+
+when the visual input v is removed. By considering two equivalent factorizations of P (y, v | x) and applying Bayes rule, one can show that the language prior can be “divided out” from the visually conditioned prediction: 
+
+P (y | v, x )
+
+P (y | x) = P (v | y, x )
+
+P (v | x) . (2) This ratio is analogous to pointwise mutual information (PMI [52]) and captures how the image v supports an output 
+
+y beyond the language prior. To further make the language prior explicit, it can be expressed as a marginalization over the visual variable and approximated via Monte Carlo [56]:              
+
+> P(y|x) = Ev∼P(v|x)
+> P(y|v, x )≈1
+> n
+> nX
+> j=1
+> P y|vj, x ,
+> (3)
+
+where {vj }nj=1 are samples from the image distribution conditioned on x. We adopt this probabilistic view and pro-vide the full derivation in Appendix B.1. 
+
+3.2. Implicit Inference of LVLMs 
+
+Recent research reveals that LLMs possess implicit multi-token prediction capabilities [48, 53], which means the model already “knows” part of its future outputs before actual decoding. Specifically, as illustrated in Fig. 1, the high-ranking token candidates in the logits at time step t are already implicitly contained in the logits generated during the production of the previous token sequence from yt−4 to 
+
+yt−1. This phenomenon provides a potential avenue for mit-igating Language-Prior Hallucination in LVLMs, namely by analyzing the high-ranking tokens in the logits of y<t to help decode correct content at time step t. To further under-stand this phenomenon and achieve the goal of mitigating hallucinations, we propose two questions: • RQ1 : As the input context evolves, can the LVLM pro-gressively and implicitly represent the answer? • RQ2 : How do the high-ranking candidate tokens at timestep t change in the logits at timestep < t ?
+
+Impact of Context Evolution on Implicit Inference (RQ1). As shown in Fig. 2, we observe that as the input context evolves, especially as the question is gradually de-scribed completely, the LVLM’s forward-looking percep-tion of the correct reasoning trajectory is progressively acti-vated, manifested as an increase in prediction accuracy and reaching a peak near the token to be decoded (i.e., near the right end of the coordinate axis). This indicates that when the question approaches complete description, the model’s logits already implicitly represent the answer. However, we observe that implicit representation is not always sta-ble. We attribute this to the fact that during the step-by-step token generation process, the LVLM gradually accumulates two different types of biases. Specifically, 1) Natural lan-guage grammar preferences require the decoded content to satisfy grammar, word order, and punctuation from the pre-training phase. 2) Task-specific template preferences require the decoded content to satisfy dialogue templates from the instruction fine-tuning phase (e.g., response templates such as “The answer is :”). This causes the logits of implicit in-ference to contain not only the answer but also to be affected by other noise. To leverage implicit inference for halluci-nation mitigation, it is necessary to identify stable implicit representation phases. 
+
+Temporal Evolution of Candidate Tokens (RQ2). In this section, our core focus is to explore the fine-grained tempo-ral evolution patterns of the probability distributions of can-didate tokens (including genuine tokens and hallucinated to-kens). We first define the targeted candidate token set Ω,which consists of the top-k tokens with the highest proba-bilities at a given time step t. Then, we use a sliding histori-25283 cal window W to limit temporal scope for focused analysis. Within this window, we calculate the Jensen–Shannon Di-vergence (JSD [6]) between the probability distributions of 
+
+Ω at each adjacent pair of time steps: 
+
+JSD (Pt1 ∥ Pt2 ) = 12 DKL (Pt1 ∥ M ) + 12 DKL (Pt2 ∥ M ), (4) 
+
+where M = 12 (Pt1 + Pt2 ) and DKL denotes the Kull-back–Leibler (KL) divergence [27]. Specifically, we com-pute the JSD curves by averaging over 200 randomly sam-pled examples from POPE-MSCOCO. As shown in Fig. 3, we observe that JSD values exhibit a U-shaped trend over time. Taking the minimum point of the U-shape as the boundary, the temporal evolution of the candidate token dis-tribution can be decomposed into three phases: • (Phase-1) Pre-Semantic Clarity Phase (PSAP) :From the onset to the bottom of the U-shape, JSD exhibits a fluctuating downward trend. We interpret this as indicating that the candidate token distribution is transitioning from an initial state of “disorder” to a state of “convergence”. The minor oscillations in JSD within this phase reflect temporary uncertainty in semantic anchoring, as the model iteratively narrows down its candidate token choices while still navigat-ing potential ambiguities before settling on the core semantics. • (Phase-2) Semantic Anchoring Phase (SAP) : At the bottom of the U-shape, JSD approaches 0. This near-zero JSD indicates that the candidate token distribution stabilizes to its highest degree, with minimal diver-gence between consecutive time steps, reflecting the LVLM’s firm anchoring to core semantics. • Expressive Divergence Phase (EDP) : From the bot-tom of the U-shape to time step t, JSD shows an up-ward trend, as the LVLM strives to align with the con-textual template and pursues diverse expressive forms for candidate tokens. Notably, this phase is susceptible to language priors, as the pursuit of varied expressions may increase reliance on linguistic patterns, causing deviations from visual or factual semantics. 
+
+PSAP clearly belongs to an unstable representation phase. Compared to SAP , EDP appears less stable, it still potentially contains effective decoding guidance due to its incorporation of diverse expressions. Based on the above observations and analyses, we propose ResDec , which guides token selection through historical information aggre-gation, thereby stabilizing the decoding process. 
+
+3.3. Residual Decoding 
+
+In this section, we present the two key components of Res-Dec strategy: 1) Confidence-weighted aggregation of his-torical information, discussed in § 3.3.1; and 2) Integration of historical and current information, elaborated in § 3.3.2. t-15 t-14 t-13 t-12 t-11 t-10 t-9 t-8 t-7 t-6 t-5 t-4 t-3 t-2 t-1 t
+
+> Time Step
+> 0.5 0.6 0.7 0.8 0.9
+> Accuracy of POPE-MSCOCO Accuracy of MMStar
+> 0.3 0.4 0.5 0.6 0.7
+> Relative Accuracy of Candidate Answers at Different Time Steps
+
+Figure 2. Accuracy of candidate answers at different time steps based on Qwen2.5-VL (7B) in MME and POPE. In both datasets, the candidate answers are binary Yes/No decisions. t-11 t-10 t-9 t-8 t-7 t-6 t-5 t-4 t-3 t-2 t-1 t
+
+> Time Step
+> 0.00 0.10 0.20 0.30 0.40 0.50 0.60 0.70 0.80
+> JSD Score
+> Trend of Jensen Shannon Divergence (JSD)
+> PSAP SAP EDP Standard Deviation Mean (JSD)
+
+Figure 3. The trend of Jensen–Shannon Divergence (JSD) on 200 
+
+randomly sampled POPE-MSCOCO examples using Qwen2.5-VL-Instruct (7B). JSD exhibits a distinct U-shape over time, which we divide into three phases: PSAP , SAP , and EDP .
+
+3.3.1. Historical Information Aggregation 
+
+Historical Information Aggregation is a core component of 
+
+ResDec , with the primary goal of dynamically capturing and reusing historical contextual information from the de-coding process, which aims to provide sustained and valid references for subsequent token selection. 
+
+Historical Aggregation Window. As demonstrated in § 3.2, meaningful historical windows often reside in SAP 
+
+and EDP phases. To obtain this window, we typically need to retrieve the corresponding steps from the Semantic An-choring Phase. This requires empirically setting a prede-fined historical window W , which will be discussed in Ap-pendix C.1, and then selecting the high-rank tokens at the current time step t as Candidate Token Pool Ωt:
+
+Ωt = {yt | yt ∈ top-k (logit θ (yt | v, x, y <t ), K )} , (5) Given that SAP and EDP are phases where semantics have been confirmed and both influence output logits, we weigh their contributions based on the confidence metric defined 25284 in Eq. 6 when aggregating historical information. We then compute the JSD in Eq. 4 between each pair of time steps within the historical window W , and use SAP and EDP as semi-U-shaped Historical Aggregation Window ∆t.
+
+Confidence-Weighted Aggregation. While we acknowl-edge that the historical information within the Historical Aggregation Window is correlated with the current time step, the degree of correlation between information from different historical positions (i.e. time steps) and the cur-rent step varies. Motivated by Fu et al. [18], we employ the confidence Ci (for a time step i within the historical window 
+
+∆t), which is formulated as: 
+
+Ci = − 1
+
+|Ωt|
+
+> Ωt
+
+X
+
+> j=1
+
+log Pi(j), (6) where Pi(j) represents the probability of the j-th token in 
+
+Ωt. The confidence Ci is a token-level local confidence metric derived from the model’s internal token distribution, and high Ci aligns with low entropy of the token distribu-tion within Ωt, which denotes the degree of certainty for historical time step i. Based on the mechanisms discussed above, we can obtain the historical residual signal: 
+
+logit res  
+
+> θ
+
+(yt | T<t −1) = X
+
+> i∈∆t
+
+Ci
+
+Pnj=1 Cj
+
+· logit θ (ˆ yi | T<i )
+
+!
+
+(7) where ˆyi ∈ Ωt, and T<(·) represents the input to the decoder up to the time step t − 1. For the first generated token, we use the corresponding token generated from the query x as its historical information: 
+
+T<i =
+
+(
+
+concat (Tv , T x, y <i ) if i > 0,
+
+concat (Tv , T x<i ) if i ≤ 0, (8) where Tv represents the encoded visual features and Tx de-notes the encoded query text features. In short, for tokens generated in the early stages of generation, where sufficient complete historical information is lacking. We use the de-coded tokens corresponding to Tx<i in Eq. 8 to serve as the historical interval for these early tokens. 
+
+3.3.2. Assembly of History and Present 
+
+While the validity of the historical residual signal has been confirmed, exclusive reliance on it in decoding often gives rise to temporal disconnection and contextual fragmenta-tion. Thus, we need to integrate the current temporal infor-mation with the historical residual signal. This strategy can be formulated as follows: 
+
+pResDec (yt | v, x,y <t ) = Softmax [(1 − α) logit θ (yt | T<t −1)+α logit res  
+
+> θ
+
+(yt | T<t −1)] 
+
+(9) where α ∈ [0 , 1] is a weight balancing the two logit streams. (α = 0 reduces to regular decoding). A larger α ampli-fies the influence of the historical residual signal logit res  
+
+> θ
+
+,strengthening anchoring to context and reducing the risk of hallucination. Drawing on previous studies [12, 29, 31], calibrating the entire distribution tends to penalize valid out-puts of the original distribution while promoting implausi-ble outputs derived from the augmented distribution. 
+
+Vhead (y<t ) = {yt ∈ V :
+
+pθ (yt | v, x, y <t ) ≥ β max  
+
+> w
+
+pθ (w | v, x, y <t )
+
+o (10) where V is the output vocabulary of LVLMs and β ∈ [0 , 1] 
+
+is a hyperparameter for regulating the truncation of the dis-tribution of the next token. Finally, we only consider tokens within Vhead (y<t ); for those not in Vhead (y<t ), we set their logits to −∞ to effectively filter them out. 
+
+## 4. Experiments 
+
+4.1. Experiment Setup 
+
+Benchmarks. To rigorously assess the effective-ness of our ResDec , we conduct extensive experi-ments on eleven benchmarks: POPE [33], CHAIR [51], HallusionBench [20], MME [16], MMBench [45], MMVP [60], ScienceQA [46], MMStar [8], MM-Vet [66], SEEDBench2 Plus [30], LLaVA-Bench (In-the-Wild) [42]. More details can be found in Appendix A.1. 
+
+Evaluated LVLMs and Baselines. We assess the ef-fectiveness of our ResDec strategy on three contempo-rary LVLMs: LLaVA-1.5 (7B) [43], Qwen2.5-VL-Instruct (7B) [5], and InstructBLIP (Vicuna-7B) [14], and compare its performance with several state-of-the-art methods, in-cluding VCD [29], ICD [62], DoLa [12], OPERA [23], AGLA [4], ONLY [61], MemVR [82], and VISTA [36]. Throughout our experiments, we set α = 0 .5 and β = 0 .1
+
+for ResDec , unless explicitly stated otherwise. More imple-mentation details are provided in Appendix A. 
+
+4.2. Performance on Hallucination Benchmarks 
+
+Experiments on POPE. Table 1 shows experimental re-sults on the three POPE dataset with LLaVA-1.5, Instruct-BLIP and Qwen2.5-VL. ResDec consistently outperforms the “Regular” decoding strategy by substantial margins (av-erage improvements of 7.84% in accuracy and 8.01% in F1 score) across three LVLMs and settings. Additionally, 
+
+ResDec clearly outperforms all compared SOTA methods, demonstrating its effectiveness in hallucination mitigation. 
+
+Experiments on HallusionBench and CHAIR. As shown in Table 2, ResDec surpasses regular decoding and other methods across all models on HallusionBench, delivering state-of-the-art performance with consistent gains across metrics. We further assess open-ended captioning on 25285 Models Methods Random Popular Adversarial Average Accuracy ↑ F1 ↑ Accuracy ↑ F1 ↑ Accuracy ↑ F1 ↑ Accuracy ↑ F1 ↑
+
+LLaVA-1.5 Regular 83.49 82.28 79.98 79.34 76.03 76.26 79.83 79.29 VCD [29] 86.84 86.83 82.65 83.37 77.31 79.28 82.27 83.16 ICD [62] 85.11 84.18 81.08 80.74 78.16 78.63 81.45 81.18 DoLa [12] 84.78 84.19 79.75 80.61 76.32 76.16 80.28 80.32 OPERA [23] 87.53 86.45 84.21 83.50 80.88 80.69 84.21 83.55 ONLY [61] 87.49 88.02 79.68 82.27 72.44 77.49 79.87 82.60 AGLA [4] 88.54 87.71 85.14 84.68 81.13 81.36 84.58 83.13 MemVR [82] 89.73 89.16 86.35 86.14 82.31 83.97 86.13 86.04 VISTA [36] 89.64 89.03 85.97 85.87 82.84 82.81 86.15 86.29 
+
+ResDec (ours) 90.21 89.87 86.97 87.22 84.50 83.69 87.23 86.93 
+
+InstructBLIP Regular 80.42 80.94 76.09 77.65 72.37 75.42 76.29 78.00 VCD [29] 84.11 84.13 79.94 80.80 76.32 78.08 80.12 81.00 ICD [62] 82.37 83.32 78.13 79.12 75.12 76.24 78.54 79.56 DoLa [12] 83.00 83.00 78.99 79.85 74.67 76.68 78.89 79.84 OPERA [23] 85.07 84.39 78.33 80.20 75.50 78.17 79.63 80.92 ONLY [61] 87.18 88.15 80.43 82.07 74.83 78.00 80.81 82.74 AGLA [4] 87.30 87.07 81.86 82.58 77.29 79.16 82.15 82.94 VISTA [36] 87.45 87.66 81.34 80.94 80.82 79.67 83.20 82.76 
+
+ResDec (ours) 88.32 89.11 82.01 83.42 80.41 81.87 83.58 84.80 
+
+Qwen2.5-VL Regular 87.39 86.31 86.03 84.56 84.90 83.35 86.11 84.74 VCD [29] 88.67 88.21 87.84 85.78 85.45 85.97 87.32 86.65 ICD [62] 88.67 88.21 87.84 85.78 85.45 85.97 87.32 86.65 DoLa [12] 87.98 87.71 87.01 85.28 85.67 84.88 86.89 85.96 OPERA [23] 89.97 90.32 88.89 87.05 86.79 87.35 88.55 88.24 ONLY [61] 90.94 90.62 89.23 88.21 87.32 86.63 89.16 88.49 VISTA [36] 90.53 90.77 87.92 88.95 88.03 87.24 88.83 88.99 
+
+ResDec (ours) 91.17 91.62 90.34 89.83 88.96 87.24 90.16 89.56 
+
+Table 1. Experimental results on the three POPE subsets with LLaVA-1.5, InstructBLIP and Qwen2.5-VL. The best performances in each setting are highlighted in bold .                                                                                                                             
+
+> Models Methods HallusionBench CHAIR fACC ↑qACC ↑aACC ↑CHAIR S↓CHAIR I↓
+> LLaVA-1.5 Regular 17.9 8.1 41.5 55.0 16.3 OPERA [23] 16.2 5.5 41.2 47.8 14.6 ICD [62] 13.9 8.4 38.2 56.2 16.3 VCD [29] 13.9 11.4 41.1 54.4 16.6 DoLa [12] 15.7 9.3 41.5 57.0 15.9 AGLA [4] 17.2 8.3 42.9 43.3 14.1 ONLY [61] 17.5 9.3 42.7 49.8 14.3 MemVR [82] 17.9 9.0 42.5 46.6 13.0
+> ResDec (ours) 18.2 12.7 45.1 42.7 12.6
+> InstructBLIP Regular 10.1 9.5 45.3 54.0 18.1 OPERA [23] 9.7 8.2 42.3 53.7 12.8 ICD [62] 7.2 7.5 41.0 59.3 17.5 VCD [29] 8.1 8.5 43.3 57.0 17.0 DoLa [12] 8.4 8.6 43.8 60.0 20.1 AGLA [4] 9.7 9.2 45.9 49.0 12.1
+> ResDec (ours) 11.3 10.2 46.5 47.7 11.3
+> Qwen2.5-VL Regular 43.4 45.8 69.1 30.6 8.4 OPERA [23] 41.5 43.4 68.7 28.4 7.6 ICD [62] 38.7 39.8 67.6 30.9 8.3 VCD [29] 39.8 41.3 68.7 27.9 7.8 DoLa [12] 40.8 39.5 66.9 28.2 8.9
+> ResDec (ours) 47.1 49.0 71.6 25.8 6.8
+
+Table 2. HallusionBench and CHAIR evaluation results of differ-ent methods. We limit the maximum number of new tokens 128 .Lower ( ↓) CHAIR S and CHAIR I denote better performance. The best performances in each setting are highlighted in bold .
+
+CHAIR; relative to regular decoding, ResDec yields av-erage improvements of 16 .57% on CHAIR S and 26 .44% 
+
+on CHAIR I with significant enhancements across Instruct-BLIP, LLaVA-1.5 and Qwen2.5-VL. Collectively, these re-sults indicate that ResDec effectively mitigates hallucina-tions while enhancing open-ended caption generation, high-lighting its versatility and robust overall performance. 
+
+4.3. Performance on Comprehensive Benchmarks 
+
+We evaluate the performance of ResDec on comprehen-sive benchmarks, including MM-Vet, MME, MMBench, MMVP, MMStar, and SEEDBench2 Plus. As shown in Ta-ble 3, ResDec consistently outperforms competing meth-ods across LLaVA-1.5, InstructBLIP, and Qwen2.5-VL, demonstrating its robust generalizability. For example, Res-Dec outperforms “Regular” decoding by 2.87% , 2.99% ,and 11 .65% on MME, ScienceQA, and MMVP, respec-tively, across three models. This consistency across differ-ent LVLMs and benchmarks highlights the effectiveness of 
+
+ResDec in mitigating hallucinations and enhancing multi-modal reasoning, aligning visual and linguistic information at both object and attribute levels. 
+
+4.4. Ablation Study 
+
+Size of Candidate Token Pool. In the paragraph, we ex-plore the size of Candidate Token Pool |Ωt| to observe its impact on ResDec . To determine the optimal size of the candidate token pool, we explore sizes ranging from 2 to 
+
+4096 . The results shown in Fig. 4 indicate that the most suit-able size for the Candidate Token Pool, denoted as Ωt, falls between 64 and 512 tokens. Both excessively small and 25286 Models Methods MME ↑ MMBench ↑ ScienceQA ↑ MMVP ↑ MMStar ↑ MM-Vet ↑ SEEDBench2 Plus ↑ LLaVA-Bench ↑
+
+LLaVA-1.5 Regular 1810.41 64.24 68.02 20.67 32.67 31.10 38.65 61.80 VCD [29] 1818.67 55.14 62.96 20.33 29.20 30.20 39.31 58.50 ICD [62] 1757.28 39.03 51.61 17.00 25.80 26.30 35.40 55.10 DoLa [12] 1829.72 63.78 68.32 20.67 31.67 30.70 38.21 60.70 OPERA [23] 1844.51 64.32 68.77 21.00 33.00 32.00 39.75 61.40 ONLY [61] 1876.35 64.87 67.23 21.33 32.27 32.50 37.90 61.60 MemVR [82] 1864.68 65.12 68.96 23.67 32.73 32.80 40.84 62.20 VISTA [36] 1857.64 65.00 68.22 20.33 32.60 32.00 40.49 60.90 
+
+ResDec (ours) 1881.57 65.70 69.46 24.00 33.40 33.20 41.15 62.60 
+
+InstructBLIP Regular 1385.25 38.32 60.49 17.33 32.20 33.10 30.87 59.80 VCD [29] 1408.15 29.13 56.42 18.00 31.67 29.30 28.55 61.10 ICD [62] 1375.48 21.28 49.78 15.00 24.20 23.60 26.39 51.00 DoLa [12] 1398.95 38.81 58.21 17.33 31.27 32.50 30.61 56.60 OPERA [23] 1406.54 39.31 60.83 17.67 30.67 33.70 31.80 63.10 VISTA [36] 1413.05 39.73 60.93 18.33 32.40 33.80 32.02 63.50 
+
+ResDec (ours) 1426.83 40.13 62.92 19.00 32.67 34.30 33.38 64.40 
+
+Qwen2.5-VL Regular 2309.42 81.05 88.99 58.00 63.87 67.10 69.61 91.00 VCD [29] 2296.78 69.23 90.08 59.67 63.60 64.70 67.90 89.50 ICD [62] 2284.41 60.06 84.83 55.33 57.20 57.70 62.32 83.70 DoLa [12] 2313.23 79.03 88.75 59.33 64.20 65.60 67.19 87.30 OPERA [23] 2318.13 81.87 90.33 61.67 64.53 66.90 68.99 91.30 VISTA [36] 2324.93 81.04 90.23 60.33 64.27 67.80 69.30 91.70 
+
+ResDec (ours) 2348.40 82.64 90.48 63.33 65.47 68.70 70.31 91.90 
+
+Table 3. Experimental results on the eight comprehensive benchmarks with LLaVA-1.5, InstructBLIP and Qwen2.5-VL. The best perfor-mances in each setting are highlighted in bold .
+
+α β MME POPE MMStar Accuracy ↑ Accuracy ↑ F1 ↑ Accuracy ↑
+
+0.25 0.1 2326.31 89.64 89.11 64.20 0.5 0.1 2348.40 90.16 89.56 65.40 
+
+0.75 0.1 1875.31 82.56 81.93 62.67 1.0 0.1 1583.17 72.50 71.73 61.80 0.5 0 2221.73 87.21 87.73 64.20 0.5 0.001 2184.91 88.02 87.21 63.47 0.5 0.01 2274.15 88.74 88.27 64.80 0.5 0.2 2348.40 90.35 89.96 65.67 0.5 0.5 2353.21 89.83 89.51 66.07 
+
+Table 4. An ablation study of α and β in Qwen2.5-VL on MME, POPE and MMStar benchmarks. The bset performance in each setting is emphasized in boldface .
+
+large sizes lead to inaccurate localization of SAP , which in turn causes performance degradation. This trend can be ex-plained as follows: When Ωt is too small, the pool fails to capture comprehensive variations in JSD, making it insuffi-cient to reflect the critical differences required for accurate 
+
+SAP localization. Conversely, an excessively large Ωt in-advertently incorporates too much local information from earlier time steps, which distorts the JSD calculation, ren-dering the divergence metric inaccurate and ultimately un-dermining the precision of SAP localization. 
+
+Effect of Hyperparameters in ResDec . To investigate the impact of hyperparameters α and β on ResDec , we conduct an ablation study on three benchmarks. α modulates the amplification between the historical residual signal and the original output distributions in Eq. 9. The historical signal helps rectify hallucination issues by retaining valid prior in-formation. As shown in Table 4, α performs well below 0.5, but higher values ( α = 0 .75 , 1.0) often cause adverse 2 4 8 16 64 128 256 512 1024 2048 4096 
+
+> Size of Candidate Token Pool
+> 85.5 86.0 86.5 87.0 87.5
+> POPE
+> F1-score of POPE Accuracy of POPE Total Score of MME 1870 1880 1890
+> MME
+> Comparison of Performance with Different Sizes of Candidate Token Pool
+
+Figure 4. Ablation study on different sizes of Candidate Token Pool conducted on LLaVA-1.5 and focusing on POPE and MME. The optimal size of Candidate Token Pool ranges from 64 to 512 ,while excessively small or large sizes degrade performance by im-pairing SAP localization. 
+
+effects, as the historical signal is an auxiliary correction, not directly usable for decoding. Meanwhile, β controls the adaptive plausible constraint in ResDec , with larger values indicating more aggressive truncation. Setting β = 0 leads to suboptimal performance, while β > 0 improves perfor-mance, validating the constraint’s effectiveness. 
+
+4.5. Analysis 
+
+Effect of Different Decoding Strategies. Besides direct sampling, we also present an ablation study with various decoding strategies on the POPE and MME datasets using LLaVA-1.5. The experiment includes three additional de-coding strategies: Nucleus Sampling ( p = 0.7), Top-K sam-25287 [Instruction] Please describe this image in detail. [Regular Decoding] The image features a large red and white bus driving under a bridge. The bus is positioned in the middle of the scene, occupying a significant portion of the image. The bridge spans across the entire width of the scene, providing a sense of depth to the image. There are several people visible in the scene, with one person standing near the left edge of the image, another person closer to the center, and a third person on the right side. Additionally, there is a car parked on the right side of the image, slightly behind the bus. [Residual Decoding] The image depicts a large red bus parked under a bridge, with a bus stop a short distance away. The bus stop sign is visible, and a sign on the bus advertises a nearby theater show, "Cinderella." The bus is the main focus of the scene, and the theater show and bus stop sign signify the location is a bustling area for public transportation and entertainment. 
+
+> [Instruction] Please describe this image in detail.
+> [Regular Decoding] The image depicts a lively scene at a fruit stand where a group of people is gathered around a man selling fruit. The man is standing behind the stand, attending to the customers. The stand is filled with a variety of fruits, including oranges, apples, and bananas. There are several oranges displayed in different areas of the stand, with some placed closer to the man and others further away. Apples can be seen in various spots, with some closer to the man and others further away. Bananas are also present, with a few bunches placed on the stand. The customers are engaged in conversation and enjoying their time at the fruit stand. Some of them are holding cups, possibly filled with drinks, while others are carrying handbags. [Residual Decoding] The image depicts a lively outdoor market scene, where a group of people, predominantly women, are gathered around a fruit and drink stand. The stand sells oranges and soda, and a man, possibly the seller, is attending to the customers. There are several oranges on display, and a variety of bottles and cups can be seen, both on the stand and in the hands of the customers. The people in the market are standing close to the stand, and a handbag is visible in the foreground, near one of the women. The outdoor market is a bustling scene, with the people engaging in conversations and, in some cases, enjoying a drink, while the seller attends to the customers and the fruit and drink stand.
+
+Figure 5. Case study comparing regular decoding and residual decoding in image captioning. Hallucinated details in “regular” decoding outputs are highlighted in red. 
+
+Decoding Strategy POPE MME Accuracy ↑ F1 ↑ Accuracy ↑
+
+Nucleus Sampling Vanilla 77.61 78.43 1792.35 
+
+ResDec 84.15 85.82 1846.82 
+
+Top-K Sampling Vanilla 76.62 77.32 1773.67 
+
+ResDec 83.82 84.05 1852.09 
+
+Temperature Sampling Vanilla 79.13 78.56 1803.16 
+
+ResDec 86.62 85.82 1872.91 
+
+Greedy Vanilla 79.83 79.29 1810.41 
+
+ResDec 87.23 86.93 1881.57 
+
+Table 5. An ablation study of different decoding strategies. “Vanilla” means sampling from the original distribution. 
+
+pling ( k = 50), Temperature Sampling ( t = 0.5), and Greedy decoding. The results in Table 5 demonstrate that our Res-Dec consistently mitigates hallucinations, regardless of the adopted decoding strategy. This highlights the robustness of 
+
+ResDec in improving text generation quality and accuracy across different decoding strategies. 
+
+Efficiency Comparison. To analyze the performance of 
+
+ResDec in terms of efficiency metrics, we refer to Table 6. 
+
+ResDec needs to maintain a sequence of historical logits during operation. Crucially, by reusing historical logits nat-urally generated during inference, ResDec incurs negligible additional latency and memory overhead. Compared with existing SOTA methods for hallucination mitigation, our 
+
+ResDec achieves the lowest latency (only 0.02 × slower than Greedy decoding). These results highlight the practicality of ResDec , which achieves an optimal balance between hal-lucination mitigation and computational efficiency. 
+
+Case Study. Fig. 5 presents two case studies showing how, under the same visual input and prompt, regular decoding tends to introduce hallucinated details not visible in the images, such as additional people and specific fruit types ,Methods Latency ↓ Throughput ↑ Memory Cost ↓
+
+(ms/token) (token/s) (MB) Greedy 28.54 35.04 14257 OPERA [23] 104.46 9.57 21300 ICD [62] 30.82 32.44 14263 
+
+VCD [29] 62.79 15.93 14967 ONLY [61] 30.54 32.75 14951 MemVR [82] 29.68 33.69 14345 VISTA [36] 36.32 27.53 14783 
+
+ResDec (ours) 29.11 34.35 14296 
+
+Table 6. Performance comparison of SOTA methods and ResDec 
+
+in latency, throughput, and memory usage. The best and subopti-mal results are highlighted in bold and underlined, respectively. 
+
+based on language priors and pretraining co-occurrence pat-terns. In contrast, residual decoding reduces these halluci-nations while maintaining coherence and visual alignment. More examples and ablation studies are in Appendix D. 
+
+## 5. Conclusion 
+
+In this paper, we investigated the root cause of halluci-nations in LVLMs and revealed that hallucinated tokens emerge and surpass visually grounded tokens during decoding. Based on this, we introduced Residual Decoding (ResDec ), a training-free decoding strategy that mitigates hallucinations with negligible inference overhead. ResDec 
+
+leverages the semantic clarity of historical token distri-butions and integrates residual guidance into decoding, effectively suppressing Language-Prior Hallucination. Extensive experiments on hallucination benchmarks show 
+
+ResDec alleviates hallucinations while preserving descrip-tive coherence and efficiency. This work offers insights for decoding-stage interventions in LVLMs and paves the way for more reliable, visually grounded generation. 25288 References 
+
+[1] Vedika Agarwal, Rakshith Shetty, and Mario Fritz. Towards causal vqa: Revealing and reducing spurious correlations by invariant and covariant semantic editing, 2020. 1 [2] Aishwarya Agrawal, Dhruv Batra, and Devi Parikh. Ana-lyzing the behavior of visual question answering models. In 
+
+Proceedings of the 2016 Conference on Empirical Methods in Natural Language Processing , pages 1955–1960, Austin, Texas, 2016. Association for Computational Linguistics. 1 [3] Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, An-toine Miech, Iain Barr, Yana Hasson, Karel Lenc, Arthur Mensch, Katie Millican, Malcolm Reynolds, Roman Ring, Eliza Rutherford, Serkan Cabi, Tengda Han, Zhitao Gong, Sina Samangooei, Marianne Monteiro, Jacob Menick, Se-bastian Borgeaud, Andrew Brock, Aida Nematzadeh, Sa-hand Sharifzadeh, Mikolaj Binkowski, Ricardo Barreira, Oriol Vinyals, Andrew Zisserman, and Karen Simonyan. Flamingo: a visual language model for few-shot learning, 2022. 1 [4] Wenbin An, Feng Tian, Sicong Leng, Jiahao Nie, Haonan Lin, QianYing Wang, Ping Chen, Xiaoqin Zhang, and Shi-jian Lu. Mitigating object hallucinations in large vision-language models with assembly of global and local attention, 2025. 1, 5, 6 [5] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhao-hai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang, Zhibo Yang, Haiyang Xu, and Junyang Lin. Qwen2.5-vl technical report, 2025. 1, 5 [6] Jop Bri¨ et and Peter Harremo¨ es. Properties of classical and quantum jensen-shannon divergence. Physical Review A , 79 (5), 2009. 4 [7] Yuan Chang, Ziyue Li, Hengyuan Zhang, Yuanbo Kong, Yanru Wu, Hayden Kwok-Hay So, Zhijiang Guo, Liya Zhu, and Ngai Wong. Treereview: A dynamic tree of questions framework for deep and efficient llm-based scientific peer review. In Proceedings of the 2025 Conference on Empiri-cal Methods in Natural Language Processing , pages 15662– 15693, 2025. 1 [8] Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Yuhang Zang, Zehui Chen, Haodong Duan, Jiaqi Wang, Yu Qiao, Dahua Lin, and Feng Zhao. Are we on the right way for evaluating large vision-language models?, 2024. 5, 1 [9] Zhiyuan Chen, Yuecong Min, Jie Zhang, Bei Yan, Jiahao Wang, Xiaozhen Wang, and Shiguang Shan. A survey of multimodal hallucination evaluation and detection, 2025. 1, 2[10] Xu Chu, Xinrong Chen, Guanyu Wang, Zhijie Tan, Kui Huang, Wenyu Lv, Tong Mo, and Weiping Li. Qwen look again: Guiding vision-language reasoning mod-els to re-attention visual information. arXiv preprint arXiv:2505.23558 , 2025. 1, 2 [11] Xu Chu, Zhijie Tan, Hanlin Xue, Guanyu Wang, Tong Mo, and Weiping Li. Domaino1s: Guiding llm reasoning for ex-plainable answers in high-stakes domains. In Findings of the Association for Computational Linguistics: ACL 2025 ,pages 3275–3293, 2025. 1 [12] Yung-Sung Chuang, Yujia Xie, Hongyin Luo, Yoon Kim, James Glass, and Pengcheng He. Dola: Decoding by con-trasting layers improves factuality in large language models. 
+
+arXiv preprint arXiv:2309.03883 , 2023. 2, 5, 6, 7 [13] Alberto Compagnoni, Davide Caffagni, Nicholas Moratelli, Lorenzo Baraldi, Marcella Cornia, and Rita Cucchiara. Mit-igating hallucinations in multimodal llms via object-aware preference optimization, 2025. 1 [14] Wenliang Dai, Junnan Li, Dongxu Li, Anthony Meng Huat Tiong, Junqi Zhao, Weisheng Wang, Boyang Li, Pascale Fung, and Steven Hoi. Instructblip: Towards general-purpose vision-language models with instruction tuning, 2023. 1, 5 [15] Alessandro Favero, Luca Zancato, Matthew Trager, Sid-dharth Choudhary, Pramuditha Perera, Alessandro Achille, Ashwin Swaminathan, and Stefano Soatto. Multi-modal hal-lucination control by visual information grounding. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 14303–14312, 2024. 1, 2 [16] Chaoyou Fu, Peixian Chen, Yunhang Shen, Yulei Qin, Mengdan Zhang, Xu Lin, Jinrui Yang, Xiawu Zheng, Ke Li, Xing Sun, Yunsheng Wu, Rongrong Ji, Caifeng Shan, and Ran He. Mme: A comprehensive evaluation benchmark for multimodal large language models, 2025. 5, 1 [17] Yuhan Fu, Ruobing Xie, Xingwu Sun, Zhanhui Kang, and Xirong Li. Mitigating hallucination in multimodal large lan-guage model via hallucination-targeted direct preference op-timization, 2024. 1 [18] Yichao Fu, Xuewei Wang, Yuandong Tian, and Jiawei Zhao. Deep think with confidence, 2025. 5 [19] Tao Gong, Chengqi Lyu, Shilong Zhang, Yudong Wang, Miao Zheng, Qian Zhao, Kuikun Liu, Wenwei Zhang, Ping Luo, and Kai Chen. Multimodal-gpt: A vision and language model for dialogue with humans, 2023. 1 [20] Tianrui Guan, Fuxiao Liu, Xiyang Wu, Ruiqi Xian, Zongxia Li, Xiaoyu Liu, Xijun Wang, Lichang Chen, Furong Huang, Yaser Yacoob, et al. Hallusionbench: an advanced diagnos-tic suite for entangled language hallucination and visual il-lusion in large vision-language models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 14375–14385, 2024. 5, 1 [21] Anisha Gunjal, Jihan Yin, and Erhan Bas. Detecting and preventing hallucinations in large vision language models, 2024. 1, 2 [22] Zhihui Guo, Xin Man, Hui Xu, and Jie Shao. Lisa: A layer-wise integration and suppression approach for hallucination mitigation in multimodal large language models, 2025. 2 [23] Qidong Huang, Xiaoyi Dong, Pan Zhang, Bin Wang, Con-ghui He, Jiaqi Wang, Dahua Lin, Weiming Zhang, and Nenghai Yu. Opera: Alleviating hallucination in multi-modal large language models via over-trust penalty and retrospection-allocation, 2024. 2, 5, 6, 7, 8 [24] Wen Huang, Hongbin Liu, Minxin Guo, and Neil Gong. Vi-sual hallucinations of multi-modal large language models. In 
+
+Findings of the Association for Computational Linguistics: 25289 ACL 2024 , pages 9614–9631, Bangkok, Thailand, 2024. As-sociation for Computational Linguistics. 1, 2 [25] Yiyang Huang, Liang Shi, Yitian Zhang, Yi Xu, and Yun Fu. Shield: Suppressing hallucinations in lvlm encoders via bias and vulnerability defense, 2025. 2 [26] Chaoya Jiang, Haiyang Xu, Mengfan Dong, Jiaxing Chen, Wei Ye, Ming Yan, Qinghao Ye, Ji Zhang, Fei Huang, and Shikun Zhang. Hallucination augmented contrastive learning for multimodal large language model, 2024. 1, 2 [27] Solomon Kullback and Richard A Leibler. On information and sufficiency. The annals of mathematical statistics , 22(1): 79–86, 1951. 4 [28] Kang-il Lee, Minbeom Kim, Seunghyun Yoon, Minsung Kim, Dongryeol Lee, Hyukhun Koh, and Kyomin Jung. VLind-bench: Measuring language priors in large vision-language models. In Findings of the Association for Compu-tational Linguistics: NAACL 2025 , pages 4129–4144, Albu-querque, New Mexico, 2025. Association for Computational Linguistics. 2 [29] Sicong Leng, Hang Zhang, Guanzheng Chen, Xin Li, Shijian Lu, Chunyan Miao, and Lidong Bing. Mitigating object hal-lucinations in large vision-language models through visual contrastive decoding, 2023. 1, 5, 6, 7, 8 [30] Bohao Li, Yuying Ge, Yi Chen, Yixiao Ge, Ruimao Zhang, and Ying Shan. Seed-bench-2-plus: Benchmarking multi-modal large language models with text-rich visual compre-hension, 2024. 5, 1 [31] Xiang Lisa Li, Ari Holtzman, Daniel Fried, Percy Liang, Jason Eisner, Tatsunori Hashimoto, Luke Zettlemoyer, and Mike Lewis. Contrastive decoding: Open-ended text gener-ation as optimization, 2023. 5 [32] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucination in large vision-language models, 2023. 1, 2 [33] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Xin Zhao, and Ji-Rong Wen. Evaluating object hallucination in large vision-language models. In Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing , pages 292–305, Singapore, 2023. Association for Computational Linguistics. 5 [34] Yifan Li, Kun Zhou, Wayne Xin Zhao, Lei Fang, and Ji-Rong Wen. Analyzing and mitigating object hallucination: A training bias perspective, 2025. 1, 2 [35] Zhuowei Li, Haizhou Shi, Yunhe Gao, Di Liu, Zhenting Wang, Yuxiao Chen, Ting Liu, Long Zhao, Hao Wang, and Dimitris N Metaxas. The hidden life of tokens: Reducing hallucination of large vision-language models via visual in-formation steering. arXiv preprint arXiv:2502.03628 , 2025. 1, 2 [36] Zhuowei Li, Haizhou Shi, Yunhe Gao, Di Liu, Zhenting Wang, Yuxiao Chen, Ting Liu, Long Zhao, Hao Wang, and Dimitris N. Metaxas. The hidden life of tokens: Reducing hallucination of large vision-language models via visual in-formation steering, 2025. 2, 5, 6, 7, 8 [37] Xiao Liang, Zhong-Zhi Li, Yeyun Gong, Yang Wang, Hengyuan Zhang, Yelong Shen, Ying Nian Wu, and Weizhu Chen. Sws: Self-aware weakness-driven problem synthesis in reinforcement learning for llm reasoning. arXiv preprint arXiv:2506.08989 , 2025. 2 [38] Xiao Liang, Zhong-Zhi Li, Zhenghao Lin, Eric Hancheng Jiang, Hengyuan Zhang, Yelong Shen, Kai-Wei Chang, Ying Nian Wu, Yeyun Gong, and Weizhu Chen. Train-ing llms for divide-and-conquer reasoning elevates test-time scalability, 2026. 1 [39] Zhiqiu Lin, Xinyue Chen, Deepak Pathak, Pengchuan Zhang, and Deva Ramanan. Revisiting the role of language priors in vision-language models, 2024. 2, 3 [40] Chenxi Liu, Tianyi Xiong, Yanshuo Chen, Ruibo Chen, Yihan Wu, Junfeng Guo, Tianyi Zhou, and Heng Huang. Modality-balancing preference optimization of large multi-modal models by adversarial negative mining, 2025. 1 [41] Fuxiao Liu, Kevin Lin, Linjie Li, Jianfeng Wang, Yaser Ya-coob, and Lijuan Wang. Mitigating hallucination in large multi-modal models via robust instruction tuning, 2024. 1, 2 [42] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. In Advances in Neural Information Processing Systems , pages 34892–34916. Curran Associates, Inc., 2023. 5, 2 [43] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 26296–26306, 2024. 1, 5 [44] Shi Liu, Kecheng Zheng, and Wei Chen. Paying more atten-tion to image: A training-free method for alleviating halluci-nation in lvlms, 2024. 2 [45] Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang, Conghui He, Ziwei Liu, Kai Chen, and Dahua Lin. Mmbench: Is your multi-modal model an all-around player?, 2024. 5, 1 [46] Pan Lu, Swaroop Mishra, Tony Xia, Liang Qiu, Kai-Wei Chang, Song-Chun Zhu, Oyvind Tafjord, Peter Clark, and Ashwin Kalyan. Learn to explain: Multimodal reasoning via thought chains for science question answering, 2022. 5, 1 [47] Kyungmin Min, Minbeom Kim, Kang il Lee, Dongryeol Lee, and Kyomin Jung. Mitigating hallucinations in large vision-language models via summary-guided decoding, 2025. 2 [48] Koyena Pal, Jiuding Sun, Andrew Yuan, Byron Wallace, and David Bau. Future lens: Anticipating subsequent to-kens from a single hidden state. In Proceedings of the 27th Conference on Computational Natural Language Learning (CoNLL) , pages 548–560, Singapore, 2023. Association for Computational Linguistics. 3 [49] Shangpin Peng, Senqiao Yang, Li Jiang, and Zhuotao Tian. Mitigating object hallucinations via sentence-level early in-tervention, 2025. 1, 2 [50] Ryan Ramos, Yusuke Hirota, Yuta Nakashima, and Noa Gar-cia. From global to local: Social bias transfer in clip, 2025. 2[51] Anna Rohrbach, Lisa Anne Hendricks, Kaylee Burns, Trevor Darrell, and Kate Saenko. Object hallucination in image cap-tioning. In Proceedings of the 2018 Conference on Empiri-cal Methods in Natural Language Processing , pages 4035– 25290 4045, Brussels, Belgium, 2018. Association for Computa-tional Linguistics. 5, 1 [52] Franc ¸ois Role and Mohamed Nadif. Handling the impact of low frequency events on co-occurrence based measures of word similarity-a case study of pointwise mutual infor-mation. In International conference on knowledge discovery and information retrieval , pages 218–223. Scitepress, 2011. 3[53] Mohammad Samragh, Arnav Kundu, David Harrison, Ku-mari Nishu, Devang Naik, Minsik Cho, and Mehrdad Fara-jtabar. Your llm knows the future: Uncovering its multi-token prediction potential, 2025. 3 [54] Chenming Shang, Hengyuan Zhang, Hao Wen, and Yujiu Yang. Understanding multimodal deep neural networks: A concept selection view. arXiv preprint arXiv:2404.08964 ,2024. 1 [55] Chenming Shang, Shiji Zhou, Hengyuan Zhang, Xinzhe Ni, Yujiu Yang, and Yuwang Wang. Incremental residual con-cept bottleneck models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 11030–11040, 2024. 1 [56] Alexander Shapiro. Monte carlo sampling methods. In 
+
+Stochastic Programming , pages 353–425. Elsevier, 2003. 3 [57] Zhiqing Sun, Sheng Shen, Shengcao Cao, Haotian Liu, Chunyuan Li, Yikang Shen, Chuang Gan, Liang-Yan Gui, Yu-Xiong Wang, Yiming Yang, Kurt Keutzer, and Trevor Darrell. Aligning large multimodal models with factually augmented rlhf, 2023. 1 [58] Zhijie Tan, Xu Chu, Weiping Li, and Tong Mo. Order mat-ters: Exploring order sensitivity in multimodal large lan-guage models. arXiv preprint arXiv:2410.16983 , 2024. 1 [59] V Team, Wenyi Hong, Wenmeng Yu, Xiaotao Gu, Guo Wang, Guobing Gan, Haomiao Tang, Jiale Cheng, Ji Qi, Junhui Ji, Lihang Pan, Shuaiqi Duan, Weihan Wang, Yan Wang, Yean Cheng, Zehai He, Zhe Su, Zhen Yang, Ziyang Pan, Aohan Zeng, Baoxu Wang, Bin Chen, Boyan Shi, Changyu Pang, Chenhui Zhang, Da Yin, Fan Yang, Guoqing Chen, Jiazheng Xu, Jiale Zhu, Jiali Chen, Jing Chen, Jin-hao Chen, Jinghao Lin, Jinjiang Wang, Junjie Chen, Leqi Lei, Letian Gong, Leyi Pan, Mingdao Liu, Mingde Xu, Mingzhi Zhang, Qinkai Zheng, Sheng Yang, Shi Zhong, Shiyu Huang, Shuyuan Zhao, Siyan Xue, Shangqin Tu, Shengbiao Meng, Tianshu Zhang, Tianwei Luo, Tianxiang Hao, Tianyu Tong, Wenkai Li, Wei Jia, Xiao Liu, Xiao-han Zhang, Xin Lyu, Xinyue Fan, Xuancheng Huang, Yan-ling Wang, Yadong Xue, Yanfeng Wang, Yanzi Wang, Yi-fan An, Yifan Du, Yiming Shi, Yiheng Huang, Yilin Niu, Yuan Wang, Yuanchang Yue, Yuchen Li, Yutao Zhang, Yut-ing Wang, Yu Wang, Yuxuan Zhang, Zhao Xue, Zhenyu Hou, Zhengxiao Du, Zihan Wang, Peng Zhang, Debing Liu, Bin Xu, Juanzi Li, Minlie Huang, Yuxiao Dong, and Jie Tang. Glm-4.5v and glm-4.1v-thinking: Towards versatile multi-modal reasoning with scalable reinforcement learning, 2025. 1[60] Shengbang Tong, Zhuang Liu, Yuexiang Zhai, Yi Ma, Yann LeCun, and Saining Xie. Eyes wide shut? exploring the visual shortcomings of multimodal llms, 2024. 5, 1 [61] Zifu Wan, Ce Zhang, Silong Yong, Martin Q. Ma, Simon Stepputtis, Louis-Philippe Morency, Deva Ramanan, Katia Sycara, and Yaqi Xie. Only: One-layer intervention suf-ficiently mitigates hallucinations in large vision-language models, 2025. 2, 3, 5, 6, 7, 8 [62] Xintong Wang, Jingheng Pan, Liang Ding, and Chris Bie-mann. Mitigating hallucinations in large vision-language models with instruction contrastive decoding, 2024. 1, 2, 5, 6, 7, 8 [63] Jiulong Wu, Zhengliang Shi, Shuaiqiang Wang, Jizhou Huang, Dawei Yin, Lingyong Yan, Min Cao, and Min Zhang. Mitigating hallucinations in large vision-language models via entity-centric multimodal preference optimization, 2025. 1[64] Jing Xiong, Qi Han, Yunta Hsieh, Hui Shen, Huajian Xin, Chaofan Tao, Chenyang Zhao, Hengyuan Zhang, Taiqiang Wu, Zhen Zhang, Haochen Wang, Zhongwei Wan, Lingpeng Kong, and Ngai Wong. Mmformalizer: Multimodal autofor-malization in the wild, 2026. 1 [65] Zhihe Yang, Xufang Luo, Dongqi Han, Yunjian Xu, and Dongsheng Li. Mitigating hallucinations in large vision-language models via dpo: On-policy data hold the key, 2025. 1, 2, 3 [66] Weihao Yu, Zhengyuan Yang, Linjie Li, Jianfeng Wang, Kevin Lin, Zicheng Liu, Xinchao Wang, and Lijuan Wang. Mm-vet: Evaluating large multimodal models for integrated capabilities, 2024. 5, 1 [67] Xiang Yuan, Xu Chu, Xinrong Chen, Haochen Li, Zonghong Dai, Hongcheng Fan, Xiaoyue Yuan, Weiping Li, and Tong Mo. More-r1: Guiding lvlm for multimodal object-entity relation extraction via stepwise reasoning with reinforcement learning. arXiv preprint arXiv:2603.09478 , 2026. 1 [68] Hengyuan Zhang, Yanru Wu, Dawei Li, Sak Yang, Rui Zhao, Yong Jiang, and Fei Tan. Balancing speciality and ver-satility: A coarse to fine framework for mitigating catas-trophic forgetting in large language models. arXiv preprint arXiv:2404.10306 , 2024. 1 [69] Hengyuan Zhang, Xinrong Chen, Yingmin Qiu, Xiao Liang, Ziyue Li, Guanyu Wang, Weiping Li, Tong Mo, Hayden Kwok-Hay So, and Ngai Wong. Guilomo: Allocating ex-pert number and rank for lora-moe via bilevel optimization with guidedselection vectors, 2025. 1 [70] Hengyuan Zhang, Chenming Shang, Sizhe Wang, Dongdong Zhang, Yiyao Yu, Feng Yao, Renliang Sun, Yujiu Yang, and Furu Wei. ShifCon: Enhancing non-dominant language ca-pabilities with a shift-based multilingual contrastive frame-work. In Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) , pages 4818–4841, Vienna, Austria, 2025. Associa-tion for Computational Linguistics. 2 [71] Hengyuan Zhang, Shiping Yang, Xiao Liang, Chenming Shang, Yuxuan Jiang, Chaofan Tao, Jing Xiong, Hay-den Kwok-Hay So, Ruobing Xie, Angel X Chang, et al. Find your optimal teacher: Personalized data synthesis via router-guided multi-teacher distillation. arXiv preprint arXiv:2510.10925 , 2025. 2 [72] Hengyuan Zhang, Zhihao Zhang, Mingyang Wang, Zunhai Su, Yiwei Wang, Qianli Wang, Shuzhou Yuan, Ercong Nie, 25291 Xufeng Duan, Qibo Xue, Zeping Yu, Chenming Shang, Xiao Liang, Jing Xiong, Hui Shen, Chaofan Tao, Zhengwu Liu, Senjie Jin, Zhiheng Xi, Dongdong Zhang, Sophia Anani-adou, Tao Gui, Ruobing Xie, Hayden Kwok-Hay So, Hin-rich Sch¨ utze, Xuanjing Huang, Qi Zhang, and Ngai Wong. Locate, steer, and improve: A practical survey of actionable mechanistic interpretability in large language models, 2026. 2[73] Zefeng Zhang, Hengzhu Tang, Jiawei Sheng, Zhenyu Zhang, Yiming Ren, Zhenyang Li, Dawei Yin, Duohe Ma, and Tingwen Liu. Debiasing multimodal large language models via noise-aware preference optimization, 2025. 1 [74] Zongmeng Zhang, Wengang Zhou, Jie Zhao, and Houqiang Li. Robust multimodal large language models against modal-ity conflict, 2025. 1, 2 [75] Linxi Zhao, Yihe Deng, Weitong Zhang, and Quanquan Gu. Mitigating object hallucination in large vision-language models via image-grounded guidance, 2025. 1 [76] Zhiyuan Zhao, Bin Wang, Linke Ouyang, Xiaoyi Dong, Ji-aqi Wang, and Conghui He. Beyond hallucinations: Enhanc-ing lvlms through hallucination-aware direct preference op-timization, 2024. 2 [77] Kening Zheng, Junkai Chen, Yibo Yan, Xin Zou, Huiyu Zhou, and Xuming Hu. Reefknot: A comprehensive bench-mark for relation hallucination evaluation, analysis and mit-igation in multimodal large language models. In Findings of the Association for Computational Linguistics: ACL 2025 ,pages 6193–6212, Vienna, Austria, 2025. Association for Computational Linguistics. 1, 2 [78] Yiyang Zhou, Chenhang Cui, Jaehong Yoon, Linjun Zhang, Zhun Deng, Chelsea Finn, Mohit Bansal, and Huaxiu Yao. Analyzing and mitigating object hallucination in large vision-language models. arXiv preprint arXiv:2310.00754 ,2023. 1, 2 [79] Yiyang Zhou, Zhiyuan Fan, Dongjie Cheng, Sihan Yang, Zhaorun Chen, Chenhang Cui, Xiyao Wang, Yun Li, Linjun Zhang, and Huaxiu Yao. Calibrated self-rewarding vision language models, 2024. 1 [80] Jinguo Zhu, Weiyun Wang, Zhe Chen, Zhaoyang Liu, Shen-glong Ye, Lixin Gu, Hao Tian, Yuchen Duan, Weijie Su, Jie Shao, Zhangwei Gao, Erfei Cui, Xuehui Wang, Yue Cao, Yangzhou Liu, Xingguang Wei, Hongjie Zhang, Haomin Wang, Weiye Xu, Hao Li, Jiahao Wang, Nianchen Deng, Songze Li, Yinan He, Tan Jiang, Jiapeng Luo, Yi Wang, Con-ghui He, Botian Shi, Xingcheng Zhang, Wenqi Shao, Junjun He, Yingtong Xiong, Wenwen Qu, Peng Sun, Penglong Jiao, Han Lv, Lijun Wu, Kaipeng Zhang, Huipeng Deng, Jiaye Ge, Kai Chen, Limin Wang, Min Dou, Lewei Lu, Xizhou Zhu, Tong Lu, Dahua Lin, Yu Qiao, Jifeng Dai, and Wenhai Wang. Internvl3: Exploring advanced training and test-time recipes for open-source multimodal models, 2025. 1 [81] Younan Zhu, Linwei Tao, Minjing Dong, and Chang Xu. Mitigating object hallucinations in large vision-language models via attention calibration, 2025. 1 [82] Xin Zou, Yizhou Wang, Yibo Yan, Yuanhuiyi Lyu, Ken-ing Zheng, Sirui Huang, Junkai Chen, Peijie Jiang, Jia Liu, Chang Tang, and Xuming Hu. Look twice before you an-swer: Memory-space visual retracing for hallucination miti-gation in multimodal large language models, 2025. 2, 5, 6, 7, 8 25292

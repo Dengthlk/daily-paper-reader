@@ -1,0 +1,381 @@
+Title: Don't Show Pixels, Show Cues: Unlocking Visual Tool Reasoning in Language Models via Perception Programs
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Janjua_Dont_Show_Pixels_Show_Cues_Unlocking_Visual_Tool_Reasoning_in_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:46:47 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# Don’t Show Pixels, Show Cues: Unlocking Visual Tool Reasoning in Language Models via Perception Programs 
+
+## Muhammad Kamran Janjua 1→ Hugo Silva 1→ Di Niu 2 Bahador Rashidi 11Huawei Technologies, Canada 2University of Alberta, Canada 
+
+## github.com/AISmartPerception/perception-programs Input Pair (e.g., multi-view reasoning) Is the camera moving (A) left or (B) right when shooting the video? Select between A and B.  Tool Output PerceptionProgram Expert Tool 
+
+> P2 Generator Query
+
+MLLM Q
+
+> Query Input Pair
+> (a) Standard
+
+MLLM Q
+
+> Query Input Pair
+> (b) Tool
+
+MLLM Q 
+
+> Query Input Pair
+> (c) PerceptionProgram (Ours)
+> P2
+> Tool Output Tool Output
+> P2Generator Multi-View Reasoning (Accuracy)
+
+Figure 1. Teaser. Turning dense tool outputs into a Perception Program makes a general MLLM behave as if it can read the modality. Given same query and input pair, (a) standard MLLM underuses the visual signal [6], (b) a tool-only route exposes the modality but stays pixel-level, while (c) our P 2 summarizes it into a language-native structure that MLLM can reliably reason over, yielding large gains. 
+
+## Abstract 
+
+Multimodal language models (MLLMs) are increasingly paired with vision tools (e.g., depth, flow, correspondence) to enhance visual reasoning. However, despite access to these tool-generated visual cues, MLLMs often fail to benefit fully from them. Existing approaches typically feed raw tool outputs into the model, but these dense, pixel-level repre-sentations are misaligned with the language-native reason-ing strengths of LLMs, leading to weak perception due to reliance on language priors. We argue that, in problems where vision tools can provide the necessary visual cues, the bottleneck is not more tool calls or larger MLLMs, it is how tool outputs are represented. We introduce Perception Programs ( P2), a training-free, model-agnostic method that rewrites tool outputs into compact, structured, language-native summaries that MLLMs can directly parse and reason over. Across six perception-centric tasks in BLINK, P2 con-sistently yields large improvements over base models and  
+
+> *Equal Contribution correspondence:
+
+muhammad.kamran.janjua@huawei.com 
+
+raw tool-augmented baselines. With GPT-5 Mini as the base model, P2 raises its accuracy from 41 .35% to 86 .47% on multi-view reasoning, from 52 .42% to 81 .45% on relative depth, and achieves a 19 .66% overall average gain across tasks, setting new state-of-the-art results. Even on smaller MLLMs, e.g., InternVL3.5-4B and Qwen3VL-4B, we observe 
+
+21 –25% absolute gains from P2 across tasks when compar-ing to image-based tool variants, surpassing prior agentic, supervised, and RL-based tool-use methods, without any training or model modifications. 
+
+## 1. Introduction 
+
+Modern multimodal language models (MLLMs) are increas-ingly expected to perform perception-driven reasoning over visual inputs such as images and video [8, 16]. Recent ad-vances have made it feasible to pair MLLMs with vision tools, e.g., monocular depth estimation, optical flow, visual correspondence, and object detectors, to surface perceptual signals that are not directly accessible from pixel inputs alone [1, 29, 31]. Despite this, MLLMs often under-utilize This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 5165 Original Image G.T. Depth G.T. Quantization GPT-5 Mini Prediction Figure 2. Under-utilization of Visual Information. Given several ICL examples along with depth map, GPT-5 Mini fails to recover near-to-far ordering from it (see Sec. 5.1), indicating limited uti-lization of the modality. the rich information provided by these tools. When raw tool outputs are serialized and supplied to the model, they appear as dense, low-level visual tokens that misalign with the language-native reasoning substrate of LLMs [6]. As a result, MLLMs exhibit limited perceptual grounding, inherit language priors from the base LLM, and frequently fail on tasks that require interpreting visual modalities, even when provided with accurate tool surrogates for those modalities, see Fig. 2 for an illustration. Prior work has attempted to mitigate this limitation through (i) program-synthesis pipelines that generate ex-ecutable code to invoke tools [9, 19], (ii) chain-of-thought-based tool-use methods that interleave tool calls with reason-ing [1, 29], (iii) fine-tuning (SFT or reinforcement-learning) to encourage tool-augmented reasoning [14, 17, 30, 33, 35], or (iv) architectures incorporating perception-oriented mod-ules [2, 21]. These approaches, however, increase compu-tational cost, require specialized training, or continue to operate at the same pixel-level granularity as the raw tool outputs, thus inheriting the fundamental representation mis-match between visual tool outputs and the linguistic reason-ing capabilities of MLLMs. Collectively, these trends raise a central question: 
+
+Is the true bottleneck in tool-augmented MLLMs the number of tool calls or model size—or the represen-tation of the visual information itself? 
+
+The main motivation of this work stems from contrast-ing how visual information is fundamentally captured by humans with the pixel-level processing often imposed on MLLMs. Human cue-taking varies widely depending on the type of data: surface proximity for depth-related problems, left–right movement for spatial orientation, or local simi-larity when looking for correspondences between images. Converting the key information in each of these problems into text reduces the models’ burden of processing pixel-level details and better equips them to interpret and reason about such information, since text is the representation that best aligns with their native reasoning capabilities. With that in mind, we introduce Perception Programs (P 2), a training-free, model-agnostic representation that rewrites raw tool outputs into compact, structured, language-native summaries of visual modalities. P 2 standardizes what is conveyed from a tool (the perceptual signal), where it is grounded spatially in the image, and (optionally) how local regions relate. This reformulation enables MLLMs to read the visual modality rather than infer it from dense numeric tokens. P2 requires no parameter updates to the MLLM, no architectural modifications, and no additional tool calls during inference. It serves as a plug-and-play module: the same tool output provided to a standard tool-use pipeline is instead converted into a P 2 and consumed directly by any off-the-shelf MLLM, see Fig. 1 for illustration. Our contributions are summarized as follows: • Unified Representation. We introduce Perception Pro-grams (P 2), a symbolic framework that reformulates visual tool outputs as visually-grounded language-native sum-mary. It generalizes across depth estimation, optical flow, visual and semantic correspondence, jigsaw-style reason-ing, and object localization. In addition to requiring no model fine-tuning or multiple tool calls, it works across model scales and architectures. • Comprehensive Evaluation. We show that this represen-tation enables robust reasoning on six BLINK [8] tasks. P2 yields an average gain of 19 .48% on larger base mod-els (GPT-5 Mini, Gemini 2.5 Pro) relative to raw tool use, while improving smaller open-source models such as InternVL3.5-2B, InternVL3.5-4B, and Qwen3VL-4B by 
+
+22 .18% . Across all benchmarks, P 2 achieves an average 
+
+19 .66% improvement over the prior best results. • Analysis of Bottlenecks. We examine GPT-5 Mini’s abil-ity to interpret raw visual tool outputs by prompting it to verbalize its understanding in language. For depth maps, the model fails to preserve relative patch order-ing—Kendall’s ω rapidly approaches zero as grid resolu-tion increases (see Fig. 2). For visual correspondence, it often reproduces input tokens rather than reasoning over image content. Moreover, chain-of-thought prompts that encourage explicit verbalization of visual cues produce noisy descriptions and degrade performance. We also in-vestigate the effect of augmenting existing agentic tool-use methods with P 2, yielding 18 .28% improvement on depth and localization tasks, demonstrating that P 2 enhances both interpretability and effectiveness in tool-use MLLMs. These results show that when vision tools already provide the necessary visual cues, the primary bottleneck is not ad-ditional tool calls or larger models, but the representation of visual tool outputs. P 2 directly addresses this bottleneck by presenting the evidence in a language-native form that MLLMs can reliably parse and reason over. 
+
+## 2. Related Work 
+
+Fu et al. [6] show that MLLMs often under-use their en-coders and lean heavily on language prior, while another 5166 work documents limitations in their visual understand-ing [24]. Recent efforts attempt to mitigate these limitations either through in-context learning ability of LLMs [9], zero-shot prompting [19], or fine-tuning [33] to emit modular pro-grams (in a programming language), designing specialized agent-and-tool collaboration mechanisms [34], or enabling MLLMs to think with images [5, 14, 29]. 
+
+Tool-Use through Program Synthesis. Here, the MLLM is given an API specification plus a query (and/or image) and is asked to synthesize an executable program whose output is used to answer the question. VisProg [9] uses in-context examples with GPT-3 to generate Python programs that call vision tools and subroutines. ViperGPT [19] simi-larly prompts a code-generation model (GPT-3 Codex) with the query and an API specification of available modules (classical image operations, neural models, other LLMs) and executes the resulting Python on the input image or video. Thyme [33] fine-tunes Qwen2.5-VL ( 7B) in two stages (SFT + RL) so that, for each query, the model can emit code, rea-soning, or both before answering. MMFactory [4] maintains a model/tool repository and, given a multimodal query and constraints, proposes programmatic pipelines that compose vision tools and (M)LLMs. While powerful, these systems can be computationally heavy, often require multiple LLM calls and a sand-boxed executor, and may struggle with multi-image settings [4]. 
+
+Tool-Use through Chain-of-Thought. An alternative is to integrate tools directly into the reasoning chain instead of emitting full programs. Aurora [1] introduces percep-tion tokens, discrete latent codes that approximate a visual modality, and let the MLLM ‘call’ vision tools within its chain-of-thought. Mirage [29] encourages the model to ‘visually imagine’ by generating latent image representa-tions as intermediate states, and is trained in two stages (latent reinforcement followed by text-only prediction). Vi-sual Sketchpad [10] leverages sketch-like intermediate tool outputs, motivated by human use of sketches for visual rea-soning. LATTE [14] builds a multimodal reasoning dataset that includes expert visual tool outputs and fine-tunes a fam-ily of MLLMs on it. However, these methods still operate at pixel-level tool outputs and thus inherit under-utilization of vision encoders [6] and limited understanding of dense visual modalities. For further review, see Sec. 8 (appendix). 
+
+## 3. Perception Programs 
+
+We formalize a Perception Program (P 2) as a compact, sym-bolic summary of sensory inputs, or visual modalities, that standardizes what is present, where it is located, and option-ally how different parts relate. P 2 exposes a unified item schema shared across modalities and grounded in language, enabling off-the-shelf LLMs to reason over expert tool out-puts through reading the visual modalities .
+
+3.1. General Construction 
+
+Let the pixel domain be ! = {0, ..., W →1}↑{0, ..., H →1}.We define a finite set of primitives P, wherein each primitive 
+
+p ↓ P is associated with a spatial support Sp ↔ ! (e.g., a patch, a point, an image, etc.) and a normalized location 
+
+cp ↓ {0, ..., 1000 }2. For any pixel coordinate (x, y ), we normalize it to a canonical location as (↗ 1000 xW ↘, ↗ 1000 yH ↘),and we use this map to define location field where each primitive p is assigned to a location cp. Note that, when Sp
+
+is a region, we take its center and normalize it this way. For each p ↓ P, P 2 emits a structured item 
+
+Ip = ( p, c p, r p, b p), (1) where p is the primitive identifier, cp is the normalized spa-tial coordinate, rp is the reading from the modality data on 
+
+Sp, and bp is an optional label. P2 can include a sparse set of symbolic triples T denoting relations between the primitives, defined as (pa, ε, p b) wherein pa, p b ↓ P, and 
+
+ε is the predicate name (e.g., darker than, adjacent to, etc.). These relations are generated by comparing item statistics for candidate pairs. We serialize P 2 as a YAML-like text block summarizing the visual modality in a language-first format. The schema is invariant across modalities, the only changes are: the construction of rp, if bp is included, and whether relations are emitted. A general algorithm is given in Algorithm 1. Unless T is explicitly mentioned, it should be assumed empty (i.e. T = ≃). 
+
+3.2. Modality Instantiations 
+
+We instantiate the above framework for each visual modality dependent on the task. 
+
+3.2.1. Depth 
+
+An expert depth estimation tool produces a scalar field D :
+
+! ⇐ [0 , 1] where larger values indicate proximity (nearer). We then partition this depth field into a regular P ↑ P grid. This yields K disjoint grid cells {S1, S 2, ..., S K} and Sp ⇒
+
+! indexed in row-major order. Let cp ↓ [0 , 1000] 2 denote the normalized center of the cell Sp, then for each grid cell 
+
+Sp, the P 2 read-out, rp, is computed as 
+
+rp =
+
+[
+
+min 
+
+> (x,y )→Sp
+
+D(x, y ), max 
+
+> (x,y )→Sp
+
+D(x, y )
+
+]
+
+. (2) In other words, for every patch we store the minimum and maximum value observed in that spatial support. For each 
+
+(a, b ) ↓ N where N is a 4-neighborhood adjacency defined on the same partition {S1, ..., S K}, then depth instantiated P2 emits relations as 
+
+t(a,b ) =
+
+{
+
+(a, in-front of , b ), if μa > μ b + ω
+
+(b, in-front of , a ), if μb > μ a + ω , (3) 5167 Algorithm 1 Perception Program (P 2) Construction 
+
+Require: Data D, (W, H )
+
+Ensure: P2 = ( P, {Ip}, T ) 
+
+> 1:
+
+P ⇑ ExtractPrimitives (D)2: for each p ↓ P do  
+
+> 3:
+
+cp ⇑ ExtractCoordinates (Sp)4: rp ⇑ ExtractReadOut (Sp, D)5: bp ⇑ ExtractLabel (p, D)6: Ip ⇑ (p, c p, r p, b p) 
+
+> 7:
+
+end for  
+
+> 8:
+
+R ⇑ {rp | p ↓ P} // collect all primitive read-outs 9: T ⇑ ExtractRelations (P, R)10: return P2 = ( P, {Ip}, T )
+
+where μp = 1
+
+> |Sp|
+
+∑ 
+
+> (x,y )→Sp
+
+D(x, y ) which is the average depth of grid cell Sp and ω > 0 is a small margin that suppresses relations caused by small differences. 
+
+3.2.2. Optical Flow 
+
+An expert optical flow estimation tool produces a vector field 
+
+F : ! ⇐ R2 on the same image domain ! = {0, ..., W →
+
+1}↑{0, ..., H →1} with F (x, y ) = ( u(x, y ), v (x, y )) where 
+
+u and v denote the horizontal and vertical components, re-spectively. Without loss of generality, we use horizontal flow. We then partition the field into a regular P ↑ P
+
+grid. This yields K disjoint grid cells {S1, S 2, ..., S K} and 
+
+Sp ⇒ ! indexed in row-major order. Let cp ↓ [0 , 1000] 2
+
+denote the normalized center of the cell Sp, and ¯up de-note the mean horizontal component computed as ¯up =
+
+> 1
+> |Sp|
+
+∑ 
+
+> (x,y )→Sp
+
+u(x, y ), then for each grid cell Sp, the P 2
+
+read-out, rp, is computed as 
+
+rp =
+
+{
+
+‘left’ , if ¯up < 0,
+
+‘right’ , if ¯up ⇓ 0. (4) 
+
+3.2.3. Visual Correspondence 
+
+Visual correspondence problems have two views of the same scene with some varying condition (e.g. light or camera position) and the task is to find matching points between them. A correspondence tool produces multi-ple point-to-point matches between a reference image and a target image. Let the reference image have a spatial domain !1 = {0, ..., W 1 → 1} ↑ {0, ..., H 1 → 1}, and the target image have domain !2 = {0, ..., W 2 → 1} ↑
+
+{0, ..., H 2 →1}. The tool outputs a set of N correspondences 
+
+{(( x(1)  
+
+> i
+
+, y (1)  
+
+> i
+
+), (x(2)  
+
+> i
+
+, y (2)  
+
+> i
+
+)) }Ni=1 , where (x(1)  
+
+> i
+
+, y (1)  
+
+> i
+
+) ↓ !1 is a keypoint in the reference image and (x(2)  
+
+> i
+
+, y (2)  
+
+> i
+
+) ↓ !2 is a matched keypoint in the target image. We do not form a grid in this modality. For each match we normalize both the reference and target locations to [0 , 1000] 2, then set the former as ci and the latter as ri.
+
+3.2.4. Jigsaw 
+
+The jigsaw problem involves an image with a missing piece and a set of candidate images that may complete it. In our setting, the missing region corresponds to the lower-right corner of the source image, and we are given two candidate pieces, denoted i ↓ {A, B }. Each primitive in this configuration represents a combination between a candidate piece and one of its relevant edges, where edges are defined with respect to the candidate image itself (hence the names 
+
+left and top ). Thus, the set of primitives is 
+
+P = {(left , A ), (top , A ), (left , B ), (top , B )}. (5) For each primitive p = (b, i ), the coordinates cp =(x0, y 0, x 1, y 1) denote the location of the edge in the coordi-nate space of candidate i, normalized to the range [0 , 1000] 4.The read-out rp is defined as the average of structural, edge, and color similarity scores between the border strip close to the missing region in the reference image and the corre-sponding border strip of the candidate, and rp ↓ [0 , 1] .
+
+3.2.5. Object Detection 
+
+An object detection tool provides a set of detections for an input image with each detection consisting of category label, confidence score ↓ [0 , 1] , and a bounding box localizing the object. We take the output from the detector as-is and treat each detection as one primitive p ↓ P. Given an image size (W, H ), we normalize the coordinates to the common [0 , 1000] 2 range, following similar procedure as described earlier, and, with slight abuse of notation, set this at the location field in P 2 for that primitive, i.e., cp =(x0, y 0, x 1, y 1). The read-out is the confidence score, while 
+
+bp is the label of the object (category). 
+
+3.2.6. Semantic Correspondence 
+
+The semantic correspondence problem seeks to identify matching points between two related images based on their visual or geometric similarity. An expert tool suited for this task is a feature extractor, which takes a pair of points, one from each image, and computes a similarity score between their corresponding features. In our case, we consider one point in the source image and four candidate points in the target image, denoted A, B, C, and D. Accordingly, we define the primitive set as, 
+
+P = {A, B, C, D }. (6) Given the discrete nature of this modality, we do not form a grid. The coordinate cp of each primitive represents the normalized pixel location of the corresponding candidate point in the target image, and the read-out rp is the similarity score produced by the expert tool. We do not include an optional label bp since the candidate identifier itself serves that role. 5168 Multi-View Reasoning Visual Correspondence Object Localization Semantic Correspondence Relative Depth Jigsaw Figure 3. Perception Program Instantiations. Top: Tool outputs. Bottom: P 2 instantiations of those respective tools. 
+
+## 4. Evaluation Setup 
+
+We posit that Perception Program (P 2) lets MLLMs read visual modalities . To test this, we consider BLINK bench-mark [8], a suite of 14 perception-focused tasks. We con-centrate evaluation on six sub-tasks from the benchmark where additional modalities are especially informative. We benchmark multiple reasoning MLLMs with and without P 2,and for each task, specify the modality-aware tool used to facilitate P 2 construction. 
+
+4.1. Tasks & Tools 
+
+We evaluate six BLINK sub-tasks, namely multi-view rea-soning, relative depth, visual correspondence, jigsaw, se-mantic correspondence, and object localization. We exclude datasets centered on IQ testing or commonsense composi-tional reasoning, as they do not directly assess visual per-ception. Instead of BLINK’s standard relative depth task, which considers pairwise point comparisons, we adopt Hard-BLINK, the harder variant introduced in Bigverdi et al. [1]. The study introduces three increasingly challenging settings with three, four, and five comparative points, respectively. Each task is paired with an off-the-shelf modality/tool that instantiates the P 2. Concretely, HardBLINK (relative depth) uses estimated monocular depth from DepthAny-thing [28], multi-view reasoning uses optical flow estimated with RAFT [23], visual correspondence uses dense feature matching with LoFTR [18], jigsaw uses a mix of Struc-tural Similarity Index Measure (SSIM) [26], HSV-hist ϑ2
+
+and gradient-based normalized cross-correlation (NCC) for structural alignment, color compatibility and edge continuity respectively, semantic correspondence uses feature similarity computed with DIFT [20], and object localization uses open-vocabulary object detection computed with LLMDet [7]. BLINK tasks have multiple alternative options (points) over-laid on the images. We provide their coordinates to the models as an additional P 2.
+
+4.2. MLLMs Evaluated 
+
+We evaluate a representative mix of frontier and open-source/open-weight MLLMs: GPT-5 Mini (2025-08-07) [15], Gemini 2.5 Pro [3], InternVL3.5-2B and 4B [25], and Qwen3VL-4B [22], and report accuracy on the valida-tion split of BLINK following the original work [8]. For each of the MLLM, we use its reasoning variant and evaluate three settings: (i) Standard, wherein the model is queried as is with only the images and question, (ii) Tool, where the model additionally receives the raw tool output as an auxiliary input (simulating a tool-calling pipeline), and (iii) P2, wherein the raw tool output is first converted into a Per-ception Program and then is supplied, alongside the images and question, to the model. Notably, tools are as outlined in Sec. 4.1, the main dif-ference between settings (ii) and (iii) being that the former provides the information directly as pixels, whereas the lat-ter processes and digests it into the P 2 template. For jigsaw, we follow prior work [10, 29] and choose the raw tool to be the two images corresponding to trial-and-error of the two candidates (i.e. tentative images with bottom right cor-ners overlaid with the candidate completions), causing the MLLM’s task to be simply the recognition of global image consistency, see Fig. 3 for tools and their P 2 instantiations. 
+
+4.3. Baselines 
+
+We also benchmark against five strands of prior work aimed at strengthening perceptual understanding in MLLMs: (i) chain-of-thought methods that reason over tool outputs, e.g., LATTE [14], Thyme [33], Aurora [1], and Mirage [29]; (ii) architectures with dedicated perception-oriented modules, e.g., TULIP [21] and PerceptionLM [2]; (iii) data-centric pipelines that improve supervision and training signals, e.g., Zebra-CoT [11]; (iv) agentic frameworks that leverage tools during inference, e.g., Visual Sketchpad [10], MM-Factory [4]; and (v) reinforcement-learning based reasoning pipelines, e.g., ReVPT [35], ViGoRL [17], and OVR [27]. 5169 Multi-View Reasoning HardBLINK Depth Visual Correspondence Jigsaw Object Localization Semantic Correspondence Human [8] 92 .48 N/A 99 .42 99 .00 98 .00 96 .07                                                                                                                                                                                
+
+> Thyme [33] 51 .88 35 .21 63 .95 58 .00 48 .36 39 .57
+> LATTE [14] 48 .87 N/A 29 .65 75 .33 47 .54 33 .09
+> Visual Sketchpad (GPT-4o) [10] 45 .60 N/A 80 .80 70 .70 65 .40 58 .30
+> Visual Sketchpad (GPT-5 Mini) ω[10] 47 .37 63 .71 91 .86 79 .33 67 .21 60 .43
+> MMFactory (GPT-4o) [4] 60 .20 N/A 85 .50 75 .30 59 .00 58 .30
+> TULIP (Llama-3.2-11 B) [21] 44 .96 N/A 48 .97 57 .26 60 .01 29 .61
+> PerceptionLM-8B [2] 55 .64 51 .08 43 .60 40 .00 63 .11 38 .13
+> Zebra-CoT (Anole 7B) [11] 21 .02 N/A 26 .16 39 .33 45 .90 17 .99
+> OVR-7B [27] 46 .62 25 .27 32 .56 53 .33 51 .64 24 .50
+> Prior State-of-the-Art 60 .20 () [4] 61 .56 () [35] 85 .50 () [4] 88 .00 () [29] 65 .40 () [10] 58 .30 () [4, 10]
+> GPT-5 Mini [15] (Zero-Shot) Standard 41 .35 52 .42 76 .74 76 .00 58 .20 53 .24
+> Raw Tool 45 .11 65 .05 75 .58 66 .00 59 .02 53 .24
+> P2(Ours) 86 .47 81 .45 94 .19 91 .33 93 .44 64 .03
+> Gemini 2.5 Pro [3] (Zero-Shot) Standard 48 .12 57 .79 91 .86 78 .00 70 .49 64 .03
+> Raw Tool 33 .83 61 .83 91 .86 88 .00 57 .38 66 .19
+> P2(Ours) 63 .91 77 .68 96 .51 96 .67 77 .05 74 .10
+> Qwen3VL-4B [22] (One-Shot) Instruct 39 .84 41 .66 80 .23 79 .33 54 .10 59 .71
+> Standard 45 .90 47 .04 86 .62 64 .67 54 .92 61 .87
+> Raw Tool 67 .66 42 .40 76 .16 60 .66 45 .90 62 .58
+> P2(Ours) 93 .98 61 .02 88 .37 86 .67 85 .25 64 .03
+> InternVL3.5-2B [25] (One-Shot) Standard 49 .62 29 .57 34 .88 61 .33 47 .54 33 .81
+> Raw Tool 56 .39 25 .00 41 .86 62 .00 50 .00 34 .53
+> P2(Ours) 69 .17 32 .25 39 .53 83 .33 55 .74 46 .04
+> InternVL3.5-4B [25] (One-Shot) Standard 45 .86 40 .59 65 .69 80 .00 56 .56 45 .32
+> Raw Tool 75 .18 37 .90 64 .53 66 .67 54 .92 44 .60
+> P2(Ours) 94 .73 69 .89 86 .04 90 .67 90 .16 62 .59
+
+Table 1. Results on BLINK [8]. Accuracy ( %) on six perception-centric sub-tasks. We report three settings per model, Standard (image+question only), Raw Tool (tool output as auxiliary input), and P 2 (our training-free Perception Program instantiated from same tool output). Further, we also list representative prior tool-use or perception-oriented methods, plus previous state-of-the-art for each sub-task. Bold indicates best score within each model block. Even with the much smaller InternVL3.5-4B and Qwen3VL-4B MLLMs than prior work, P2 yields large gains setting new state-of-the-art results. ω indicates we ran with GPT-5 Mini as LLM and official codebase. denotes training/fine-tuning, and indicates no parameter updates necessary. 
+
+## 5. Results 
+
+Tables 1 and 2 (summary in Fig. 4) summarize performance across six BLINK [8] sub-tasks. Across all models and tasks, converting raw tool outputs into language-native Perception Program (P 2) consistently and often substantially outper-forms both Standard (image+question only) and Raw Tool (raw tool as auxiliary input) settings. The gap between Raw Tool and P 2 highlights that merely appending tool outputs can be neutral or even harmful (e.g., Gemini 2.5 Pro on multi-view reasoning reduces by 14 .29% ). On stronger models, P 2 sets new state-of-the-art results on every task we consider. With GPT-5 Mini, P 2 surpasses prior best results by a large margin, including performing better than Visual Sketchpad [10] with GPT-5 Mini back-bone. With the same GPT-5 Mini backbone, P 2 also uses significantly less average tokens per sample than Visual Sketchpad [10], see Fig. 7 (in appendix). Further, Gem-ini 2.5 Pro shows similar trends, often making even better use of P 2, e.g., on semantic correspondence, despite the standard Gemini 2.5 Pro already performing similarly to P2-equipped GPT-5 Mini, its P 2 performance improves by 
+
+10% rather than saturating. Smaller models benefit as well. InternVL3.5-2B [25] sees sturdy improvements from Stan-dard to P 2. While InternVL3.5-2B is limited in general, its 4B variant matches performance of base GPT-5 Mini and Gemini 2.5 Pro when coupled with P 2. Qwen3VL-4B(reasoning variant) observes gains markedly under P 2.We also compare P 2 to several methods that reason over tool outputs. For multi-view reasoning, visual and seman-tic correspondence tasks, the strongest prior tool method is MMFactory [4] ( 60 .20 , 85 .50 , 58 .30 , respectively). Even though it uses GPT-4o as the LLM, both InternVL3.5-
+
+4B and Qwen3VL-4B outperform it when coupled with P2. Crucially, several baselines that reason over tools outputs (Thyme [33], LATTE [14]) still trail the much smaller InternVL3.5-4B and Qwen3VL-4B coupled with P2, see Fig. 4. Overall, our results validate our premise that P 2 turns the same tool signal into a representation that 5170 Methods Visual Correspondence Jigsaw Semantic Correspondence                                           
+
+> Mirage (Qwen2.5VL-7B) [29] N/A 88 .00 N/A
+> Mirage (Qwen2.5VL-3B) [29] N/A 85 .00 N/A
+> Zhang et al. [32] (Qwen2.5VL-7B) 69 .77 74 .67 N/A
+> ViGoRL [17] N/A 56 .00 N/A
+> GPT-4 Turbo 48 .80 64 .70 30 .90
+> Visual Sketchpad [10] (GPT-4 Turbo) 52 .30 68 .50 42 .40
+> LLaVA-13 B [12] 29 .10 58 .032 .40
+> MMFactory (LLaVA-13 B) [4] 34 .30 64 .00 34 .50
+> InternVL3.5-2B34 .88 61 .33 33 .81
+> InternVL3.5-2B+P 239 .53 83 .33 46 .04
+> InternVL3.5-4B65 .69 80 .00 45 .32
+> InternVL3.5-4B+P 286 .04 90 .67 62 .59
+> Qwen3VL-4B86 .62 64 .67 61 .87
+> Qwen3VL-4B+P 288 .37 86 .67 64 .03
+
+Table 2. Additional BLINK Results. Comparison of task-specific methods, i.e., methods that do not report on entire BLINK bench-mark, on three sub-tasks. denotes training/fine-tuning, and in-dicates no parameter updates necessary. MLLMs can actually read , delivering consistent, large, and architecture-agnostic gains without any training or modifica-tions to the underlying MLLM. 
+
+5.1. Analysis 
+
+We first study the quality of visual interpretation of current MLLMs and then investigate the performance gain of plug-ging P 2 into existing frameworks. 
+
+5.1.1. Quality of Visual Interpretation 
+
+The main goal of this study is twofold: to obtain a more holistic picture of how much information is lost when task-ing the MLLM with fine-grained visual interpretation, and to see whether latent reasoning abilities emerge when the MLLM is directed to spell out its own interpretation of the image. For the former goal, we note that, while allowing for efficient testing of the model’s ability, the coarse gran-ularity of multiple-choice question answering leads to less informative insights. For the latter, we take inspiration from chain-of-thought prompting and study whether that extends to finer-grained vision tasks. 
+
+Relative Depth. We provide GPT-5 Mini with a set of instructions followed by five image-P 2 pairs to exemplify the conversion, then provide an incomplete P 2 with the depth range redacted and ask the model to write it. Figure 2 il-lustrates one such reconstruction. The left panel of Fig. 5 illustrates how the relative ordering (i.e. the model’s notion of what is the closest, second closest, etc.) diminishes with higher grid size. For each granularity, we plot the distribu-tion of per-sample Kendall ω between the ground-truth depth map and its reconstruction on HardBLINK. This quantity illustrates the ranking agreement between the two variants: values close to 1 mean perfect agreement, whereas values close to zero imply the grid orderings are uncorrelated. We see that the reconstruction has reasonable values for the 3↑3
+
+grid, but its information gets quickly corrupted on finer grids. The right panel shows evaluation of these reconstructed Figure 4. Mean ! vs. prior SOTA across BLINK. Bars show average accuracy improvement (percentage points) of each method over task-wise (except HardBLINK) prior state-of-the-art (at point zero; see Tab. 1). Positive values indicate gains over prior SOTA; negative values indicate regressions. Numeric ! are written in-side/beyond the bars along with their method names. VS denotes Visual Sketchpad. P2 on HardBLINK-5 [1], compared to using original P 2.The reconstructed P 2 fails to be useful: GPT-based perfor-mance remains roughly flat around 50% across all grid sizes, whereas P 2 accuracy improves with finer grids, creating a large gap at 16 ↑ 16 .
+
+Visual Correspondence. Given two images with corre-sponding points, we study how well the model can follow a line connecting them. We provide the original image pair, and a variant with lines connecting the points (see Fig. 3), along with a few examples and partially redacted P 2 with ‘r’ fields (i.e. final image coordinates) masked out. The LLM task is to fill them. Problem difficulty is increased with higher displacement between matching points, otherwise a model that neglects visual interpretation and simply copies ‘c’ field (i.e. initial image coordinates) can attain reasonable reconstructions. In Figure 6, the left panel plots reconstruction error versus true displacement. Each hexagon aggregates matches, with color indicating its count. Bins forming a narrow band near the x-axis would be indicative of good reconstruction perfor-mance. Instead, the errors are large and form a pronounced diagonal structure. Points along it indicate that the MLLM simply copied the input it was given *. In the right panel, we compare the performance of GT and reconstructed P 2 on *We note that the BLINK visual correspondence has a prevalence of images with low camera movement, see supplementary material for more details 5171 Figure 5. GPT-5 Depth Modality Analysis. Left: Kendall’s Tau (y-axis) between ground-truth and GPT-5 Mini reconstructed P2 decreases as the grid is refined (x-axis). Right: HardBLINK-5
+
+> accuracy (y-axis) using GPT-5 Mini’s reconstructions (GPT Recon.) across grids (x-axis).
+
+the BLINK task. We additionally contrast them with two oracles: a naive algorithm that simply considers Euclidean distance between the reference and alternatives and an oracle procedure that follows the correspondences perfectly (see ap-pendix). In accordance to our hypothesis, the reconstructed performance is worse than the naive baseline, whereas the correct P 2 makes performance competitive with the oracle. 
+
+5.1.2. Plug-and-Play Perception Program 
+
+In Tab. 3, we study the performance gain Visual Sketchpad observes if we replace some tools with their P 2 variants. In particular, we post-process outputs of DepthAnything [28] and GroundingDINO [13], in addition to providing a tool that gives the coordinates of points A, B, C, D, E upon request. The table shows steady improvement on both tasks, with GPT-5 Mini as the base LLM. Interestingly, the way each model reasons with P 2 output is qualitatively diverse: Visual Sketchpad writes and executes code to process P 2,whereas our variants from Tab. 1 interpret it directly. 
+
+5.2. Design Discussions & Limitations 
+
+While P 2 enables MLLMs to read visual modalities, here, we also discuss the limitations thereof. 
+
+Scope. Notably, we evaluate six BLINK sub-tasks that have clear tool surrogates. Broader settings (e.g., 3D reason-ing beyond depth, general VQA, etc.) may require richer or hierarchical programs, which we do not study here. We deliberately scope this work to perception tasks where tools directly benefit because this isolates the contribution of P 2
+
+as a representation, enabling fair understanding of whether formatting the same evidence lets MLLMs use it effectively. 
+
+Tool Pairings. We adopt tool pairings suggested by the original work BLINK [8], and we note many of our tool choices overlap with tools chosen in LATTE [14] and Vi-sual Sketchpad [10]. However, unlike LATTE’s and Visual Sketchpad’s agentic approach to tool selection, our setting does not explore tool sequencing, or composition at infer-ence time. This is merely a design decision, and we reiterate                   
+
+> Figure 6. GPT-5 Visual Correspondence Modality Analysis.
+> Left: Plot of LoFTR [18] correspondences, with true displacement between views on the x-axis and GPT 5’s reconstruction error on the y-axis (both as % of image diagonal). Color indicates bin count. The strong diagonal indicates a failure mode where GPT often copies the left-image coordinate into the right-image field. Right: Accuracy (%) across 100 matches. Naive refers to Euclidean distance baseline, while Oracle uses the tool directly. Methods HardBLINK Object Localization 345
+> VS [10] 71 .77 62 .90 56 .45 60 .43
+> VS + P 281 .45 83 .06 79 .84 80 .33
+> Table 3. Plug-and-Play. Visual Sketchpad (VS) results with P 2.
+
+that P 2 is trivially pluggable into any agent-and-tool pipeline (e.g., feeding each tool’s output through its instantiated P 2). We leave dynamic tool selection and composition to future. 
+
+Tool Reliability. As with prior methods, P 2 conveys whatever evidence the upstream tool produces, i.e., errors propagate into the program. Our method does not attempt to calibrate or reconcile conflicting tools. Nevertheless, we observe that frontier LLMs, such as GPT-5 Mini and Gemini 2.5 Pro, often utilize P 2 to narrow down choices (in multiple choice questions) and cross-check evidence from P 2 as part of their reasoning before generating the final answer. 
+
+## 6. Conclusion 
+
+In this work, we proposed Perception Programs (P 2) that re-write dense tool outputs into compact, symbolic, language-native summaries that specify what cue is present and where it is grounded. We show that this training-free, model-agnostic interface consistently improves performance on several perception-centric tasks, across both frontier and open-source MLLMs, outperforming prior agentic, and tool-use methods. We view P 2 as a step toward a more principled interface between perception and language, suggesting that better representations of existing tool signals can be as im-portant as, if not more than, additional tools or larger models. 5172 References 
+
+[1] Mahtab Bigverdi, Zelun Luo, Cheng-Yu Hsieh, Ethan Shen, Dongping Chen, Linda G Shapiro, and Ranjay Krishna. Per-ception tokens enhance visual reasoning in multimodal lan-guage models. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 3836–3845, 2025. 1, 2, 3, 5, 7, 4 [2] Jang Hyun Cho, Andrea Madotto, Effrosyni Mavroudi, Tri-antafyllos Afouras, Tushar Nagarajan, Muhammad Maaz, Yale Song, Tengyu Ma, Shuming Hu, Suyog Jain, et al. Per-ceptionlm: Open-access data and models for detailed visual understanding. arXiv preprint arXiv:2504.13180 , 2025. 2, 5, 6[3] Gheorghe Comanici, Eric Bieber, Mike Schaekermann, Ice Pasupat, Noveen Sachdeva, Inderjit Dhillon, Marcel Blistein, Ori Ram, Dan Zhang, Evan Rosen, et al. Gemini 2.5: Pushing the frontier with advanced reasoning, multimodality, long con-text, and next generation agentic capabilities. arXiv preprint arXiv:2507.06261 , 2025. 5, 6 [4] Wan-Cyuan Fan, Tanzila Rahman, and Leonid Sigal. Mmfac-tory: A universal solution search engine for vision-language tasks. arXiv preprint arXiv:2412.18072 , 2024. 3, 5, 6, 7, 2 [5] Yue Fan, Xuehai He, Diji Yang, Kaizhi Zheng, Ching-Chen Kuo, Yuting Zheng, Sravana Jyothi Narayanaraju, Xinze Guan, and Xin Eric Wang. Grit: Teaching mllms to think with images. arXiv preprint arXiv:2505.15879 , 2025. 3 [6] Stephanie Fu, Tyler Bonnen, Devin Guillory, and Trevor Dar-rell. Hidden in plain sight: Vlms overlook their visual repre-sentations, 2025. 1, 2, 3 [7] Shenghao Fu, Qize Yang, Qijie Mo, Junkai Yan, Xihan Wei, Jingke Meng, Xiaohua Xie, and Wei-Shi Zheng. Llmdet: Learning strong open-vocabulary object detectors under the supervision of large language models. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 14987–14997, 2025. 5 [8] Xingyu Fu, Yushi Hu, Bangzheng Li, Yu Feng, Haoyu Wang, Xudong Lin, Dan Roth, Noah A Smith, Wei-Chiu Ma, and Ranjay Krishna. Blink: Multimodal large language mod-els can see but not perceive. In European Conference on Computer Vision , pages 148–166. Springer, 2024. 1, 2, 5, 6, 8 [9] Tanmay Gupta and Aniruddha Kembhavi. Visual program-ming: Compositional visual reasoning without training. In 
+
+Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 14953–14962, 2023. 2, 3 [10] Yushi Hu, Weijia Shi, Xingyu Fu, Dan Roth, Mari Ostendorf, Luke Zettlemoyer, Noah A Smith, and Ranjay Krishna. Vi-sual sketchpad: Sketching as a visual chain of thought for multimodal language models. Advances in Neural Informa-tion Processing Systems , 37:139348–139379, 2024. 3, 5, 6, 7, 8, 1, 2, 4 [11] Ang Li, Charles Wang, Deqing Fu, Kaiyu Yue, Zikui Cai, Wang Bill Zhu, Ollie Liu, Peng Guo, Willie Neiswanger, Furong Huang, et al. Zebra-cot: A dataset for interleaved vision language reasoning. arXiv preprint arXiv:2507.16746 ,2025. 5, 6, 2 [12] Shilong Liu, Hao Cheng, Haotian Liu, Hao Zhang, Feng Li, Tianhe Ren, Xueyan Zou, Jianwei Yang, Hang Su, Jun Zhu, et al. Llava-plus: Learning to use tools for creating multimodal agents. In European conference on computer vision , pages 126–142. Springer, 2024. 7 [13] Shilong Liu, Zhaoyang Zeng, Tianhe Ren, Feng Li, Hao Zhang, Jie Yang, Qing Jiang, Chunyuan Li, Jianwei Yang, Hang Su, Jun Zhu, and Lei Zhang. Grounding dino: Marrying dino with grounded pre-training for open-set object detection. In European Conference on Computer Vision , pages 38–55. Springer, 2024. 8 [14] Zixian Ma, Jianguo Zhang, Zhiwei Liu, Jieyu Zhang, Jun-tao Tan, Manli Shu, Juan Carlos Niebles, Shelby Heinecke, Huan Wang, Caiming Xiong, Ranjay Krishna, and Silvio Savarese. Latte: Learning to think with vision specialists. In Proceedings of the Conference on Empirical Methods in Natural Language Processing , 2025. 2, 3, 5, 6, 8 [15] OpenAI. Gpt-5 system card, 2025. 5, 6, 1 [16] Viorica Patraucean, Lucas Smaira, Ankush Gupta, Adria Re-casens, Larisa Markeeva, Dylan Banarse, Skanda Koppula, Mateusz Malinowski, Yi Yang, Carl Doersch, et al. Per-ception test: A diagnostic benchmark for multimodal video models. Advances in Neural Information Processing Systems ,36:42748–42761, 2023. 1 [17] Gabriel Sarch, Snigdha Saha, Naitik Khandelwal, Ayush Jain, Michael J Tarr, Aviral Kumar, and Katerina Fragkiadaki. Grounded reinforcement learning for visual reasoning. arXiv preprint arXiv:2505.23678 , 2025. 2, 5, 7 [18] Jiaming Sun, Zehong Shen, Yuang Wang, Hujun Bao, and Xi-aowei Zhou. Loftr: Detector-free local feature matching with transformers. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 8922–8931, 2021. 5, 8, 4 [19] D´ ıdac Sur´ ıs, Sachit Menon, and Carl Vondrick. Vipergpt: Vi-sual inference via python execution for reasoning. In Proceed-ings of the IEEE/CVF international conference on computer vision , pages 11888–11898, 2023. 2, 3 [20] Luming Tang, Menglin Jia, Qianqian Wang, Cheng Perng Phoo, and Bharath Hariharan. Emergent correspondence from image diffusion. Advances in Neural Information Processing Systems , 36:1363–1389, 2023. 5 [21] Zineng Tang, Long Lian, Seun Eisape, Xudong Wang, Roei Herzig, Adam Yala, Alane Suhr, Trevor Darrell, and David M Chan. Tulip: Contrastive image-text learning with richer vision understanding. In Proceedings of the IEEE/CVF Inter-national Conference on Computer Vision , pages 4267–4277, 2025. 2, 5, 6 [22] Qwen Team. Qwen3 technical report, 2025. 5, 6 [23] Zachary Teed and Jia Deng. Raft: Recurrent all-pairs field transforms for optical flow. In European conference on com-puter vision , pages 402–419. Springer, 2020. 5 [24] Shengbang Tong, Zhuang Liu, Yuexiang Zhai, Yi Ma, Yann LeCun, and Saining Xie. Eyes wide shut? exploring the visual shortcomings of multimodal llms. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 9568–9578, 2024. 3 [25] Weiyun Wang, Zhangwei Gao, Lixin Gu, Hengjun Pu, Long Cui, Xingguang Wei, Zhaoyang Liu, Linglin Jing, Shenglong Ye, Jie Shao, et al. Internvl3. 5: Advancing open-source 5173 multimodal models in versatility, reasoning, and efficiency. 
+
+arXiv preprint arXiv:2508.18265 , 2025. 5, 6 [26] Zhou Wang, Alan C Bovik, Hamid R Sheikh, and Eero P Simoncelli. Image quality assessment: from error visibility to structural similarity. IEEE transactions on image processing ,13(4):600–612, 2004. 5 [27] Yana Wei, Liang Zhao, Jianjian Sun, Kangheng Lin, Jisheng Yin, Jingcheng Hu, Yinmin Zhang, En Yu, Haoran Lv, Zejia Weng, et al. Open vision reasoner: Transferring linguis-tic cognitive behavior for visual reasoning. arXiv preprint arXiv:2507.05255 , 2025. 5, 6, 2 [28] Lihe Yang, Bingyi Kang, Zilong Huang, Xiaogang Xu, Jiashi Feng, and Hengshuang Zhao. Depth anything: Unleashing the power of large-scale unlabeled data. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 10371–10381, 2024. 5, 8 [29] Zeyuan Yang, Xueyang Yu, Delin Chen, Maohao Shen, and Chuang Gan. Machine mental imagery: Empower multi-modal reasoning with latent visual tokens. arXiv preprint arXiv:2506.17218 , 2025. 1, 2, 3, 5, 6, 7 [30] Runpeng Yu, Xinyin Ma, and Xinchao Wang. Introducing visual perception token into multimodal large language model. 
+
+arXiv preprint arXiv:2502.17425 , 2025. 2 [31] Andy Zeng, Maria Attarian, Brian Ichter, Krzysztof Choro-manski, Adrian Wong, Stefan Welker, Federico Tombari, Aveek Purohit, Michael Ryoo, Vikas Sindhwani, et al. So-cratic models: Composing zero-shot multimodal reasoning with language. arXiv preprint arXiv:2204.00598 , 2022. 1 [32] Bob Zhang, Haoran Li, Tao Zhang, Cilin Yan, Jiayin Cai, and Yanbin Hao. Improving the reasoning of multi-image grounding in mllms via reinforcement learning. arXiv preprint arXiv:2507.00748 , 2025. 7 [33] Yi-Fan Zhang, Xingyu Lu, Shukang Yin, Chaoyou Fu, Wei Chen, Xiao Hu, Bin Wen, Kaiyu Jiang, Changyi Liu, Tianke Zhang, et al. Thyme: Think beyond images. arXiv preprint arXiv:2508.11630 , 2025. 2, 3, 5, 6 [34] Zhehao Zhang, Ryan Rossi, Tong Yu, Franck Dernoncourt, Ruiyi Zhang, Jiuxiang Gu, Sungchul Kim, Xiang Chen, Zichao Wang, and Nedim Lipka. Vipact: Visual-perception enhancement via specialized vlm agent collaboration and tool-use. arXiv preprint arXiv:2410.16400 , 2024. 3 [35] Zetong Zhou, Dongping Chen, Zixian Ma, Zhihan Hu, Mingyang Fu, Sinan Wang, Yao Wan, Zhou Zhao, and Ran-jay Krishna. Reinforced visual perception with tools. arXiv preprint arXiv:2509.01656 , 2025. 2, 5, 6, 1, 4 5174

@@ -1,0 +1,413 @@
+Title: Granulon: Awakening Pixel-Level Visual Encoders with Adaptive Multi-Granularity Semantics for MLLM
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Mao_Granulon_Awakening_Pixel-Level_Visual_Encoders_with_Adaptive_Multi-Granularity_Semantics_for_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:50:46 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Granulon: Awakening Pixel-Level Visual Encoders with Adaptive Multi-Granularity Semantics for MLLM 
+
+# Junyuan Mao 1∗ Qiankun Li 2∗ Linghao Meng 1 Zhicheng He 1
+
+# Xinliang Zhou 2 Kun Wang 2 Yang Liu 2 Yueming Jin 1†
+
+> 1
+
+# National University of Singapore, Singapore 2Nanyang Technological University, Singapore   
+
+> junyuanm@u.nus.edu, qiankun.li@ntu.edu.sg, ymjin@nus.edu.sg
+
+# Abstract 
+
+Recent advances in multimodal large language models largely rely on CLIP -based visual encoders, which em-phasize global semantic alignment but struggle with fine-grained visual understanding. In contrast, DINOv3 pro-vides strong pixel-level perception yet lacks coarse-grained semantic abstraction, leading to limited multi-granularity reasoning. To address this gap, we propose Granulon ,a novel DINOv3 -based MLLM with adaptive granularity augmentation. Granulon introduces a text-conditioned granularity Controller that dynamically adjusts the visual abstraction level according to the semantic scope of the tex-tual input, and an Adaptive Token Aggregation module that performs granularity-guided pooling and relation-aware clustering to produce compact, semantically rich visual to-kens. This design enables unified ”pixel-to-fine-to-coarse” reasoning within a single forward pass. Extensive and in-terpretable experiments demonstrate that Granulon im-proves accuracy by ∼ 30% ↑ and reduces hallucination by 
+
+∼ 20% ↓, outperforming all visual encoders under identical settings. Code is available at https://github.com/ jinlab-imvr/Granulon .
+
+# 1. Introduction 
+
+Recent years have witnessed remarkable progress in mul-timodal large language models (MLLMs) [47, 63] across diverse tasks such as visual question answering [32], im-age captioning [7], and multimodal reasoning [30]. A typ-ical MLLM consists of two main components: a visual en-coder and a language model, where the visual encoder ex-tracts structured feature representations from input images [20]. A high-quality visual encoder not only captures rich local textures and object details but also provides a robust representational basis for cross-modal reasoning [41]. This design enables MLLMs to achieve superior accuracy and 
+
+> *Equal contribution.
+> †Corresponding author.
+
+generalization when interpreting complex visual scenes and answering various queries [44]. Traditional visual encoders focus primarily on extract-ing pixel-level features for unimodal tasks such as classi-fication [31], segmentation [60], or detection [69]. How-ever, such representations lack semantic alignment and thus perform suboptimally in multimodal settings [29]. To ad-dress this limitation, many studies have built MLLMs upon 
+
+CLIP -pretrained encoders [23], leveraging the powerful contrastive learning and cross-modal alignment capabilities of CLIP [18]. The introduction of CLIP brings large-scale image–text alignment [57], enabling MLLMs to perform well under zero-shot understanding and cross-domain sce-narios [54]. Consequently, an increasing number of works explore enhanced CLIP variants, for instance, by introduc-ing multi-scale feature integration or attention-based fusion to further improve cross-modal reasoning. Representative examples include EVA-CLIP [53], which adopts stronger vision backbones for multi-level semantic consistency, and 
+
+SigLIP [56], which employs a sigmoid-based similarity metric to enhance alignment stability and achieve substan-tial gains in captioning and VQA tasks. However, despite the success of CLIP in semantic align-ment and retrieval [13, 17], its fixed-resolution global fea-tures still face limitations when handling tasks that require fine-grained visual understanding [51]. Because CLIP pri-marily learns semantic consistency through contrastive im-age–text pairs, it tends to emphasize global concepts while neglecting local textures or geometric details, leading to in-formation loss and representation ambiguity in pixel-level understanding and reasoning [71]. As a result, some re-searchers have shifted toward pixel-level self-supervised encoders to enhance fine-detail modeling. In particular, 
+
+DINOv3 [52], with its self-distillation framework, exhibits outstanding capability in capturing relational structures and fine textures, and is widely regarded as one of the strongest detail-oriented visual encoders with inherent pixel reason-ing ability. Nevertheless, while DINOv3 excels in fine-grained texture perception, it remains relatively limited in This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 26317 Figure 1. CLIP tends to emphasize global semantics and DINOv3 excels in pixel-level understanding. Our Granulon unleashes the potential of DINOv3 with adaptive granularity augmentation, achieving consistent semantic alignment across different levels of detail and delivering superior multimodal reasoning performance. 
+
+understanding coarse-grained structures and global seman-tics [27]. Some works combine CLIP and DINO to ease the gap between global semantics and fine details [61, 67]. However, such multi-encoder designs are computationally costly and do not address the core issue that a single encoder still lacks unified coarse-to-fine granularity in MLLMs. As shown in Figure 1, to address these limitations, we move away from the prevailing CLIP-based paradigm, which offers strong semantic abstraction but lacks granular-ity flexibility, and instead revisit pixel-level encoders such as DINOv3 . Rather than relying on the fixed coarse se-mantic of CLIP, we introduce granularity augmentation as a structural mechanism that unlocks the underused semantic capacity of pixel-level encoders by injecting a controllable 
+
+pixel-fine-coarse semantic hierarchy into self-supervised representations. This perspective opens a previously un-derexplored angle for MLLMs: enabling pixel-level visual encoders to acquire task-adaptive semantic granularity that they intrinsically lack. Building on this, we introduce Granulon , a DINOv3-based MLLM that can elevate granularity into a text-conditioned control dimension and integrate it with the pixel-level processing of DINOv3 . This differs from prior techniques that prune tokens based on bottom-up visual saliency or apply text-guided attention on fixed tokens, such as token pruning in DynamicViT [48] and EViT [43], and region-selection in LLaVA-NeXT [38] and InternVL [10]. Specifically, Granulon mainly comprises two key modules: ❶ a text-driven granularity Controller and ❷ an adaptive token aggregation (AdaTA) module, which cre-ate multi-granularity semantic tokens from pixels systemat-ically. The granularity Controller predicts the most suitable visual scale according to the linguistic complexity and ref-erential scope of the input question, guiding subsequent se-mantic token aggregation in the visual stream. Meanwhile, AdaTA performs granularity-guided pooling to adjust fea-ture resolution, followed by relation-aware clustering that groups tokens with similar attention patterns, and finally applies quality-based selection to retain the most informa-tive clusters. These semantic tokens compactly summarize both local textures and global semantics, enabling language model backbone to reason over multi-scale, semantic inputs for robust multimodal reasoning. 
+
+We extensively evaluate Granulon across diverse benchmarks under identical experimental settings. 
+
+Granulon consistently outperforms CLIP - and DINO -based baselines, improving reasoning accuracy by ∼ 30% ↑
+
+and reducing hallucination by ∼ 20% ↓. Ablations show that combining the Controller with AdaTA delivers up to 
+
+10% improvement while preserving token efficiency. Our interpretability analysis also suggests that strengthening coarse-level abstraction in pixel-based visual encoders such as DINOv3 represents a promising direction to enhance MLLM comprehension and output fidelity. The main contributions of our work are as follows: • We identify a new direction for improving MLLMs, enhancing the coarse-grained abstraction capability of pixel-level visual encoders such as DINOv3 .• We propose Granulon , which adaptively enhances visual feature granularity via a text-conditioned Con-troller and adaptive token aggregation. • Extensive and interpretable experiments demonstrate that Granulon not only improves accuracy but also brings a notable reduction in hallucination, outper-forming all visual encoders under identical settings. 26318 2. Related Work 
+
+Semantic-level Visual Encoder. Visual encoders serve as the semantic bridge in MLLMs, transforming vision into representations that are discriminative and linguisti-cally grounded [6]. While early approaches relied on 
+
+CLIP -like architectures [16, 21] trained with large-scale image–text contrastive learning [22, 33, 62], recent ad-vances have shifted toward enhancing semantic abstraction and granularity of visual features. This trend aims to pro-duce representations that better align with the rich semantic space required by large language models. Variants such as 
+
+EVA-CLIP [53] and SigLIP [66] further improve repre-sentation fidelity by adopting stronger vision backbones and alternative similarity objectives based on sigmoid losses. Beyond purely contrastive encoders, hybrid frameworks like BLIP-2 [40], LLaVA [49], and QwenVL [4] couple frozen vision encoders with LLMs through dedicated bridg-ing modules, enabling more effective multimodal alignment as well as instruction-following capabilities. 
+
+Pixel-level Visual Encoder. Early masked image mod-eling frameworks such as BEiT [5] and MAE [25] recon-struct masked patches to learn pixel-consistent embeddings that capture local texture and geometric structure. Subse-quent variants, including iBOT [70] and MSN [3], com-bine masked prediction with feature-level distillation to im-prove feature coherence. In parallel, self-distillation ap-proaches like DINO [8], DINOv2 [28, 46], and DINOv3 
+
+[52] learn fine-grained relational features by enforcing cross-view consistency without any reconstruction target. These paradigms yield pixel-level encoders that excel in detailed understanding. However, these models often lack explicit mechanisms for semantic control, motivating our framework to bridge pixel- and semantic-level representa-tions through unified multimodal fusion. 
+
+Multimodel Large Language Models. With the rapid development of LLMs [45, 58, 64], MLLMs have made remarkable progress in a wide range of multimodal appli-cations [42, 68], including visual question answering [24], image captioning [26], and visual reasoning [11]. Early frameworks such as BLIP [40] and Flamingo [2] demon-strated that coupling visual representations with language priors could enable powerful cross-modal reasoning. Sub-sequent advances, notably LLaVA [36], leveraged GPT-4 to synthesize large-scale visual instruction datasets, which significantly improved performance in open-ended visual dialogue and reasoning tasks [12]. This paradigm in-spired a series of instruction-tuned VLMs that further re-fined the alignment between vision and language modalities [14, 15, 35]. Currently, open-source VLM families includ-ing Gemma3 [55], QwenVL [59], and InternVL [10] have become the mainstream foundation models for multimodal understanding and instruction following. 
+
+Algorithm 1: Workflow of Granulon 
+
+Input : Dataset D = {(I, T )}, vision encoder 
+
+Vvis (·), LLM L(·), Controller πΘ
+
+Output: Updated model parameters Θ
+
+foreach (I, T ) ∈ D do   
+
+> /* 1. Visual and textual encoding */
+
+F ← V vis (I), Te ← emb l(T )  
+
+> /* 2. Granularity inference based on text */
+
+g∗ ← ΦMLP ◦Ψagg ◦L (1) (Te)  
+
+> /* 3. Semantic feature modulation */
+
+Fmix (I, T ) ← Φγ∗
+
+F ⊕ A πθ (F ; Te) ⊕ T e  
+
+> /* 4. Multimodal reasoning */
+
+ˆy ← L (Fmix )  
+
+> /* 5. Joint optimization */
+
+Compute pixel and semantic likelihoods: 
+
+pd = pπΘ
+
+ Cpixel | F , T ,
+
+pt = pπΘ
+
+ Csemantic | AdaTA πΘ (F ), T 
+
+L = Ltask −  λd Evi log pd + λt Etj log pt
+
+
+
+Update Θ ← Θ − η∇ΘL
+
+end 
+
+# 3. Methodology 
+
+## 3.1. Overview 
+
+Notations. Let the input be X = {I , T } , where I ∈
+
+RH×W ×cin and Te = {t1, . . . , t l} ∈ Rl×D tokenized ques-tions of length l. We denote the frozen vision encoder as 
+
+Vvis and the language backbone as L. Feature encoders map images to latent maps F ∈ RH′×W ′×C′
+
+. The granularity hypothesis space is formally defined as 
+
+πΘ = {gk}nk=1 , gk ≜  αk, β k, γ k
+
+ ∈ R3, (1) where αk controls spatial down-sampling, βk regulates the cluster cardinality in token summarization, and γk means the weights inside the multimodal projector. 
+
+Target. To encourage the model to exploit both pixel-level details and semantic-level summaries, we maximize the joint likelihood of two complementary token streams. The objective aggregates (i) per-patch confidence from im-age tokens and (ii) the cluster-level confidence from seman-tic tokens, regardless of the concrete granularity g:
+
+arg max 
+
+> πΘ
+
+= E(I,T )∼D 
+
+h
+
+Evi∈F log pπΘ
+
+ Cpixel | vi, T | {z }
+
+> detail contribution
+
++ λ Etj ∈A πΘ (F ) log pπΘ
+
+ Csema | tj , T | {z }
+
+> granularity contribution
+
+i
+
+. (2) For each token vi ∈ F , pπΘ
+
+ Cpixel | vi, T  quantifies the probability that vi provides meaningful pixel-level con-tributions to multimodal representations with context T .26319 Figure 2. Overview of Granulon . (a) The architecture of the image processor. (b) The detailed process of AdaTA that generates semantic tokens for multi-granularity augmentation. (c) The training and running of Controller. 
+
+AπΘ (F ) denotes the Adaptive Token Aggregation (AdaTA) 
+
+module parameterized by πΘ, which produces a compact set of granular tokens tj that capture higher-level, structure-aware semantics. Accordingly, pπΘ
+
+ Csema | tj , T  measures the likelihood that a semantic token tj contributes to the global semantic understanding or reasoning process. The balancing coefficient λ controls the relative importance be-tween local detail fidelity and global semantic granularity. 
+
+Training objective. Let ˆy denote the LLM prediction and 
+
+y the ground-truth. We use a standard task loss Ltask and add the contribution objective in Eq. (2) as a regularizer that encourages informative pixel and semantic tokens under the question context. The final loss is 
+
+L = Ltask + λd Lpixel + λt Lsema , (3) where Lpixel and Lsema are the negative counterparts of the two expectations in Eq. (2), and λd, λ t balance their strengths. This strategy makes Granulon learn to select an appropriate granularity and allocate contributions be-tween pixel- and semantic-level tokens adaptive to tasks. 
+
+Overall Pipeline. As illustrated in Algorithm 1, we pro-pose Granulon which performs adaptive granularity modulation to dynamically align visual abstraction with lin-guistic intent. Granulon can jointly learn to select the op-timal visual granularity and to generate semantically coher-ent augmentation tokens, enabling fine-to-coarse reasoning. The process of Granulon is expressed as: 
+
+Fmix (I, T ) = Φ γ∗
+
+F ⊕ A πθ (F ; Te) ⊕ T e, (4) where Φγ∗ (·) denotes the multimodal projector. A(·) de-notes the AdaTA process where Te dynamically controls the aggregation mode according to the granularity of the tex-tual input. Combined pixel- and semantic-level visual to-kens with text embeddings in Figure 2 (a) , Fmix is fed into the LLM backbone, making Granulon achieve context-aware, multi-scale visual understanding while maintaining efficient and interpretable multimodal fusion. 
+
+## 3.2. Granulon 
+
+Granulon integrates a DINOv3 -based vision encoder, a text-conditioned granularity Controller ( ▷ Section 3.2.1), and a semantic token generation mechanism to achieve the fusion of dynamic, fine-to-coarse visual representation within a unified forward pass ( ▷ Section 3.2.2). 
+
+3.2.1. Text-conditioned Granularity Controller 
+
+In Figure 2 (c) , We train a granularity Controller to dy-namically predict the optimal visual abstraction level for each textual query. Given a question T , the Controller out-puts a granularity distribution ¯g = Pnk=1 pkgk, which mod-ulates spatial pooling size and token cluster count through parameters αk and βk. This adaptive mechanism enables the model to adjust its perceptual resolution according to the linguistic complexity and referential scope of the input. Formally, the Controller defines a differentiable mapping from text embeddings to the granularity space πθ :26320 nX
+
+> k=1
+
+p(gk | T e) gk = Φ MLP ◦ Ψagg ◦ L (1)  Te
+
+, (5) where where L(1) denotes the first block of LLM, Ψagg (·)
+
+, is a pooling–projection to compact information. and 
+
+ΦMLP (·) projects it to the final granularity parameters. 
+
+Interpretation. L(1) serves as a linguistic encoder captur-ing surface dependencies and contextual emphasis within the query. Its output tokens are aggregated by Ψagg through mean pooling and a non-linear projection: 
+
+h = Wp σ  1
+
+> LL
+
+X
+
+> i=1
+
+E(1) 
+
+> i
+
+, (6) producing a compact textual descriptor h ∈ Rdc . This de-scriptor is then processed by the MLP head: 
+
+ΦMLP (h) = W2 ϕ(W1h + b1) + b2, (7) yielding logits that are normalized into a categorical distri-bution p(g | T ) = softmax(Φ MLP (h)) , where the final out-put g∗ = {α∗, β ∗} is obtained as arg max gk ∈¯g p(gk | T ).
+
+Supervision. We train the Controller using a text–granu-larity corpus annotated by GPT-4o [1], where questions are assigned n-dimensional weight vectors with their prefer-ences across granularity scales. This supervision enables the Controller to learn mappings between linguistic intent and perceptual scope. For instance, in Figure 2, ”What an-imals are in the image?” favors a coarse configuration cap-turing global context, while ”What color is the dog’s ear?” 
+
+triggers a fine-grained mode focusing on local details. 
+
+3.2.2. Adaptive Token Aggregation (AdaTA) 
+
+Given that DINOv3 excels at fine-grained texture modeling but is less sensitive to coarse structural cues, we introduce the AdaTA to enhance multi-scale perception and multi-modal reasoning, as illustrated in Figure 2 (b) . AdaTA uses the granularity parameters predicted by Controller to pro-duce semantic tokens that capture visually salient regions at suitable granularity levels. The workflow includes three stages: (a) granularity-guided pooling , (b) feature cluster-ing , and (c) feature refinement .
+
+(a) Granularity-guided Pooling. To modulate the visual resolution according to the output of Controller α∗, we de-fine a pooling operator parameterized by a kernel Kα∗ ∈
+
+RH′×H′ 
+
+> α∗
+
+that performs spatial abstraction as 
+
+Fα∗ = K⊤ 
+
+> α∗
+
+F K α∗ , Aα∗ = K⊤ 
+
+> α∗
+
+A K α∗ . (8) This operation jointly reduces the spatial dimensionality of both the feature and its attention field, preserving rela-tive saliency while aligning token resolution with the de-sired granularity. When α∗ corresponds to a coarse setting, 
+
+Kα∗ performs strong down-sampling (e.g., 4×4 pooling), whereas for fine settings it approaches the identity matrix. 
+
+(b) Feature Clustering. Given the pooled feature Fα∗
+
+and its corresponding attention Aα∗ , we derive the most representative visual prototypes via a mini-k-means pro-cess. The output of the Controller β∗ controls the cardi-nality of the cluster, which is formulated as: 
+
+{cj }Mβ∗ 
+
+> j=1
+
+= arg min  
+
+> {cj}
+
+X
+
+> i
+
+min 
+
+> j
+
+h
+
+∥ai − cj ∥2 + λf δi,j 
+
+i
+
+, (9) where δi,j = Dfeat (Fα∗,i , Fα∗,j ) measures the distance based on attention between the token i and the group j.This joint spatial–attentional clustering ensures that each centroid cj encapsulates both visual and relational coher-ence. The set {cj } forms a preliminary pool of semantic token candidates that summarize multi-scale information. 
+
+(c) Feature Refinement and Selection. To further en-hance semantic compactness and eliminate noisy clusters, AdaTA computes composite quality scores for them: 
+
+sj = η1 Ssize (j) + η2 Scoh (j) − η3 Sdisp (j), (10) where Ssize measures spatial support, Scoh quantifies se-mantic homogeneity within the cluster, and Sdisp penalizes overly scattered distributions. The top-K clusters with the highest scores are transformed into semantic tokens :
+
+S = { cj | j ∈ TopK( sj , K ) } (11) After that, the semantic tokens S are concatenated with the original pixel-level tokens and projected through the multi-modal adapter before being integrated with text embeddings in the unified forward path of the LLM. Through this adap-tive aggregation and refinement process, AdaTA effectively balances global abstraction and local fidelity, enabling the model to reason seamlessly across different granularity. 
+
+# 4. Experiment 
+
+## 4.1. Experiments Setup 
+
+Datasets & Metrics. We evaluate Granulon across 5benchmarks to investigate how different visual encoders affect MLLM performance under varying task demands: 
+
+❶ VQA : SEED-Bench [34] and A-OKVQA [50]; ❷ Im-age Caption : CC12M and Imagenet21K Recap [9]; ❸
+
+Reasoning : FLUX-Reason [19]; ❹ Medical Domain :SurgVLM [65]. We employ complementary metrics to assess multimodal understanding and generation: GPT-4o serves as an automatic judge [37, 39] for semantic accuracy ,
+
+hallucination rate and granularity score ; Recall is reported for VQA to reflect factual correctness, and BERTscore is computed to evaluate semantic fidelity and linguistic con-sistency. More details are provided in the Supplementary. 26321 Table 1. Comparison of various visual encoders and LLMs across different datasets. Best results are bold .
+
+Encoders Models SEED-Bench A-OKVQA Image Caption Reasoning 
+
+> Recall(%)
+
+↑ GPTscore(%) ↑ Recall(%) ↑ GPTscore(%) ↑ BERTscore(%) ↑ GPTscore(%) ↑ BERTscore(%) ↑ GPTscore(%) ↑
+
+CLIP Qwen2.5 50 .91 ↑7.89 24 .4↑11 .4 21 .79 ↑35 .34 10 .3↑25 .6 84 .35 ↓0.04 21 .54 ↑9.74 87 .79 ↑1.15 29 .36 ↑19 .95 
+
+SigLIP Qwen2.5 46 .72 ↑12 .08 23 .1↑12 .7 21 .89 ↑35 .24 5.1↑30 .8 83 .92 ↑0.39 13 .59 ↑17 .69 86 .51 ↑2.43 23 .59 ↑25 .72 
+
+DINOv2 Qwen2.5 41 .40 ↑17 .40 17 .7↑18 .1 16 .67 ↑40 .46 14 .1↑21 .8 83 .40 ↑0.91 14 .36 ↑16 .92 88 .15 ↑0.79 36 .67 ↑12 .64 
+
+DINOv3 Qwen2.5 55 .74 ↑3.06 15 .4↑20 .4 47 .43 ↑9.70 25 .6↑10 .3 83 .90 ↑0.41 23 .97 ↑7.31 88 .26 ↑0.68 45 .31 ↑4.00 
+
+Ours Qwen2.5 58 .80 35 .8 57 .13 35 .9 84 .31 31 .28 88 .94 49 .31 
+
+CLIP Llama3.2 42 .53 ↑6.45 21 .1↑32 .7 25 .64 ↑28 .97 25 .6↑25 .7 82 .91 ↑0.91 7.44 ↑10 .64 87 .01 ↑0.32 28 .97 ↑27 .70 
+
+SigLIP Llama3.2 40 .62 ↑8.36 17 .9↑35 .9 17 .94 ↑36 .67 6.4↑44 .9 84 .89 ↓1.07 15 .36 ↑2.72 88 .46 ↓1.13 44 .87 ↑11 .80 
+
+DINOv2 Llama3.2 40 .26 ↑8.72 23 .1↑30 .7 35 .90 ↑18 .71 17 .9↑33 .4 82 .59 ↑1.23 5.54 ↑12 .54 86 .55 ↑0.78 19 .49 ↑37 .18 
+
+DINOv3 Llama3.2 47 .23 ↑1.75 30 .3↑23 .5 32 .05 ↑22 .56 7.7↑43 .6 82 .98 ↑0.84 8.12 ↑9.96 87 .26 ↑0.07 34 .87 ↑21 .80 
+
+Ours Llama3.2 48 .98 53 .8 54 .61 51 .3 83 .82 18 .08 87 .33 56 .67 
+
+Table 2. Comparison of various visual encoders across different medical tasks. Best results are bold .Encoders Phase Recognition Instrument Recognition                        
+
+> BERTscore(%) ↑Recall(%) ↑BERTscore(%) ↑Recall(%) ↑
+> CLIP 91 .64 ↑5.68 46 .15 ↑30 .77 94 .44 ↑3.51 46 .92 ↑29 .15
+> SigLIP 91 .98 ↑5.34 48 .72 ↑28 .20 95 .71 ↑2.04 78 .20 ↓2.13
+> DINOv2 91 .67 ↑5.65 33 .33 ↑43 .59 95 .93 ↑2.02 55 .21 ↑20 .86
+> DINOv3 94 .71 ↑2.61 64 .10 ↑12 .82 97 .41 ↑0.54 68 .89 ↑7.18
+> Ours 97 .32 76 .92 97 .95 76 .07
+
+Implementation Details. All experiments are conducted under the LLaVA framework, where the visual encoder is replaced while keeping the remaining architecture, datasets, model size, and optimization hyperparameters identical .We integrate several visual encoders with two language backbones: Qwen-2.5-Instruct-1.5B and Llama-3.2-3B .Training is performed on 8 ×H200 GPUs for 2 epochs using a batch size of 128 and a learning rate of 2 × 10 −5. Further details are provided in the Supplementary. 
+
+## 4.2. Main Results 
+
+High-performing. As summarized in Table 1, Granu-lon consistently surpasses all CLIP - and DINO -based MLLMs under identical training and evaluation set-tings. Using Qwen2.5 as the LLM backbone, Granulon 
+
+achieves 58 .8% and 57 .13% Recall on SEED-Bench and A-OKVQA, outperforming the CLIP baseline by +7 .89% and 
+
++35 .34% , respectively. On image captioning, it reaches a GPTscore of 31 .28% , exceeding SigLIP and DINOv2 by 
+
++17 .69% and +7 .31% points. These results demonstrate that adaptive granularity aggregation effectively enhances multimodal understanding in a unified forward pass. 
+
+Figure 3. Distribution of accuracy and granularity obtained from reasoning outputs. We summarize results across 120 samples, where the granularity and accuracy scores of each sentence are collected. Lower granularity score means finer-grained outputs. 
+
+Fine-grained Reasoning. Granulon exhibits clear ad-vantages in reasoning benchmarks that demand contextual and compositional inference. On FLUX-Reason, the model achieves a GPTscore of 56 .67% with Llama3, outperform-ing DINOv2 (19 .49% ) and CLIP (28 .97% ) by 37 .18% ↑
+
+and 27 .70% ↑, respectively. As illustrated in Figure 3, the distribution of reasoning accuracy and granularity in 
+
+Granulon is more concentrated in the high-accuracy and fine-grained region, whereas CLIP tends to operate at coarser levels with lower overall accuracy. These indicate that Granulon delivers stronger fine-grained comprehen-sion and richer hierarchical granularity, capable of captur-ing fine local details and improving multi-step reasoning while maintaining global semantic consistency. 
+
+Generalization to medical domain. To further assess the cross-domain capability of Granulon , we evaluate it on fine-grained recognition tasks in medical domain that re-quire distinguishing subtle visual details. As shown in Ta-ble 2, Granulon achieves superior results in both phase recognition and instrument recognition, reaching 97 .32% 
+
+and 97 .95% BERTscore. Compared to CLIP and DINOv3 ,
+
+Granulon also produces notable gains of +30 .77% and 26322 Figure 4. Hallucination rate of various visual encoder. 
+
+> Figure 5. Comparison of sentence-level granularity and hallucina-tion scores across different visual encoders. Sentence index means the n-th sentence generated by LLMs.
+
++12 .82% in Recall, respectively. These results demonstrate that adaptive granularity effectively preserves discrimina-tive details while maintaining robust global understanding, enabling strong generalization in domain-specific scenarios. 
+
+## 4.3. Robustness and Trustworthiness 
+
+Hallucination Resistance. As shown in Figure 4, 
+
+Granulon achieves the lowest hallucination rate among all visual encoders on both Qwen2.5 and Llama3. On Image Caption, Granulon reduces hallucination by 6.0% and 
+
+4.6% relative to CLIP and DINOv3 with Qwen. Addition-ally, in the reasoning tasks with Llama3, the rate drops from 
+
+61 .3% (DINOv3 ) to 46 .3% (Granulon ), indicating a rel-ative reduction of 46% . Such improvements highlight that fine-to-coarse granularity alignment helps the LLM balance detail preservation with semantic coherence, effectively re-ducing hallucination propagation. 
+
+Granularity & Hallucination Analysis. To further in-vestigate the relationship between visual granularity and hallucination, we analyze 240 cases and compute both scores for each sentence in Figure 5. We observe that ❶
+
+CLIP baselines exhibit unstable semantic consistency, los-ing fine details in fine-grained stage while slightly recover-ing in coarse sentences. ❷ SigLIP maintains relatively stable granularity but achieves lower overall scores, sug-gesting weaker alignment between visual granularity and 
+
+> Figure 6. Performance Comparison of multi-scale granularity.
+
+semantic consistency. In contrast, ❸ Granulon achieves consistently low hallucination scores, indicating that it cap-tures multi-level visual semantics more stably and preserves detail without sacrificing factual grounding. 
+
+## 4.4. Ablation Studies 
+
+Effect of Semantic Token Granularity. We examine the impact of semantic token granularity within the AdaTA module under A-OKVQA and FLUX-Reason in Figure 6. The x-axis denotes the pooling kernel size and correspond-ing cluster number for semantic token aggregation. In both tasks, all granularity-aware variants outperform the plain 
+
+DINOv3 baseline, confirming the effectiveness of adaptive abstraction. In the coarse A-OKVQA setting, coarser con-figurations with fewer clusters yield superior performance. For instance, Accuracy (GPTscore) improves by ∼ 20% 
+
+with only 5 clusters, while excessive fine-grained cluster-ing with 50 clusters has merely a 0.50% ↑ gain due to over-fragmented semantics. Conversely, reasoning tasks bene-fit from finer granularity, with GPTScore increasing as the cluster count grows ( ∼ 35% →∼ 45% ). These results indi-cate that the optimal level of granularity is task-dependent: coarse abstraction benefits global understanding, while fine abstraction supports detailed reasoning. 
+
+Impact of the Granularity Controller (Efficiency & Accuracy). We further analyze the effect of the text-conditioned Controller by comparing models with and with-out adaptive granularity selection (Figure 7). The fixed-token variant shows noticeable degradation, with aver-age GPTscore dropping compared to the adaptive ver-sion. Additionally, although the adaptive Controller intro-duces around 10% higher token consumption, Granulon 
+
+achieves 38 .50% , representing a substantial +39 .7% im-provement compared to the vanilla DINOv3 . This indi-cates that the key factor behind the improvement is not to-ken quantity, but text-adaptive granularity selection : by ad-justing the visual abstraction level according to the question semantics, Granulon achieves both higher precision and 26323 Figure 7. Visualization of the performance metrics and input token consumption of different scale.     
+
+> Figure 8. We first only input the reference texts into the LLM to obtain the hidden states at each layer, and then compute the cosine similarity between the reference state and the state of each corresponding layer for both CLIP baseline and Granulon .
+
+better computational efficiency. 
+
+## 4.5. Qualitative and Analytical Insights 
+
+Layer-wise Alignment Analysis. To isolate the represen-tational dynamics of the visual encoders from the specific routing behaviors of the LLMs, we examine the layer-wise state alignment under Llama3. As illustrated in Figure 8, the CLIP -based model establishes a solid initial semantic foundation, with cosine similarity scores stabilizing ∼ 0.60 .While highly effective for global semantic grounding, its fixed-resolution nature restricts further alignment progres-sion, as the LLM increasingly demands fine-grained visual evidence during deep compositional reasoning. Conversely, 
+
+Granulon exhibits a continuous strengthening of cross-layer alignment, reaching a similarity ceiling of ∼ 0.80 .By dynamically integrating pixel-level fidelity with adap-tive semantic abstraction, Granulon provides a multi-scale representational scaffold that seamlessly supports the hierarchical computation of LLM. This consistent diver-gence, identically observed across alternative backbones in the Supplementary, confirms that the superior semantic retention Granulon stems intrinsically from its adaptive granularity rather than language model biases. 
+
+Qualitative Case Study. To illustrate the difference in reasoning behavior between CLIP and Granulon , we present a representative case study below. Text in green marks correctly grounded content, while red denotes hallu-cinated descriptions. As observed, ■ CLIP tends to pro-duce semantically related yet unsupported details in the latter part of its response. This phenomenon arises from its semantic-level visual representation, which encourages LLMs to associate visual cues with contextually irrelevant concepts. In contrast, ■ Granulon maintains consistent and faithful reasoning throughout the output. We attribute this robustness to its pixel-level feature encoding, which preserves fine-grained visual cues and prevents LLMs from over-activating internal semantic priors, thereby mitigating hallucination and maintaining semantic fidelity. Case Study: Reasoning Answer     
+
+> CLIP :. . . The front door itself is a focal point, featuring a large, arched window, adding a touch of elegance and sophistication. The interior is designed with a blend of modern and rustic elements, show-casing a combination of hardwood floors, polished stone, and natural wood accents, complemented by a spacious living room, a dining area, and a gourmet kitchen with stainless steel appliances. The property also features a large deck with a pergola overhead, perfect for outdoor entertaining . . .
+> OURS: Set against a backdrop of pristine snow-covered mountains, a rustic wooden lodge stands prominently, its distinctive design and warm tones evoking a sense of comfort and tranquility. The lodge, with its peaked roof and overhanging eaves, features a central chimney and a pair of windows on either side, adding to its inviting atmosphere. The exterior is adorned with a mix of nat-ural elements, including a row of neatly trimmed ever-green trees and a cluster of colorful flowering shrubs, creating a harmonious blend of nature and craftsman-ship. The surrounding landscape is dotted with small, well-maintained gardens and lawns, further emphasizing the lodge’s peaceful setting.
+
+# 5. Conclusion 
+
+We present Granulon , a DINOv3 -based MLLM that adaptively modulates visual granularity under textual guid-ance. By pairing a text-conditioned Controller with AdaTA, 
+
+Granulon converts granularity into a controllable seman-tic dimension, enabling dynamic trade-offs between fine-grained details and coarse-level abstraction. Across various benchmarks, Granulon consistently surpasses CLIP - and 
+
+DINO -based baselines in accuracy, robustness, and halluci-nation reduction. Unlike prior methods that refine semantic encoders, Granulon strengthens a pixel-level backbone with progressive, multi-scale abstraction, pointing toward a new direction for unifying low-level perception and high-level semantics in future MLLMs. 26324 Acknowledgements 
+
+This work was supported by Ministry of Education Tier 2 grant, Singapore (T2EP20224-0028) and Ministry of Edu-cation Tier 1 grant, Singapore (23-0651-P0001) 
+
+# References 
+
+[1] Josh Achiam, Steven Adler, Sandhini Agarwal, Lama Ah-mad, Ilge Akkaya, Florencia Leoni Aleman, Diogo Almeida, Janko Altenschmidt, Sam Altman, Shyamal Anadkat, et al. Gpt-4 technical report. arXiv preprint arXiv:2303.08774 ,2023. 5 [2] Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, Antoine Miech, Iain Barr, Yana Hasson, Karel Lenc, Arthur Men-sch, Katherine Millican, Malcolm Reynolds, et al. Flamingo: a visual language model for few-shot learning. Advances in neural information processing systems , 35:23716–23736, 2022. 3 [3] Mahmoud Assran, Mathilde Caron, Ishan Misra, Piotr Bo-janowski, Florian Bordes, Pascal Vincent, Armand Joulin, Mike Rabbat, and Nicolas Ballas. Masked siamese networks for label-efficient learning. In European conference on com-puter vision , pages 456–473. Springer, 2022. 3 [4] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2. 5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 3 [5] Hangbo Bao, Li Dong, Songhao Piao, and Furu Wei. Beit: Bert pre-training of image transformers. arXiv preprint arXiv:2106.08254 , 2021. 3 [6] Florian Bordes, Richard Yuanzhe Pang, Anurag Ajay, Alexander C Li, Adrien Bardes, Suzanne Petryk, Oscar Ma˜ nas, Zhiqiu Lin, Anas Mahmoud, Bargav Jayaraman, et al. An introduction to vision-language modeling. arXiv preprint arXiv:2405.17247 , 2024. 3 [7] Davide Bucciarelli, Nicholas Moratelli, Marcella Cornia, Lorenzo Baraldi, and Rita Cucchiara. Personalizing multi-modal large language models for image captioning: an ex-perimental analysis. In European Conference on Computer Vision , pages 351–368. Springer, 2024. 1 [8] Mathilde Caron, Hugo Touvron, Ishan Misra, Herv´ e J´ egou, Julien Mairal, Piotr Bojanowski, and Armand Joulin. Emerg-ing properties in self-supervised vision transformers. In Pro-ceedings of the IEEE/CVF international conference on com-puter vision , pages 9650–9660, 2021. 3 [9] Soravit Changpinyo, Piyush Sharma, Nan Ding, and Radu Soricut. Conceptual 12m: Pushing web-scale image-text pre-training to recognize long-tail visual concepts. In Proceed-ings of the IEEE/CVF conference on computer vision and pattern recognition , pages 3558–3568, 2021. 5 [10] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, et al. Internvl: Scaling up vision foundation mod-els and aligning for generic visual-linguistic tasks. In Pro-ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 24185–24198, 2024. 2, 3 [11] Zhenfang Chen, Qinhong Zhou, Yikang Shen, Yining Hong, Zhiqing Sun, Dan Gutfreund, and Chuang Gan. Visual chain-of-thought prompting for knowledge-based visual reasoning. In Proceedings of the AAAI Conference on Artificial Intelli-gence , pages 1254–1262, 2024. 3 [12] Federico Cocchi, Nicholas Moratelli, Davide Caffagni, Sara Sarto, Lorenzo Baraldi, Marcella Cornia, and Rita Cuc-chiara. Llava-more: A comparative study of llms and vi-sual backbones for enhanced visual instruction tuning. arXiv preprint arXiv:2503.15621 , 2025. 3 [13] Daniel Csizmadia, Andrei Codreanu, Victor Sim, Vighnesh Prabhu, Michael Lu, Kevin Zhu, Sean O’Brien, and Vasu Sharma. Distill clip (dclip): Enhancing image-text retrieval via cross-modal transformer distillation. arXiv preprint arXiv:2505.21549 , 2025. 1 [14] Wenliang Dai, Junnan Li, Dongxu Li, Anthony Tiong, Junqi Zhao, Weisheng Wang, Boyang Li, Pascale N Fung, and Steven Hoi. Instructblip: Towards general-purpose vision-language models with instruction tuning. Advances in neural information processing systems , 36:49250–49267, 2023. 3 [15] Sivan Doveh, Shaked Perek, M Jehanzeb Mirza, Wei Lin, Amit Alfassy, Assaf Arbelle, Shimon Ullman, and Leonid Karlinsky. Towards multimodal in-context learning for vi-sion and language models. In European Conference on Com-puter Vision , pages 250–267. Springer, 2024. 3 [16] Reza Esfandiarpoor, Cristina Menghini, and Stephen H Bach. If clip could talk: Understanding vision-language model representations through their preferred concept de-scriptions. arXiv preprint arXiv:2403.16442 , 2024. 3 [17] Sedigheh Eslami and Gerard de Melo. Mitigate the gap: Im-proving cross-modal alignment in clip. In The Thirteenth In-ternational Conference on Learning Representations , 2025. 1[18] Lijie Fan, Dilip Krishnan, Phillip Isola, Dina Katabi, and Yonglong Tian. Improving clip training with language rewrites. Advances in Neural Information Processing Sys-tems , 36:35544–35575, 2023. 1 [19] Rongyao Fang, Aldrich Yu, Chengqi Duan, Linjiang Huang, Shuai Bai, Yuxuan Cai, Kun Wang, Si Liu, Xihui Liu, and Hongsheng Li. Flux-reason-6m & prism-bench: A million-scale text-to-image reasoning dataset and comprehensive benchmark. arXiv preprint arXiv:2509.09680 , 2025. 5 [20] Chaoyou Fu, Yi-Fan Zhang, Shukang Yin, Bo Li, Xinyu Fang, Sirui Zhao, Haodong Duan, Xing Sun, Ziwei Liu, Liang Wang, et al. Mme-survey: A comprehensive sur-vey on evaluation of multimodal llms. arXiv preprint arXiv:2411.15296 , 2024. 1 [21] Ramin Giahi, Kehui Yao, Sriram Kollipara, Kai Zhao, Vahid Mirjalili, Jianpeng Xu, Topojoy Biswas, Evren Korpeoglu, and Kannan Achan. Vl-clip: Enhancing multimodal rec-ommendations via visual grounding and llm-augmented clip embeddings. In Proceedings of the Nineteenth ACM Confer-ence on Recommender Systems , pages 482–491, 2025. 3 [22] Shashank Goel, Hritik Bansal, Sumit Bhatia, Ryan Rossi, Vishwa Vinay, and Aditya Grover. Cyclip: Cyclic contrastive language-image pretraining. Advances in Neural Informa-tion Processing Systems , 35:6704–6719, 2022. 3 26325 [23] Markus Hafner, Maria Katsantoni, Tino K¨ oster, James Marks, Joyita Mukherjee, Dorothee Staiger, Jernej Ule, and Mihaela Zavolan. Clip and complementary methods. Nature Reviews Methods Primers , 1(1):20, 2021. 1 [24] Iryna Hartsock and Ghulam Rasool. Vision-language mod-els for medical report generation and visual question answer-ing: A review. Frontiers in artificial intelligence , 7:1430984, 2024. 3 [25] Kaiming He, Xinlei Chen, Saining Xie, Yanghao Li, Piotr Doll´ ar, and Ross Girshick. Masked autoencoders are scalable vision learners. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 16000– 16009, 2022. 3 [26] Xiaowei Hu, Zhe Gan, Jianfeng Wang, Zhengyuan Yang, Zicheng Liu, Yumao Lu, and Lijuan Wang. Scaling up vision-language pre-training for image captioning. In Pro-ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 17980–17989, 2022. 3 [27] Dongsheng Jiang, Yuchen Liu, Songlin Liu, Jin’e Zhao, Hao Zhang, Zhen Gao, Xiaopeng Zhang, Jin Li, and Hongkai Xiong. From clip to dino: Visual encoders shout in multi-modal large language models. arXiv preprint arXiv:2310.08825 , 2023. 2 [28] Cijo Jose, Th´ eo Moutakanni, Dahyun Kang, Federico Baldassarre, Timoth´ ee Darcet, Hu Xu, Daniel Li, Marc Szafraniec, Micha¨ el Ramamonjisoa, Maxime Oquab, et al. Dinov2 meets text: A unified framework for image-and pixel-level vision-language alignment. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 24905–24916, 2025. 3 [29] Salman Khan, Muzammal Naseer, Munawar Hayat, Syed Waqas Zamir, Fahad Shahbaz Khan, and Mubarak Shah. Transformers in vision: A survey. ACM computing surveys (CSUR) , 54(10s):1–41, 2022. 1 [30] Jihyung Kil, Zheda Mai, Justin Lee, Arpita Chowdhury, Zihe Wang, Kerrie Cheng, Lemeng Wang, Ye Liu, and Wei-Lun Harry Chao. Mllm-compbench: A comparative reason-ing benchmark for multimodal llms. Advances in Neural In-formation Processing Systems , 37:28798–28827, 2024. 1 [31] Gyu-Il Kim and Kyungyong Chung. Vit-based multi-scale classification using digital signal processing and image trans-formation. IEEE Access , 12:58625–58638, 2024. 1 [32] Jiayi Kuang, Ying Shen, Jingyou Xie, Haohao Luo, Zhe Xu, Ronghao Li, Yinghui Li, Xianfeng Cheng, Xika Lin, and Yu Han. Natural language understanding and inference with mllm in visual question answering: A survey. ACM Com-puting Surveys , 57(8):1–36, 2025. 1 [33] Janghyeon Lee, Jongsuk Kim, Hyounguk Shon, Bumsoo Kim, Seung Hwan Kim, Honglak Lee, and Junmo Kim. Uni-clip: Unified framework for contrastive language-image pre-training. Advances in Neural Information Processing Sys-tems , 35:1008–1019, 2022. 3 [34] Bohao Li, Rui Wang, Guangzhi Wang, Yuying Ge, Yix-iao Ge, and Ying Shan. Seed-bench: Benchmarking mul-timodal llms with generative comprehension. arXiv preprint arXiv:2307.16125 , 2023. 5 [35] Chen Li, Yixiao Ge, Dian Li, and Ying Shan. Vision-language instruction tuning: A review and analysis. arXiv preprint arXiv:2311.08172 , 2023. 3 [36] Chunyuan Li, Cliff Wong, Sheng Zhang, Naoto Usuyama, Haotian Liu, Jianwei Yang, Tristan Naumann, Hoifung Poon, and Jianfeng Gao. Llava-med: Training a large language-and-vision assistant for biomedicine in one day. Advances in Neural Information Processing Systems , 36:28541–28564, 2023. 3 [37] Dawei Li, Bohan Jiang, Liangjie Huang, Alimohammad Beigi, Chengshuai Zhao, Zhen Tan, Amrita Bhattacharjee, Yuxuan Jiang, Canyu Chen, Tianhao Wu, et al. From gener-ation to judgment: Opportunities and challenges of llm-as-a-judge. In Proceedings of the 2025 Conference on Empirical Methods in Natural Language Processing , pages 2757–2791, 2025. 5 [38] Feng Li, Renrui Zhang, Hao Zhang, Yuanhan Zhang, Bo Li, Wei Li, Zejun Ma, and Chunyuan Li. Llava-next-interleave: Tackling multi-image, video, and 3d in large multimodal models. arXiv preprint arXiv:2407.07895 , 2024. 2 [39] Haitao Li, Qian Dong, Junjie Chen, Huixue Su, Yujia Zhou, Qingyao Ai, Ziyi Ye, and Yiqun Liu. Llms-as-judges: a com-prehensive survey on llm-based evaluation methods. arXiv preprint arXiv:2412.05579 , 2024. 5 [40] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi. Blip-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. In In-ternational conference on machine learning , pages 19730– 19742. PMLR, 2023. 3 [41] Yunxin Li, Zhenyu Liu, Zitao Li, Xuanyu Zhang, Zhenran Xu, Xinyu Chen, Haoyuan Shi, Shenyuan Jiang, Xintong Wang, Jifang Wang, et al. Perception, reason, think, and plan: A survey on large multimodal reasoning models. arXiv preprint arXiv:2505.04921 , 2025. 1 [42] Zongxia Li, Xiyang Wu, Hongyang Du, Huy Nghiem, and Guangyao Shi. Benchmark evaluations, applications, and challenges of large vision language models: A survey. arXiv preprint arXiv:2501.02189 , 1, 2025. 3 [43] Youwei Liang, Chongjian Ge, Zhan Tong, Yibing Song, Jue Wang, and Pengtao Xie. Not all patches are what you need: Expediting vision transformers via token reorganiza-tions. arXiv preprint arXiv:2202.07800 , 2022. 2 [44] Zijing Liang, Yanjie Xu, Yifan Hong, Penghui Shang, Qi Wang, Qiang Fu, and Ke Liu. A survey of multimodel large language models. In Proceedings of the 3rd International Conference on Computer, Artificial Intelligence and Control Engineering , pages 405–409, 2024. 1 [45] Junyuan Mao, Fanci Meng, Yifan Duan, Miao Yu, Xiao-jun Jia, Junfeng Fang, Yuxuan Liang, Kun Wang, and Qing-song Wen. Agentsafe: Safeguarding large language model-based multi-agent systems via hierarchical data manage-ment. arXiv preprint arXiv:2503.04392 , 2025. 3 [46] Maxime Oquab, Timoth´ ee Darcet, Th´ eo Moutakanni, Huy Vo, Marc Szafraniec, Vasil Khalidov, Pierre Fernandez, Daniel Haziza, Francisco Massa, Alaaeldin El-Nouby, et al. Dinov2: Learning robust visual features without supervision. 
+
+arXiv preprint arXiv:2304.07193 , 2023. 3 26326 [47] Libo Qin, Qiguang Chen, Yuhang Zhou, Zhi Chen, Yinghui Li, Lizi Liao, Min Li, Wanxiang Che, and Philip S Yu. Asurvey of multilingual large language models. Patterns , 6 (1), 2025. 1 [48] Yongming Rao, Wenliang Zhao, Benlin Liu, Jiwen Lu, Jie Zhou, and Cho-Jui Hsieh. Dynamicvit: Efficient vision transformers with dynamic token sparsification. Advances in neural information processing systems , 34:13937–13949, 2021. 2 [49] Christian Schlarmann, Naman Deep Singh, Francesco Croce, and Matthias Hein. Robust clip: Unsupervised ad-versarial fine-tuning of vision embeddings for robust large vision-language models. arXiv preprint arXiv:2402.12336 ,2024. 3 [50] Dustin Schwenk, Apoorv Khandelwal, Christopher Clark, Kenneth Marino, and Roozbeh Mottaghi. A-okvqa: Abenchmark for visual question answering using world knowl-edge. In European conference on computer vision , pages 146–162. Springer, 2022. 5 [51] Sheng Shen, Liunian Harold Li, Hao Tan, Mohit Bansal, Anna Rohrbach, Kai-Wei Chang, Zhewei Yao, and Kurt Keutzer. How much can clip benefit vision-and-language tasks? arXiv preprint arXiv:2107.06383 , 2021. 1 [52] Oriane Sim´ eoni, Huy V Vo, Maximilian Seitzer, Federico Baldassarre, Maxime Oquab, Cijo Jose, Vasil Khalidov, Marc Szafraniec, Seungeun Yi, Micha¨ el Ramamonjisoa, et al. Dinov3. arXiv preprint arXiv:2508.10104 , 2025. 1, 3[53] Quan Sun, Yuxin Fang, Ledell Wu, Xinlong Wang, and Yue Cao. Eva-clip: Improved training techniques for clip at scale. 
+
+arXiv preprint arXiv:2303.15389 , 2023. 1, 3 [54] Zeyi Sun, Ye Fang, Tong Wu, Pan Zhang, Yuhang Zang, Shu Kong, Yuanjun Xiong, Dahua Lin, and Jiaqi Wang. Alpha-clip: A clip model focusing on wherever you want. In Pro-ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 13019–13029, 2024. 1 [55] Gemma Team, Aishwarya Kamath, Johan Ferret, Shreya Pathak, Nino Vieillard, Ramona Merhej, Sarah Perrin, Ta-tiana Matejovicova, Alexandre Ram´ e, Morgane Rivi` ere, et al. Gemma 3 technical report. arXiv preprint arXiv:2503.19786 , 2025. 3 [56] Michael Tschannen, Alexey Gritsenko, Xiao Wang, Muham-mad Ferjad Naeem, Ibrahim Alabdulmohsin, Nikhil Parthasarathy, Talfan Evans, Lucas Beyer, Ye Xia, Basil Mustafa, et al. Siglip 2: Multilingual vision-language en-coders with improved semantic understanding, localization, and dense features. arXiv preprint arXiv:2502.14786 , 2025. 1[57] Weijie Tu, Weijian Deng, and Tom Gedeon. Toward a holis-tic evaluation of robustness in clip models. IEEE Transac-tions on Pattern Analysis and Machine Intelligence , 2025. 1 [58] Kun Wang, Guibin Zhang, Zhenhong Zhou, Jiahao Wu, Miao Yu, Shiqian Zhao, Chenlong Yin, Jinhu Fu, Yibo Yan, Hanjun Luo, et al. A comprehensive survey in llm (-agent) full stack safety: Data, training and deployment. arXiv preprint arXiv:2504.15585 , 2025. 3 [59] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, et al. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution. arXiv preprint arXiv:2409.12191 , 2024. 3 [60] Junde Wu, Ziyue Wang, Mingxuan Hong, Wei Ji, Huazhu Fu, Yanwu Xu, Min Xu, and Yueming Jin. Medical sam adapter: Adapting segment anything model for medical im-age segmentation. Medical image analysis , 102:103547, 2025. 1 [61] Monika Wysocza´ nska, Oriane Sim´ eoni, Micha¨ el Ramamon-jisoa, Andrei Bursuc, Tomasz Trzci´ nski, and Patrick P´ erez. Clip-dinoiser: Teaching clip a few dino tricks for open-vocabulary semantic segmentation. In European Conference on Computer Vision , pages 320–337. Springer, 2024. 2 [62] Jinyu Yang, Jiali Duan, Son Tran, Yi Xu, Sampath Chanda, Liqun Chen, Belinda Zeng, Trishul Chilimbi, and Junzhou Huang. Vision-language pre-training with triple contrastive learning. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 15671– 15680, 2022. 3 [63] Shukang Yin, Chaoyou Fu, Sirui Zhao, Ke Li, Xing Sun, Tong Xu, and Enhong Chen. A survey on multimodal large language models. National Science Review , 11(12): nwae403, 2024. 1 [64] Miao Yu, Zhenhong Zhou, Moayad Aloqaily, Kun Wang, Bi-wei Huang, Stephen Wang, Yueming Jin, and Qingsong Wen. Backdoor attribution: Elucidating and controlling backdoor in language models. arXiv preprint arXiv:2509.21761 , 2025. 3[65] Zhitao Zeng, Zhu Zhuo, Xiaojun Jia, Erli Zhang, Junde Wu, Jiaan Zhang, Yuxuan Wang, Chang Han Low, Jian Jiang, Zilong Zheng, et al. Surgvlm: A large vision-language model and systematic evaluation benchmark for surgical in-telligence. arXiv preprint arXiv:2506.02555 , 2025. 5 [66] Xiaohua Zhai, Basil Mustafa, Alexander Kolesnikov, and Lucas Beyer. Sigmoid loss for language image pre-training. In Proceedings of the IEEE/CVF international conference on computer vision , pages 11975–11986, 2023. 3 [67] Bingfeng Zhang, Siyue Yu, Jimin Xiao, Yunchao Wei, and Yao Zhao. Frozen clip-dino: A strong backbone for weakly supervised semantic segmentation. IEEE Transactions on Pattern Analysis and Machine Intelligence , 2025. 2 [68] Jingyi Zhang, Jiaxing Huang, Sheng Jin, and Shijian Lu. Vision-language models for vision tasks: A survey. IEEE transactions on pattern analysis and machine intelligence ,46(8):5625–5644, 2024. 3 [69] Zixiao Zhang, Xiaoqiang Lu, Guojin Cao, Yuting Yang, Licheng Jiao, and Fang Liu. Vit-yolo: Transformer-based yolo for object detection. In Proceedings of the IEEE/CVF international conference on computer vision , pages 2799– 2808, 2021. 1 [70] Jinghao Zhou, Chen Wei, Huiyu Wang, Wei Shen, Cihang Xie, Alan Yuille, and Tao Kong. ibot: Image bert pre-training with online tokenizer. arXiv preprint arXiv:2111.07832 ,2021. 3 [71] Tianfei Zhou, Wang Xia, Fei Zhang, Boyu Chang, Wenguan Wang, Ye Yuan, Ender Konukoglu, and Daniel Cremers. Im-age segmentation in foundation model era: A survey. arXiv preprint arXiv:2408.12957 , 2024. 1 26327

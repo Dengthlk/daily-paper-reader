@@ -1,0 +1,395 @@
+Title: ROSE: Rotate Your Large Language Model to See
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Yue_ROSE_Rotate_Your_Large_Language_Model_to_See_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:48:57 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# ROSE : Rotate Your Large Language Model to See 
+
+# Tongtian Yue 1,2 * Xuange Gao 1,2* Longteng Guo 1,2 Zijia Zhao 1,2 
+
+# Zikang Liu 1,2 Jie Jiang 1,2 Hua Huang 3 Jing Liu 1,2 †
+
+> 1
+
+# Institute of Automation, Chinese Academy of Sciences 
+
+> 2
+
+# School of Artificial Intelligence, University of Chinese Academy of Sciences 
+
+> 3
+
+# School of Artificial Intelligence, Beijing Normal University 
+
+# Abstract 
+
+Recent advances in multimodal large language models (MLLMs) have shown impressive progress in integrating visual and linguistic understanding. However, most exist-ing MLLMs inject visual information into the input space of large language models (LLMs), which substantially in-creases context length and computational overhead, while often disrupting pretrained linguistic priors by forcing the LLM to optimize on vision-dominant multimodal sequences. In this work, we propose a rotation-based vision injection paradigm that aligns visual information with the parame-ter space of LLMs. Visual semantics are encoded as rota-tion matrices and applied directly to the pretrained param-eters through multiplication. This paradigm eliminates the need for long input sequences, thus avoiding the quadratic computational overhead inherent in input-space injection. Besides, it preserves the linguistic competence of the LLM by maintaining the intrinsic geometric structure of the pre-trained parameters. Building upon this paradigm, we de-velop ROSE , a 7B MLLM that achieves fine-grained vi-sion–language alignment with remarkable computational efficiency. Extensive experiments across 12 multimodal benchmarks show that ROSE delivers superior or competi-tive performance compared with leading models. At compa-rable accuracy, ROSE reduces FLOPs by 80.7% and infer-ence latency by 56.4% relative to Qwen2.5-VL-7B, demon-strating the effectiveness and scalability. The code and model weights will be publicly released. 
+
+# 1. Introduction 
+
+Recently, significant progress in large language models (LLMs) [2, 46, 54, 62] has spurred the development of mul-timodal large language models (MLLMs) [4, 23, 33, 52]. Leveraging the world knowledge encoded in LLMs and the rich information from visual inputs, MLLMs demonstrate remarkable capabilities in both visual perception [22, 51]    
+
+> *Equal Contribution. †Corresponding author.
+> //D9$29%
+> 4ZHQ9/% *HPPD%
+> 3KL9%
+> //D9$1H;7% //D9$29% 4ZHQ9/%
+> 4ZHQ9/%
+> *HPPD%
+> 526( % )/23V 80.7 %Reduction 
+> &RJ9/0%
+> 4ZHQ9/%
+> $FFXUDF\  5 gain
+
+Figure 1. Comparison between R OSE and leading MLLMs on 12 multimodal benchmarks. R OSE achieves superior or compa-rable accuracy with significantly reduced computational cost. 
+
+and cognitive tasks [16, 39]. At the heart of these advance-ments lies a central challenge: how to effectively inject vi-sual information into the LLMs. The predominant strategy for visual information injec-tion centers on aligning visual features with the input space 
+
+of the LLM, as exemplified by the LLaVA series [28, 34]. In this paradigm, a vision encoder [47, 66] first extracts fea-tures from visual inputs. These features are then mapped into the input space of the LLM through a learnable projec-tor and concatenated with textual tokens to form a unified multimodal sequence for joint processing. Although effec-tive, it introduces several practical challenges. Specifically, visual encoding greatly increases the input context length of the LLM, leading to considerable computational over-head due to the quadratic complexity [56]. This problem becomes particularly severe as moving toward higher image resolutions [34], multi-image reasoning [28] and long-video understanding [69]. Besides, since visual tokens dominate the multimodal sequence, parameter updates during train-ing tend to bias the LLM toward the visual domain, which may compromise the original linguistic capabilities. In this context, we argue that an ideal vision injection This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 19265 Keep Direction Keep Magnitude Add Noise      
+
+> 40 45 50 55 60 65 70 75
+> Accuracy
+> z = cos(θ) z = | w| | x| z = (w+N) T
+> xz = w T
+> x = | w| | x| cos(θ)
+> 67.3 56.7 50.8
+> Original LLM: 71.2
+> Figure 2. A preliminary experiment demonstrating the seman-tic knowledge is mainly carried by the directional informa-tion. Preserving the direction of each vector in parameter matri-ces yields substantially higher performance than their magnitude, while adding Gaussian noise leads to further degradation. More details are provided in the Appendix.
+
+strategy should adhere to two fundamental principles. (1) 
+
+Computational efficiency. The strategy should alleviate the inefficiencies arising from the quadratic complexity when processing extensive visual tokens, thereby avoiding sub-stantial inference latency and computational bottlenecks that hinder real-world deployment. (2) Preservation of pre-trained priors. Previous studies [27, 57] have demonstrated that stronger LLMs consistently yield stronger MLLMs, underscoring the importance of retaining the knowledge learned during LLM pretraining. Preserving these priors enables more coherent and knowledge-grounded visual un-derstanding and reasoning. Following these principles, we propose to shift the in-jection of visual information from the input space to the 
+
+parameter space of the LLMs. Instead of introducing vi-sual tokens into the input context, visual signals are used to directly adjust the pretrained parameters, thereby influenc-ing both the internal hidden representations and the next-token prediction distributions. This naturally raises a central question: how should the parameters be adjusted so that vi-sual semantics are effectively injected while the pretrained knowledge remains preserved? For vision semantic injection, we focus on the direction 
+
+of parameter vectors as the locus of adjustment. Each vec-tor in a pretrained parameter matrix acts as a fundamental unit that interacts with input tokens and is uniquely char-acterized by two attributes: direction and magnitude. Em-pirical observations [8, 36, 37] indicate that the directional component plays a dominant role in encoding semantic in-formation. To substantiate this, we conduct a preliminary experiment that disentangles the contributions of direction and magnitude during token interaction. Specifically, we it-eratively modify each LLM layer by preserving either the directional component or the magnitude component of all projection vectors, and evaluate the resulting MMLU [19] accuracy across layers. As shown in Figure 2, the results reveal that semantic knowledge in LLMs is predominantly carried by vector directions, confirming direction as an ap-propriate and effective site for injecting visual semantics. For pretrained knowledge preservation, we propose to maintain the pairwise angular relationships among param-eter vectors when injecting visual semantics. Each vector direction contributes to the semantic behavior of the projec-tion, and the angles between vectors capture their mutual dependencies, collectively defining the relational geometry learned during pretraining. Therefore, when adjusting the direction of individual vectors under visual guidance, pre-serving these pairwise angles is crucial for preventing dis-ruption to the pretrained semantic organization [38, 45]. To achieve this, we introduce a vision-derived orthogonal ma-trix that performs a uniform rotation over all vectors in a projection parameter, preserving their relative angles while refining their directions according to the visual input. Specifically, we propose a Vision-guided Rotaion Matrix Generator (VRMG) to generates projection-specific orthog-onal matrices for each LLM layer. These matrices are used to apply vision-guided parameter rotations to corresponding linear projections in this layer. Within the VRMG, each pro-jection is assigned a set of learnable queries that aggregate information from the visual features via an attention mech-anism. The output queries are then linearly mapped and reshaped into skew-symmetric matrices, further converted into an orthogonal matrix via Cayley orthogonalization. Building upon the above paradigm, we design a coarse-to-fine progressive training pipeline to obtain ROSE , a novel 7B MLLM that achieves an excellent balance between com-putational efficiency and multimodal capabilities. As shown in Figure 1, comprehensive evaluations across 12 multi-modal benchmarks demonstrate that ROSE achieves per-formance comparable to leading open-source models such as Qwen2.5-VL-7B [57], while reducing FLOPs by 80.7%. Remarkably, the inference overhead of ROSE is even lower than that of smaller 2B-scale models ( e.g. , Qwen2-VL-2B [57] and LLaVA-OV-0.5B [28]), yet it achieves an av-erage performance improvement of over 9.5%. Further-more, evaluations on 5 language-based benchmarks show that ROSE retains stronger linguistic competence compared with existing input-space injection paradigms. Our contri-bution can be concluded as: • We introduce a novel vision injection paradigm that in-tegrates visual semantics via pretrained parameter rota-tions, effectively avoiding context expansion and preserv-ing pretrained linguistic priors. • Building on this paradigm, we propose ROSE , a highly efficient MLLM, achieving fine-grained visual–language alignment with minimal computational overhead. • ROSE achieves comparable or superior performance to leading open-source models across 12 benchmarks, re-ducing FLOPs by 80.7% and inference latency by 56.4% compared to Qwen2.5-VL-7B. 19266 2. Related Work 
+
+Multimodal Large Language Models. Current MLLMs typically adopt a plug-in architecture that injects visual in-formation into a pretrained LLM [46, 54, 62]. In this frame-work, a language-supervised visual encoder [47] is respon-sible for extracting visual tokens that contain rich seman-tic information. Subsequent studies have further enhanced visual representations by leveraging higher-quality training data [14, 66], introducing self-supervised objectives [13, 15], or incorporating domain expert encoders [6, 25]. Be-sides, a connector is employed to map these visual rep-resentations into the LLM space, such as resamplers [3], Q-Formers [12, 29], MLPs [34, 35], or adapters [41, 63]. Recent research has focused on improving input resolu-tion [18, 35] and incorporating capabilities to video se-quences [30, 67]. These advancements further extend the input sequence length, which in turn significantly increases the computational burden and inference latency. A more ef-ficient vision integration strategy is necessary to cope with the growing contextual complexity. 
+
+Efficiency Optimization for MLLMs. Recent advances in improving the efficiency of MLLMs primarily focus on compressing visual tokens and reducing model size. To mitigate the quadratic complexity introduced by long mul-timodal sequences, a line of work reduces or merges vi-sual tokens. Token merging strategies such as Token Merg-ing [7], PruMerge [50], and TokenPacker [31] aggregate re-dundant visual tokens based on feature similarity. Mean-while, compression-based approaches like Q-Former [29], adopted in Qwen-VL [57] and MQT-LLaVA [21], en-code visual information into a fixed number of query to-kens. However, direct token reduction inevitably leads to the loss of fine-grained visual details. Besides, several studies replace the LLM backbone with smaller architec-tures [10, 59]. While this effectively reduces memory us-age and FLOPs, it often compromises the reasoning and linguistic abilities inherited from the original LLM. In con-trast, ROSE eliminates the quadratic complexity by inject-ing visual information directly into the parameter space of the LLM, enabling efficient multimodal interaction without sacrificing representational richness or pretrained knowl-edge. 
+
+# 3. Method 
+
+In this section, we first introduce the core idea of injecting visual information into the parameter space of an LLM via vision-guided parameter rotations. We then detail the pro-posed Vision-guided Rotation Matrix Generator (VGRM), which produces a dedicated orthogonal matrix for each lin-ear projection based on visual inputs. Finally, we describe how these components are integrated into ROSE , an MLLM that achieves a strong balance between computational effi-ciency and multimodal performance. The overall architec-ture of ROSE is illustrated in Figure 3a. 
+
+3.1. Vision-guided Parameter Rotation 
+
+Recall that our goal is to identify a solution to enhance the computational efficiency of MLLMs while preserving their pretrained linguistic capability . Injecting visual infor-mation into the parameter space effectively addresses the former by substantially reducing the input context length, whereas how the original parameters are modified under vi-sual guidance fundamentally determines the latter. LLMs are composed of numerous linear projections. Consider one such projection with parameter matrix W =
+
+{w1, . . . , w n} ∈ Rd×n, where each vector wi ∈ Rd acts as a fundamental unit interacting with an input token x ∈ Rd:
+
+z = W ⊤x = [ w⊤ 
+
+> 1
+
+x, w ⊤ 
+
+> 2
+
+x, . . . , w ⊤ 
+
+> n
+
+x]⊤ (1) Each wi is uniquely determined in the parameter space by its direction and magnitude. Combining our preliminary analysis with prior empirical findings [8, 36, 37], we ar-gue that the directional component of wi predominantly en-codes the semantic knowledge acquired during pretraining. Motivated by this, we propose to inject visual semantics by refining the directions of these vectors. For each projection W , a dedicated orthogonal matrix 
+
+Rv is generated from the visual features through the pro-posed Vision-guided Rotation Matrix Generator, which will be detailed later. This matrix Rv uniformly rotates all col-umn vectors of W via left multiplication, thereby adjusting their directions in a vision-dependent manner. The forward computation of a projection rotated by Rv becomes: 
+
+zv = ( Rv W )⊤x = [( Rv w1)⊤x, . . . , (Rv wn)⊤x]⊤ (2) The introduction of Rv enables vision-guided text encoding and generation without concatenating visual tokens into the context, substantially reducing computation overhead. Moreover, this vision-guided rotation operation ensures that the directional relationships between any two vectors 
+
+(wi, w j ), i.e. , their angles, remain unaffected. Since these angles reflect their mutual dependencies and collectively define the pretrained geometric structure of W , preserving them is crucial for maintaining the knowledge learned dur-ing pretraining. Concretely, the angle between any two vec-tors can be expressed by their cosine similarity: 
+
+cos( wi, w j ) = w⊤ 
+
+> i
+
+wj
+
+∥wi∥ ∥ wj ∥ (3) For any pair ( i̸ = j) of rotated column vectors, we have: 
+
+cos( Rv wi, R v wj ) = (Rv wi)⊤(Rv wj )
+
+∥Rv wi∥ ∥ Rv wj ∥
+
+= w⊤ 
+
+> i
+
+(R⊤ 
+
+> v
+
+Rv )wj
+
+∥wi∥ ∥ wj ∥ = cos( wi, w j ) (4) 19267 Vision Encoder     
+
+> ...
+> What are shown in this image? Tokenizer ...
+> ×N
+> Attn
+> Norm
+> FFN
+> Norm
+> VRMG VRMG Text Token Vision Token
+> Cayley Transform
+> ...
+> Cross-Attn
+> (b) Vision-guided Rotation Matrix Generator (VRMG)
+> Pretrained Linear Projection W
+> Linear Proj
+> (c) Cayley Transform
+> Reshape Fill Orthogo nalization
+> ...
+> QueryToken
+> Low Triangular Part Skew-symmetric Matrix
+> ...
+> ...
+> (a) Overall Framerwork of ROSE
+
+Figure 3. Illustration of (a) the overall framework of R OSE , (b) the architecture of VRMG, and (c) the implementation of the Cayley Transform. (a) For each LLM layer equipped with a VRMG, every linear projection is rotated by an dedicated orthogonal matrix Rv based on visual features, enabling efficient vision injection. (b) Inside the VRMG, a specialized set of learnable query tokens is assigned to each projection. Each query aggregates visual information and produces a sub-block of Rv via the Cayley Transform. (c) For each query qi, a linear mapping followed by a reshape operation constructs a lower-triangular part Tqi , which is then filled into a skew-symmetric matrix 
+
+P iv and finally mapped to a sub-block Riv through orthogonalization. 
+
+where the equality follows from the orthogonality of Rv ,which ensures R⊤ 
+
+> v
+
+Rv = I and ∥Rv w∥ = ∥w∥ for any vec-tor w. Thus, all the pairwise angular relationships remain unchanged under vision-guided parameter rotations. 
+
+3.2. Vision-guided Rotation Matrix Generator 
+
+Given an input image, we introduce the Vision-guided Ro-tation Matrix Generator (VRMG) to produce the orthogonal matrix Rv for each linear projection. The detailed architec-ture is show in Figure 3b. Specifically, a visual encoder first encodes the input image I ∈ R3×H×W into a sequence of visual tokens v ∈ RLv ×dv . For any linear projection in a given layer of the LLM, a learnable query q is employed to aggregate relevant information from the visual token se-quence through a cross-attention mechanism. 
+
+q = Attention (W ⊤ 
+
+> Q
+
+q, W ⊤ 
+
+> K
+
+v, W ⊤ 
+
+> V
+
+v) (5) As detailed in Figure 3c, the output query is linearly mapped and reshaped from a one-dimensional vector into a lower-triangular part Tv . We then fill the skew-symmetric matrix Pv ∈ Rd×d by placing Tv in lower part and −Tv in upper part, yielding a structure that satisfies Pv = −P ⊤ 
+
+> v
+
+.Finally, Pv is converted into the orthogonal matrix Rv via the Cayley Orthogonalization as follows: 
+
+Rv = ( I + Pv )( I − Pv )−1 (6) Since Pv is skew-symmetric, it can be uniquely determined by the elements in the lower-triangular part Tq , which con-tains d×(d−1) 2 independent parameters. In practice, d typi-cally corresponds to the hidden or intermediate size of the LLM, which is often very large. Consequently, mapping the query q to such a high dimension introduces consider-able parameter and computational overhead. To improve efficiency, we therefore sparsify Rv by representing it as a block-diagonal matrix composed of r sub-blocks: 
+
+Rv = diag (R1 
+
+> v
+
+, R 2 
+
+> v
+
+, · · · , R rv ) (7) Each sub-block Riv is an orthogonal matrix of size d/r ,which ensures that the overall orthogonality of Rv is pre-served. Following the above procedure, the original single query q is extended into a set of query tokens {q1, . . . , q r },where each qi independently aggregates visual information to produce Riv . This design sparsifies the generation of 
+
+Rv into r independent subspaces, substantially reducing the computational complexity from O(d2) to O(d2/r ).
+
+3.3. ROSE: A Highly Efficient MLLM 
+
+Based on the above strategy, we deploy VRMGs at uni-form intervals across the LLM layers. Each equipped layer contains multiple linear projections, including Wq , Wk,
+
+Wv , and Wo in the self-attention sublayer, as well as Wup ,
+
+Wdown , and Wgate in the feed-forward sublayer. For each projection, we allocate a set of r learnable queries, resulting in a total of 7r queries being fed into the VRMG. To dis-tinguish these queries, we incorporate both projection em-beddings and sub-block embeddings to identify their corre-sponding linear projection and sub-block position. The orthogonal matrices generated by the VRMG are in-tegrated into the pretrained LLM parameters through rota-tion transformations, enabling the model to process textual inputs under vision-conditioned modulation. During train-ing, the entire framework is optimized end-to-end with a vision-conditioned autoregressive language modeling loss: 
+
+LLM = −
+
+> T
+
+∑
+
+> t=1
+
+log P (yt | y<t ; θ(v)) (8) where θ(v) denotes the set of LLM parameters modulated by the visual features v derived from the input image. 19268 S1: Perceptual Pretraining   
+
+> Training Data :LAION-Raw-60M
+> Training Module :VRMG
+
+S2: Semantic Pretraining S3: Self-supervised Finetuning 
+
+> Vision Encoder Word Embedding
+> ×N
+
+Attn FFN 
+
+> Vision Encoder Word Embedding
+> ×N
+
+Attn FFN 
+
+> VRMG VRMG
+> Vision Encoder Word Embedding
+> ×N
+
+Attn FFN       
+
+> Training Data: DataComp-Recap-90M
+> Training Module: VRMG & ViT
+> Training Data: FineVision-SFT-24M
+> Training Module: VRMG & ViT & LLM
+> VRMG VRMG
+> VRMG VRMG
+> Figure 4. The training pipeline of R OSE .In the first stage (S1), the model learns fundamental visual concepts from raw caption data. In the second stage (S2), it acquires fine-grained semantic alignment between visual and textual modalities using detailed synthetic captions. In the third stage (S3), the entire model is optimized end-to-end to follow diverse multimodal instructions.
+
+ROSE is trained in three stages, namely perceptual pre-training (S1), semantic pretraining (S2), and self-supervised fine-tuning (S3). Across these stages, we employ carefully partitioned datasets to facilitate a coarse-to-fine progression in visual understanding, with details provided in Figure 4. 
+
+Perceptual Pretraining. This stage aims to equip the model with fundamental visual concepts and broad visual knowledge. We employ 60M raw image–caption pairs sam-pled from LAION-2B [49] with diverse and naturally dis-tributed visual semantics such as object categories and at-tributes. During this stage, only VRMGs are updated, while both the visual encoder and the LLM remain frozen. 
+
+Semantic Pretraining. This stage focuses on learning fine-grained correspondences between visual content and de-tailed textual descriptions. We construct 90M high-quality image–caption pairs by captioning images from DataComp-1B [17] using Qwen2.5-VL-7B [57], which provides syn-thetic captions with fine-grained descriptions. During this stage, both the visual encoder and the VRMGs are unfrozen for joint optimization, while the LLM remains frozen. It enables the vision encoder to produce more precise and se-mantically aligned visual features, facilitating more adap-tive and discriminative Rv for visual conditioning. 
+
+Self-supervised Fine-tuning. In this stage, we train ROSE 
+
+on FineVision [58], a large-scale open-source multimodal instruction-tuning dataset designed to enhance instruction-following capabilities. The dataset contains 24.3M multi-modal samples, covering a wide range of tasks including visual question answering, multimodal dialogue, mathemat-ics, and general knowledge reasoning. During this stage, all parameters of the model are unfrozen for end-to-end opti-mization, enabling full multimodal adaptation. 
+
+# 4. Experiment 
+
+4.1. Experimental Settings 
+
+Implementation Details. R OSE is implemented based on Qwen2.5-7B [61], augmented with a newly integrated vi-sual encoder SigLIP2-So400m-384 [55] and the proposed VRMG modules. Randomly initialized VRMGs are uni-formly inserted every 4 layers within the LLM to transform visual information into parameter-space modulation, intro-ducing approximately 200M additional parameters. Each orthogonal matrix Rv is decomposed into 64 diagonal sub-blocks. We trained ROSE on 64 NVIDIA A100 GPUs for 6 days using the AdamW optimizer [40]. For Stage 1, 2, and 3, the batch sizes are 2048, 2048, and 256, respectively, and the maximum learning rates are set to 1 × 10 −4, 5 × 10 −5,and 2 × 10 −5. A warm-up ratio of 0.01 and a cosine decay scheduler are adopted consistently across all stages. More training details are provided in the Appendix. 
+
+Evaluation Protocol. Our evaluation consists of two components: benchmark performance and computational efficiency. (1) For benchmark evaluation, we adopt LMMs-eval [68] as the evaluation framework and as-sess ROSE on 12 multimodal and 5 NLP benchmarks. Specifically, the multimodal benchmarks include MM-Bench [39], MMMU [64], SEED-Image [26], MME [16], MMStar [9], TextVQA [51], ChartQA [42], DocVQA [43], InfoVQA [44], AI2D [24], RealWorldQA [60], and GQA [22]. The NLP benchmarks include MMLU [19], Hellaswag [65], ARC-C [11], TruthfulQA [32], and Wino-grande [48]. (2) For efficiency evaluation, we randomly sample 3K test instances from the above multimodal bench-marks and measure the average inference latency (ms) and FLOPs (T). All efficiency measurements are conducted on a single NVIDIA H20 GPU without any engineering-level acceleration techniques. For further details, please refer to the Appendix. 
+
+4.2. Main Results 
+
+Comparison with Existing MLLMs. In Table 1, we compare ROSE with existing MLLMs across 12 main-stream multimodal benchmarks. Compared with current state-of-the-art open-source models, ROSE achieves a re-markable balance between computational efficiency and overall performance. As a 7B-parameter model, ROSE 
+
+requires significantly fewer FLOPs and shorter inference latency than even baselines with fewer than 4B parame-ters. For example, ROSE attains over 20.5% higher ac-19269 Table 1. Comparison of efficiency and performance with leading MLLMs on 12 multimodal benchmarks. For MME, scores are normalized to percentages. ROSE delivers competitive or superior performance with markedly reduced computational overhead.                                                                                                                                                                                           
+
+> Model Efficiency Performance FLOPs Latency MMB MMMU MME SEED GQA TQA DQA CQA IQA AI2D RQA MMS Avg.
+> Baselines with ≤4B parameter scale
+> LLaVA-OV-0.5B [28] 9.3 196.2 53.4 31.6 52.8 66.8 58.3 65.5 69.0 60.7 40.0 56.8 52.8 40.1 54.0 Qwen2-VL-2B [57] 3.7 149.0 71.0 40.2 66.9 72.7 60.0 77.6 87.1 72.3 58.6 69.9 60.1 43.3 65.0 Qwen2.5-VL-3B [5] 11.0 239.4 78.4 47.4 76.6 75.0 59.8 78.8 92.9 83.6 74.2 78.9 59.4 56.5 71.8 Gemma3-4B [53] 19.5 348.9 69.4 43.3 63.1 69.4 50.6 68.2 70.2 69.0 53.6 67.1 54.4 46.1 60.4 Phi-3.5-V-4B [1] 19.2 362.1 73.5 41.4 63.9 71.8 62.9 69.7 84.7 81.4 49.6 77.2 58.8 47.9 65.2
+> Baselines with ≥7B parameter scale
+> LLaVA-NeXT-7B [35] 32.7 413.3 68.5 36.0 64.2 72.2 64.9 65.5 63.7 53.2 30.8 67.2 59.7 36.2 56.8 LLaVA-OV-7B [28] 62.9 635.3 80.8 48.6 71.9 75.4 62.3 76.2 87.3 80.3 66.3 81.4 66.4 62.4 71.6 Qwen2-VL-7B [57] 10.0 242.5 79.1 50.3 82.4 75.9 62.3 81.2 91.6 81.8 69.7 80.3 65.9 57.3 73.1 Qwen2.5-VL-7B [5] 19.2 333.4 83.8 51.0 82.2 77.6 60.8 82.9 94.7 83.8 80.1 82.6 69.9 62.4 76.0 Gemma3-12B [53] 51.8 588.4 75.8 46.9 68.7 69.5 55.2 67.1 82.1 72.1 63.9 74.9 53.5 46.3 64.7 CogVLM2-19B [20] 76.4 895.6 80.5 42.1 66.8 73.4 61.6 81.6 90.7 79.3 62.2 73.4 65.2 50.5 68.9
+> ROSE -7B 3.7 145.1 81.5 50.8 81.6 77.4 62.3 80.2 91.7 82.4 75.9 80.8 68.2 60.7 74.5
+
+curacy than LLaVA-OV-0.5B while using only 40% of its FLOPs, making it highly practical for real-world deploy-ment. Moreover, as model size scales up, the computa-tional advantage of ROSE becomes increasingly evident. Compared with the LLaVA [28, 35] and Qwen-VL fami-lies [5, 57], ROSE achieves up to 20 × FLOPs reduction and 3 × speedup, while maintaining competitive perfor-mance. We attribute this favorable trade-off to our rotation-based parameter-space vision injection paradigm, which ef-fectively enhances cross-modal interaction efficiency while preserving pretrained knowledge priors. These two aspects will be further analyzed in the following sections. 
+
+Computational Efficiency Analysis. In this section, we further analyze the computational efficiency of ROSE . For MLLMs, the processing of visual content typically domi-nates computational overhead, especially as recent trends push toward higher image resolutions and multi-image rea-soning [28, 35]. To quantify how computational cost scales with visual input, we vary the length of the visual sequence in {512 , 1024 , 2048 , 4096 , 8192 , 16384 , 32768 }, covering the range required by most existing MLLMs. As shown in Figure 5, we select Qwen2.5-VL-3B and Qwen2.5-VL-7B as baselines and report the trends of inference FLOPs, GPU memory usage, and latency. Benefiting from directly inject-ing visual information into the parameter space, the com-putational overhead of ROSE grows only marginally as the visual sequence length increases. In contrast, input-space injection paradigms, exemplified by the Qwen-VL series, suffer from the inherent O(n2) complexity, where computa-tional cost is highly sensitive to the number of visual tokens. Compared with Qwen2.5-VL-7B, ROSE reduces FLOPs by an average of 79.9%, GPU memory usage by 18.3%, and in-ference latency by 58.7% across the seven evaluated vision-token scales. This strong computational scalability makes 
+
+ROSE particularly suitable for real-world applications in-volving long-context visual understanding. 
+
+Prior Knowledge Preservation Analysis. In this sec-tion, we compare the linguistic capability preservation of the input-space injection paradigm (LLaVA-style) and the rotation-based parameter-space injection paradigm ( ROSE -style) under identical data and model configurations. Be-yond evaluating 5 prevailing language benchmarks, we fur-ther provide a comprehensive comparison including train-ing time, inference FLOPs, and performance on 4 multi-modal benchmarks, as summarized in Table 2. The results show that ROSE -style models retain substantially stronger linguistic capabilities than their LLaVA-style counterparts, achieving language performance on par with the original Qwen2.5-7B. It highlights the importance of preserving the structural relationships within pretrained parameters during visual injection. Overall, ROSE -style achieves the high-est average performance, suggesting that stronger linguistic competence directly translates into stronger performance. Furthermore, the ROSE -style paradigm requires only 30% of the training time and 13.8% of the inference FLOPs com-pared with the LLaVA-style model, demonstrating clear ad-vantage in prior knowledge preservation and efficiency. 
+
+4.3. Ablation Study 
+
+In this section, we conduct ablation studies on the key de-sign components of ROSE . Except for the exploration of data scaling, all models are pre-trained on 30M image–text pairs sampled from LAION-2B [49] and fine-tuned on the instruction-following data from LLaVA-665K [34]. 
+
+Effect of Insertion Strategies for VRMG Layers. We first investigate different insertion strategies for VRMG layers, including how many layers of the LLM should be equipped 19270 512 1024 2048 4096 8192 16384 32768               
+
+> Vision Token
+> 0100 200 300 400
+> FLOPs (T)
+> Qwen2.5-VL-7B Qwen2.5-VL-3B Rose-7B
+> 512 1024 2048 4096 8192 16384 32768
+> Vision Token
+> 10 15 20 25 30 35
+> Memory (GB)
+> Qwen2.5-VL-7B Qwen2.5-VL-3B Rose-7B
+> 512 1024 2048 4096 8192 16384 32768
+> Vision Token
+> 01000 2000 3000 4000 5000 6000
+> Latency (ms)
+> Qwen2.5-VL-7B Qwen2.5-VL-3B Rose-7B
+> 79.9% reduction 18.3% reduction 58.7% reduction
+
+Figure 5. Comparison with existing MLLMs on efficiency including inference FLOPs, GPU memory usage, and latency. As the visual sequence length increases, the computational overhead of baseline models ( i.e. , Qwen2.5-VL-3B and Qwen2.5-VL-7B) rises sharply, whereas ROSE remains comparatively stable. Compared with Qwen2.5-VL-7B, ROSE reduces inference FLOPs by an average of 79.9%, GPU memory usage by 18.3%, and latency by 58.7% across the seven evaluated vision-token scales. Table 2. Fair comparison of vision integration techniques under identical data and backbone settings. We present the total training hours (Time), the FLOPs during inference, and the accuracy on 5 language and 4 multimodal benchmarks, along with the overall average accuracy (Avg.). 30M image–text pairs from LAION-2B and LLaVA-665K (containing 40K text data) are used for pretraining and SFT. 
+
+ROSE -style vision injection achieves obvious language and multimodal performance advantage and pronounced efficiency gains. 
+
+Strategy Efficiency Language Benchmarks Multimodal Benchmarks Avg. Time FLOPs MMLU Hella ARC-C Wino TruthQA VQA T GQA MMB SEED I
+
+Qwen2.5-7B – – 71.2 79.8 61.6 73.5 55.9 – – – – –LLaVA Style 23.2 26.8 67.3 76.9 59.2 70.6 51.3 59.8 63.2 71.6 67.9 65.3 + Text Data 25.0 26.8 68.4 77.2 59.5 71.1 51.9 59.5 63.0 72.2 68.5 65.7 
+
+ROSE Style 6.9 3.7 70.0 78.5 60.6 72.9 54.6 59.3 62.4 72.8 69.5 66.7 + Text Data 7.5 3.7 70.6 79.0 60.8 73.2 55.3 59.1 62.4 73.1 69.7 67.0 
+
+Table 3. Effect of VRMG layer insertion density. Applying vision-guided rotations to a moderate subset of LLM layers yields the best overall performance across four benchmarks. 
+
+# Layers VQA T GQA MMB SEED I Avg. 
+
+6 60.0 61.4 70.3 67.2 64.7 9 59.1 62.4 73.1 69.7 66.1 
+
+12 59.5 62.1 72.3 68.4 65.6 18 57.9 61.7 72.9 68.1 65.2 
+
+with VRMGs and where they should be placed. (1) To study the number of applied VRMG layers, we vary it within 
+
+{6, 9, 12 , 18 }, and report the results in Table 3. The re-sults show that applying VRMGs to 9 layers yields the best average performance across four benchmarks, suggesting that introducing vision-guided rotations to a moderate sub-set of LLM blocks achieves a more balanced integration of visual and linguistic information. (2) With the number of VRMG-equipped layers fixed at 9, we further compare four placement distributions— shallow (first 9 layers), deep (last 9 layers), middle (central 9 layers), and uniform . As shown in Table 4, the uniform strategy achieves the strongest over-all performance, indicating that distributing VRMGs evenly leads to more effective and stable cross-modal fusion. 
+
+Effect of Sub-block Number. We then study the effect of 
+
+Table 4. Effect of VRMG layer placement distribution. Uni-form placement outperforms other configurations, indicating the benefit of balanced VRMG distribution across model depth. 
+
+Location VQA T GQA MMB SEED I Avg. 
+
+Shallow 56.4 59.2 71.5 66.5 63.4 Middle 57.0 61.5 72.2 67.4 64.5 Deep 58.2 60.4 72.6 68.8 65.0 Uniform 59.1 62.4 73.1 69.7 66.1 
+
+the sparsity level of the rotation matrix Rv , which is di-rectly determined by the number of its sub-blocks r. Alarger r corresponds to a higher sparsity level of Rv , as the matrix is partitioned into more but smaller sub-blocks. This increased sparsity alleviates the computational over-head, since fewer parameters are required to construct each sub-block. However, it may also limit the expressive capac-ity of Rv . To investigate this trade-off, we vary the sub-block number r ∈ { 32 , 64 , 128 } and report the results in Table 6. As r decreases, the performance improves con-sistently, suggesting that denser modeling of Rv is benefi-cial but may yield marginal gains ( e.g. , 66.3 vs. 66.1 when 
+
+r = 32 and r = 64 ). Considering the substantial parame-ter overhead introduced by smaller r (e.g., r = 32 entails roughly 4× as many parameters as r = 64 ), we ultimately 19271 50 100 150 Data Scale (M) 60 62 Accruracy (%)           
+
+> GQA
+> 50 100 150 Data Scale (M) 57 58 59
+> TextVQA
+> 50 100 150 Data Scale (M) 64 66 68
+> SEED
+> 50 100 150 Data Scale (M) 70 72
+> MMBench
+> St age 1 St age 2 St age 1 St age 1 St age 1 St age 2 St age 2 St age 2
+
+Figure 6. Ablation studies of R OSE with the increase of pre-training data size across two sub-stages: Stage 1 (Perceptual Pretrain-ing) and Stage 2 (Semantic Pretraining). For each data point, we fine-tune checkpoint at 10M intervals on the LLaVA-665K dataset and obtain the performance on four downstream tasks, which can be categorized into two groups: visual perception tasks ( e.g. , GQA, TextVQA) and visual cognition tasks ( e.g. , MMBench, SEED). Table 5. Effect of sublayer-wise rotation injection. Both sublayers contribute to performance, while the rotations to self-attention parameters are particularly important since it models the token–token interactions. 
+
+Attn FFN VQA T GQA MMB SEED I Avg. 
+
+✓ ✗ 58.0 61.2 72.5 68.3 65.0 
+
+✗ ✓ 57.2 60.7 71.8 67.4 64.3 
+
+✓ ✓ 59.1 62.4 73.1 69.7 66.1 
+
+adopt r = 64 as a practical design choice, which achieves a favorable balance between accuracy and efficiency. 
+
+Effect of Injection to Different Sublayers. Each LLM layer consists of two sublayers: a self-attention sublayer and a feed-forward sublayer. The former includes the linear projections Wq , Wk, Wv , and Wo, while the latter com-prises Wup , Wdown , and Wgate . In this section, we ex-plore the contribution of vision-guided rotations applied to these two sublayers, as summarized in Table 5. Remov-ing the vision-guided rotation from either sublayer’s lin-ear projections leads to a noticeable performance degra-dation, with a more pronounced drop observed when it is ablated from the self-attention sublayer. This likely stems from the self-attention sublayer’s pivotal role in modeling token–token interactions, thereby exerting a greater influ-ence on the overall effectiveness of cross-modal integration. 
+
+Data Scalability. In this section, we investigate the rela-tionship between downstream performance and the scale of pre-training data. We categorize the downstream tasks into two groups: visual perception tasks ( e.g. , GQA, TextVQA) and visual cognition tasks ( e.g. , MMBench, SEED). We fine-tune checkpoints at 10M intervals on the LLaVA-665K dataset and report the results in Figure 6. Across both cat-egories, performance consistently improves as the amount of pre-training data increases, demonstrating the effective-ness and scalability of the proposed vision-conditioned in-jection paradigm. Besides, the two task groups exhibit dis-tinct growth patterns. For cognition-oriented benchmarks, performance improves more rapidly during the first pre-training stage, likely because the raw perceptual data used at this stage contain richer external world knowledge. In contrast, during the second stage, perception tasks benefit 
+
+Table 6. Effect of sub-block number r in the rotation matrix 
+
+Rv . Reducing the number of sub-blocks for denser modeling improves performance but introduces more parameter overhead. 
+
+r = 64 achieves the best balance between accuracy and efficiency. 
+
+# Blocks VQA T GQA MMB SEED I Avg. 
+
+32 59.6 63.4 73.0 69.0 66.3 
+
+64 59.1 62.4 73.1 69.7 66.1 128 57.5 61.8 72.4 67.6 64.8 
+
+more significantly, as finer-grained and more comprehen-sive annotations further refine the detailed correspondence between vision and language. 
+
+# 5. Conclusion 
+
+In this paper, we propose a rotation-based vision injection paradigm that integrates visual semantics through orthogo-nal transformations. It shifts multimodal integration from the input space to the parameter space, effectively decou-pling visual injection from context length expansion and preserving the pretrained linguistic priors of LLMs. Based on this paradigm, we further develop ROSE , a highly ef-ficient MLLM that dynamically modulates LLM param-eters through orthogonal rotations, enabling fine-grained vision–language alignment with minimal computational overhead. Extensive experiments demonstrate that ROSE 
+
+achieves competitive performance across 12 image-based benchmarks, attaining results comparable to or surpassing those of leading open-source models such as Qwen2.5-VL-7B, while reducing FLOPs by 80.7% and decreasing infer-ence latency by over 50%. Our work establishes an effi-cient and linguistic priors-preserving multimodal integra-tion paradigm, and based on this, contributes a strong and effective MLLM, ROSE , which we believe opens a promis-ing new direction for the development of future MLLMs. 
+
+Acknowledgements This research is supported by the Strategic Priority Research Program of Chinese Academy of Sciences under Grant XDB1350103, and the Na-tional Natural Science Foundation of China (62437001, 62436001, 62531026), and the Natural Science Foun-dation of Jiangsu Province under Grant BK20243051. 19272 References 
+
+[1] Marah Abdin, Jyoti Aneja, Hany Awadalla, Ahmed Awadal-lah, Ammar Ahmad Awan, Nguyen Bach, Amit Bahree, Arash Bakhtiari, Jianmin Bao, Harkirat Behl, et al. Phi-3 technical report: A highly capable language model locally on your phone, 2024. URL https://arxiv. org/abs/2404.14219 , 2: 6, 2024. 6 [2] Josh Achiam, Steven Adler, Sandhini Agarwal, Lama Ah-mad, Ilge Akkaya, Florencia Leoni Aleman, Diogo Almeida, Janko Altenschmidt, Sam Altman, Shyamal Anadkat, et al. Gpt-4 technical report. arXiv preprint arXiv:2303.08774 ,2023. 1 [3] Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, Antoine Miech, Iain Barr, Yana Hasson, Karel Lenc, Arthur Men-sch, Katherine Millican, Malcolm Reynolds, et al. Flamingo: a visual language model for few-shot learning. Advances in neural information processing systems , 35:23716–23736, 2022. 3 [4] Shuai Bai, Yuxuan Cai, Ruizhe Chen, Keqin Chen, Xionghui Chen, Zesen Cheng, Lianghao Deng, Wei Ding, Chang Gao, Chunjiang Ge, et al. Qwen3-vl technical report. arXiv preprint arXiv:2511.21631 , 2025. 1 [5] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhao-hai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang, Zhibo Yang, Haiyang Xu, and Junyang Lin. Qwen2.5-vl technical report, 2025. 6 [6] Reiner Birkl, Diana Wofk, and Matthias M¨ uller. Midas v3. 1–a model zoo for robust monocular relative depth estima-tion. arXiv preprint arXiv:2307.14460 , 2023. 3 [7] Daniel Bolya, Cheng-Yang Fu, Xiaoliang Dai, Peizhao Zhang, Christoph Feichtenhofer, and Judy Hoffman. To-ken merging: Your vit but faster. arXiv preprint arXiv:2210.09461 , 2022. 3 [8] Beidi Chen, Weiyang Liu, Zhiding Yu, Jan Kautz, Anshu-mali Shrivastava, Animesh Garg, and Animashree Anandku-mar. Angular visual hardness. In International conference on machine learning , pages 1637–1648. PMLR, 2020. 2, 3 [9] Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Yuhang Zang, Zehui Chen, Haodong Duan, Jiaqi Wang, Yu Qiao, Dahua Lin, et al. Are we on the right way for evaluating large vision-language models? Advances in Neural Informa-tion Processing Systems , 37:27056–27087, 2024. 5 [10] Xiangxiang Chu, Limeng Qiao, Xinyu Zhang, Shuang Xu, Fei Wei, Yang Yang, Xiaofei Sun, Yiming Hu, Xinyang Lin, Bo Zhang, et al. Mobilevlm v2: Faster and stronger baseline for vision language model. arXiv preprint arXiv:2402.03766 , 2024. 3 [11] Peter Clark, Isaac Cowhey, Oren Etzioni, Tushar Khot, Ashish Sabharwal, Carissa Schoenick, and Oyvind Tafjord. Think you have solved question answering? try arc, the ai2 reasoning challenge. arXiv preprint arXiv:1803.05457 ,2018. 5 [12] Wenliang Dai, Junnan Li, Dongxu Li, Anthony Tiong, Junqi Zhao, Weisheng Wang, Boyang Li, Pascale N Fung, and Steven Hoi. Instructblip: Towards general-purpose vision-language models with instruction tuning. Advances in neural information processing systems , 36:49250–49267, 2023. 3 [13] Alaaeldin El-Nouby, Michal Klein, Shuangfei Zhai, Miguel Angel Bautista, Alexander Toshev, Vaishaal Shankar, Joshua M Susskind, and Armand Joulin. Scalable pre-training of large autoregressive image models. arXiv preprint arXiv:2401.08541 , 2024. 3 [14] Yuxin Fang, Wen Wang, Binhui Xie, Quan Sun, Ledell Wu, Xinggang Wang, Tiejun Huang, Xinlong Wang, and Yue Cao. Eva: Exploring the limits of masked visual representa-tion learning at scale. In Proceedings of the IEEE/CVF con-ference on computer vision and pattern recognition , pages 19358–19369, 2023. 3 [15] Enrico Fini, Mustafa Shukor, Xiujun Li, Philipp Dufter, Michal Klein, David Haldimann, Sai Aitharaju, Victor G Turrisi da Costa, Louis B´ ethune, Zhe Gan, et al. Multi-modal autoregressive pre-training of large vision encoders. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 9641–9654, 2025. 3 [16] Chaoyou Fu, Peixian Chen, Yunhang Shen, Yulei Qin, Mengdan Zhang, Xu Lin, Jinrui Yang, Xiawu Zheng, Ke Li, Xing Sun, et al. Mme: A comprehensive evaluation bench-mark for multimodal large language models. arXiv preprint arXiv:2306.13394 , 2023. 1, 5 [17] Samir Yitzhak Gadre, Gabriel Ilharco, Alex Fang, Jonathan Hayase, Georgios Smyrnis, Thao Nguyen, Ryan Marten, Mitchell Wortsman, Dhruba Ghosh, Jieyu Zhang, et al. Dat-acomp: In search of the next generation of multimodal datasets. Advances in Neural Information Processing Sys-tems , 36:27092–27112, 2023. 5 [18] Zonghao Guo, Ruyi Xu, Yuan Yao, Junbo Cui, Zanlin Ni, Chunjiang Ge, Tat-Seng Chua, Zhiyuan Liu, and Gao Huang. Llava-uhd: an lmm perceiving any aspect ratio and high-resolution images. In European Conference on Computer Vision , pages 390–406. Springer, 2024. 3 [19] Dan Hendrycks, Collin Burns, Steven Basart, Andy Zou, Mantas Mazeika, Dawn Song, and Jacob Steinhardt. Mea-suring massive multitask language understanding. arXiv preprint arXiv:2009.03300 , 2020. 2, 5 [20] Wenyi Hong, Weihan Wang, Ming Ding, Wenmeng Yu, Qingsong Lv, Yan Wang, Yean Cheng, Shiyu Huang, Jun-hui Ji, Zhao Xue, et al. Cogvlm2: Visual language mod-els for image and video understanding. arXiv preprint arXiv:2408.16500 , 2024. 6 [21] Wenbo Hu, Zi-Yi Dou, Liunian H Li, Amita Kamath, Nanyun Peng, and Kai-Wei Chang. Matryoshka query trans-former for large vision-language models. Advances in Neu-ral Information Processing Systems , 37:50168–50188, 2024. 3[22] Drew A Hudson and Christopher D Manning. Gqa: A new dataset for real-world visual reasoning and compositional question answering. In Proceedings of the IEEE/CVF con-ference on computer vision and pattern recognition , pages 6700–6709, 2019. 1, 5 [23] Aaron Hurst, Adam Lerer, Adam P Goucher, Adam Perel-man, Aditya Ramesh, Aidan Clark, AJ Ostrow, Akila Weli-19273 hinda, Alan Hayes, Alec Radford, et al. Gpt-4o system card. 
+
+arXiv preprint arXiv:2410.21276 , 2024. 1 [24] Aniruddha Kembhavi, Mike Salvato, Eric Kolve, Minjoon Seo, Hannaneh Hajishirzi, and Ali Farhadi. A diagram is worth a dozen images. In European conference on computer vision , pages 235–251. Springer, 2016. 5 [25] Alexander Kirillov, Eric Mintun, Nikhila Ravi, Hanzi Mao, Chloe Rolland, Laura Gustafson, Tete Xiao, Spencer White-head, Alexander C Berg, Wan-Yen Lo, et al. Segment any-thing. In Proceedings of the IEEE/CVF international confer-ence on computer vision , pages 4015–4026, 2023. 3 [26] Bohao Li, Rui Wang, Guangzhi Wang, Yuying Ge, Yix-iao Ge, and Ying Shan. Seed-bench: Benchmarking mul-timodal llms with generative comprehension. arXiv preprint arXiv:2307.16125 , 2023. 5 [27] Bo Li, Kaichen Zhang, Hao Zhang, Dong Guo, Renrui Zhang, Feng Li, Yuanhan Zhang, Ziwei Liu, and Chunyuan Li. Llava-next: Stronger llms supercharge multimodal capa-bilities in the wild, 2024. 2 [28] Bo Li, Yuanhan Zhang, Dong Guo, Renrui Zhang, Feng Li, Hao Zhang, Kaichen Zhang, Peiyuan Zhang, Yanwei Li, Zi-wei Liu, et al. Llava-onevision: Easy visual task transfer. 
+
+arXiv preprint arXiv:2408.03326 , 2024. 1, 2, 6 [29] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi. Blip-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. In In-ternational conference on machine learning , pages 19730– 19742. PMLR, 2023. 3 [30] KunChang Li, Yinan He, Yi Wang, Yizhuo Li, Wenhai Wang, Ping Luo, Yali Wang, Limin Wang, and Yu Qiao. Videochat: Chat-centric video understanding. Science China Information Sciences , 68(10):200102, 2025. 3 [31] Wentong Li, Yuqian Yuan, Jian Liu, Dongqi Tang, Song Wang, Jie Qin, Jianke Zhu, and Lei Zhang. Tokenpacker: Efficient visual projector for multimodal llm. International Journal of Computer Vision , 133(10):6794–6812, 2025. 3 [32] Stephanie Lin, Jacob Hilton, and Owain Evans. Truthfulqa: Measuring how models mimic human falsehoods. In Pro-ceedings of the 60th annual meeting of the association for computational linguistics (volume 1: long papers) , pages 3214–3252, 2022. 5 [33] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. Advances in neural information processing systems , 36:34892–34916, 2023. 1 [34] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In Pro-ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 26296–26306, 2024. 1, 3, 6 [35] Haotian Liu, Chunyuan Li, Yuheng Li, Bo Li, Yuanhan Zhang, Sheng Shen, and Yong Jae Lee. Llavanext: Improved reasoning, ocr, and world knowledge, 2024. 3, 6 [36] Weiyang Liu, Yan-Ming Zhang, Xingguo Li, Zhiding Yu, Bo Dai, Tuo Zhao, and Le Song. Deep hyperspherical learn-ing. Advances in neural information processing systems , 30, 2017. 2, 3 [37] Weiyang Liu, Zhen Liu, Zhiding Yu, Bo Dai, Rongmei Lin, Yisen Wang, James M Rehg, and Le Song. Decoupled net-works. In Proceedings of the IEEE conference on computer vision and pattern recognition , pages 2771–2779, 2018. 2, 3 [38] Weiyang Liu, Rongmei Lin, Zhen Liu, Li Xiong, Bernhard Sch¨ olkopf, and Adrian Weller. Learning with hyperspherical uniformity. In International conference on artificial intelli-gence and statistics , pages 1180–1188. PMLR, 2021. 2 [39] Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang, Conghui He, Ziwei Liu, et al. Mmbench: Is your multi-modal model an all-around player? In European conference on computer vi-sion , pages 216–233. Springer, 2024. 1, 5 [40] Ilya Loshchilov and Frank Hutter. Decoupled weight decay regularization. arXiv preprint arXiv:1711.05101 , 2017. 5 [41] Feipeng Ma, Hongwei Xue, Yizhou Zhou, Guangting Wang, Fengyun Rao, Shilin Yan, Yueyi Zhang, Siying Wu, Mike Zheng Shou, and Xiaoyan Sun. Visual perception by large language model’s weights. Advances in Neural Infor-mation Processing Systems , 37:28615–28635, 2024. 3 [42] Ahmed Masry, Xuan Long Do, Jia Qing Tan, Shafiq Joty, and Enamul Hoque. Chartqa: A benchmark for question answer-ing about charts with visual and logical reasoning. In Find-ings of the association for computational linguistics: ACL 2022 , pages 2263–2279, 2022. 5 [43] Minesh Mathew, Dimosthenis Karatzas, and CV Jawahar. Docvqa: A dataset for vqa on document images. In Proceed-ings of the IEEE/CVF winter conference on applications of computer vision , pages 2200–2209, 2021. 5 [44] Minesh Mathew, Viraj Bagal, Rub` en Tito, Dimosthenis Karatzas, Ernest Valveny, and CV Jawahar. Infographicvqa. In Proceedings of the IEEE/CVF Winter Conference on Ap-plications of Computer Vision , pages 1697–1706, 2022. 5 [45] Zeju Qiu, Weiyang Liu, Haiwen Feng, Yuxuan Xue, Yao Feng, Zhen Liu, Dan Zhang, Adrian Weller, and Bernhard Sch¨ olkopf. Controlling text-to-image diffusion by orthogo-nal finetuning. Advances in Neural Information Processing Systems , 36:79320–79362, 2023. 2 [46] Alec Radford, Jeffrey Wu, Rewon Child, David Luan, Dario Amodei, Ilya Sutskever, et al. Language models are unsu-pervised multitask learners. OpenAI blog , 1(8):9, 2019. 1, 3[47] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from natural language supervi-sion. In International conference on machine learning , pages 8748–8763. PmLR, 2021. 1, 3 [48] Keisuke Sakaguchi, Ronan Le Bras, Chandra Bhagavatula, and Yejin Choi. Winogrande: An adversarial winograd schema challenge at scale. Communications of the ACM , 64 (9):99–106, 2021. 5 [49] Christoph Schuhmann, Romain Beaumont, Richard Vencu, Cade Gordon, Ross Wightman, Mehdi Cherti, Theo Coombes, Aarush Katta, Clayton Mullis, Mitchell Worts-man, et al. Laion-5b: An open large-scale dataset for training next generation image-text models. Advances in neural in-formation processing systems , 35:25278–25294, 2022. 5, 6 [50] Yuzhang Shang, Mu Cai, Bingxin Xu, Yong Jae Lee, and Yan Yan. Llava-prumerge: Adaptive token reduction for efficient 19274 large multimodal models. In Proceedings of the IEEE/CVF International Conference on Computer Vision , pages 22857– 22867, 2025. 3 [51] Amanpreet Singh, Vivek Natarajan, Meet Shah, Yu Jiang, Xinlei Chen, Dhruv Batra, Devi Parikh, and Marcus Rohrbach. Towards vqa models that can read. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 8317–8326, 2019. 1, 5 [52] Gemini Team, Rohan Anil, Sebastian Borgeaud, Jean-Baptiste Alayrac, Jiahui Yu, Radu Soricut, Johan Schalkwyk, Andrew M Dai, Anja Hauth, Katie Millican, et al. Gemini: a family of highly capable multimodal models. arXiv preprint arXiv:2312.11805 , 2023. 1 [53] Gemma Team, Aishwarya Kamath, Johan Ferret, Shreya Pathak, Nino Vieillard, Ramona Merhej, et al. Gemma 3 technical report, 2025. 6 [54] Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier Martinet, Marie-Anne Lachaux, Timoth´ ee Lacroix, Baptiste Rozi` ere, Naman Goyal, Eric Hambro, Faisal Azhar, et al. Llama: Open and efficient foundation language models. 
+
+arXiv preprint arXiv:2302.13971 , 2023. 1, 3 [55] Michael Tschannen, Alexey Gritsenko, Xiao Wang, Muham-mad Ferjad Naeem, Ibrahim Alabdulmohsin, Nikhil Parthasarathy, Talfan Evans, Lucas Beyer, Ye Xia, Basil Mustafa, Olivier H´ enaff, Jeremiah Harmsen, Andreas Steiner, and Xiaohua Zhai. Siglip 2: Multilingual vision-language encoders with improved semantic understanding, localization, and dense features, 2025. 5 [56] Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszko-reit, Llion Jones, Aidan N Gomez, Łukasz Kaiser, and Illia Polosukhin. Attention is all you need. Advances in neural information processing systems , 30, 2017. 1 [57] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, et al. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution. arXiv preprint arXiv:2409.12191 , 2024. 2, 3, 5, 6 [58] Luis Wiedmann, Orr Zohar, Amir Mahla, Xiaohan Wang, Rui Li, Thibaud Frere, Leandro von Werra, Aritra Roy Gosthipaty, and Andr´ es Marafioti. Finevision: Open data is all you need. arXiv preprint arXiv:2510.17269 , 2025. 5 [59] Qinzhuo Wu, Weikai Xu, Wei Liu, Tao Tan, Liujian Liujian-feng, Ang Li, Jian Luan, Bin Wang, and Shuo Shang. Mo-bilevlm: A vision-language model for better intra-and inter-ui understanding. In Findings of the Association for Com-putational Linguistics: EMNLP 2024 , pages 10231–10251, 2024. 3 [60] X.ai. Grok-1.5 vision preview. https://x.ai/blog/ grok-1.5v , 2024. 5 [61] An Yang, Baosong Yang, Binyuan Hui, Bo Zheng, Bowen Yu, Chang Zhou, Chengpeng Li, Chengyuan Li, Dayiheng Liu, Fei Huang, et al. Qwen2 technical report. arXiv preprint arXiv:2407.10671 , 2024. 5 [62] An Yang, Anfeng Li, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu, Chang Gao, Chengen Huang, Chenxu Lv, et al. Qwen3 technical report. arXiv preprint arXiv:2505.09388 , 2025. 1, 3 [63] Tongtian Yue, Longteng Guo, Yepeng Tang, Zijia Zhao, Xinxin Zhu, Hua Huang, and Jing Liu. Lavi: Efficient large vision-language models via internal feature modula-tion. arXiv preprint arXiv:2506.16691 , 2025. 3 [64] Xiang Yue, Yuansheng Ni, Kai Zhang, Tianyu Zheng, Ruoqi Liu, Ge Zhang, Samuel Stevens, Dongfu Jiang, Weiming Ren, Yuxuan Sun, et al. Mmmu: A massive multi-discipline multimodal understanding and reasoning benchmark for ex-pert agi. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 9556–9567, 2024. 5 [65] Rowan Zellers, Ari Holtzman, Yonatan Bisk, Ali Farhadi, and Yejin Choi. Hellaswag: Can a machine really finish your sentence? In Proceedings of the 57th annual meeting of the association for computational linguistics , pages 4791–4800, 2019. 5 [66] Xiaohua Zhai, Basil Mustafa, Alexander Kolesnikov, and Lucas Beyer. Sigmoid loss for language image pre-training. In Proceedings of the IEEE/CVF international conference on computer vision , pages 11975–11986, 2023. 1, 3 [67] Hang Zhang, Xin Li, and Lidong Bing. Video-llama: An instruction-tuned audio-visual language model for video un-derstanding. In Proceedings of the 2023 conference on empirical methods in natural language processing: system demonstrations , pages 543–553, 2023. 3 [68] Kaichen Zhang, Bo Li, Peiyuan Zhang, Fanyi Pu, Joshua Adrian Cahyono, Kairui Hu, Shuai Liu, Yuanhan Zhang, Jingkang Yang, Chunyuan Li, et al. Lmms-eval: Re-ality check on the evaluation of large multimodal models. In 
+
+Findings of the Association for Computational Linguistics: NAACL 2025 , pages 881–916, 2025. 5 [69] Yuanhan Zhang, Jinming Wu, Wei Li, Bo Li, Zejun Ma, Zi-wei Liu, and Chunyuan Li. Llava-video: Video instruction tuning with synthetic data. arXiv preprint arXiv:2410.02713 ,2024. 1 19275

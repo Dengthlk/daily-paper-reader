@@ -1,0 +1,287 @@
+Title: M3DocDep: Multi-modal, Multi-page, Multi-document Dependency Chunking with Large Vision-Language Models
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Shin_M3DocDep_Multi-modal_Multi-page_Multi-document_Dependency_Chunking_with_Large_Vision-Language_Models_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:48:30 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# M3DocDep: Multi-modal, Multi-page, Multi-document Dependency Chunking with Large Vision-Language Models 
+
+## Joongmin Shin 1 Jeongbae Park 1 Jaehyung Seo 2‡ Heuiseok Lim 1,3‡
+
+> 1
+
+## Human-inspired AI Research, Korea University 
+
+> 2
+
+## Computer Science and Engineering, Konkuk University 
+
+> 3
+
+## Department of Computer Science and Engineering, Korea University    
+
+> {tlswndals13, insmile, limhseok }@korea.ac.kr seojae777@konkuk.ac.kr
+> ‡Corresponding authors
+
+## Abstract 
+
+In long, multi-page industrial documents, retrieval-augmented generation (RAG) depends heavily on whether chunk boundaries follow the document’s true structure. Existing text-centric chunkers and generative hierarchy parsers often miss cross-page parent–child relations, figure/table–caption bindings, and boundary cues, which leads to fragmented or redundant chunks and degrades both retrieval and answer quality. We propose M3D OC DEP ,an LVLM-based pipeline that first recovers block-level de-pendencies and then constructs chunks along the recovered document tree. The pipeline uses SharedDet as a common DP+OCR preprocessing layer, extracts multi-modal block embeddings with boundary-aware SoftROI pooling, scores candidate parent–child edges with a biaffine head, decodes a globally valid dependency tree with MST constraints, and builds tree-guided chunks annotated with section paths and page ranges. Under a shared-block evaluation pro-tocol, M3D OC DEP improves STEDS by +28.5–39.6% on DHP benchmarks, retrieval nDCG by +1.1–15.3%, and QA ANLS by +4.5–15.3% on corpus-level RAG benchmarks. These results show that recovering document dependen-cies before chunking yields more coherent retrieval units for long, multi-page multi-modal documents. 
+
+## 1. Introduction 
+
+Retrieval-augmented generation (RAG) has become a core mechanism for enabling large language models (LLMs) to handle long, information-dense documents [13, 19, 22]. However, its effectiveness critically depends on how doc-uments are chunked into semantically coherent units, the retrieval granularity that governs both retrieval precision and answer accuracy [12]. Yet prevailing text-centric chun-kers overlook visual and structural cues in real-world doc-uments, making them brittle on scanned pages, multi-page PDFs, and complex industrial layouts [14, 27]. This issue is amplified by OCR noise and misalignment, which cause duplicated or ambiguous chunks and ultimately degrade re-trieval and QA performance [17, 33]. Structure-aware chunking based on vision-driven Docu-ment Parsing (DP) [7, 26] can robustly extract visually co-herent regions such as tables and text blocks [40]. However, it still fails to capture the semantic hierarchies of multi-page documents (e.g., parent–child relations), leaving full-document context insufficiently modeled [17, 37]. To ad-dress this, recent approaches combine DP, OCR, and LLMs to learn or infer Document Hierarchical Parsing (DHP) via instruction fine-tuning (SFT) [41], enabling chunking to fol-low document structure [28, 29, 31, 38]. However, convert-ing pages into pure text for LLM input inevitably removes crucial visual cues such as color, font size, and typographic emphasis, which hinders accurate hierarchy reconstruction and limits the handling of figures and tables [32, 34, 42]. In contrast, large vision–language models (LVLMs) pre-trained at scale can jointly interpret visual and textual con-tent, making them well suited to the multi-modal signals found in diverse industrial documents [1, 2, 36]. However, SFT-based LVLM approaches still often struggle to recover a globally consistent hierarchy over long multi-page docu-ments: cross-page references are unstable, visual cues are only partially preserved after textualization, and sequence generation does not naturally enforce tree constraints [39]. This leads to a recurring failure mode in document RAG: if block dependencies are recovered inaccurately, chunk boundaries also become unreliable, which in turn harms re-trieval precision and answer grounding. To address this problem, we introduce M3D OC DEP ,an LVLM-based dependency chunking pipeline that ex-plicitly follows the chain better block dependency recov-ery → better document tree → better chunk boundaries This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 16603 → better retrieval and QA . M3D OC DEP first constructs a shared block canvas with SharedDet (DP+OCR), then extracts multi-modal block embeddings, scores candidate parent–child edges, decodes a Global Document Depen-dency Tree, and finally builds tree-guided chunks aligned with section structure and figure/table–caption relations. By recovering dependencies before chunking, M3D OC DEP 
+
+produces more coherent retrieval units that preserve long-range cross-page structure while remaining compatible with corpus-level RAG. 
+
+Contributions 
+
+• We introduce an LVLM-based dependency scoring framework that reconstructs a global document tree from multi-modal block representations, including long-range cross-page parent–child relations. • We propose tree-guided structure-aware chunking that follows recovered section subtrees, preserves figure/table–caption bindings, and annotates each chunk with section-path metadata for corpus-level retrieval. • Under a shared evaluation protocol—the same Shared-Det blocks, the same chunk budget, and the same re-trievers/readers across methods— M3D OC DEP improves hierarchy recovery, retrieval quality, and QA accuracy across diverse industrial document corpora, while remain-ing effective under DP/OCR/embedding swaps tested in this work. 
+
+## 2. Related Work 
+
+Chunking for QA on Long Industrial Documents 
+
+Chunking is essential for handling long, multi-page doc-uments in RAG [12]. Early approaches rely on length-based [14] or semantic chunking [27], but they fail to cap-ture document hierarchies or integrate visual layout ele-ments such as tables and figures. LLM-based methods (e.g., LumberChunker [9], Perplexity chunking [44]) im-prove semantic grouping but still suffer from fragmentation because they do not explicitly model hierarchical structure or visual cues. StyleDFS [17] highlights the importance of hierarchical analysis but degrades on scanned or irreg-ular documents. MultiDocFusion [31] combines DP, OCR, and LLMs to infer hierarchies and improve chunking, but it remains limited by LLM context windows and loses crit-ical visual cues during textualization. Recent Multi-modal LVLMs [1, 2, 36] excel at image-centric tasks but cannot process full multi-page documents due to context window constraints. These limitations highlight the need for chunk-ing methods that jointly capture visual layout, hierarchical structure, and cross-page context [20, 30]. Compared with prior structure-then-chunk pipelines such as MultiDocFu-sion, our method recovers hierarchy through multimodal block embeddings and globally constrained MST decoding rather than autoregressive hierarchy generation. This design preserves figure/table regions together with captions inside a recovered tree and is complementary to retriever-side mul-timodal RAG methods that can operate on top of the chunks produced here. 
+
+Document Parsing and Document Hierarchical Pars-ing Document parsing (DP) methods segment PDFs and scanned documents into visual components such as ta-bles, figures, and text blocks [7, 26], but their detection-centric design cannot recover semantic hierarchies (e.g., “1.2–1.2.1”), losing global context [29, 34]. Document Hi-erarchical Parsing (DHP) approaches [28, 29, 43] attempt to restore such structure but suffer from template bias, poor generalization to scanned or irregular layouts, and difficulty with multi-page dependencies [35, 37]. LLM-based meth-ods provide long-context reasoning [11] but underutilize visual cues and remain context-limited, leading to incom-plete hierarchy reconstruction [32, 34, 42]. Furthermore, decoder-style SFT is misaligned with tree constraints and often recovers only partial header hierarchies while relying on rules for the rest [31]. LVLMs jointly process visual and textual signals, but SFT alone faces practical obstacles for multi-page analysis, including tight token budgets, unstable cross-page references, tiling artifacts, and rising computa-tion [39]. These limitations motivate a unified approach that aligns visual–textual representation, reconstructs cross-page dependencies into a global document tree, and ex-ploits that structure for chunking. In response, we propose 
+
+M3D OC DEP , which integrates SharedDet-based DP/OCR, LVLM-based Multi-modal block embeddings, biaffine de-pendency scoring [8], and tree-guided chunk assembly. 
+
+## 3. M3D OC DEP 
+
+M3D OC DEP (Multi-modal, Multi-page, Multi-document Dependency Chunking with Large Vision–Language Mod-els) is a parse-then-chunk pipeline for long industrial doc-uments. Its central idea is to recover block dependencies before constructing retrieval units, so that chunk boundaries follow document structure rather than surface text alone. As illustrated in Fig. 1, the pipeline consists of four stages: (a) SharedDet (DP+OCR), which converts pages into a shared block canvas V; (b) LVLM-based Multi-modal Block Embedding, which maps each block to a multi-modal embedding ei; (c) Global Document Dependency Parsing, which scores candidate parent–child edges and decodes a global tree T ; and (d) Structure-Aware Dependency Chunk-ing, which deterministically converts T into chunks C an-notated with section paths and page spans. In this work, “multi-document” refers to a corpus-level retrieval setting in which dependency trees are constructed per document and chunk indices are queried jointly across documents. 16604 Figure 1. Overview of M3D OC DEP . (a) SharedDet (DP+OCR) converts multi-page documents into Global Document Blocks V. (b) A frozen LVLM with SoftROI pooling produces multi-modal block embeddings ei. (c) A biaffine scorer and MST decoder recover a global document dependency tree T . (d) Structure-Aware Dependency Chunking deterministically converts T into chunks C with section paths and page spans. 
+
+Notation Across stages (a)–(d), we denote the page set by D = {Pt}Tt=1 , the SharedDet blocks by V = {vi}Ni=1 
+
+with vi = ( [bbox i, dtype i, text i, t (i)) , the block and type embeddings by ei and τi, the candidate parent set of child v
+
+by P(v), the virtual root by r, the decoded dependency tree by T , and the final chunk set by C = {cm}Mm=1 .
+
+3.1. (a) SharedDet (DP+OCR) 
+
+Goal SharedDet serves as a shared preprocessing protocol rather than the main modeling contribution. We run a fixed DP and OCR pipeline once per document to obtain a stable set of layout blocks, map them into a unified document-level coordinate frame, and reuse these Global Document Blocks across all stages of M3D OC DEP and all compared chunking methods. 
+
+Inputs/Outputs Given page images D = {Pt}Tt=1 ,SharedDet outputs global blocks V = {vi}Ni=1 . Each block 
+
+vi = ( [bbox i, dtype i, text i, t (i)) stores a globally normal-ized bounding box [bbox i ∈ [0 , 1] 2 × [0 , 1] 2, a normal-ized block type dtype i, OCR text text i, and page index 
+
+t(i) ∈ { 1, . . . , T }. Bounding boxes and page IDs allow downstream stages to recover the corresponding image and table regions. 
+
+Process 
+
+1. Layout detection. A frozen detector (e.g., DETR/DiT/VGT) extracts block candidates on each page, refined by a confidence threshold τdet , non-maximum suppression (NMS) with IoU threshold 
+
+τnms , and a per-page upper bound Kmax . Freezing DP stabilizes block anchors and prevents detector updates from changing the shared input. 2. Block OCR. Each detected block is processed by a dedi-cated OCR engine (e.g., Tesseract/EasyOCR/TrOCR) to obtain text i.
+
+Advantages SharedDet provides (1) backbone-invariant reproducibility through a fixed DP+OCR output, (2) global geometric consistency via a document-level coordinate frame, (3) robustness to OCR noise by operating at the block level, (4) high scalability through page-level par-allelism, and (5) preservation of image/table regions for downstream Multi-modal chunking. 
+
+3.2. (b) LVLM-based Multi-modal Block Embed-ding 
+
+Goal Given the Global Document Blocks from stage (a), this stage uses a frozen LVLM backbone to convert each 16605 page into Page Multi-modal Tokens , and then applies a Soft-ROI Embedder to obtain multi-modal block embeddings. 
+
+Inputs/Outputs The inputs are (i) page images and (ii) the Global Document Blocks V from stage (a). First, the LVLM produces Page Multi-modal Tokens for each page. Then, the SoftROI Embedder takes these tokens together with the block boxes [bbox i and outputs, for each block i, a 
+
+SoftROI multi-modal Block Embedding ei. The normalized block type is further embedded via a small lookup table to obtain a type embedding τi, which is used jointly with ei in the subsequent dependency scoring head. 
+
+Process 
+
+1. Page Multi-modal Tokens from a LVLM. Each page image is fed into a frozen LVLM (e.g., Qwen2.5-VL, LLaVA-OneVision) with a vision encoder and LLM de-coder. From the final decoder layer, we extract the hid-den states at positions corresponding to image tokens (Multi-modal representation); these are the Page Multi-modal Tokens shown in Fig. 1(b). Using token-grid metadata, we assign each token [0 , 1] 2 coordinates and apply the global mapping from §3.1 to place them in a unified document-level coordinate frame. 2. SoftROI Embedder: SoftROI multi-modal Block Embeddings. The SoftROI Embedder consumes the Page Multi-modal Tokens and the Global Document Blocks. For each block i with global box [bbox i, we collect all LVLM tokens p ∈ ROI i whose document-level coordinates fall inside [bbox i. Each token receives a boundary-aware weight       
+
+> wp∝ up(1 −up)α vp(1 −vp)α,˜wp=wp
+> P
+> q∈ROI iwq
+> (1)
+
+where (up, v p) are normalized box coordinates and α is a boundary-sharpening exponent. The resulting SoftROI Multi-modal Block Embedding is 
+
+ei = X
+
+> p∈ROI i
+
+˜wp zp, (2) where zp denotes the Page Multi-modal Token at posi-tion p. This boundary-aware pooling adapts RoIAlign-style continuous sampling [15] to the document token grid while retaining the flexibility of deformable RoI pooling [6]. To inject layout-aware priors, we also look up a compact type embedding τi from the normalized layout label and combine it with ei; this type-aware block embedding is then fed into the Biaffine Depen-dency Scoring Head in stage (c). 
+
+Advantages Compared to uniform pooling, the boundary-aware weighting is more robust to annota-tion and border noise; compared to fully deformable RoI pooling, it reduces compute and memory cost while still respecting box geometry [6, 15]. By converting pages into LVLM-derived multi-modal tokens and pooling them with the SoftROI Embedder, this stage produces strong block-level features for downstream dependency scoring. 
+
+3.3. (c) Global Document Dependency Parsing 
+
+Goal Score parent–child dependencies across pages and recover a globally valid document tree that satisfies single-root, single-parent, and acyclicity constraints. 
+
+Inputs/Outputs The inputs are multimodal block embed-dings {ei} from stage (b) and optional type embeddings 
+
+{τi}. The output is a directed dependency tree T over all block nodes. 
+
+Process 
+
+1. Biaffine Dependency Scoring Head. The scorer oper-ates on the global blocks and their SoftROI multi-modal embeddings (Fig. 1(c), “Global Blocks”). For each block 
+
+v ∈ V , we construct a small set of parent candidates 
+
+P(v) by prioritizing title and section headers, allowing upward links within a column with a small y-tolerance, and restricting cross-page parents to the most recent M
+
+pages. We keep the top k candidates for each child v ac-cording to vertical distance and a header prior, as illus-trated by the “Parent Candidate” row in Fig. 1(c). Thus, each child chooses from a small plausible set P(v)∪{ r}:compatible headers, captions, or the virtual root r, which starts a top-level subtree. For each node i, we form an input vector xi = [ ei; τi ] and obtain a hidden repre-sentation hi via a small MLP. The Biaffine Dependency Scoring Head then assigns a score to a candidate edge 
+
+u → v as 
+
+s(u → v) = [ hu; 1] ⊤U [hv ; 1] + w⊤
+
+> geo
+
+δg (u, v ), (3) where δg (u, v ) encodes pairwise geometric features (normalized relative offsets, block-size ratios, page dis-tance, overlap indicators, and so on). The score for the virtual root is defined as s(ROOT → v) = r⊤hv + br .
+
+2. MST-based Global Tree Decoder. Given the edge scores s(u → v) produced by the Biaffine Dependency Scoring Head, for each child v we first normalize the scores over its parent candidates and the virtual root with a K+1 child-softmax, 
+
+Pθ (p | v) = exp s(p → v)
+
+P 
+
+> q∈P (v)∪{ r}
+
+exp s(q → v) , (4) and train the model by minimizing cross-entropy against the ground-truth parent p⋆(v). At inference time, inde-pendently taking the best-scoring parent for each child can create cycles or mutually inconsistent links. We 16606 therefore treat the edge scores s(p → v) (including ROOT edges) as weights and pass them to the MST-based Global Tree Decoder [5, 10], which returns the highest-scoring globally compatible tree T . For com-parison, we also report a local argmax baseline that inde-pendently selects the best-scoring parent for each child without enforcing global tree constraints. 
+
+Advantages This stage is the core of M3D OC DEP : it replaces long-form sequence generation with direct edge-wise dependency scoring and graph decoding, so that docu-ment structure is modeled explicitly as a scored tree over blocks rather than as a fragile token sequence. Header-centric, type-aware candidate filtering encodes strong struc-tural priors that rule out implausible parents and focus learn-ing on realistic attachments among headers, captions, and ROOT. On top of these filtered edges, a biaffine scorer over multi-modal block embeddings, trained with a K+1 child-softmax, calibrates scores over “candidate parents + ROOT” for each block. Finally, the MST-based Global Tree De-coder turns these scores into a single, globally consistent document dependency tree that satisfies single-root, single-parent, and acyclicity constraints, yielding interpretable hi-erarchies that SFT-based LVLMs struggle to recover. Be-cause the decoded tree is guaranteed to be single-rooted and acyclic, downstream chunk construction operates on a log-ically consistent structure rather than on independently se-lected local links. 
+
+3.4. (d) Structure-Aware Dependency Chunking 
+
+Goal Map the decoded dependency tree into retrieval units that preserve section/subsection boundaries and keep figures or tables attached to their captions, so that each chunk remains structurally coherent even across page breaks. 
+
+Inputs/Outputs Given the decoded dependency tree T
+
+over block nodes, chunking deterministically produces 
+
+Structure-Aware Dependency Chunks C = {cm}Mm=1 . Each chunk cm = ( Bm, π m, [pmin  
+
+> m
+
+, p max  
+
+> m
+
+]) contains a subset of blocks Bm, its root-to-section path πm, and the covered page span; block IDs and layout metadata are retained for retrieval-time serialization. 
+
+Process 
+
+1. Section-root DFS. We traverse T from title and section-header nodes, treating each such node as a structural an-chor. A DFS collects its descendants into a section sub-tree, merging blocks across page boundaries whenever they belong to the same subtree. 2. Visual-text binding. If a figure/table node and a caption node are linked in T , we force them into the same block subset Bm; if the edge is missing, we fall back to the closest compatible pair by spatial proximity. 3. Chunk emission. For each retained subtree or merged visual-text group, we emit a chunk together with its section path, page span, and constituent block list. This makes chunk construction a deterministic post-processing step on T , rather than a separate learned module. 
+
+Advantages Because chunk boundaries follow T , section continuations are not arbitrarily split and cross-page evi-dence stays connected. Visual-text binding keeps figures and tables with their descriptions, while the emitted section path and page span make otherwise similar chunks distin-guishable in a multi-document index. The result is a re-trieval unit that aligns more closely with the document’s true semantic and hierarchical structure, improving both retrieval precision and downstream QA. Chunk granular-ity is still controlled deterministically on the recovered tree by adjusting the maximum chunk length and cut policies, enabling section-level, paragraph-level, or finer chunking without retraining the parser. 
+
+## 4. Experimental Settings 
+
+This section summarizes the training setup for 
+
+M3D OC DEP on hierarchical and dependency struc-ture, as well as the evaluation protocol for RAG-based VQA. Additional dataset statistics, hyperparameters, and hardware details are provided in the Supplementary. 
+
+Datasets For hierarchical/dependency parsing, we train and evaluate on DocHieNet [37] and HRDH/HRDS [24], which cover diverse document domains and layouts. For RAG-based VQA, we evaluate on DUDE [21], MP-DocVQA [33], CUAD [16], and MOAMOB [17], spanning financial reports, contracts, scanned forms, and complex structured documents. All test documents are jointly in-dexed at the corpus level, and the top kret retrieved chunks (default kret =4 ) are used to generate answers. This corpus-level retrieval reflects real-world deployment and increases cross-document disambiguation difficulty. 
+
+Shared evaluation protocol Unless otherwise stated, all chunking methods operate on the same Global Document Blocks produced by SharedDet and use the same maximum chunk length (550 tokens). Retrieval is performed at the corpus level over all test documents, with kret ∈ { 1, 2, 3, 4}
+
+and default kret =4 . Each chunk is serialized under a shared schema consisting of section path, page range, block-type markers, and OCR/caption text; fields unavailable to a given chunker are left blank or omitted. Figure/table chunks keep the associated caption in the same retrieval unit. Text-only 16607 Method (Setting) HRDS HRDH DocHieNet F1 STEDS F1 STEDS F1 STEDS 
+
+Image understanding LVLM 
+
+GPT-5 35.39 26.27 32.03 24.52 29.12 21.94 LLaVA-OneVision-1.5 27.61 12.93 26.30 18.21 17.78 8.57 InternVL-3.5 28.40 14.47 27.57 19.98 18.18 9.60 Qwen2.5-VL 28.41 14.51 27.57 19.99 18.20 9.62 
+
+Tree-aware models (shared GT layout) 
+
+DocParser 47.09 31.03 35.41 27.15 10.68 4.31 DSG 48.43 32.13 36.42 27.69 26.71 19.45 DSPS 65.27 59.57 54.06 38.41 35.61 23.81 DSHP-LLM 44.90 29.52 61.29 51.34 64.29 53.49 Qwen2.5-VL–DHP–SFT 50.97 46.75 43.05 41.02 42.85 40.39 
+
+M3D OC DEP 82.87 76.52 77.75 71.65 76.01 70.83 
+
+> Table 1. Performance (%) on DHP datasets (HRDS, HRDH, DocHieNet). Tree-aware baselines and M3DocDep are evaluated on the same GT layout blocks, so that results isolate hierarchy recovery rather than document parsing quality; general-purpose LVLM rows are included as reference baselines. Implementation details are given in the Supplementary. Boldface numbers indicate the best performance in each column.
+
+retrievers (BGE, E5, BM25) operate on this shared serial-ized text, while MM-Embed additionally receives the as-sociated figure/table crops when present. For LVLM read-ers, retrieved chunks are provided under the same schema, with figure/table crops passed alongside the serialized text when available. This protocol is intended to isolate chunk quality rather than differences in parsing, chunk budget, re-triever, or reader configuration. We additionally report a pairwise no-metadata fairness control for MultiDocFusion and M3D OC DEP that removes section-path and page-range fields from both methods, isolating boundary quality from any gain due purely to metadata. 
+
+Models M3D OC DEP attaches a biaffine relation head to multi-modal LVLM backbones—LLaVA-OneVision-1.5 [1], InternVL-3.5 [36], and Qwen2.5-VL [2]—to re-construct block-level hierarchies. We compare against a Qwen2.5-VL–DHP–SFT baseline and prior DHP baselines (DocParser [28], DSG [29], DSPS [24], DSHP-LLM [31]), as well as Length [14], Semantic [27], LumberChunker [9], Perplexity [44], Structure-based [40], and MultiDocFu-sion [31] for chunking. Additional backbone swaps are re-ported in the Supplementary. 
+
+Evaluation We report F1 (parent prediction) and STEDS (tree reconstruction) [25] for hierarchy/dependency recov-ery. Retrieval quality is measured with Precision, Recall, and nDCG [18], and VQA answers are evaluated using ANLS [4], ROUGE-L [23], and METEOR [3]. Table 1 isolates dependency recovery by evaluating all tree-aware methods on the same GT layout blocks, while the retrieval and QA tables evaluate chunk quality under the shared corpus-level RAG protocol. 
+
+## 5. Experimental Results 
+
+We evaluate M3D OC DEP on three axes: hierarchy recov-ery, retrieval quality, and downstream QA. Robustness to alternative DP/OCR/retrieval modules, additional LVLM swaps, and runtime analyses are deferred to the Supplemen-tary. 
+
+5.1. DHP Performance in Different Methods 
+
+Table 1 shows that M3D OC DEP outperforms both prior tree-aware baselines and general-purpose LVLM reference baselines on HRDS, HRDH, and DocHieNet when all meth-ods operate on the same GT layout blocks, indicating better local parent prediction and better global tree consistency. The gains are especially large on HRDH and DocHieNet, where diverse layouts and cross-page relations make hi-erarchy recovery harder. Across alternative LVLM en-coders for block embeddings, M3DocDep remains stable on DocHieNet parent prediction, achieving 76.01 / 75.71 / 74.07 F1 with Qwen2.5-VL, InternVL-3.5, and LLaVA-OneVision-1.5, respectively (Supplementary). 
+
+5.2. Performance in Different Chunking Methods 
+
+Table 2 reports macro-averaged retrieval performance across four multi-page VQA corpora. M3D OC DEP 16608 Chunking Method DUDE MP-DocVQA CUAD MOAMOB 
+
+R P nDCG R P nDCG R P nDCG R P nDCG Length chunking 26.28 16.86 21.66 25.23 15.87 19.33 90.11 85.37 87.76 64.62 56.76 62.09 Semantic chunking 9.56 5.49 7.75 9.39 5.24 6.80 76.84 67.19 71.81 27.37 19.50 24.53 LumberChunker 23.95 15.33 19.86 21.52 12.98 16.09 90.31 85.76 88.00 61.30 52.05 56.92 Perplexity chunking 24.28 15.59 20.20 21.59 13.18 16.29 88.69 83.95 86.03 61.73 52.41 57.85 Structure-based chunking 22.19 14.50 18.62 20.36 12.30 15.24 88.44 83.11 85.81 55.44 46.62 51.49 MultiDocFusion 29.27 20.01 25.05 27.05 17.59 21.31 90.21 86.51 88.19 67.58 61.84 65.54 
+
+M3D OC DEP 35.12 24.91 27.81 31.28 19.76 24.52 91.25 87.23 89.12 76.97 72.83 75.54       
+
+> Table 2. Retrieval performance (%) by chunking method (macro-averaged Recall, Precision, and nDCG for top-k∈ { 1,2,3,4}) on DUDE, MP-DocVQA, CUAD, and MOAMOB. Results are averaged over BGE, E5, BM25, and MM-Embed retrievers under the shared corpus-level RAG protocol. Best scores are in bold .
+
+Chunking Method DUDE MP-DocVQA CUAD MOAMOB 
+
+ANLS R-L MTR ANLS R-L MTR ANLS R-L MTR ANLS R-L MTR Length chunking 16.11 14.44 19.88 13.98 9.66 14.08 25.85 16.77 16.62 24.97 8.23 11.15 Semantic chunking 15.48 12.61 16.57 13.32 8.05 9.78 25.93 14.91 14.68 24.55 8.46 10.43 LumberChunker 15.31 12.84 17.52 13.07 7.69 9.93 26.57 16.30 16.50 25.36 8.48 11.67 Perplexity chunking 16.53 13.90 18.55 13.44 7.51 9.50 26.41 16.46 15.24 25.32 8.94 11.90 Structure-based chunking 17.51 14.89 19.21 15.37 9.80 12.78 24.98 15.56 15.91 25.01 9.79 11.14 MultiDocFusion 18.59 16.92 22.85 16.15 13.16 18.50 27.38 17.62 16.50 25.96 9.16 12.57 
+
+M3D OC DEP 21.43 18.21 25.12 18.17 15.29 20.14 29.25 19.78 18.23 27.14 10.22 14.68     
+
+> Table 3. Average QA performance (%) of chunking strategies on DUDE, MP-DocVQA, CUAD, and MOAMOB for top-k∈ { 1,2,3,4}.R-L = ROUGE-L, MTR = METEOR. Results are averaged over LLaVA-OneVision-1.5, InternVL-3.5, and Qwen2.5-VL readers under the shared corpus-level RAG protocol.
+
+achieves the best results on all datasets and metrics, with the largest gains on DUDE, MP-DocVQA, and MOAMOB, where cross-page evidence, OCR noise, and figure/table re-gions make retrieval especially sensitive to chunk bound-aries. This supports the intended causal chain: better depen-dency recovery yields cleaner chunk boundaries, which in turn improves both evidence coverage and ranking quality. Additional qualitative examples, stronger backbone swaps, and failure cases are provided in the Supplementary. Figure 2 traces a representative document through the 
+
+M3D OC DEP pipeline: from a 5-page input, through the recovered dependency subtree, to a structure-aware chunk that binds a figure with its caption under the correct section path. 
+
+5.3. QA Performance in Chunking Methods 
+
+Table 3 shows that the retrieval gains translate into downstream QA improvements across all four corpora. 
+
+M3D OC DEP consistently improves ANLS and also im-proves overlap-based metrics, indicating that tree-guided chunking helps package evidence in a way that better matches document structure. In a pairwise no-metadata fair-ness control that removes section-path and page-range fields from both MultiDocFusion and M3D OC DEP , our method still retains a 2.3% nDCG advantage, indicating that the gains are driven primarily by better chunk boundaries rather than by metadata alone. 
+
+5.4. Ablation Studies 
+
+We evaluate the contribution of each core module in 
+
+M3D OC DEP under the SharedDet setting. As shown in Table 4, the largest degradations occur when cross-page 16609 5-page document 
+
+> P1 P2 P3 P4 P5
+
+(a) Multi-page input →ROOT        
+
+> 1:title
+> 313:text 17:section-title
+> 18:text 19:figure
+> 20:figure-caption
+> 21:text 25 31:text
+> 32:section-title
+> 33 44:text
+> ROOT Title Section Title Text Figure Figure Caption Key Path
+
+(b) Recovered dependency subtree from T →Structure-Aware Chunk           
+
+> Path: #Title >## 1. Intro Pages: 2
+> Caption:
+> "Fig. 1: Schematic of photon trajectory in the equatorial plane of a Kerr black hole..."
+> 19:figure 20:caption
+> Fig. 1
+
+(c) Output chunk cm
+
+Figure 2. End-to-end qualitative example of M3D OC DEP . (a) A 5-page industrial document is input. (b) The recovered dependency subtree (cropped from full tree T ): 1:title → 17:section-title → 19:figure → 20:figure-caption shows the figure– caption binding under the governing section. (c) Structure-aware chunking emits a chunk that keeps the figure crop and its caption together, annotated with the section path and page span. The full tree and additional examples are in the Supplementary. 
+
+Variant Avg F1 Avg STEDS Full 78.88 73.00 
+
+MST → local argmax 73.68 ( −5.19) 66.30 ( −6.70) Disallow cross-page edges 71.73 ( −7.15) 63.74 ( −9.26) Table 4. Condensed ablation (%) on the two most important design choices, macro-averaged over HRDS, HRDH, and DocHieNet. Full per-dataset ablations are in the Supplementary. 
+
+edges are disabled or when MST decoding is replaced with local argmax , reducing macro-averaged F1/STEDS by 7.15/9.26 and 5.19/6.70 points, respectively. This shows that preserving cross-page links and enforcing global tree constraints is crucial for stable hierarchy recovery. Full per-dataset ablations, including SoftROI, header-centric priors, and candidate top-k pruning, are deferred to the Supple-mentary. 
+
+## 6. Conclusion 
+
+M3D OC DEP improves multi-page, multi-document RAG by explicitly recovering block dependencies before chunk construction. Instead of relying on long-form sequence generation to infer structure, it scores candidate parent– child edges over LVLM-based multi-modal block represen-tations, decodes a globally valid tree, and builds tree-guided chunks that preserve section structure and figure/table– caption relations. Across hierarchy recovery, retrieval, and QA, the same pattern recurs: better dependency recovery leads to cleaner chunk boundaries, more coherent retrieval units, and stronger downstream QA. Supplementary results further show that this pattern remains robust under stronger DP/OCR backbones and alternative LVLM encoders. Fu-ture work includes joint training of the LVLM and depen-dency head, lower-cost supervision for tree induction at scale, and lighter-weight variants for latency-sensitive in-dustrial deployment. 
+
+## Acknowledgements 
+
+This work was supported by the Commercialization Promo-tion Agency for R&D Outcomes (COMPA) grant funded by the Korea government (Ministry of Science and ICT) (2710086166). This work was supported by Institute for Information & Communications Technology Promotion (IITP) grant funded by the Korea government (MSIT) (RS-2024-00398115, Research on the reliability and coherence of outcomes produced by Generative AI). This research was supported by Basic Science Research Program through the National Research Foundation of Korea (NRF) funded by the Ministry of Education (NRF-2022R1A2C1007616). This work was supported by ICT Creative Consilience Pro-gram through the Institute of Information & Communi-cations Technology Planning & Evaluation (IITP) grant funded by the Korea government (MSIT) (IITP-2026-RS-2020-II201819). 16610 References 
+
+[1] Xiang An, Yin Xie, Kaicheng Yang, Wenkang Zhang, Xiuwei Zhao, Zheng Cheng, Yirui Wang, Songcen Xu, Changrui Chen, Chunsheng Wu, Huajie Tan, Chunyuan Li, Jing Yang, Jie Yu, Xiyao Wang, Bin Qin, Yumeng Wang, Zizhen Yan, Ziyong Feng, Ziwei Liu, Bo Li, and Jiankang Deng. Llava-onevision-1.5: Fully open framework for democratized multimodal training, 2025. 1, 2, 6 [2] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shi-jie Wang, Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhaohai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang, Zhibo Yang, Haiyang Xu, and Junyang Lin. Qwen2.5-vl technical report, 2025. 1, 2, 6 [3] Satanjeev Banerjee and Alon Lavie. Meteor: An au-tomatic metric for mt evaluation with improved corre-lation with human judgments. In Proceedings of the ACL workshop on intrinsic and extrinsic evaluation measures for machine translation and/or summariza-tion , pages 65–72, 2005. 6 [4] Ali Furkan Biten, Ruben Tito, Andres Mafla, Lluis Gomez, Marcal Rusinol, Ernest Valveny, CV Jawahar, and Dimosthenis Karatzas. Scene text visual question answering. In Proceedings of the IEEE/CVF Interna-tional Conference on Computer Vision (ICCV) , pages 4291–4301, 2019. 6 [5] Y. J. Chu and T. H. Liu. On the shortest arborescence of a directed graph. Scientia Sinica , 14(10):1396– 1400, 1965. 5 [6] Jifeng Dai, Haozhi Qi, Yuwen Xiong, Yi Li, Guodong Zhang, Han Hu, and Yichen Wei. Deformable con-volutional networks. In Proceedings of the IEEE In-ternational Conference on Computer Vision (ICCV) ,pages 764–773, 2017. 4 [7] Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov, Dirk Weissenborn, and et al. An image is worth 16x16 words: Transformers for image recogni-tion at scale. In Proceedings of the 9th International Conference on Learning Representations (ICLR) ,2021. 1, 2 [8] Timothy Dozat and Christopher D. Manning. Deep bi-affine attention for neural dependency parsing. In In-ternational Conference on Learning Representations (ICLR) Workshop , 2017. arXiv:1611.01734. 2 [9] Andr´ e V Duarte, Jo˜ ao Marques, Miguel Grac ¸a, Miguel Freire, Lei Li, and Arlindo L Oliveira. Lum-berchunker: Long-form narrative document segmen-tation. arXiv preprint arXiv:2406.17526 , 2024. 2, 6 [10] Jack Edmonds. Optimum branchings. Journal of Re-search of the National Bureau of Standards, Section B ,71B(4):233–240, 1967. 5 [11] Masato Fujitake. LayoutLLM: Large language model instruction tuning for visually rich document under-standing. In Proceedings of the 2024 Joint In-ternational Conference on Computational Linguis-tics, Language Resources and Evaluation (LREC-COLING 2024) , pages 10219–10224, Torino, Italia, 2024. ELRA and ICCL. 2 [12] Yunfan Gao, Yun Xiong, Xinyu Gao, Kangxiang Jia, Jinliu Pan, Yuxi Bi, Yi Dai, Jiawei Sun, Meng Wang, and Haofen Wang. Retrieval-augmented generation for large language models: A survey, 2024. 1, 2 [13] J. Ge, Steve Sun, Joseph Owens, Victor Galvez, O. Gologorskaya, Jennifer C Lai, Mark J Pletcher, and Ki Lai. Development of a liver disease-specific large lan-guage model chat interface using retrieval augmented generation. medRxiv , 2023. 1 [14] Hongyu Gong, Yelong Shen, Dian Yu, Jianshu Chen, and Dong Yu. Recurrent chunking mechanisms for long-text machine reading comprehension. Proceed-ings of the 58th Annual Meeting of the Association for Computational Linguistics , pages 6751–6761, 2020. 1, 2, 6 [15] Kaiming He, Georgia Gkioxari, Piotr Doll´ ar, and Ross B. Girshick. Mask r-cnn. In Proceedings of the IEEE International Conference on Computer Vi-sion (ICCV) , pages 2980–2988, 2017. 4 [16] Dan Hendrycks, Collin Burns, Anya Chen, and Spencer Ball. Cuad: An expert-annotated nlp dataset for legal contract review. NeurIPS , 2021. 5 [17] Seongtae Hong, Joong Min Shin, Jaehyung Seo, Taemin Lee, Jeongbae Park, Cho Man Young, Byeongho Choi, and Heuiseok Lim. Intelligent predictive maintenance RAG framework for power plants: Enhancing QA with StyleDFS and domain specific instruction tuning. In Proceedings of the 2024 Conference on Empirical Methods in Natural Lan-guage Processing: Industry Track , pages 805–820, Miami, Florida, US, 2024. Association for Computa-tional Linguistics. 1, 2, 5 [18] Kalervo J¨ arvelin and Jaana Kek¨ al¨ ainen. Cumulated gain-based evaluation of ir techniques. ACM Transac-tions on Information Systems (TOIS) , 20(4):422–446, 2002. 6 [19] CheonSu Jeong. A study on the implementation of generative ai services using an enterprise data-based llm application architecture. Adv. Artif. Intell. Mach. Learn. , 3:1588–1618, 2023. 1 [20] Lei Kang, Rub` en Tito, Ernest Valveny, and Dimos-thenis Karatzas. Multi-page document visual question answering using self-attention scoring mechanism. In 
+
+Document Analysis and Recognition - ICDAR 2024: 16611 18th International Conference, Athens, Greece, Au-gust 30–September 4, 2024, Proceedings, Part VI ,page 219–232, Berlin, Heidelberg, 2024. Springer-Verlag. 2 [21] Jordy Van Landeghem, Rafał Powalski, Rub` en Tito, Dawid Jurkiewicz, Matthew Blaschko, Łukasz Borchmann, Micka¨ el Coustaty, Sien Moens, Michał Pietruszka, Bertrand Ackaert, Tomasz Stanisławek, Paweł J´ oziak, and Ernest Valveny. Document un-derstanding dataset and evaluation (dude). In 2023 IEEE/CVF International Conference on Computer Vi-sion (ICCV) , pages 19471–19483, 2023. 5 [22] Patrick Lewis, Ethan Perez, Aleksandra Piktus, Fabio Petroni, Vladimir Karpukhin, Naman Goyal, Heinrich K¨ uttler, Mike Lewis, Wen tau Yih, Tim Rockt¨ aschel, Sebastian Riedel, and Douwe Kiela. Retrieval-augmented generation for knowledge-intensive nlp tasks, 2021. 1 [23] Chin-Yew Lin. Rouge: A package for automatic eval-uation of summaries. In Text summarization branches out , pages 74–81, 2004. 6 [24] Jiefeng Ma, Jun Du, Pengfei Hu, Zhenrong Zhang, Jianshu Zhang, Huihui Zhu, and Cong Liu. Hrdoc: dataset and baseline method toward hierarchical re-construction of document structures. In Proceedings of the Thirty-Seventh AAAI Conference on Artificial Intelligence and Thirty-Fifth Conference on Innova-tive Applications of Artificial Intelligence and Thir-teenth Symposium on Educational Advances in Arti-ficial Intelligence . AAAI Press, 2023. 5, 6 [25] Benjamin Paaßen. Revisiting the tree edit distance and its backtracing: A tutorial. CoRR , abs/1805.06869, 2018. 6 [26] Birgit Pfitzmann, Christoph Auer, Michele Dolfi, Ahmed S. Nassar, and Peter Staar. Doclaynet: A large human-annotated dataset for document-layout seg-mentation. In Proceedings of the 28th ACM SIGKDD Conference on Knowledge Discovery and Data Min-ing , page 3743–3751, New York, NY, USA, 2022. As-sociation for Computing Machinery. 1, 2 [27] Renyi Qu, Ruixuan Tu, and Forrest Sheng Bao. Is se-mantic chunking worth the computational cost? In 
+
+Findings of the Association for Computational Lin-guistics: NAACL 2025 , pages 2155–2177, Albu-querque, New Mexico, 2025. Association for Compu-tational Linguistics. 1, 2, 6 [28] Johannes Rausch, Octavio Martinez, Fabian Bissig, Ce Zhang, and Stefan Feuerriegel. Docparser: Hier-archical document structure parsing from renderings. 
+
+Proceedings of the AAAI Conference on Artificial In-telligence , 35:4328–4338, 2021. 1, 2, 6 [29] Johannes Rausch, Gentiana Rashiti, Maxim Gusev, Ce Zhang, and Stefan Feuerriegel. Dsg: An end-to-end document structure generator. arXiv preprint arXiv:2310.09118 , 2023. 1, 2, 6 [30] Jon Saad-Falcon, Joe Barrow, Alexa Siu, Ani Nenkova, David Seunghyun Yoon, Ryan A. Rossi, and Franck Dernoncourt. Pdftriage: Question answering over long, structured documents, 2023. 2 [31] Joongmin Shin, Chanjun Park, Jeongbae Park, Jae-hyung Seo, and Heuiseok Lim. MultiDocFusion : Hi-erarchical and multimodal chunking pipeline for en-hanced RAG on long industrial documents. In Pro-ceedings of the 2025 Conference on Empirical Meth-ods in Natural Language Processing , pages 20996– 21015, Suzhou, China, 2025. Association for Compu-tational Linguistics. 1, 2, 6 [32] Seyed Amin Tabatabaei, Sarah Fancher, Michael Par-sons, and Arian Askari. Can large language mod-els serve as effective classifiers for hierarchical multi-label classification of scientific documents at indus-trial scale? In Proceedings of the 31st International Conference on Computational Linguistics: Industry Track , pages 163–174, Abu Dhabi, UAE, 2025. As-sociation for Computational Linguistics. 1, 2 [33] Rub` en Tito, Dimosthenis Karatzas, and Ernest Val-veny. Hierarchical multimodal transformers for multi-page docvqa, 2023. 1, 5 [34] Dongsheng Wang, Natraj Raman, Mathieu Sibue, Zhiqiang Ma, Petr Babkin, Simerjot Kaur, Yulong Pei, Armineh Nourbakhsh, and Xiaomo Liu. DocLLM: A layout-aware generative language model for mul-timodal document understanding. In Proceedings of the 62nd Annual Meeting of the Association for Com-putational Linguistics (Volume 1: Long Papers) , pages 8529–8548, Bangkok, Thailand, 2024. Association for Computational Linguistics. 1, 2 [35] Jiawei Wang, Kai Hu, Zhuoyao Zhong, Lei Sun, and Qiang Huo. Detect-order-construct: A tree construc-tion based approach for hierarchical document struc-ture analysis. Pattern Recognition , 156:110836, 2024. 2[36] Weiyun Wang, Zhangwei Gao, Lixin Gu, Hengjun Pu, Long Cui, Xingguang Wei, Zhaoyang Liu, Linglin Jing, Shenglong Ye, Jie Shao, Zhaokai Wang, Zhe Chen, Hongjie Zhang, Ganlin Yang, Haomin Wang, Qi Wei, Jinhui Yin, Wenhao Li, Erfei Cui, Guanzhou Chen, Zichen Ding, Changyao Tian, Zhenyu Wu, Jingjing Xie, Zehao Li, Bowen Yang, Yuchen Duan, Xuehui Wang, Zhi Hou, Haoran Hao, Tianyi Zhang, Songze Li, Xiangyu Zhao, Haodong Duan, Nianchen Deng, Bin Fu, Yinan He, Yi Wang, Conghui He, Bo-tian Shi, Junjun He, Yingtong Xiong, Han Lv, Li-jun Wu, Wenqi Shao, Kaipeng Zhang, Huipeng Deng, Biqing Qi, Jiaye Ge, Qipeng Guo, Wenwei Zhang, Songyang Zhang, Maosong Cao, Junyao Lin, Kexian 16612 Tang, Jianfei Gao, Haian Huang, Yuzhe Gu, Chengqi Lyu, Huanze Tang, Rui Wang, Haijun Lv, Wanli Ouyang, Limin Wang, Min Dou, Xizhou Zhu, Tong Lu, Dahua Lin, Jifeng Dai, Weijie Su, Bowen Zhou, Kai Chen, Yu Qiao, Wenhai Wang, and Gen Luo. In-ternvl3.5: Advancing open-source multimodal models in versatility, reasoning, and efficiency, 2025. 1, 2, 6 [37] Hangdi Xing, Changxu Cheng, Feiyu Gao, Zirui Shao, Zhi Yu, Jiajun Bu, Qi Zheng, and Cong Yao. Dochienet: A large and diverse dataset for document hierarchy parsing. In Proceedings of the 2024 Con-ference on Empirical Methods in Natural Language Processing (EMNLP) , 2024. 1, 2, 5 [38] Hangdi Xing, Changxu Cheng, et al. Dochienet: A large and diverse dataset for document hierarchy pars-ing. In EMNLP , 2024. 1 [39] Hangdi Xing, Feiyu Gao, Qi Zheng, Zhaoqing Zhu, Zirui Shao, and Ming Yan. Intelligent document pars-ing: Towards end-to-end document parsing via decou-pled content parsing and layout grounding. In Find-ings of the Association for Computational Linguistics: EMNLP 2025 , pages 19987–19998, Suzhou, China, 2025. Association for Computational Linguistics. 1, 2 [40] Antonio Jimeno Yepes, Yao You, Jan Milczek, Sebas-tian Laverde, and Renyu Li. Financial report chunking for effective retrieval augmented generation, 2024. 1, 6[41] Shengyu Zhang, Linfeng Dong, Xiaoya Li, Sen Zhang, Xiaofei Sun, Shuhe Wang, Jiwei Li, Runyi Hu, Tianwei Zhang, Fei Wu, and Guoyin Wang. Instruc-tion tuning for large language models: A survey, 2024. 1[42] Yizhuo Zhang, Heng Wang, Shangbin Feng, Zhaox-uan Tan, Xiaochuang Han, Tianxing He, and Yulia Tsvetkov. Can LLM graph reasoning generalize be-yond pattern memorization? In Findings of the Asso-ciation for Computational Linguistics: EMNLP 2024 ,pages 2289–2305, Miami, Florida, USA, 2024. Asso-ciation for Computational Linguistics. 1, 2 [43] Yue Zhang, Zhihao Zhang, Wenbin Lai, Chong Zhang, Tao Gui, Qi Zhang, and Xuanjing Huang. PDF-to-tree: Parsing PDF text blocks into a tree. In Find-ings of the Association for Computational Linguistics: EMNLP 2024 , pages 10704–10714, Miami, Florida, USA, 2024. Association for Computational Linguis-tics. 2 [44] Jihao Zhao, Zhiyuan Ji, Pengnian Qi, Simin Niu, Bo Tang, Feiyu Xiong, and Zhiyu li. Meta-chunking: Learning efficient text segmentation via logical per-ception, 2024. 2, 6 16613

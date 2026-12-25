@@ -1,0 +1,334 @@
+Title: DiG: Differential Grounding for Enhancing Fine-Grained Perception in Multimodal Large Language Models
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Tao_DiG_Differential_Grounding_for_Enhancing_Fine-Grained_Perception_in_Multimodal_Large_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:46:20 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# DiG: Differential Grounding for Enhancing Fine-Grained Perception in Multimodal Large Language Models 
+
+## Zhou Tao 1,2 ∗, Shida Wang 1,2 ∗, YongXiang Hua 1,2 , Haoyu Cao 1,2 , Linli Xu 1,2 †
+
+1University of Science and Technology of China 
+
+2State Key Laboratory of Cognitive Intelligence 
+
+{zhoutao24, wangshida, yx15333063290, caohaoyu }@mail.ustc.edu.cn linlixu@ustc.edu.cn 
+
+## Abstract 
+
+Multimodal Large Language Models have achieved im-pressive performance on a variety of vision-language tasks, yet their fine-grained visual perception and precise spa-tial reasoning remain limited. In this work, we introduce DiG (Differential Grounding), a novel proxy task frame-work where MLLMs learn fine-grained perception by iden-tifying and localizing all differences between similar image pairs without prior knowledge of their number. To support scalable training, we develop an automated 3D rendering-based data generation pipeline that produces high-quality paired images with fully controllable discrepancies. To ad-dress the sparsity of difference signals, we further employ curriculum learning that progressively increases complex-ity from single to multiple differences, enabling stable op-timization. Extensive experiments demonstrate that DiG significantly improves model performance across a variety of visual perception benchmarks and that the learned fine-grained perception skills transfer effectively to standard downstream tasks, including RefCOCO, RefCOCO+, Ref-COCOg, and general multimodal perception benchmarks. Our results highlight differential grounding as a scalable and robust approach for advancing fine-grained visual rea-soning in MLLMs. 
+
+## 1. Introduction 
+
+Multimodal Large Language Models (MLLMs) have achieved remarkable progress across diverse vision-language tasks, including image captioning and visual ques-tion answering [1, 3, 5, 8, 11, 16, 18, 25, 42]. While these models excel at holistic scene understanding, effectively as-sociating global visual semantics with textual reasoning,  
+
+> ∗
+
+Equal contribution. † Corresponding author. No. 
+
+> Yes.
+> Ours
+> Qwen3 -VL
+> D. red
+> C. green
+
+Differential Grounding Visual Perception QA        
+
+> Ours
+> Is there a bottle in the image?
+> What is the color of the clock ?
+> A.black B.yellow C.green D.red
+> Identify all visual differences between the
+> two images and localize them with bounding
+> boxes [x₁, y₁, x₂, y₂] on the before image.
+> Qwen3
+> -VL
+> Ours
+> Qwen3 -VL [544, 437, 660, 579],
+> [585, 341, 622, 393],
+> [766, 466, 894, 638]
+> [575, 421, 687, 592],
+> [277, 612, 387, 788]
+
+Figure 1. Illustration of Differential Grounding (DiG). Left: exist-ing MLLMs fail to perceive subtle visual cues such as small object changes or color variations. Right: our proposed DiG task trains models to identify and localize differences between paired images, fostering fine-grained visual perception. 
+
+they struggle with fine-grained visual perception and pre-cise spatial reasoning. As illustrated in Figure 1 (left), even state-of-the-art MLLMs often overlook subtle visual cues such as small object changes, color variations, or missing elements that are essential for detailed visual understand-ing. This highlights a fundamental limitation of current pre-training paradigms: while they enable strong high-level se-mantic alignment, they provide insufficient supervision for developing the fine-grained perceptual sensitivity required for nuanced scene analysis. Reinforcement Learning (RL) [32, 33] has recently emerged as a powerful paradigm for enhancing the multi-modal capabilities of large models. Beyond conventional supervised training, RL-based post-training has proven ef-fective in improving robustness, alignment, and perceptual fidelity, and is now widely adopted for refining MLLMs [17, 31, 37, 52]. Building on this progress, recent studies have explored leveraging RL to strengthen visual perception in multimodal models. However, existing approaches often involve trade-offs between task specificity and generaliza-tion, or rely on costly, manually annotated datasets that limit scalability and diversity. One line of work fine-tunes This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 1695 models directly on traditional perceptual tasks, such as vi-sual grounding [48]. While this approach can boost task-specific accuracy, it often produces overspecialized mod-els that generalize poorly to open-ended multimodal un-derstanding. Moreover, grounding datasets such as Ref-COCO [20, 49] require extensive manual annotation, mak-ing large-scale training costly and limited in diversity. An-other line of research explores alternative proxy tasks, such as visual jigsaw puzzles [44, 46, 51] or caption hallucina-tion detection [43]. Although these tasks provide useful auxiliary supervision, they are not explicitly designed to strengthen fine-grained visual perception, leaving MLLMs insufficiently sensitive to subtle visual details. To address these limitations, we propose DiG (Differ-ential Grounding), a proxy framework designed to enhance fine-grained visual perception in MLLMs through a differ-ential image grounding task. Given two closely related im-ages, the model is required to identify and localize all visual discrepancies without being informed of their exact num-ber. This formulation compels the model to move beyond coarse semantic alignment and develop fine-grained percep-tual reasoning. To enable scalable training, we introduce a fully automated data generation pipeline based on 3D ren-dering [19]. This pipeline allows precise control over the task difficulty by varying the number, subtlety, location, and type of visual differences, while ensuring accurate ground-truth annotations. As a result, it enables the construction of large-scale, high-quality datasets that provide a strong foun-dation for improving the perceptual capabilities of MLLMs. A key challenge in training MLLMs on the DiG task is the extreme sparsity of difference signals: at initialization, the model rarely localizes any differences correctly, caus-ing RL rewards to collapse near zero and preventing sta-ble optimization. To address this, we employ a Curricu-lum Learning [4] (CL) strategy, progressively increasing task difficulty from simpler instances with a single discrep-ancy to more complex cases with multiple discrepancies. This staged approach enables stable convergence by build-ing perceptual skills from simple to complex cases, allow-ing models to develop fine-grained spatial reasoning with-out being overwhelmed by sparse supervision. We evaluate the effectiveness of DiG through exten-sive experiments. Our approach consistently improves model performance on a range of visual perception bench-marks [14, 24, 26, 39–41, 45]. More importantly, the fine-grained visual perception skills acquired through DiG trans-fer effectively to standard downstream tasks, including fine-grained grounding benchmarks such as RefCOCO, Ref-COCO+ [20, 49], and RefCOCOg [30], as well as general multimodal perception benchmarks [9, 13, 21, 28, 29, 36, 50]. These results demonstrate the potential of differential grounding as a scalable and robust proxy task for devel-oping fine-grained perceptual capabilities in MLLMs. Our main contributions are: • We introduce DiG (Differential Grounding), a novel proxy task framework that enhances fine-grained spatial perception in MLLMs, and develop a scalable, automated data generation pipeline that produces high-quality paired images with fully controllable discrepancies. • We propose a Curriculum Learning strategy that ad-dresses the optimization challenges posed by the sparsity of difference signals, enabling stable and effective train-ing on the DiG task. • We demonstrate through extensive experiments that mod-els trained with DiG achieve significant improvements on a range of visual perception benchmarks and exhibit strong transferability to standard fine-grained grounding datasets as well as general multimodal perception bench-marks. 
+
+## 2. Related Work 
+
+Reinforcement Learning for MLLMs. Reinforcement learning (RL) [6, 23, 32, 33] has emerged as a power-ful paradigm for enhancing the capabilities of multimodal large language models. With the success of rule-based RL [15, 34, 38], recent multimodal work explores RL with verifiable rewards, typically following a pipeline that con-ducts optional SFT activation then applies RL, such as GRPO [34], with fine-grained training recipes. Building on these advances, the MLLM community has begun ex-tending this paradigm to enhance both visual perception and reasoning. This has spurred efforts in both dataset curation and method development. On the data front, Vision-R1 [17] and MM-Eureka [31] introduced large-scale SFT and RL datasets to facilitate effective cold-start training. Method-ologically, ReasonRFT [37] and R1-VL [52] proposed novel rule-based reward functions to improve geometric un-derstanding and spatial reasoning. Furthering this direction, Perception-R1 [48] incorporated object-matching and IoU-based reward signals to enhance fine-grained grounding per-formance, marking a promising step toward perceptually-aligned reinforcement learning for MLLMs. 
+
+Generalization through Proxy-task-driven Learning. 
+
+Proxy tasks have recently emerged as an effective strategy for improving generalization and reasoning in large mod-els, offering controllable and verifiable supervision with-out costly human annotation. In language domains, sev-eral studies have demonstrated that solving structured syn-thetic problems, such as logic puzzles or rule-based games, through reinforcement learning can foster transferable rea-soning abilities [7, 12, 47]. Motivated by these successes, recent multimodal research has explored analogous ideas using visually grounded proxies, including programmati-cally generated puzzles [44, 46, 51] and hallucination de-1696 Figure 2. Overview of the proposed DiG framework. The upper part illustrates the automated 3D-based data construction pipeline that generates paired images with controllable visual differences. The lower part shows the curriculum-based policy optimization, where the MLLM is trained via GRPO with rewards for format validity, detection accuracy, and spatial precision. The radar chart on the right demonstrates consistent performance gains across both perception and general multimodal benchmarks. 
+
+tection tasks [43]. While these approaches provide valuable intermediate supervision, most remain limited to coarse or task-specific perception. Our work extends this proxy-learning perspective to fine-grained visual understanding, formulating difference localization as a scalable, automat-ically verifiable grounding problem. 
+
+## 3. Method 
+
+Our method comprises four components. We first for-malize the Differential Grounding (DiG) task, then de-scribe a 3D-based data pipeline for generating paired im-ages with controlled discrepancies. We further introduce a reinforcement learning objective with structured rewards and a curriculum-based training strategy to ensure stable and effective optimization. 
+
+3.1. Problem Formulation 
+
+The core of our approach is the Differential Grounding (DiG) task, which trains MLLMs to identify and localize all visual differences between image pairs. Given an input tuple X = ( Ia, Ib, P ) , where Ia denotes a reference image and Ib corresponds to its visually similar counterpart con-taining M subtle modifications (e.g., additions, removals, or attribute changes in objects), the model receives a tex-tual instruction P that prompts it to identify and localize all discrepancies between the two images. The model generates a textual output sequence O =(o1, o 2, . . . , o T ), which can be deterministically parsed into a set of predicted bounding boxes Bpred = {bi}Ni=1 , where each bi = [ xmin , y min , x max , y max ]i represents a localized discrepancy. The corresponding ground-truth annotations are given by Bgt = {bgt  
+
+> j
+
+}Mj=1 , which precisely mark all true differences between Ia and Ib.The objective of DiG is to train the model such that Bpred 
+
+aligns closely with Bgt in both completeness and spatial precision. Formally, this entails optimizing an objective function LDiG that encourages the model to perform fine-grained visual comparison, robust difference identification, and accurate spatial grounding within an open-ended gen-erative framework. 
+
+3.2. DiG Data Construction Pipeline 
+
+To enable large-scale training for the DiG task, we construct a fully automated and scalable data generation pipeline based on the Blender 3D rendering engine. This pipeline synthesizes paired images with precisely controlled visual discrepancies and automatically produces accurate ground-truth annotations, as illustrated in Fig. 2. The process begins with the procedural generation of a base 3D scene, where a configuration file in JSON format specifies the number of objects together with their geomet-ric and visual attributes, including shape, material, color, 1697 size, and spatial position. This configuration file is then ren-dered using Blender to produce the reference image Ia.To generate the corresponding counterpart Ib, a stochas-tic modification process is applied to the base configura-tion. An integer K is randomly sampled from the range 
+
+[1 , N ], where N denotes the maximum number of differ-ences allowed in a scene. A total of K distinct objects are then selected, and for each object, one attribute is randomly sampled from a predefined set of modification types. This set includes changes in shape, color, size, or material, as well as object addition or removal. Applying these edits to the configuration file results in a modified version, which is subsequently rendered to obtain Ib. The resulting im-age pair (Ia, I b) is visually coherent yet differs in exactly 
+
+K localized regions, ensuring both realism and controllable variability across the dataset. In addition, the overall task difficulty can be flexibly extended by increasing the upper bound N , which allows the pipeline to generate more com-plex image pairs without altering the underlying process. A major advantage of this rendering-based design is the ability to generate perfect ground-truth annotations auto-matically. Because every modification is programmatically defined in three-dimensional space, its two-dimensional projection can be extracted directly from the renderer to form the bounding-box annotations Bgt . This automatic su-pervision entirely eliminates the need for manual labeling and guarantees accurate and consistent annotations across all generated samples. 
+
+3.3. Reward Modeling and Policy Optimization 
+
+We adopt a reinforcement learning paradigm to optimize the model on the DiG task using Group Relative Policy Op-timization [34] (GRPO). Given a prompt P and image pair 
+
+(Ia, I b), the model produces a textual output O, which is parsed into predicted bounding boxes Bpred . The reward function consists of three complementary components that assess syntactic validity, detection accuracy, and spatial pre-cision. 
+
+Format Reward. Since the DiG task is formulated as an open-ended generation problem, ensuring syntactic correct-ness is a prerequisite for any subsequent evaluation. We define a format reward rformat to encourage the model to output responses that can be deterministically parsed into valid bounding-box lists. Let P(O) denote a parser that ex-tracts Bpred from the model’s textual output O. The reward is a binary indicator that assigns a positive signal only when the output conforms to the target schema: 
+
+rformat =
+
+(
+
+1, if P(O)̸ = ∅,
+
+0, otherwise. (1) This component serves as a structural constraint, guid-ing the model to produce well-formed and machine-interpretable responses such as “ [[x min , y min , xmax ,ymax ], ...] ” rather than free-form text. 
+
+Accuracy Reward. While the format reward enforces structural correctness, it does not reflect the perceptual qual-ity of the predicted bounding boxes. To capture the model’s fine-grained localization and detection performance, we de-fine an accuracy reward racc that jointly measures the com-pleteness and precision of detected discrepancies. Given the set of predicted boxes Bpred = {bi}Ni=1 and ground-truth boxes Bgt = {˜bj }Mj=1 , we first compute a one-to-one cor-respondence between predictions and ground truths to en-sure reliable evaluation. This is formulated as a bipartite matching problem that maximizes the overall similarity be-tween matched pairs, solved efficiently by the Hungarian algorithm [22]. Each similarity score Φ( bi, ˜bj ) is defined as a combination of L1 distance and generalized intersection-over-union (GIoU) between the two boxes, and the matched pairs M are used to calculate both the detection and local-ization metrics. The accuracy reward combines two complementary sig-nals: a detection-level F1 score that reflects how completely the model identifies all differences, and an IoU term that captures the spatial alignment quality of matched boxes. Specifically, the F1 score is computed from precision p =
+
+nm/N and recall r = nm/M , where nm denotes the num-ber of matched pairs obtained by the Hungarian assignment. The F1 score is given by F1 = 2 pr/ (p + r), and IoU is av-eraged over all matched pairs. The final accuracy reward is expressed as a weighted combination of these two terms: 
+
+racc = λ1F1 + λ2IoU (2) This formulation provides a smooth and interpretable re-ward signal that balances holistic detection performance with precise spatial localization, and the use of bipar-tite matching ensures stable gradient feedback even under multiple-object discrepancies. 
+
+Overall Reward and Optimization Objective. The over-all reward R integrates the structural constraint from rformat 
+
+and the perceptual feedback from racc into a unified training signal. A small portion of the reward weight is allocated to the format term to preserve syntactic consistency while allowing the model to focus primarily on visual reasoning. The combined objective is formulated as: 
+
+r = (1 − α)racc + αr format , (3) where α controls the relative contribution of structural va-lidity. This hierarchical design ensures that the model first produces responses in a valid format before being rewarded for fine-grained detection and localization accuracy. 
+
+Policy Optimization. We optimize the policy πθ us-ing the Group Relative Policy Optimization (GRPO) [34] 1698 framework, which refines multimodal generation through group-based relative rewards. For each input (Ia, I b, P ),the model samples G candidate responses {O(g)}Gg=1 , each evaluated by the reward function in Eq. (3). The normalized group-level advantage is defined as 
+
+Ag = rg − mean( {ri}Gi=1 )std( {ri}Gi=1 ) , (4) and the token-level advantage Ag,t is uniformly assigned to each token within O(g). The token-level clipped surrogate objective is formulated as 
+
+LCLIP  
+
+> g,t
+
+(θ) = min( rg,t Ag,t , clip( rg,t , 1 − ε, 1 + ε) Ag,t ) ,
+
+(5) where rg,t = πθ (o(g)       
+
+> t|o(g)
+> <t ,I a,I b,P )
+> πold (o(g)
+> t|o(g)
+> <t ,I a,I b,P )
+
+denotes the likelihood ra-tio for token t. The full GRPO loss integrates the expected clipped objective with a KL-divergence regularization term: 
+
+LGRPO (θ) = − EO∼πθ
+
+ 1
+
+G
+
+> G
+
+X
+
+> g=1
+
+1
+
+|o(g)|
+
+> |o(g)|
+
+X
+
+> t=1
+
+LCLIP  
+
+> g,t
+
+(θ)
+
+
+
++ β D KL 
+
+ πθ (· | Ia, I b, P ) ∥ πref (· | Ia, I b, P ),
+
+(6) where β controls the trade-off between policy updates and regularization. The clip operator constrains excessive up-dates for stability, while the KL term penalizes deviation from the reference policy. Following [34], the KL regular-ization can be relaxed during early training to encourage exploration. 
+
+3.4. Curriculum-based Difficulty Scheduling 
+
+Direct optimization of the DiG task under reinforcement learning is challenging due to the sparsity of informative rewards. At the early training stage, when the model is unskilled at localizing subtle visual differences, the reward signal frequently collapses to near zero, leading to unstable updates and poor convergence. To address this issue, we introduce a curriculum-based difficulty scheduling strategy that progressively increases task complexity, enabling the model to acquire fine-grained perceptual capabilities in a stable and scalable manner. The curriculum is organized into multiple training phases of increasing difficulty, as illustrated in Fig. 2. In the initial phase, the model is trained on simple instances containing a single visual difference, which provides dense and easily interpretable feedback. This stage encourages the policy to learn the basic skill of difference localization and to establish a reliable mapping between visual pertur-bations and corresponding bounding-box predictions. As training proceeds, the data distribution is gradually shifted toward more complex samples containing multiple differ-ences, promoting the development of compositional rea-soning and multi-object perception. Finally, the model is fine-tuned on a mixed-difference dataset, allowing it to gen-eralize across diverse configurations and to handle arbi-trary numbers and types of discrepancies. During train-ing on mixed-difference dataset, we abstain from providing the count of discrepancies for each image pair, tasking the model with inferring this information. This design choice elevates the task’s difficulty, offering greater potential for the model’s capability enhancement. This progressive scheduling substantially stabilizes rein-forcement learning by shaping the reward landscape from sparse to dense supervision, allowing the policy to acquire fine-grained perceptual skills through gradually structured visual comparisons. 
+
+## 4. Experiments 
+
+4.1. Implementation Details 
+
+Training Settings. All experiments are conducted on the proposed Differential Grounding (DiG) dataset, generated using the 3D rendering pipeline described in Sec. 3.2. The training corpus comprises approximately 4.8K image pairs, split evenly across three subsets: single-difference, double-difference, and mixed-difference (about 1.6K each). Mixed-difference scenes contain up to four visual discrep-ancies. We adopt Qwen3-VL-8B-Thinking and Qwen3-VL-4B-Thinking [2] as multimodal backbones, and per-form reinforcement post-training using the EasyR1 [35, 53] framework with the GRPO objective and KL-regularized policy optimization. Training follows the curriculum strat-egy detailed in Sec. 3.4, gradually increasing task complex-ity from simple to mixed-difference instances. All imple-mentation and hyperparameter details are provided in the Appendix. 
+
+Evaluation Setup. We evaluate the proposed approach on a comprehensive suite of multimodal benchmarks cover-ing visual perception, grounding, and general understand-ing. The perception evaluation includes HalBench [14], HRBench-8K [41], POPE [24], V* [45], VSR [26], CV-Bench [39], and MMVP [40]. Grounding performance is assessed on RefCOCO, RefCOCO+ [20, 49], and Re-fCOCOg [30], while broader multimodal reasoning and comprehension are examined on MMBench [28], MM-Vet [50], MMStar [9], ScienceQA [29], TextVQA [36], MME [13], and AI2D [21]. All evaluations follow the stan-dard protocols of each benchmark to ensure fairness and reproducibility, with detailed settings provided in the Ap-pendix. 
+
+4.2. Main Results 
+
+Performance on Perception Benchmarks. As shown in Tab. 1, DiG consistently improves both the 4B and 8B variants of Qwen3-VL-Thinking across a broad range of 1699 Table 1. Performance on perception benchmarks. Comparison across various multimodal perception benchmarks including HalBench, HRB8K, POPE, V*, VSR, CV-Bench, and MMVP. Integrating DiG consistently improves fine-grained perception and spatial reasoning for both Qwen3-VL-4B and Qwen3-VL-8B models over their respective base counterparts. 
+
+Model HalBench HRB8K POPE V* VSR CV-Bench MMVP AVG 
+
+Qwen2.5-VL-7B [3] 50.1 65.3 86.4 77.0 77.7 64.9 54.7 68.0 Qwen2.5-VL-72B [3] 55.2 77.1 – 85.9 – 83.0 81.7 –InternVL2.5-78B [10] 57.1 72.5 90.8 75.9 – – 83.0 –Qwen3-VL-4B-Thinking 70.1 69.3 88.3 79.1 82.5 82.8 80.0 78.9 + DiG (Ours) 73.8 ↑3.8 71.0 ↑1.7 88.5 ↑0.2 79.1 83.9 ↑1.4 83.8 ↑1.0 79.0 ↓1.0 79.9 ↑1.0
+
+Qwen3-VL-8B-Thinking 73.3 69.9 87.9 79.1 82.6 85.0 77.3 79.3 + DiG (Ours) 76.7 ↑3.4 70.4 ↑0.5 88.0 ↑0.1 81.2 ↑2.1 83.0 ↑0.4 85.8 ↑0.8 78.7 ↑1.4 80.5 ↑1.2
+
+Table 2. Performance on general multimodal benchmarks. Evaluation on standard multimodal benchmarks including MMBench, MMVet, MMStar, SQA I , VQA T , MME, and AI2D. Incorporating DiG into Qwen3-VL models consistently enhances overall reasoning and perception capabilities, demonstrating strong transferability beyond fine-grained tasks. 
+
+Model LLM MMBench MMVet MMStar SQA I VQA T MME AI2D 
+
+LLaVA-NeXT [27] Vicuna1.5-7B 67.4 43.9 37.7 70.1 64.9 1519 66.6 InternVL3.5-38B [42] Qwen3-32B 87.3 82.2 75.3 – 82.7 – 87.8 Qwen2.5-VL 72B [3] Qwen2.5-72B 88.6 76.2 70.8 – 84.9 – 83.9 Qwen3-VL Qwen3-4B 83.7 76.0 66.7 86.9 76.2 1592.4 81.0 + DiG (Ours) Qwen3-4B 84.5 ↑0.8 77.3 ↑1.3 70.2 ↑3.5 89.2 ↑2.3 76.5 ↑0.3 1643.4 ↑51 .0 82.2 ↑1.2
+
+Qwen3-VL Qwen3-8B 85.5 76.4 71.7 90.3 75.5 1648.4 82.5 + DiG (Ours) Qwen3-8B 87.2 ↑2.2 76.8 ↑0.4 72.7 ↑1.0 90.5 ↑0.2 77.5 ↑2.0 1665.9 ↑17 .5 84.1 ↑1.6
+
+perception-oriented benchmarks. Notably, the 8B model achieves substantial gains of +3.4 on HalBench and +2.1 on V*, accompanied by steady improvements on VSR and CV-Bench. The 4B variant follows a similar trend, yield-ing up to +3.8 improvement on HalBench and noticeable gains on HRB8K and VSR, confirming that the proposed differential grounding generalizes effectively across differ-ent model scales. These consistent enhancements indicate that DiG strengthens the model’s sensitivity to fine-grained visual cues and its ability to maintain spatial consistency under complex visual perturbations, leading to reduced hal-lucination and enhanced perceptual fidelity. Taken together, these results highlight that differential grounding provides a scalable and principled way to reinforce fine-grained per-ceptual understanding and bridge structured perception with higher-level multimodal reasoning. 
+
+Performance on General Multimodal Benchmarks. 
+
+We further evaluate DiG on a suite of comprehensive mul-timodal benchmarks that jointly assess holistic perception and reasoning ability, as summarized in Tab. 2. Across all evaluated tasks, DiG delivers consistent performance gains for both the 4B and 8B variants of Qwen3-VL, demon-strating the generality and robustness of the proposed reinforcement formulation. The 4B model achieves notable improvements of +3.5 on MMStar and +2.3 on ScienceQA, while the 8B model exhibits steady gains on MMBench (+2.2) and MME (+17.5), indicating that differential grounding effectively strengthens multimodal reasoning and structured visual-text alignment. Such enhancements are particularly remarkable given that DiG-equipped models, despite their relatively smaller scale, achieve performance comparable to or exceeding that of several larger proprietary systems reported in prior literature. This suggests that the improvements brought by DiG stem from more efficient representation learning and better reward-driven perception refinement rather than model size alone. Overall, these results confirm that DiG fosters more structured multimodal understanding, enabling models to better integrate visual perception with abstract reasoning under a unified reinforcement framework. 
+
+Performance on Grounding Benchmarks. Tab. 3 sum-marizes the results on the RefCOCO, RefCOCO+, and Re-fCOCOg benchmarks, which evaluate fine-grained visual grounding under varying linguistic and spatial conditions. Across all datasets and evaluation splits, models trained with DiG consistently outperform their base counterparts, demonstrating the effectiveness of differential grounding in improving region-level perception. Specifically, the 8B variant achieves average improvements of approximately 2–3 points across all benchmarks, with particularly strong gains on RefCOCO (+2.0–+3.4) and RefCOCO+ (+1.4– +3.0), while the 4B model exhibits comparable trends. 1700 Table 3. Evaluation on visual grounding benchmarks. Results on referring expression comprehension datasets RefCOCO, RefCOCO+, and RefCOCOg. Incorporating DiG into Qwen3-VL models consistently improves localization accuracy across different IoU thresholds, demonstrating stronger fine-grained spatial grounding and generalization ability. 
+
+RefCOCO method size val @50 testA @50 testB @50 val @75 testA @75 testB @75 val @95 testA @95 testB @95 val avg testA avg testB avg 
+
+Qwen3-VL 4B 85.7 90.1 79.1 77.6 81.9 69.0 28.7 30.8 23.1 64.0 67.6 57.1 + DiG (Ours) 4B 88.6 91.5 83.5 80.3 83.5 72.3 31.6 35.2 26.6 66.8 70.1 60.8 Qwen3-VL 8B 86.9 90.6 81.7 78.9 82.5 70.9 29.1 31.3 23.8 65.0 68.1 58.8 + DiG (Ours) 8B 90.0 91.9 86.4 81.0 84.0 74.9 29.9 33.9 25.3 67.0 69.9 62.2 
+
+RefCOCO+ method size val @50 testA @50 testB @50 val @75 testA @75 testB @75 val @95 testA @95 testB @95 val avg testA avg testB avg 
+
+Qwen3-VL 4B 80.3 87.0 72.9 72.8 78.8 63.6 27.0 29.6 21.7 60.0 65.1 52.7 + DiG (Ours) 4B 82.9 87.4 76.4 75.2 79.3 66.3 29.9 33.8 24.3 62.6 66.8 55.7 Qwen3-VL 8B 81.8 86.6 73.9 74.0 78.5 64.6 27.9 30.9 21.7 61.2 65.3 53.4 + DiG (Ours) 8B 84.2 87.7 77.6 76.1 80.1 68.1 28.6 32.2 23.5 63.0 66.7 56.4 
+
+RefCOCOg method size val @50 test @50 val @75 test @75 val @95 test @95 val avg test avg 
+
+Qwen3-VL 4B 85.0 85.0 75.2 76.1 27.1 27.6 62.4 62.9 + DiG (Ours) 4B 87.2 87.2 77.8 78.2 30.7 31.2 65.3 65.6 Qwen3-VL 8B 86.3 86.5 76.1 77.0 26.3 27.4 62.9 63.6 + DiG (Ours) 8B 87.7 88.0 77.7 78.5 28.8 29.8 64.7 65.4 HalBench TextVQA AI2D MMBench 
+
+> 72 74 76 78 80 82 84 86 88
+> Accuracy (%)
+> 73.3 75.5 82.5 85.5 75.4 76.8 83.8 86.9 75.5 77.0 83.7 87.0 76.7 77.5 84.1 87.2
+> Base DiG-1 DiG-2 DiG-Mix
+
+Figure 3. Ablation on curriculum scheduling in DiG training. Progressively increasing task complexity from single-difference (DiG-1) to double-difference (DiG-2) and mixed-difference (DiG-Mix) leads to consistent performance gains across HalBench, TextVQA, AI2D, and MMBench. 
+
+These results indicate that DiG substantially enhances spa-tial reasoning and fine-grained localization, enabling more accurate alignment between referring expressions and vi-sual regions. We attribute this improvement not only to the reinforcement of object-level perceptual precision, but also to the grounding-oriented output format adopted during op-timization, which provides consistent supervision and sta-bilizes multimodal alignment during policy refinement. 
+
+4.3. Ablation Study and Analysis 
+
+Ablation on Curriculum Scheduling. To evaluate the effectiveness of the proposed curriculum-based optimiza-tion, we conduct an ablation study across different stages of the DiG training pipeline. As shown in Fig. 3, the model trained on the single-difference stage (DiG-1) al-
+
+Table 4. Ablation on reward components. Evaluating different reward terms in DiG shows that combining spatial (IoU) and de-tection (F1) signals yields the best overall performance across Re-fCOCO, HalBench, MMBench, and AI2D.                                         
+
+> Format IoU F1 RefCOCO HalBench MMB AI2D
+> val @50 testA @50 testB @50
+> ✓✗✗––––––
+> ✓✓✗84.2 89.3 76.7 70.8 83.2 81.7
+> ✓✗✓87.8 91.1 82.4 72.8 84.4 82.1
+> ✓✓✓88.6 91.5 83.5 73.8 84.5 82.2
+
+ready achieves clear gains over the base model, indicat-ing that fine-grained discrepancy supervision effectively en-hances perceptual alignment. Building upon DiG-1, further training on the double-difference stage (DiG-2) yields ad-ditional gains on most benchmarks, indicating the benefit of progressively increasing perceptual complexity. Finally, fine-tuning on the mixed-difficulty data (DiG-Mix) leads to the best overall performance, confirming that progres-sive exposure to increasingly complex visual discrepancies yields more robust and generalizable visual understanding. 
+
+Ablation on Reward. We further analyze the effect of different reward components by selectively activating the IoU and F1 terms while keeping the format reward enabled (Tab. 4). Relying solely on IoU leads to a noticeable perfor-mance drop, suggesting that spatial overlap alone does not sufficiently capture task success, as the model can obtain relatively high IoU scores without correctly identifying all target regions. In contrast, using only the F1-based reward 1701 improves precision by emphasizing detection completeness but still lacks stable spatial grounding. Integrating both IoU and F1 yields the best overall performance, achiev-ing 88.6/91.5/83.5 on RefCOCO and consistent gains across HalBench, MMBench, and AI2D. These findings demon-strate that a balanced combination of spatial and categor-ical signals is essential for shaping an informative reward landscape and guiding the model toward holistic grounding behavior. 
+
+Case Study on Differential Grounding Dynamics. To better understand the learning behavior of our model, we visualize its intermediate predictions during reinforcement optimization on a validation sample, as shown in Fig. 4. The model progressively refines its localization of visual discrepancies, evolving from coarse and partially incorrect bounding boxes at early steps to precise and consistent de-tections after convergence. This gradual improvement re-flects the emergence of fine-grained perceptual alignment between the reference and modified images, indicating that the model gradually internalizes the notion of differential grounding through reinforcement feedback. Step 0 Step 5 Step 10 Step 40 Reference 
+
+Figure 4. Visualization of differential grounding dynamics. The model progressively refines discrepancy localization from coarse initial predictions to precise detections, revealing the emergence of fine-grained perceptual alignment during reinforcement learning. 0 8 16 24 32 40 48 56 
+
+> Training Step
+> 0.00 0.25 0.50 0.75
+> Accuracy Reward
+> Train Acc Reward Val Acc Reward
+
+(a) DiG-1 0 2 4 6 8 10 12 14 16 18  
+
+> Training Step
+> 0.70 0.75 0.80 0.85
+> Accuracy Reward
+> Train Acc Reward Val Acc Reward
+
+(b) DiG-2 0 4 8 12 16 20 24 28  
+
+> Training Step
+> 0.825 0.850 0.875
+> Accuracy Reward
+> Train Acc Reward Val Acc Reward
+
+(c) DiG-mix 
+
+Figure 5. Accuracy reward across curriculum stages of DiG. 
+
+Curriculum Optimization Behavior. We visualize the accuracy reward during reinforcement learning across the three curriculum stages in Fig. 5. As shown in the figure, the model initially struggles to obtain meaningful rewards, re-flecting the difficulty of optimizing fine-grained perception from sparse feedback. In the single-difference stage (DiG-1), the reward rises rapidly as the model learns to detect and localize basic visual discrepancies. Subsequent training on the double-difference stage (DiG-2) further refines spatial reasoning and stabilizes convergence. Finally, the mixed-difficulty stage (DiG-Mix) maintains steady improvements under increased task complexity, indicating that curriculum scheduling effectively mitigates reward sparsity and facili-tates robust policy optimization. Qwen3 -VL : Yes.  Ours : No.                                                           
+
+> Qwen3 -VL :B. Ours :A.
+> Q:Is the right orange circle smaller than
+> the left orange circle? GT: No
+> Q:Which object is closer to the camera
+> taking this photo, the shelves (highlight
+> ed by ared box) or the table (highlighte
+> dby ablue box)? GT: A
+> (A) shelves (B) table
+> Q:What is the breed of the dog?
+> GT: D
+> (A) Husky (B) corgi
+> (C) Dalmatian
+> (D) golden retriever
+> Qwen3 -VL :C. Ours :D.
+> Q:What is the color of
+> the man's cap? GT: D
+> (A) white (B) blue
+> (C) red (D) black
+> Qwen3 -VL :C.
+> Ours :D.
+
+Figure 6. Case study on fine-grained visual reasoning. Our model yields more accurate responses than Qwen3-VL, particularly for subtle spatial and attribute-based questions. 
+
+Qualitative Analysis. We further present qualitative ex-amples in Fig. 6 to illustrate the effect of DiG on fine-grained visual reasoning. Compared with Qwen3-VL, our model produces more accurate answers for queries involv-ing subtle spatial relations and object-level attributes. In the first two cases, the baseline fails to correctly judge rela-tive size and depth ordering, while our model provides con-sistent and spatially coherent predictions. Similarly, in the lower examples, our model accurately recognizes fine at-tribute details such as color and object category that are easily overlooked by the baseline. These results highlight that DiG enhances the model’s sensitivity to local visual discrepancies and strengthens its capacity for precise per-ceptual reasoning beyond coarse semantic understanding. 
+
+## 5. Conclusion 
+
+In this work, we introduced DiG (Differential Grounding), a novel proxy framework designed to enhance fine-grained visual perception and spatial reasoning in multimodal large language models. By framing differential comparison be-tween paired images as a grounding task, DiG encour-ages models to develop precise visual discrimination and object-level awareness beyond conventional semantic align-ment. Our automated 3D rendering pipeline enables scal-able data synthesis with controllable discrepancies, while the curriculum-based reinforcement learning strategy effec-tively mitigates reward sparsity and stabilizes optimization. Extensive experiments across perception, grounding, and general benchmarks demonstrate that DiG consistently im-proves fine-grained perceptual capability and generalization across scales. We believe that differential grounding offers a scalable and principled paradigm for bridging high-level reasoning and low-level perception in multimodal large lan-guage models, and provides a promising direction toward more perceptually aligned multimodal intelligence. 1702 Acknowledgements 
+
+This research was supported by the Strategic Pri-ority Research Program of Chinese Academy of Sciences (XDA0490000) and the National Nat-ural Science Foundation of China (62276245). 
+
+## References 
+
+[1] Jinze Bai, Shuai Bai, Shusheng Yang, Shijie Wang, Sinan Tan, Peng Wang, Junyang Lin, Chang Zhou, and Jingren Zhou. Qwen-vl: A versatile vision-language model for un-derstanding, localization, text reading, and beyond, 2023. 1 [2] Shuai Bai, Yuxuan Cai, Ruizhe Chen, Keqin Chen, Xionghui Chen, Zesen Cheng, Lianghao Deng, Wei Ding, Chang Gao, Chunjiang Ge, et al. Qwen3-vl technical report. arXiv preprint arXiv:2511.21631 , 2025. 5 [3] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhao-hai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang, Zhibo Yang, Haiyang Xu, and Junyang Lin. Qwen2.5-vl technical report, 2025. 1, 6 [4] Yoshua Bengio, J´ erˆ ome Louradour, Ronan Collobert, and Ja-son Weston. Curriculum learning. In Proceedings of the 26th annual international conference on machine learning , pages 41–48, 2009. 2 [5] Haoyu Cao, Changcun Bao, Chaohu Liu, Huang Chen, Kun Yin, Hao Liu, Yinsong Liu, Deqiang Jiang, and Xing Sun. Attention where it matters: Rethinking visual document un-derstanding with selective region concentration. In Proceed-ings of the IEEE/CVF International Conference on Com-puter Vision , pages 19517–19527, 2023. 1 [6] Qikai Chang, Zhenrong Zhang, Pengfei Hu, Jun Du, Jiefeng Ma, Yicheng Pan, Jianshu Zhang, Quan Liu, and Jian-qing Gao. Thor: Tool-integrated hierarchical optimiza-tion via rl for mathematical reasoning. arXiv preprint arXiv:2509.13761 , 2025. 2 [7] Jiangjie Chen, Qianyu He, Siyu Yuan, Aili Chen, Zhicheng Cai, Weinan Dai, Hongli Yu, Qiying Yu, Xuefeng Li, Jiaze Chen, et al. Enigmata: Scaling logical reasoning in large language models with synthetic verifiable puzzles. arXiv preprint arXiv:2505.19914 , 2025. 2 [8] Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Conghui He, Jiaqi Wang, Feng Zhao, and Dahua Lin. Sharegpt4v: Improving large multi-modal models with better captions. In 
+
+European Conference on Computer Vision , pages 370–387. Springer, 2024. 1 [9] Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Yuhang Zang, Zehui Chen, Haodong Duan, Jiaqi Wang, Yu Qiao, Dahua Lin, et al. Are we on the right way for evaluating large vision-language models? Advances in Neural Informa-tion Processing Systems , 37:27056–27087, 2024. 2, 5 [10] Zhe Chen, Weiyun Wang, Yue Cao, Yangzhou Liu, Zhang-wei Gao, Erfei Cui, Jinguo Zhu, Shenglong Ye, Hao Tian, Zhaoyang Liu, et al. Expanding performance boundaries of open-source multimodal models with model, data, and test-time scaling, 2025. URL https://arxiv. org/abs/2412.05271 ,6, 2025. 6 [11] Gheorghe Comanici, Eric Bieber, Mike Schaekermann, Ice Pasupat, Noveen Sachdeva, Inderjit Dhillon, Marcel Blis-tein, Ori Ram, Dan Zhang, Evan Rosen, et al. Gemini 2.5: Pushing the frontier with advanced reasoning, multimodality, long context, and next generation agentic capabilities. arXiv preprint arXiv:2507.06261 , 2025. 1 [12] Qingxiu Dong, Li Dong, Yao Tang, Tianzhu Ye, Yutao Sun, Zhifang Sui, and Furu Wei. Reinforcement pre-training. 
+
+arXiv preprint arXiv:2506.08007 , 2025. 2 [13] Chaoyou Fu, Peixian Chen, Yunhang Shen, Yulei Qin, Mengdan Zhang, Xu Lin, Jinrui Yang, Xiawu Zheng, Ke Li, Xing Sun, et al. Mme: A comprehensive evaluation bench-mark for multimodal large language models. arXiv preprint arXiv:2306.13394 , 2023. 2, 5 [14] Tianrui Guan, Fuxiao Liu, Xiyang Wu, Ruiqi Xian, Zongxia Li, Xiaoyu Liu, Xijun Wang, Lichang Chen, Furong Huang, Yaser Yacoob, et al. Hallusionbench: an advanced diagnos-tic suite for entangled language hallucination and visual il-lusion in large vision-language models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 14375–14385, 2024. 2, 5 [15] Daya Guo, Dejian Yang, Haowei Zhang, Junxiao Song, Peiyi Wang, Qihao Zhu, Runxin Xu, Ruoyu Zhang, Shirong Ma, Xiao Bi, et al. Deepseek-r1 incentivizes reasoning in llms through reinforcement learning. Nature , 645(8081):633– 638, 2025. 2 [16] YongXiang Hua, Haoyu Cao, Zhou Tao, Bocheng Li, Zihao Wu, Chaohu Liu, and Linli Xu. Input domain aware moe: Decoupling routing decisions from task optimization in mix-ture of experts. In Proceedings of the 33rd ACM Interna-tional Conference on Multimedia , pages 5110–5119, 2025. 1[17] Wenxuan Huang, Bohan Jia, Zijie Zhai, Shaosheng Cao, Zheyu Ye, Fei Zhao, Zhe Xu, Yao Hu, and Shaohui Lin. Vision-r1: Incentivizing reasoning capability in multimodal large language models. arXiv preprint arXiv:2503.06749 ,2025. 1, 2 [18] Aaron Hurst, Adam Lerer, Adam P Goucher, Adam Perel-man, Aditya Ramesh, Aidan Clark, AJ Ostrow, Akila Weli-hinda, Alan Hayes, Alec Radford, et al. Gpt-4o system card. 
+
+arXiv preprint arXiv:2410.21276 , 2024. 1 [19] Justin Johnson, Bharath Hariharan, Laurens Van Der Maaten, Li Fei-Fei, C Lawrence Zitnick, and Ross Girshick. Clevr: A diagnostic dataset for compositional language and elementary visual reasoning. In Proceedings of the IEEE conference on computer vision and pattern recognition , pages 2901–2910, 2017. 2 [20] Sahar Kazemzadeh, Vicente Ordonez, Mark Matten, and Tamara Berg. ReferItGame: Referring to objects in pho-tographs of natural scenes. In Proceedings of the 2014 Con-ference on Empirical Methods in Natural Language Process-ing (EMNLP) , pages 787–798, Doha, Qatar, 2014. Associa-tion for Computational Linguistics. 2, 5 [21] Aniruddha Kembhavi, Mike Salvato, Eric Kolve, Minjoon Seo, Hannaneh Hajishirzi, and Ali Farhadi. A diagram is 1703 worth a dozen images. In European conference on computer vision , pages 235–251. Springer, 2016. 2, 5 [22] Harold W Kuhn. The hungarian method for the assignment problem. Naval research logistics quarterly , 2(1-2):83–97, 1955. 4 [23] Nathan Lambert, Jacob Morrison, Valentina Pyatkin, Shengyi Huang, Hamish Ivison, Faeze Brahman, Lester James V Miranda, Alisa Liu, Nouha Dziri, Shane Lyu, et al. Tulu 3: Pushing frontiers in open language model post-training. arXiv preprint arXiv:2411.15124 , 2024. 2 [24] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucination in large vision-language models. In Proceedings of the 2023 conference on empirical methods in natural language pro-cessing , pages 292–305, 2023. 2, 5 [25] Chaohu Liu, Kun Yin, Haoyu Cao, Xinghua Jiang, Xin Li, Yinsong Liu, Deqiang Jiang, Xing Sun, and Linli Xu. Hrvda: High-resolution visual document assistant. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 15534–15545, 2024. 1 [26] Fangyu Liu, Guy Emerson, and Nigel Collier. Visual spa-tial reasoning. Transactions of the Association for Computa-tional Linguistics , 11:635–651, 2023. 2, 5 [27] Haotian Liu, Chunyuan Li, Yuheng Li, Bo Li, Yuanhan Zhang, Sheng Shen, and Yong Jae Lee. Llava-next: Im-proved reasoning, ocr, and world knowledge, 2024. 6 [28] Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang, Conghui He, Ziwei Liu, et al. Mmbench: Is your multi-modal model an all-around player? In European conference on computer vi-sion , pages 216–233. Springer, 2024. 2, 5 [29] Pan Lu, Swaroop Mishra, Tanglin Xia, Liang Qiu, Kai-Wei Chang, Song-Chun Zhu, Oyvind Tafjord, Peter Clark, and Ashwin Kalyan. Learn to explain: Multimodal reasoning via thought chains for science question answering. Advances in Neural Information Processing Systems , 35:2507–2521, 2022. 2, 5 [30] Junhua Mao, Jonathan Huang, Alexander Toshev, Oana Camburu, Alan L Yuille, and Kevin Murphy. Generation and comprehension of unambiguous object descriptions. In 
+
+Proceedings of the IEEE conference on computer vision and pattern recognition , pages 11–20, 2016. 2, 5 [31] Fanqing Meng, Lingxiao Du, Zongkai Liu, Zhixiang Zhou, Quanfeng Lu, Daocheng Fu, Botian Shi, Wenhai Wang, Jun-jun He, Kaipeng Zhang, et al. Mm-eureka: Exploring visual aha moment with rule-based large-scale reinforcement learn-ing. arXiv preprint arXiv:2503.07365 , 2025. 1, 2 [32] Rafael Rafailov, Archit Sharma, Eric Mitchell, Christo-pher D Manning, Stefano Ermon, and Chelsea Finn. Direct preference optimization: Your language model is secretly a reward model. Advances in neural information processing systems , 36:53728–53741, 2023. 1, 2 [33] John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Rad-ford, and Oleg Klimov. Proximal policy optimization algo-rithms. arXiv preprint arXiv:1707.06347 , 2017. 1, 2 [34] Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan Zhang, YK Li, Yang Wu, et al. Deepseekmath: Pushing the limits of math-ematical reasoning in open language models. arXiv preprint arXiv:2402.03300 , 2024. 2, 4, 5 [35] Guangming Sheng, Chi Zhang, Zilingfeng Ye, Xibin Wu, Wang Zhang, Ru Zhang, Yanghua Peng, Haibin Lin, and Chuan Wu. Hybridflow: A flexible and efficient rlhf frame-work. In Proceedings of the Twentieth European Conference on Computer Systems , pages 1279–1297, 2025. 5 [36] Amanpreet Singh, Vivek Natarajan, Meet Shah, Yu Jiang, Xinlei Chen, Dhruv Batra, Devi Parikh, and Marcus Rohrbach. Towards vqa models that can read. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 8317–8326, 2019. 2, 5 [37] Huajie Tan, Yuheng Ji, Xiaoshuai Hao, Minglan Lin, Pengwei Wang, Zhongyuan Wang, and Shanghang Zhang. Reason-rft: Reinforcement fine-tuning for visual reasoning. 
+
+arXiv e-prints , pages arXiv–2503, 2025. 1, 2 [38] Kimi Team, Angang Du, Bofei Gao, Bowei Xing, Changjiu Jiang, Cheng Chen, Cheng Li, Chenjun Xiao, Chenzhuang Du, Chonghua Liao, et al. Kimi k1. 5: Scaling reinforcement learning with llms. arXiv preprint arXiv:2501.12599 , 2025. 2[39] Shengbang Tong, Ellis Brown, Penghao Wu, Sanghyun Woo, Manoj Middepogu, Sai C Akula, Jihan Yang, Shusheng Yang, Adithya Iyer, Xichen Pan, et al. Cambrian-1: Afully open, vision-centric exploration of multimodal llms. 
+
+Advances in Neural Information Processing Systems , 37: 87310–87356, 2024. 2, 5 [40] Shengbang Tong, Zhuang Liu, Yuexiang Zhai, Yi Ma, Yann LeCun, and Saining Xie. Eyes wide shut? exploring the visual shortcomings of multimodal llms. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 9568–9578, 2024. 5 [41] Wenbin Wang, Liang Ding, Minyan Zeng, Xiabin Zhou, Li Shen, Yong Luo, Wei Yu, and Dacheng Tao. Divide, conquer and combine: A training-free framework for high-resolution image perception in multimodal large language models. In 
+
+Proceedings of the AAAI Conference on Artificial Intelli-gence , pages 7907–7915, 2025. 2, 5 [42] Weiyun Wang, Zhangwei Gao, Lixin Gu, Hengjun Pu, Long Cui, Xingguang Wei, Zhaoyang Liu, Linglin Jing, Shenglong Ye, Jie Shao, et al. Internvl3. 5: Advancing open-source multimodal models in versatility, reasoning, and efficiency. 
+
+arXiv preprint arXiv:2508.18265 , 2025. 1, 6 [43] Xiyao Wang, Zhengyuan Yang, Chao Feng, Yongyuan Liang, Yuhang Zhou, Xiaoyu Liu, Ziyi Zang, Ming Li, Chung-Ching Lin, Kevin Lin, et al. Vicrit: A verifiable rein-forcement learning proxy task for visual perception in vlms. 
+
+arXiv preprint arXiv:2506.10128 , 2025. 2, 3 [44] Zifu Wang, Junyi Zhu, Bo Tang, Zhiyu Li, Feiyu Xiong, Jiaqian Yu, and Matthew B Blaschko. Jigsaw-r1: A study of rule-based visual reinforcement learning with jigsaw puz-zles. arXiv preprint arXiv:2505.23590 , 2025. 2 [45] Penghao Wu and Saining Xie. V*: Guided visual search as a core mechanism in multimodal llms, 2023. 2, 5 [46] Penghao Wu, Yushan Zhang, Haiwen Diao, Bo Li, Lewei Lu, and Ziwei Liu. Visual jigsaw post-training improves mllms. 
+
+arXiv preprint arXiv:2509.25190 , 2025. 2 1704 [47] Tian Xie, Zitian Gao, Qingnan Ren, Haoming Luo, Yuqian Hong, Bryan Dai, Joey Zhou, Kai Qiu, Zhirong Wu, and Chong Luo. Logic-rl: Unleashing llm reasoning with rule-based reinforcement learning. arXiv preprint arXiv:2502.14768 , 2025. 2 [48] En Yu, Kangheng Lin, Liang Zhao, Jisheng Yin, Yana Wei, Yuang Peng, Haoran Wei, Jianjian Sun, Chunrui Han, Zheng Ge, et al. Perception-r1: Pioneering perception policy with reinforcement learning. arXiv preprint arXiv:2504.07954 ,2025. 2 [49] Licheng Yu, Patrick Poirson, Shan Yang, Alexander C Berg, and Tamara L Berg. Modeling context in referring expres-sions. In European conference on computer vision , pages 69–85. Springer, 2016. 2, 5 [50] Weihao Yu, Zhengyuan Yang, Linjie Li, Jianfeng Wang, Kevin Lin, Zicheng Liu, Xinchao Wang, and Lijuan Wang. Mm-vet: Evaluating large multimodal models for integrated capabilities. arXiv preprint arXiv:2308.02490 , 2023. 2, 5 [51] Yu Zeng, Wenxuan Huang, Shiting Huang, Xikun Bao, Yukun Qi, Yiming Zhao, Qiuchen Wang, Lin Chen, Zehui Chen, Huaian Chen, et al. Agentic jigsaw interaction learn-ing for enhancing visual perception and reasoning in vision-language models. arXiv preprint arXiv:2510.01304 , 2025. 2[52] Jingyi Zhang, Jiaxing Huang, Huanjin Yao, Shunyu Liu, Xikun Zhang, Shijian Lu, and Dacheng Tao. R1-vl: Learning to reason with multimodal large language models via step-wise group relative policy optimization, 2025. 1, 2 [53] Yaowei Zheng, Junting Lu, Shenzhi Wang, Zhangchi Feng, Dongdong Kuang, Yuwen Xiong, and Richong Zhang. Easyr1: An efficient, scalable, multi-modality rl train-ing framework. https://github.com/hiyouga/ EasyR1 , 2025. 5 1705

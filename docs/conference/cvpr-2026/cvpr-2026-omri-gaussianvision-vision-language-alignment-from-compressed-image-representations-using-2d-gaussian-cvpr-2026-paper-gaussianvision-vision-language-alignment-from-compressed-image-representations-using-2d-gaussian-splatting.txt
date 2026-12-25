@@ -1,0 +1,262 @@
+Title: GaussianVision: Vision-Language Alignment from Compressed Image Representations using 2D Gaussian Splatting
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Omri_GaussianVision_Vision-Language_Alignment_from_Compressed_Image_Representations_using_2D_Gaussian_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:48:13 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# GaussianVision: Vision-Language Alignment from Compressed Image Representations using 2D Gaussian Splatting 
+
+# Yasmine Omri Connor Ding Tsachy Weissman * Thierry Tambe *
+
+yomri@stanford.edu czsding@stanford.edu tsachy@stanford.edu ttambe@stanford.edu 
+
+> *
+
+# Equal advising Department of Electrical Engineering, Stanford University a.  b.  c. 
+
+# d.  i iterations  N Gaussian points 
+
+> iteration: 3000
+
+Figure 1. (a) Illustration of 2D Gaussian Splatting (2DGS) for image fitting. Each image is represented as a sparse mixture of anisotropic Gaussians parameterized by position, covariance, and color. (b) 2DGS adaptation of contrastive language-image pre-training (CLIP). (c) 
+
+Architecture of an autoregressive visual language model (VLM). (d) Architecture of our 2DGS-adapted CLIP pipeline: a splat-aware stem embeds a configurable number of Gaussian points using Fourier features, log scaling, normalization layers, and projections. 
+
+# Abstract 
+
+Modern vision–language pipelines are driven by RGB vi-sion encoders trained on massive image–text corpora. While these pipelines have enabled impressive zero-shot capabilities and strong transfer across tasks, they still in-herit two structural inefficiencies from the pixel domain: (i) transmitting dense RGB images from edge devices to the cloud is energy-intensive and costly, and (ii) patch-based tokenization explodes sequence length, stressing attention budgets and context limits. We explore 2D Gaussian Splat-ting (2DGS) as an alternative visual substrate for align-ment: a compact, spatially adaptive representation that pa-rameterizes images by a set of colored anisotropic Gaus-sians. We develop a scalable 2DGS pipeline with struc-tured initialization, luminance-aware pruning, and batched CUDA kernels, achieving over 90 × faster fitting and ∼
+
+97% GPU utilization compared to prior implementations. We further adapt contrastive language-image pre-training (CLIP) to 2DGS by reusing a frozen RGB-based trans-former backbone with a lightweight splat-aware input stem and a perceiver resampler, training only ∼ 9.7 − 13 .8% 
+
+of the total parameters. On a 12.8M dataset from Dat-aComp, GS encoders yield competitive zero-shot perfor-mance on 38 datasets from the CLIP benchmark while com-pressing inputs 3–23 .5× relative to pixels. When integrated into a full end-to-end LLaVA-style visual-language model (VLM), GS encoders consistently outperform the RGB VLM baseline across six VQA benchmarks, often with reduced token counts, demonstrating that a transmission-efficient, structured Gaussian representation can match or surpass pixel-based models in downstream multimodal reasoning. Our codebase can be found at https://github.com/ Tambe-Lab/GaussianVision .This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 14926 1. Introduction 
+
+Expressive yet compact visual representations are central to progress in computer vision and multimodal learning. Re-cent advances in large multimodal models (LMMs), par-ticularly visual language models (VLMs), have extended the reasoning capabilities of large language models be-yond text, enabling impressive capabilities in visual ques-tion answering, image captioning, and cross-modal under-standing. VLMs leverage a shared embedding space to en-able joint reasoning over text, images, and other modalities [11, 17, 18, 20, 21, 32], as illustrated by Fig. 1c. Cen-tral to this paradigm are vision encoders that map raw im-ages into sequences of visual tokens, semantically aligned with textual embeddings. The canonical pipeline starts from (often high-resolution) RGB images, which are patchi-fied using a uniform grid and routinely projected into hun-dreds or thousands of tokens. These encoders typically adopt a vision transformer (ViT) backbone, trained via con-trastive language–image pre-training (CLIP) on large im-age–caption datasets [26]. While effective, this paradigm suffers from two systemic inefficiencies. (1) Reliance on high-density RGB inputs imposes subtantial data-transfer and energy costs in edge–cloud deployments: even when compressed into formats such as JPEG for transfer, vi-sual data remains bandwidth-intensive and requires costly decoding before processing. (2) Patch-based tokenization causes a severe token explosion: whereas a text prompt may require only a few dozen tokens, vision encoders routinely emit hundreds or thousands per image, many of which are redundant. This redundancy inflates memory and compute costs due to the quadratic scaling of attention, threaten-ing the efficiency and sustainability of large-scale multi-modal training and deployment. We hypothesize that part of this inefficiency stems from a mismatch between human-centric visual formats and the needs of machine learning systems. RGB pixel arrays are tailored for human percep-tion, with dense spatial correlations, but may include far more detail than models require. Unlike humans, who rely on full-resolution imagery, learning systems could benefit from more abstract representations that emphasize seman-tic and structural content while discarding perceptually ori-ented redundancy. This perspective raises a central research question: instead of transmitting perceptually complete im-ages intended for human viewing, can we design compact, semantically rich representations that preserve informa-tion critical for downstream learning while substantially reducing transmission overhead? 
+
+This work presents the first large-scale exploration of 2D Gaussian Splatting (2DGS) as a visual representation for vision–language alignment in multimodal systems. We ask a central question: Can 2D Gaussian splats serve as an efficient and effective intermediate representation for generating text-aligned embeddings in contrastive vision–language models? To address this, we explore both system-level optimizations for scalable 2DGS and ar-chitectural adaptations of contrastive language–image pre-training. Our contributions are two-fold: • Systems and Algorithmic Optimizations for Scalable 2DGS: We introduce structured initialization, luminance-aware L1 pruning, and batched CUDA kernels, achieving over 90 × faster fitting (compared to existing baselines) and 97% GPU utilization. These optimizations make it feasible to generate millions of GS-encoded images for large-scale training. • Large-Scale CLIP Adaptation for Gaussian Splat In-puts: We systematically adapt the CLIP framework to op-erate on 2DGS representations, via a novel GS stem and a lightweight two-stage framework for efficient transfer learning from established vision encoders. We position this work not as an incremental patch-based encoder improvement, but as a first step toward a funda-mentally different paradigm: building multimodal systems from inherently compact, adaptive representations rather than post-hoc compression of tokens. 
+
+# 2. Motivation and Related Work 
+
+The Edge-Cloud Data Transfer Challenge Modern multimodal pipelines increasingly depend on edge–cloud frameworks, where bandwidth-limited devices capture high-resolution visual data and transmit it to cloud-based vision encoders for semantic processing. Yet, this paradigm hides a critical inefficiency: transmitting dense RGB-based visual data remains energy-intensive, particularly for resource-constrained edge devices. Empirical studies indicate that mobile uplink transmission (the primary mode for edge devices) alone consumes approximately 0.1–0.2 kWh per GB, (as compared to ∼0.03 kWh per GB for fixed broadband connections) [28]. At scale, this may translate to tens of kilowatt-hours for just a few gigabytes of visual data. For instance, a single hour of 1080p video trans-mission consumes 0.38-0.68 kWh over mobile networks, energetically equivalent to powering a typical home for hours [9]. As such, the energy and infrastructure costs of naive RGB data transfer can quickly dominate operational budgets in real-world multimodal systems. 
+
+The Token Explosion Problem and the Increasing Strain on Context Lengths The second challenge emerges in downstream processing, where current vision encoders generate sequences of hundreds or thousands of tokens per image. For example, LLaVA-1.5 [21] emits 576 tokens for a 336 × 336 image, while LLaVA-NeXT [11] outputs over 2,880 tokens for 672 × 672 inputs, compared to about 20–50 tokens for a typical sentence in a text prompt. This visual information density creates severe computational 14927 bottlenecks, as self-attention scales quadratically with sequence length. To address this, recent work has focused on post-hoc token reduction. PruMerge [29] and VisionZip [34] implement text-agnostic selection strategies, with the former requiring LLM-level fine-tuning and the latter projector-level fine-tuning for optimal performance. ToMe [2] integrates token merging directly into encoder blocks via cosine-similarity–based selection. Progressive sparsi-fication methods such as FastV [3] and SparseVLM [37] prune tokens layer by layer, guided by attention weights or cross-modal relevance. More recently, cluster-based aggregation [25] has shown that simple, finetuning-free grouping can outperform prior methods, with minimal loss in downstream performance. Strikingly, discarding up to 89% of visual tokens often has little effect on VQA bench-marks [7, 10, 13, 19, 22, 23, 30, 35], and in some cases even improves accuracy. Even naive strategies like spatial or random sampling perform competitively, highlighting the vast redundancy of current visual tokens. While effective in reducing sequence length, these approaches remain constrained by patch-based tokenization; they are, in essence, band-aid solutions to an architectural inefficiency. The fact that most tokens can be discarded without harming performance underscores a deeper issue: today’s encoders may be producing large volumes of redundant, semantically shallow information. This not only inflates compute, but also raises a broader question: are patch-based encoders truly the right substrate for multimodal alignment? These findings suggest an opportunity to move beyond post-hoc pruning toward representations that are inherently compact, semantically expressive, and computationally efficient. 
+
+Compressed and Alternative Image Representa-tions The limitation of post-hoc token reduction extends beyond compute efficiency. Such methods assume that op-timal visual representations must originate from dense pixel grids, and only later compress them. This paradigm over-looks the possibility that alternative input representations could be inherently more compact, expressive, and better aligned with the statistical patterns neural networks exploit. Traditional codecs such as JPEG achieve high compression ratios but yield representations that lack interpretability for learning systems, though some work has explored making compressed formats more machine-friendly. Implicit neural representations (INRs) instead encode signals as continuous functions parameterized by neural networks, achieving high fidelity in compression and reconstruction [31]. Recent studies have even treated INR parameters as input embeddings for downstream tasks, with promising results [1, 6]. However, INRs remain computationally costly to optimize and are ill-suited for large-scale training pipelines. A recent alternative is 2D Gaussian Splatting (2DGS): a 2D adaptation [36] of 3D Gaussian Splatting for real-time radiance field rendering [16]. 
+
+# 3. 2D Gaussian Splatting Preliminaries 
+
+Building on 3D Gaussian Splatting (3DGS) for real-time novel-view synthesis [16], [36] introduced GaussianImage, adapting the concept for single-image compression. Instead of heavy 3D Gaussians requiring tens of parameters, Gaus-sianImage uses compact 2D Gaussians parameterized by only eight values: 2D position, anisotropic covariance, and color, as illustrated by Fig. 1a. Images are reconstructed by summing contributions from all Gaussians, following Equa-tion 1.        
+
+> ˆI(x, y ;{μi,Σi,ci}ni=1 ) =
+> nX
+> i=1
+> ciexp
+> (
+> −12
+>  xy
+> 
+> −μi
+> ⊤
+> Σ−1
+> i
+>  xy
+> 
+> −μi
+>  )
+> ,
+> (1)
+
+where ˆI(x, y ) is the predicted image intensity at pixel 
+
+(x, y ), μi ∈ R2 is the Gaussian center, Σi ∈ R2×2 its co-variance (often expressed by three free parameters), and ci
+
+its color. 2D Gaussian Splatting eliminates the need for depth sort-ing, enabling extremely fast rendering ( 1,500 –2,000 FPS, or equivalently over 3X the decoding speed of JPEG), substan-tial memory savings, and ∼ 5× faster training compared to implicit neural representations (INRs) such as WIRE [27] or I-NGP [24] [36]. For further compression, GaussianImage employs aquantization pipeline (16-bit floats for positions, 6-bit in-teger covariance quantization, residual vector quantization for color, and partial bits-back coding). This achieves rate–distortion performance comparable to INR-based codecs while offering orders-of-magnitude faster decoding [36]. Following this, [38] proposed LIG (Large Images are Gaussians), a hierarchical two-level scheme that first fits low-frequency content and then refines high-frequency details, significantly improving scalability to ultra-high-resolution images. Extending to video, GSVC [33] pre-dicts Gaussians sequentially across frames, prunes low-impact ones, adds new splats as needed, and reinitializes at keyframes, achieving AV1/VVC-level rate–distortion per-formance while decoding 1080p video at 1,500 FPS. 
+
+Beyond compression, 2DGS has been explored as a learnable substrate for vision tasks. GViT [12] replaces pixel patches with hundreds of Gaussians, and jointly op-timizes them with a Vision Transformer. A differentiable renderer enforces image reconstruction, while classifica-tion gradients push Gaussians toward discriminative re-gions, yielding a compact, interpretable representation that matches ViT-B performance on ImageNet-1K (76.9% top-1) supervised classification. [5] proposes GaussianToken, 14928 which encodes images as Gaussians with continuous spa-tial parameters and feature coefficients, quantized via a VQ codebook and concatenated with spatial attributes. This hybrid token design improves reconstruction fidelity over VQ-VAE tokenizers. Yet, existing efforts remain limited to small-scale settings. Our work addresses this gap, providing the first large-scale study of 2DGS within vision–language pre-training, asking whether its promising properties can support vision–language alignment at scale. 
+
+# 4. Optimizations for Efficient and Scalable 2D Gaussian Splatting 
+
+4.1. Challenges 
+
+Large-scale vision–language alignment requires fitting mil-lions of images, but existing 2DGS pipelines are still too slow, leaving substantial headroom in batching, memory layout, and GPU utilization. As a result, na¨ ıvely applying 2DGS at scale is infeasible without both algorithmic refine-ments and systems-level restructuring. We therefore begin our study by developing a set of optimizations that make high-throughput 2DGS fitting practical at the scale required for downstream alignment. 
+
+4.2. Specialized CUDA Kernels for Scalable 2DGS 
+
+Our implementation builds on the open-source Gaussian-Image codebase [36], which first introduced 2D Gaussian Splatting for high-speed image representation. Subsequent work by [38] streamlined this design, restructuring the kernels and data flow specifically for 2D operations and thereby yielding a cleaner, more efficient foundation for image representation (see Appendix C for more details). 
+
+> Figure 2. Speedup results achieved by our CUDA kernels com-pared to the [38] baseline, following our batch-aware implementa-tion. Speedups are presented for various batch sizes and Gaussian counts for image resolutions of 224x224. For a batch size of 4096 and 400 Gaussian points per image, we observe a 90.3X speedup compared to the baseline.
+
+We extend the implementation with batched input sup-     
+
+> Ours
+> 4900 pts 1600 pts 900 pts 400 pts
+> Random
+> Figure 3. Visualization of reconstruction results for random vs. structured initialization (Ours) for 2DGS fitting for a fixed num-ber of iterations (3000): structured initialization accelerates con-vergence and achieves higher perceptual quality than random ini-tialization. This is consistent across various compression ratios (ie, numbers of Gaussian points per image) especially for more aggressive compression ratios.
+
+port by introducing several key modifications: • Batch-aware memory layout: Indexing and memory ac-cess patterns were modified to include the batch dimen-sion, allowing multiple images to be processed concur-rently. • Additional synchronization threads were inserted at criti-cal points to ensure that all threads complete their batch-local computations before proceeding, preventing race conditions when accumulating results. • Shared memory usage: Shared memory, already used in the original codebase for intermediate accumulation, was expanded to cache per-batch partial results. This reduces the frequency of global memory accesses and improves overall throughput. With these modifications, the codebase now supports high-speed processing of thousands of inputs concurrently, mak-ing the implementation suitable for large-scale training pipelines. Notably, our enhanced codebase enables up to 90X speedup in fitting time compared to the baseline open-sourced codebase by [38] with 97% GPU utilization, pro-filed using NVIDIA Nsight Compute. We provide addi-tional details on our CUDA optimizations in Appendix C. Fig. 2 presents speedup results for various batch sizes and gaussian counts. Our optimized 2DGS pipeline, including both our algorithmic and system-level optimizations will soon be open-sourced. 
+
+4.3. Structured Initialization 
+
+Traditional 2D Gaussian splatting approaches follow the conventions established in 3D Gaussian splatting, where random initialization of Gaussian parameters is the stan-dard practice. In 3D scene reconstruction, this random ini-tialization strategy is well-motivated, because the underly-ing 3D geometry is unknown a priori, and points must be discovered through optimization. The 3D case deals with 14929 sparse, incomplete observations of a scene from multiple viewpoints, making a structured initialization impractical without prior geometric knowledge. However, the 2D im-age case presents a fundamentally different scenario where we can leverage the pixel-level prior information available in the input image. Unlike 3D reconstruction where we must infer spatial structure, 2D images provide direct ac-cess to spatial organization and color information at every pixel location. Our structured initialization strategy exploits this pixel prior through three key components: 
+
+(1) Position Initialization: : Rather than randomly sam-pling Gaussian centers, we initialize the x,y coordinates of each Gaussian following a uniformly distributed grid pat-tern across the image dimensions. This grid-based approach maximizes spatial coverage, ensuring that each region re-ceives appropriate representational capacity from the start of optimization. 
+
+(2) Covariance Initialization: : Each Gaussian starts with an isotropic covariance, corresponding to the largest circle that can be fitted into the grid cell. 
+
+(3) Color Initialization : RGB values are initialized as the average color RGB value of all pixels in the grid cell corresponding to that gaussian. This color inheritance pro-vides a strong starting point for optimization, as each Gaus-sian begins with a color value that is already locally appro-priate for its spatial region. As illustrated by the example in Fig. 3, this design provides strong priors that accelerate convergence. With 4,900 Gaussians and 3000 iterations, structured initializa-tion achieves 35.25 PSNR versus 28.24 for random initial-ization. Even at 400 Gaussians, it maintains 22.04 PSNR versus 17.77, demonstrating both faster convergence and higher asymptotic perceptual quality. Further analysis and experiments are presented in Appendix B. 
+
+4.4. Adaptive Pruning through L1 Regularization and Luminance Thresholding 
+
+Achieving optimal compression while preserving semantic information requires intelligent removal of redundant Gaus-sian primitives during optimization. Our adaptive pruning strategy combines L1 regularization with luminance-based thresholding to identify and eliminate Gaussians that con-tribute minimally to overall reconstruction quality. 
+
+L1 Regularization Framework: We incorporate L1 penalty terms on the color channels of the Gaussian points during fitting to naturally encourage sparsity during opti-mization. This regularization framework allows the model to automatically identify low-contribution Gaussians by driving their color parameters toward zero (which effec-tively reduces their color contribution to pixel reconstruc-tions), making them candidates for removal without explicit     
+
+> Figure 4. Trade-off between pruning ratio and reconstruction degradation for different Gaussian budgets (400–3136 points), evaluated over 100 Mini-ImageNet samples per configuration. Each marker represents a single hyperparameter setting, while the surrounding shaded KDE envelopes summarize the empirical dis-tribution of ∆PSNR for each model size: models with larger initial Gaussian budgets (1600–3136) consistently support higher pruning ratios with minimal loss, while smaller models are more sensitive to sparsification.
+
+supervision. 
+
+LGS = 1
+
+B
+
+> B
+
+X
+
+> b=1
+
+ 1
+
+HW ∥ˆI(b) − I(b)∥22
+
+| {z }
+
+> L2 reconstruction
+
++ λreg C(b)
+
+> 1
+
+| {z }
+
+> L1 color reg
+
+
+
+,
+
+where  ˆI(b) ∈ RH×W ×3 is the rendered Gaussian–splat prediction for sample  b, I(b) ∈ RH×W ×3 is the corre-sponding ground–truth image,  C(b) denotes the concate-nated color coefficients of all Gaussians for sample  b, ∥ · ∥ 22
+
+is the pixel–wise squared  ℓ2 error averaged over all  H × W
+
+pixels,  ∥ · ∥ 1 is the  ℓ1 norm applied to all color features of the Gaussians,  B is the batch size, and  λreg  is the weighting factor applied to the color regularization term. 
+
+Information-Density Aware Pruning: Once the GS fit-ting is done, we dynamically assess each Gaussian’s contri-bution to overall reconstruction quality against a luminance-based threshold. Gaussians with a low-luminance contribu-tion often correspond to areas with minimal visual informa-tion. Our luminance-based thresholding mechanism iden-tifies these regions and marks associated Gaussians for re-moval, reducing the final number of Gaussian points, while preserving perceptually important visual content. 
+
+sb,n = 0 .2126 Rb,n + 0 .7152 Gb,n + 0 .0722 Bb,n 
+
+| {z } 
+
+> luminance score ℓ(cb,n )14930
+
+K(b) = n ∈ { 1, . . . , N } sb,n ≥ τth ,
+
+c′ 
+
+> b,n
+
+=
+
+(cb,n , n ∈ K (b),
+
+0, n / ∈ K (b),
+
+where  b ∈ {1, . . . , B } indexes images in the batch, 
+
+n ∈ { 1, . . . , N } indexes Gaussians within an image,  cb,n =(Rb,n , G b,n , B b,n ) ∈ R3 is the RGB vector of the  n-th Gaussian in sample  b, ℓ(cb,n ) is the luminance score defined by the weighted sum of absolute RGB channels,  τth > 0 is the luminance threshold hyperparameter,  K(b) is the index set of Gaussians retained for sample  b, c′ 
+
+> b,n
+
+is the pruned RGB vector after thresholding, and  0 denotes the zero RGB vector, corresponding to Gaussians that no longer contribute to the rendered image.        
+
+> Figure 5. Visualization of Gaussian splats and reconstructed im-ages for a 3136-point GS fit (2000 iterations). Left: λreg =0 ,
+> τth =0 (0% pruned: PSNR = 37.43). Right: λreg =10 −6,
+> τth =0 .05 (23.72% pruned: PSNR = 31.1).
+
+Fig. 4 presents a sweep over the luminance-based prun-ing threshold τth ∈ { 0, 0.01 , 0.05 , 0.10 , 0.15 , 0.20 , 0.25 }
+
+and the color regularization weight λreg ∈{0, 10 −7, 5×10 −7, 10 −6, 5×10 −6, 10 −5} across four Gaussian point budgets (400, 900, 1600, 3136) and 2000 iterations, averaging each configuration over 100 Mini-ImageNet samples (224x224 each). For every setting, we record the resulting sparsity level and the reconstruction change ∆PSNR = PSNR post − PSNR pre , capturing the fidelity loss induced by pruning. Models initialized with larger Gaussian counts (1600–3136) tolerate aggressive pruning—often 60 –80% —while retaining high reconstruc-tion quality, typically within 2–5 dB . An example of this pruning effect is shown in Fig. 5. We further observe that starting with a larger point budget and pruning down typically yields higher final PSNR than allocating a small budget from the outset, demonstrating that redundancy in the initial representation is beneficial for sparsification. We demonstrate this and additional analyses on the interaction between λreg , τth , pruning ratio, and experimentation with alternative thresholding strategies in Appendix B. 
+
+# 5. Vision–Language Alignment at Scale from 2D Gaussian Splat Representations 
+
+5.1. Experimental Setup 
+
+A central goal of our study is to evaluate whether 2DGS representations can serve as a practical visual substrate for large-scale vision–language models. We leverage the ma-ture inductive biases encoded in RGB ViT backbones, en-abling efficient and lightweight adaptation to GS inputs. Our RGB reference model is a CLIP ViT-B/16 trained on 12.8M DataComp pairs [8]. To stay within a practical com-pute budget while retaining a meaningful CLIP baseline, we use a width-512 variant of ViT-B/16 (38M parameters) that we will refer to as ViT-B/16 (Small), which we ver-ify maintains comparable accuracy to the standard 768-dim version on our setting (Appendix D). We use the standard Open CLIP hyperparameters [14]: learning rate 10 −3, batch size 256, 32 epochs, cosine schedule, and weight decay 0.2. We conduct our experiments on the Stanford Marlowe High Performance Computing (HPC) cluster [15], using one node of 8 H100 GPUs. For our GS encoders, we preprocess the 12.8M images into FP16 Gaussian splat representations with varying budgets of {400 , 900 , 1600 , 3136 } splats per image. Each splat stores 8 parameters (position, covariance, color), yielding compression ratios of 3×–23 .5× relative to RGB pixels. These splats are used as the sole visual input for 2DGS models. 
+
+5.2. Two-Stage Training Procedure 
+
+Motivation. Directly training CLIP from raw 2DGS in-puts converges poorly (see Appendix D). In contrast, align-ing 2DGS features to a pretrained RGB embedding space dramatically accelerates convergence. This motivates a two-stage procedure: we first teach the GS stem to match the CLS embeddings of an RGB teacher model, and then perform lightweight multimodal alignment. 
+
+Stage 1: RGB →GS Distillation. This stage involves a GS vision encoder and a frozen RGB vision encoder. We initialize a GS encoder whose transformer backbone shares weights with the RGB ViT-B/16 (Small) baseline. Only the 
+
+GS stem , the module responsible for mapping raw Gaussian parameters to token embeddings, is trained in this stage. The GS stem is illustrated in Fig. 1d (more details in Ap-pendix D). We train the stem for 2 epochs using an MSE loss between L2-normalized CLS embeddings of the RGB teacher and GS student to align the splat representation to the structured geometric manifold learned by the RGB model. 
+
+Stage 2: Parameter-Efficient CLIP Adaptation. This stage involves a GS vision encoder and a frozen text en-coder. We perform CLIP contrastive training for 5 epochs, unfreezing only ∼ 9.7% of total CLIP parameters: the GS stem, the first two transformer blocks, and the final nor-malization and projection layers on the vision side. This 14931 yields fast convergence at low computational cost. After warmup, we optionally unfreeze a symmetric set of text-side adapter layers (final transformer block, final norm, pro-jection), bringing the total number of trainable parameters to ∼ 13 .8% and adding a small accuracy gain. 
+
+5.3. Evaluation Protocol 
+
+We evaluate all models in the zero-shot setting using 38 datasets from the CLIP benchmark [4], which span natural, fine-grained, synthetic, medical, OCR, and sketch zero-shot classification. Zero-shot evaluation is a standard proxy for vision–language alignment quality and avoids confounding factors from per-dataset fine-tuning. All experiments are conducted with two token counts: (i) 196 tokens, matching the RGB ViT-B/16 patch count, and (ii) 98 tokens, a 2 ×
+
+reduction. For GS, the token count corresponds to the num-ber of Perceiver latent queries. For each GS configuration (splats ∈ { 400 , 900 , 1600 , 3136 }; tokens ∈ { 98 , 196 }), we apply both training stages described above. For RGB, we form the 98-token baseline by averaging each pair of patch embeddings in our pre-trained ViT-B/16 (Small) after the embedding and positional encoding, en-suring architectural parity with the GS setup; Appendix D additionally reports finetuned 98-token RGB results, which further improve performance. 
+
+5.4. Results 
+
+Fig. 6 summarizes zero-shot accuracy across the 38 bench-marks, and Table 1 (Top) reports a comparative analysis of the compression, communication speedup, and relative ac-curacy. Compression ratios are computed relative to the un-compressed RGB input (224 ×224 ×3 bytes), following 
+
+Compression = 224 ×224 ×3×1B 
+
+> NGS ×8×2B
+
+,
+
+where NGS denotes the number of Gaussian points and each splat stores 8 FP16 parameters (2 bytes each). This pro-vides a conservative lower bound: prior work on Gaussian quantization (e.g., GaussianImage [36]) reports far more ag-gressive achievable compression. Data loading and decod-ing timings are measured on batches of 256 samples. All compression, throughput, and relative-accuracy metrics are reported with respect to our RGB ViT-B/16 (Small) base-line, which consumes 224 ×224 pixel inputs and produces the standard 196 visual tokens. For each model variant, we report the mean zero-shot accuracy across the 38 datasets to assess generalization under distribution shift, as well as a 
+
+relative accuracy metric computed as the dataset-wise mean of Acc model /Acc baseline . GS models achieve competitive alignment despite extreme compression. The 3136- and 1600-point GS models attain 96 –98% of the RGB baseline accuracy while reducing visual input size by 3×–6× and improving data loading speed by up to 13 ×. Even the 900-and 400-point variants preserve around 90 –92% of base-line accuracy at 10 ×–23 .5× compression. Additionally, to-ken reduction from 196 →98 has only minor impact on GS models ( < 2% relative), suggesting that GS representations enjoy condensed semantic signal. Overall, 2DGS emerges as a compact, interpretable visual representation that is flu-idly compatible with pretrained RGB backbones and deliv-ers strong alignment while substantially reducing storage, decoding cost, (and optionally token count). 
+
+# 6. Integration of our GS Encoders into aVisual-Language Model for Visual Ques-tion Answering 
+
+We integrate both our GS-based vision encoders and our reference RGB ViT encoder (CLIP-trained on DataComp-12.8M) into a full-fledged vision–language model. We fol-low the standard LLaVA training recipe with a Vicuna-7B LLM: (1) a multimodal alignment pretraining stage on a 
+
+∼558K subset of LAION-CC-SBU with BLIP captions – only unfreeze the projector, and (2) supervised instruction fine-tuning stage using the LLaVA-v1.5 ∼665K mixed in-struction dataset – unfreeze the projector and the LLM. We evaluate downstream performance on 6 widely used visual question answering benchmarks spanning OCR, common-sense, spatial reasoning, and multimodal reasoning. Ta-ble 1 (Bottom) shows GS consistently outperforms RGB across 6 VQA benchmarks, despite lower representa-tional complexity .
+
+# 7. Discussion 
+
+Our study reveals both promise and clear limitations of 2DGS as a vision–language substrate. First, while Gaus-sian splats drastically reduce storage and data-loading time once computed, the fitting process itself remains non-trivial. Despite batched CUDA kernels and parallelization, our it-erative optimizer still requires on the order of a few sec-onds per batch to produce high-quality splats at scale. Hard-ware acceleration has the potential to extend the scalability of 2DGS. A second limitation is modeling: training CLIP-style encoders from scratch from 2DGS inputs converges poorly compared to RGB, indicating that our current ar-chitectures and positional encodings are not yet optimally matched to splat geometry. Our two-stage recipe miti-gates this by transferring from an RGB-pretrained ViT-B/16 backbone, and we show that, under this regime, GS often matches or even outperforms the RGB baseline on several individual datasets. However, this comes with two caveats: (i) GS performance is fundamentally upper-bounded by the quality of the underlying RGB teacher, and (ii) GS ap-pears more sensitive to sharp distribution shifts, leading to slightly lower average accuracy across the full 38-dataset benchmark. This suggests that we have not yet discovered 14932 Figure 6. Zero-shot classification accuracy on 38 datasets from the CLIP Benchmark for ViT-B-16 (Small) and multiple variants of GS vision encoders (number of gaussian points/img: 3136, 1600, 900, 400). Results are presented for 196 tokens (baseline) and 98 tokens.                                                                                                                              
+
+> Vision Encoder Representational Complexity Compression Data Load+Decode 196 Token Accuracy 98 Token Accuracy Params/img Total ratio Time Speedup Abs. avg. Rel. to Base* Abs. avg. Rel. to Base* Baseline
+> RGB (224×224) 224×224×3 150,528 1.00 0.094 1.00 22 1.00 19 0.87 GS variants
+> GS (3136) 3136×8 25,088 3.00 0.014 6.71 20 0.98 20 0.96
+> GS (1600) 1600×8 12,800 5.88 0.007 13.43 20 0.96 20 0.95
+> GS (900) 900×8 7,200 10.45 0.005 18.80 20 0.92 19 0.91
+> GS (400) 400×8 3,200 23.52 0.003 31.33 19 0.91 19 0.92 RGB GS-3136 GS-1600 GS-900 GS-400 Benchmark 196 196 98 196 98 196 98 196 98
+> SQA-IMG 63.81 64.70 63.51 64.85 64.40 64.95 64.25 64.80 62.96 TextVQA 44.66 45.20 44.15 44.71 44.12 44.29 44.06 44.60 44.15 POPE 77.83 77.80 77.73 78.13 76.97 77.32 74.93 76.91 75.90 MME 1398.98 1414.37 1392.52 1379.26 1384.72 1336.83 1267.95 1297.56 1356.43 MM-Vet 16.60 19.40 17.00 16.50 15.10 14.70 14.80 16.70 15.30 GQA 51.42 52.25 51.63 51.52 50.80 49.27 47.94 50.21 49.32
+
+Table 1. Top: Comparison between RGB and GS representations in terms of compression ratio, data loading and decoding speedup, and average accuracy using 196 and 98 visual tokens. Relative accuracies (*) are computed with respect to the RGB baseline (ViT-B/16, 196 tokens). Bottom: RGB vs. GS VLMs on VQA. Highest= bold . Any GS score that outperforms RGB for that row is underlined. 
+
+GS-native architectures with the same level of built-in in-ductive bias and robustness that modern ViTs enjoy, and that improving generalization under domain shift is a key open direction. 
+
+# 8. Conclusion 
+
+This work demonstrates that 2D Gaussian Splatting can serve as an efficient and effective visual substrate for large-scale vision–language alignment. We introduced both algo-rithmic and systems optimizations to enable GS fitting and large-scale CLIP training, and proposed a two-stage align-ment strategy that leverages the inductive strengths of RGB-pretrained ViTs. Across 38 zero-shot benchmarks, GS en-coders retain 90 –98% of RGB accuracy while providing 
+
+3×–23 .5× compression and large data-loading speedups, demonstrating that much of the semantic signal required for alignment can be retained in a compact, spatially adap-tive representation. When integrated into a VLM, GS encoders consistently outperform RGB encoders across 6 VQA benchmarks, despite lower representational complex-ity. More broadly, our results show that Gaussian splats are not merely a rendering primitive but a promising represen-tational layer for multimodal learning. We view this work as a foundation for a new class of representation-first multi-modal systems that begin with compact structure rather than compressing it after the fact. 14933 Acknowledgments 
+
+We thank the staff of the Stanford Marlowe computing clus-ter, in particular Kurt Stine and Craig Kapfer, for their continued support during our project. We are also grate-ful to NVIDIA solutions architects Zoe Ryan and Amanda Butler for their assistance with large-scale profiling and speedup. Additionally, we thank Yuhui Zhang, Kedar Tat-wawadi, Suresh Nambi, Ludwig Schmidt, Fernando Mu-jica, Mert Pelanci, Marcel Rod, and Niklas Muennighoff for their insightful feedback and discussions. Finally, we are grateful for the Knight-Hennessy Fellowship program and the Stanford PORTAL Center for partly funding this re-search. 
+
+# References 
+
+[1] Matthias Bauer, Emilien Dupont, Andy Brock, Dan Rosen-baum, Jonathan Richard Schwarz, and Hyunjik Kim. Spatial functa: Scaling functa to imagenet classification and genera-tion. arXiv preprint arXiv:2302.03130 , 2023. 3 [2] Daniel Bolya, Cheng-Yang Fu, Xiaoliang Dai, Peizhao Zhang, Christoph Feichtenhofer, and Judy Hoffman. Token merging: Your vit but faster. in Proceedings of the Inter-national Conference on Learning Representations (ICLR) ,2023. 3 [3] Liang Chen, Haozhe Zhao, Tianyu Liu, Shuai Bai, Junyang Lin, Chang Zhou, and Baobao Chang. An image is worth 1/2 tokens after layer 2: Plug-and-play inference accelera-tion for large vision-language models. in Proceedings of the European Conference on Computer Vision (ECCV) , 2024. 3 [4] Mehdi Cherti and Romain Beaumont. Clip benchmark, 2025. 7 [5] Jiajun Dong, Chengkun Wang, Wenzhao Zheng, Lei Chen, Jiwen Lu, and Yansong Tang. Gaussiantoken: An effective image tokenizer with 2d gaussian splatting. arXiv preprint arXiv:2501.15619 , 2025. 3 [6] Emilien Dupont, Hyunjik Kim, S. M. Ali Eslami, Danilo Rezende, and Dan Rosenbaum. From data to functa: Your data point is a function and you can treat it like one. In In-ternational Conference on Machine Learning (ICML) , 2022. 3[7] Chaoyou Fu, Peixian Chen, Yunhang Shen, Yulei Qin, Mengdan Zhang, Xu Lin, Jinrui Yang, Xiawu Zheng, Ke Li, Xing Sun, Yunsheng Wu, Rongrong Ji, Caifeng Shan, and Ran He. Mme: A comprehensive evaluation bench-mark for multimodal large language models. arXiv preprint arXiv:2306.13394 , 2023. 3 [8] Samir Yitzhak Gadre, Gabriel Ilharco, Alex Fang, Jonathan Hayase, Georgios Smyrnis, Thao Nguyen, Ryan Marten, Mitchell Wortsman, Dhruba Ghosh, Jieyu Zhang, Eyal Or-gad, Rahim Entezari, Giannis Daras, Sarah Pratt, Vivek Ramanujan, Yonatan Bitton, Kalyani Marathe, Stephen Mussmann, Richard Vencu, Mehdi Cherti, Ranjay Krishna, Pang Wei Koh, Olga Saukh, Alexander Ratner, Shuran Song, Hannaneh Hajishirzi, Ali Farhadi, Romain Beaumont, Sewoong Oh, Alex Dimakis, Jenia Jitsev, Yair Carmon, Vaishaal Shankar, and Ludwig Schmidt. Datacomp: In search of the next generation of multimodal datasets. In Ad-vances in Neural Information Processing Systems (NeurIPS) ,2023. 6 [9] GSMA Intelligence. Going green: benchmarking the energy efficiency of mobile networks (second edition), 2023. 2 [10] Danna Gurari, Qing Li, Abigale J. Stangl, Anhong Guo, Chi Lin, Kristen Grauman, Jiebo Luo, and Jeffrey P. Bigham. Vizwiz grand challenge: Answering visual questions from blind people. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR) , 2018. 3 [11] Yuheng Li Bo Li Yuanhan Zhang Sheng Shen Yong Jae Lee Haotian Liu, Chunyuan Li. Llava next: Improved reason-ing, ocr, and world knowledge. https://llava-vl. github . io / blog / 2024 - 01 - 30 - llava - next/ ,2024. 2 [12] Jefferson Hernandez, Ruozhen He, Guha Balakrishnan, Alexander C. Berg, and Vicente Ordonez. Gvit: Repre-senting images as gaussians for visual recognition. arXiv preprint arXiv:2506.23532 , 2025. 3 [13] Drew A. Hudson and Christopher D. Manning. Gqa: Anew dataset for real-world visual reasoning and composi-tional question answering. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2019. 3 [14] Gabriel Ilharco, Mitchell Wortsman, Ross Wightman, Cade Gordon, Nicholas Carlini, Rohan Taori, Achal Dave, Vaishaal Shankar, Hongseok Namkoong, John Miller, Han-naneh Hajishirzi, Ali Farhadi, and Ludwig Schmidt. Open-clip. https : / / doi . org / 10 . 5281 / zenodo . 5143773 , 2021. Version 0.1, Zenodo. DOI: 10.5281/zen-odo.5143773. 6 [15] Craig Kapfer, Kurt Stine, Balasubramanian Narasimhan, Christopher Mentzel, and Emmanuel Cand` es. Marlowe: Stanford’s gpu-based computational instrument (0.1). Zen-odo, 2025. 6 [16] Bernhard Kerbl, Georgios Kopanas, Thomas Leimkuehler, and George Drettakis. 3d gaussian splatting for real-time radiance field rendering. ACM Transactions on Graphics ,2023. 3 [17] Bo Li, Yuanhan Zhang, Dong Guo, Renrui Zhang, Feng Li, Hao Zhang, Kaichen Zhang, Peiyuan Zhang, Yanwei Li, Zi-wei Liu, and Chunyuan Li. Llava-onevision: Easy visual task transfer. arXiv preprint arXiv:2408.03326 , 2024. 2 [18] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi. Blip-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. arXiv preprint arXiv:2301.12597 , 2023. 2 [19] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucination in large vision-language models. In Proceedings of the Confer-ence on Empirical Methods in Natural Language Processing (EMNLP) , 2023. 3 [20] Ji Lin, Hongxu Yin, Wei Ping, Yao Lu, Pavlo Molchanov, Andrew Tao, Huizi Mao, Jan Kautz, Mohammad Shoeybi, and Song Han. Vila: On pre-training for visual language models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2024. 2 14934 [21] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. Proceed-ings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2024. 2 [22] Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang, Conghui He, Ziwei Liu, Kai Chen, and Dahua Lin. Mmbench: Is your multi-modal model an all-around player? In Proceedings of the European Conference on Computer Vision (ECCV) ,2024. 3 [23] Pan Lu, Swaroop Mishra, Tony Xia, Liang Qiu, Kai-Wei Chang, Song-Chun Zhu, Oyvind Tafjord, Peter Clark, and Ashwin Kalyan. Learn to explain: Multimodal reasoning via thought chains for science question answering. In Advances in Neural Information Processing Systems (NeurIPS) , 2022. 3[24] Thomas M¨ uller, Alex Evans, Christoph Schied, and Alexan-der Keller. Instant neural graphics primitives with a multires-olution hash encoding. ACM Transactions on Graphics , 41 (4):1–15, 2022. 3 [25] Yasmine Omri, Parth Shroff, and Thierry Tambe. Token sequence compression for efficient multimodal computing. 
+
+arXiv preprint arXiv:2504.17892 , 2025. 3 [26] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, and Ilya Sutskever. Learning transferable visual models from natural language supervision. arXiv preprint arXiv:2103.00020 , 2021. 2 [27] Vishwanath Saragadam, Daniel LeJeune, Jasper Tan, Guha Balakrishnan, Ashok Veeraraghavan, and Richard G. Bara-niuk. Wire: Wavelet implicit neural representations, 2023. 3[28] Scope3. Methodology - data transfer. https : / / methodology . scope3 . com / data _ transfer ,2025. Accessed: 2025-11-14. 2 [29] Yuzhang Shang, Mu Cai, Bingxin Xu, Yong Jae Lee, and Yan Yan. Llava-prumerge: Adaptive token reduction for efficient large multimodal models. in Proceedings of the International Conference on Computer Vision (ICCV) , 2025. 3 [30] Amanpreet Singh, Vivek Natarajan, Meet Shah, Yu Jiang, Xinlei Chen, Dhruv Batra, Devi Parikh, and Marcus Rohrbach. Towards vqa models that can read. In Proceed-ings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2019. 3 [31] Vincent Sitzmann, Julien N.P. Martel, Alexander W. Bergman, David B. Lindell, and Gordon Wetzstein. Im-plicit neural representations with periodic activation func-tions. In Conference on Neural Information Processing Sys-tems (NeurIPS) , 2020. 3 [32] Adept AI Team. Fuyu-8b: A multimodal architecture for ai agents. https://www.adept.ai/blog/fuyu-8b ,2023. 2 [33] Longan Wang, Yuang Shi, and Wei Tsang Ooi. Gsvc: Effi-cient video representation and compression through 2d gaus-sian splatting. arXiv preprint arXiv:2501.12060 , 2025. 3 [34] Senqiao Yang, Yukang Chen, Zhuotao Tian, Chengyao Wang, Jingyao Li, Bei Yu, and Jiaya Jia. Visionzip: Longer is better but not necessary in vision language models. arXiv preprint arXiv:2412.04467 , 2024. 3 [35] Weihao Yu, Zhengyuan Yang, Linjie Li, Jianfeng Wang, Kevin Lin, Zicheng Liu, Xinchao Wang, and Lijuan Wang. Mm-vet: A benchmark to evaluate large multimodal models for integrated capabilities. Proceedings of the 38th Interna-tional Conference on Machine Learning (ICML) , 2024. 3 [36] Xinjie Zhang, Xingtong Ge, Tongda Xu, Dailan He, Yan Wang, Hongwei Qin, Guo Lu, Jing Geng, and Jun Zhang. Gaussianimage: 1000 fps image representation and compres-sion by 2d gaussian splatting. In Proceedings of the Euro-pean Conference on Computer Vision (ECCV) , 2024. 3, 4, 7[37] Yuan Zhang, Chun-Kai Fan, Junpeng Ma, Wenzhao Zheng, Tao Huang, Kuan Cheng, Denis Gudovskiy, Tomoyuki Okuno, Yohei Nakata, Kurt Keutzer, and Shanghang Zhang. Sparsevlm: Visual token sparsification for efficient vision-language model inference. In Proceedings of the Interna-tional Conference on Machine Learning (ICML) , 2025. 3 [38] Lingting Zhu, Guying Lin, Jinnan Chen, Xinjie Zhang, Zhenchao Jin, Zhao Wang, and Lequan Yu. Large images are gaussians: High-quality large image representation with levels of 2d gaussian splatting. in Annual AAAI Conference on Artificial Intelligence (AAAI) , 2025. 3, 4 14935

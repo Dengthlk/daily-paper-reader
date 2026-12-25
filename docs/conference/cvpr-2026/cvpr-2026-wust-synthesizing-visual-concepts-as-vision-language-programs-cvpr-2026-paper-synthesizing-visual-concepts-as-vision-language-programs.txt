@@ -1,0 +1,301 @@
+Title: Synthesizing Visual Concepts as Vision-Language Programs
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Wust_Synthesizing_Visual_Concepts_as_Vision-Language_Programs_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:48:37 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Synthesizing Visual Concepts as Vision-Language Programs 
+
+## Antonia W¨ ust 1 Wolfgang Stammer 2 Hikaru Shindo 1 Lukas Helff 1,3
+
+## Devendra Singh Dhami 4 Kristian Kersting 1,3,51AIML Lab, TU Darmstadt 2Max Planck Institute for Informatics, SIC 
+
+> 3
+
+## Hessian Center for AI (hessian.AI) 4Uncertainty in AI Group, TU Eindhoven 
+
+> 5
+
+## German Research Center for AI (DFKI) 
+
+## Abstract 
+
+Vision-Language models (VLMs) achieve strong perfor-mance on multimodal tasks but often fail at systematic visual reasoning, especially in inductive reasoning prob-lems. Neuro-symbolic methods promise to address this by inducing interpretable logical programs from images, though they usually rely on rigid, domain-specific percep-tion modules for this. We propose Vision-Language Pro-grams (VLP), which combine the perceptual flexibility of VLMs with the systematic reasoning of symbolic program synthesis. Rather than embedding reasoning inside the VLM, VLP leverages the model to produce structured visual descriptions that are compiled into neuro-symbolic pro-grams. The resulting programs execute directly on images, remain consistent with task constraints, and provide human-interpretable explanations that enable easy shortcut miti-gation. Our experiments across synthetic and real-world datasets demonstrate that VLPs outperform both direct and structured prompting of VLMs, particularly on tasks that require complex logical reasoning. 1
+
+## 1. Introduction 
+
+Vision–language models (VLMs) have achieved impressive results across multimodal tasks, yet they continue to strug-gle with visual reasoning. Studies reveal frequent failures in both perception and reasoning, even on relatively simple tasks [11, 16, 24, 25, 41, 46, 49, 50]. In inductive visual reasoning tasks where models must propose rules that dis-tinguish between image sets ( cf . Fig. 1), VLMs often fail by generating statements that violate the task constraints. In this example, the VLM proposes the rule ”contains candle or candles”, incorrectly satisfying one of the negative im-1Project page: ml-research.github.io/vision-language-programs program = (( and       
+
+> (exists_object (get_objects IMG) candles )(exists_object (get_objects IMG) birthday cake ))
+> "All positive images contain acandle or candles ."
+> Support Examples
+> pos neg
+> Support Examples
+> pos neg Violates:
+> !VLM Vision-Language Programs
+> +
+
+Figure 1. VLMs cannot reliably perform inductive logic learn-ing from images , failing to capture visual compositions like “can-dles and birthday cake” . Vision-Language Programs (VLP) em-ploy explicit symbolic reasoning to overcome such visual reason-ing errors while maintaining perceptual flexibility. ages. Such errors highlight the gap between pattern recog-nition and systematic reasoning in VLMs. Recent work attempts to address this gap through test-time scaling, where models “think” longer via extended chain-of-thought generation [33, 42]. While effective in some cases, this approach is computationally expensive and prone to contradictions or repetitive loops [12, 30, 43, 48]. This raises the question of whether language-based infer-ence alone is sufficient for robust reasoning. Neuro-symbolic (NeSy) AI offers a promising alterna-tive by integrating neural processing with structured sym-bolic inference [6, 17, 20, 26, 28, 29, 45]. This paradigm This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 17346 has demonstrated improved robustness, compositional gen-eralization, and interpretability, e.g ., over monolithic VLMs under domain shifts [15]. Hereby, program synthesis [9], which induces interpretable and logically consistent pro-grams from examples, provides a particularly natural mech-anism for implementing this integration in visual reason-ing tasks. However, existing neuro-symbolic approaches for visual reasoning face critical limitations. Methods ei-ther require explicit queries to drive program generation [10, 15, 37, 39], limiting their applicability to inductive reasoning tasks, or depend on domain-specific image en-coders, preventing generalization across diverse visual do-mains [28, 29, 45]. We therefore propose combining VLMs with program synthesis in form of VISION-LANGUAGE PROGRAMS (VLP) to overcome these shortcomings. Importantly, in-stead of embedding reasoning within the VLM, VLP lever-ages the model solely to produce structured visual descrip-tions that can be compiled into symbolic programs, de-coupling perception from reasoning. VLP automatically induces rules from small sets of labeled image examples by first discovering candidate symbols through VLM-based analysis, then defining VLM functions that extract struc-tured representations from images, which can be composed with symbolic reasoning functions in a domain-specific lan-guage. This allows the resulting programs to leverage neu-ral perception at execution time while maintaining symbolic interpretability and logical consistency. This dualistic pro-cess allows VLP to execute directly on images. Evaluations on both synthetic and real-world datasets demonstrate that even small VLMs, when embedded in our framework, surpass direct prompting, especially on tasks requiring complex logical reasoning. This hybrid approach thus leverages the perceptual priors of VLMs while en-abling symbolic reasoning, marking a crucial step toward models that not only achieve strong performance but also provide transparent, structured decision processes. To this end, we introduce: (i) VISION-LANGUAGE PRO-GRAMS, a framework combining VLMs with program syn-thesis to induce symbolic rules from labeled images with-out hand-crafted detectors; (ii) a domain-specific language integrating compositional VLM perception functions with symbolic reasoning operators; (iii) a probabilistic synthe-sis procedure that discovers and ranks programs by accu-racy and likelihood; (iv) comprehensive empirical evidence showing our approach outperforms direct prompting, partic-ularly on logically complex tasks; and (v) analysis demon-strating how programmatic structure enables shortcut detec-tion and mitigation through transparent decision processes. 
+
+## 2. Related Work Neuro-Symbolic Concept Induction. Neuro-symbolic AI [6, 17, 26] seeks to integrate the strengths of deep neural networks with the structure of symbolic reasoning. A com-mon approach is to extract structured representations from raw perceptual inputs, then perform rule learning over the resulting symbols [34, 38, 45, 47], for instance via induc-tive logic programming (ILP) [28, 29] or probabilistic logic frameworks [20, 31, 32]. While effective for complex syn-thetic scenes, their applicability to open-world settings is often limited due to reliance on pre-defined predicates and domain-specific object detectors for constructing interme-diate symbolic representations. 
+
+Program-based Visual Reasoning. A prominent re-cent approach to complex visual reasoning leverages pro-grams for systematic image analysis. Frameworks such as VisProg [10], ViperGPT [39], CodeVQA [37], and NeP-Tune [15] employ foundation models to generate executable programs conditioned on natural language instructions or questions. Their approaches demonstrate the power of com-bining symbolic representations with foundation models for structured reasoning. While these approaches generate pro-grams based on task-specific queries, our approach VLP focuses on inducing programs from labeled visual examples only, thereby uncovering programmatic representations that explain the conceptual differences between them. 
+
+Program synthesis [8] has long been successful in rule induction, with early efforts focusing on domains such as list processing and text editing [4, 9]. A benefit of explicit program synthesis over LLM-prompted approaches is the guarantee of syntactically valid and executable programs, eliminating formatting errors that can hinder downstream reasoning. More recent work extends these ideas to abstract reasoning tasks, such as the Abstract Reasoning Corpus [3], by leveraging foundation models to discover higher-level concepts [1, 40]. However, the intersection of program syn-thesis and foundation models for visual rule induction re-mains largely unexplored. An first step in this direction was taken by W¨ ust et al. [45], who proposed a program syn-thesis approach for visual concept induction, whereby pro-grams are induced from positive and negative visual sam-ples. However, their method relies on domain-specific ob-ject detectors to convert images into symbolic representa-tions, limiting its applicability. In contrast, VLP extends this idea by directly synthesizing programs from natural im-ages, eliminating the need for domain-specific pretraining and enabling broader applicability. 
+
+## 3. Vision Language Programs 
+
+We introduce VISION-LANGUAGE PROGRAMS (VLP), a framework designed to induce neuro-symbolic programs that explain the underlying visual rule from a set of labeled image examples. VLP combines the perceptual strengths of VLMs with structured reasoning in a Domain-Specific Language (DSL), allowing for explicit, interpretable, and systematic reasoning grounded in visual perception. 17347 p* = ((and (exists_object (get_objects IMG) birthday cake) (exists_object (get_objects IMG) candles)) 
+
+Inference @ Test:      
+
+> p*( )True p*( )False
+> -
+
+(i) Symbol Grounding VLM Type G
+
+> Query
+
+Task X          
+
+> Symbolic Functions FVLM Functions V
+> get_objects (IMG, objects, properties):
+> IMG, list[object], list[property] →list[list[object, property]]
+> get_actions (IMG, actions, objects)
+> IMG, list[action], list[object] →list[list[object, action]]
+> exists_object (s, object)
+> list[list[G]], object →bool
+> exists_object_with_property
+> (s, object, property)
+> list[list[G]], object, property →bool
+> ...
+
+(ii) DSL as Probabilistic Context-Free Grammar Program Operators O          
+
+> and, or, xor not eq?, gt?
+> bool, bool →bool bool →bool int, int →bool
+> birthday cake, ...
+> Objects Properties
+> colorful, lit, ... blow, burn, ...
+> Actions
+
+(iii) Program Synthesis     
+
+> ... ... ... ...  and exists_object (s, object) get_objects get_objects get_objects birthday cake IMG IMG birthday cake candles candles person exists_object (s, object) bool exists_object (s, object) IMG
+> 0.86 0.67 0.08
+
+Occurence-based Distribution   
+
+> birthday cake
+> count_object (s, object)
+> list[list[G]], object →int
+
+Figure 2. Overview of VISION-LANGUAGE PROGRAMS synthesis . Relevant variables are first discovered from the input examples (i) and used to construct a task-specific DSL, including VLM-based functions (ii). Program synthesis (iii) then searches this space to retrieve the most probable program that also achieves the highest accuracy on the input. VLP operates in three consecutive stages. First, dur-ing symbol grounding (i) , relevant object, property, and ac-tion symbols are grounded for the task at hand. Second, a Probabilistic Context-Free Grammar (ii) is formed from the Domain-Specific Language (DSL) and the previously grounded symbols, including symbolic and neural, VLM-based functions. This forms a probabilistic interface for program search based on visual inputs. Finally, program synthesis (iii) searches over the solution space created by the grammar to synthesize a program that best distinguishes positive from negative examples. The resulting output pro-gram captures the semantic relations between the input im-ages and can be executed on new test examples to infer new labels. We next detail each stage. 
+
+3.1. Problem Setup 
+
+We formulate inductive visual reasoning as the task of dis-covering a latent visual rule that explains a set of example images (denoted as few-shot examples in the remainder). Formally, let 
+
+X = {(I1, y 1), (I2, y 2), . . . , (In, y n)}
+
+denote a task, where each Ii is an input image and yi →
+
+{0, 1} is the corresponding binary label. A label yi = 1 
+
+indicates that Ii satisfies the latent visual rule (positive ex-ample), whereas yi = 0 indicates that it does not (negative example). Each task is additionally associated with a set of held-out query samples for evaluation. 
+
+3.2. Symbol Grounding 
+
+The first stage of VLP establishes an interface between con-tinuous visual inputs and discrete symbolic representations. This process, which we refer to as symbol grounding , maps perceptual information from images into structured, type-constrained symbols that form the atomic units for subse-quent reasoning. We define three fundamental symbol types 
+
+G = {object , property , action }.
+
+These types constrain the semantic roles that individual symbols play in downstream program construction. Rather than relying on a fixed vocabulary, the vocabulary is dy-namically adjusted based on the task at hand. This pre-serves generality and adaptation to novel domains and un-seen visual compositions. In detail, given a reasoning task 
+
+X , VLP provides task-specific groundings of these abstract types by querying a pretrained VLM M. For each symbol type Gi → G, the model proposes a set of groundings Ei:
+
+M(Gi, X ) = Ei, Ei = {ei, 1, . . . , e i,m i},
+
+where each e → Ei denotes an individual grounding for symbol type Gi, and mi is the number of symbols pro-posed for that type. For example, in Fig. 2 the symbols 
+
+birthday cake and candles ground the type object ,while colorful and lit ground the property type and 
+
+blow and burn ground type action . The process is guided by type-specific queries to M (cf . Sec. H.2). The result is a unified pool of symbols E := ⋃|G| 
+
+i=1 Ei
+
+that captures all objects, properties, and actions relevant to the current task. This pool acts as the semantic substrate for forming visual concepts. We note that although we consider three types in G in this work, the framework is not restricted to them. The types can be adapted or extended as needed. 17348 3.3. Vision-Language DSL 
+
+The second element of VLP is a Domain-Specific Lan-guage (DSL) [5] that formalizes an interface between per-ception and reasoning. Unlike task-specific DSLs, ours is VLP-specific: it defines a general symbolic interface that remains invariant across domains and tasks. While the grounded symbols capture task-specific semantics, the DSL defines the syntax and functional structures shared across all tasks. It includes a small set of syntactic primitives such as  
+
+> bool
+
+and int , and a dedicated type IMG , representing the input domain. Beyond these primitives, the DSL defines three function types: VLM functions , symbolic functions ,and program operators . VLM functions map perceptual features from images to symbolic representations, symbolic functions encode logical or arithmetic operations over these symbolic representations, and program operators compose these components into executable reasoning programs. 
+
+VLM functions V equip VLP with a perceptual interface to extract symbolic information from visual inputs using VLMs. Each function v → V takes as input an image I to-gether with a function-specific subset of the grounded sym-bol pool Ev ⊆ E, and outputs a structured symbolic repre-sentation s → S:
+
+v(I, Ev) = s. 
+
+In essence, VLM functions translate raw visual inputs into structured symbolic states. For example, the VLM func-tion get objects (see Fig. 2) relies only on the object and property groundings ( i.e ., Eget objects = Eobject ∪Eproperty), ex-tracting a structured object–property mapping for the given image. For the first input image (top left in Fig. 2), this mapping could be represented as:    
+
+> [[birthday cake], [candles, colorful]]
+
+.
+
+The output provides a symbolic representation of the se-mantics of an image for downstream reasoning. Since E
+
+is constant across task images, we omit this input in the re-mainder of the paper and write functions like get objects 
+
+and get actions as depending only on the image I.
+
+Symbolic functions F form the core reasoning primitives of VLP. They operate directly on the symbolic repre-sentations s and capture the relationships, attributes, and interactions among them. Each function represents an interpretable reasoning step. For instance, the function   
+
+> exists object(s, e)
+
+in Fig. 2 evaluates whether an ob-ject e appears in the representation s, returning a boolean. Other symbolic functions count objects or properties, verify the presence of specific actions, or symbol combinations. Collectively, these functions form the reasoning vocabulary of VLP, enabling structured queries over visual elements. 
+
+Program operators O specify how reasoning primitives in VLP can be composed. They encompass logical connec-tives ( AND , OR , NOT ) and comparison operators ( =, <, > ), enabling the construction of complex executable programs that represent abstract visual concepts. 
+
+3.4. DSL to Probabilistic Context-Free Grammar 
+
+To formalize program synthesis, VLP defines a Proba-bilistic Context-Free Grammar (PCFG) [5] derived directly from the type system of the DSL. This PCFG serves as a generative prior over the space of valid programs, enabling a systematic and efficient search for viable candidates. Formally, for the grammar Γ = (N, Σ, R, S, P ), the nonterminals N correspond to the set of all valid return types in our DSL: 
+
+T = G ∪ {IMG , bool , int , S} .
+
+The terminals Σ comprise the DSL functions ( V ∪ F ∪ O)and the grounded symbols E. Since the synthesized pro-gram must classify images, the start symbol S is strictly fixed to the return type bool .
+
+Grammar Construction. The production rules R are de-terministically generated from the type signatures of the DSL elements. A function f → Σ that takes arguments of types τ1, . . . , τk and returns τout yields the rule: 
+
+τout → f (τ1, . . . , τk).
+
+For example, the boolean operations, VLM functions, and grounded symbols yield production rules such as:         
+
+> bool →exists object (S,object )
+> S→get objects (IMG )
+> object →birthday cake .
+
+Recursively applying these rules expands the start symbol into a complete, type-consistent reasoning program. 
+
+Probabilistic Weighting. Because VLP is training-free, the production rules for structural DSL operations are as-signed uniform weights. We introduce a data-driven in-ductive bias exclusively through the terminal rules for the grounded symbols e → E.Rather than normalizing probabilities across symbol types, which would artificially penalize types with larger vocabularies by reducing their relative mass, we directly as-sign a score w(e) to each symbol e. This weight is based on the product of the symbol’s frequency and its precision in the positive support set: 
+
+w(e) = npos 
+
+Npos 
+
+· npos 
+
+npos + nneg 17349 where npos and nneg denote the number of occurrences of e
+
+in positive and negative examples respectively, and Npos is the total count of positive examples. To prevent zero-weight assignments when npos = 0 , we apply a small smoothing constant w(e) = 0 .01 .The unnormalized weights are used directly during pro-gram search to calculate the generative prior of a program, ensuring that highly discriminative symbols are prioritized regardless of how many other symbols share their type. 
+
+3.5. Program Synthesis 
+
+Given the grammar Γ, VLP performs program synthesis by searching for an executable program p that best explains the task X . Each program transforms an input image Ii into a boolean prediction ˆyi = p(Ii), whose correctness is evalu-ated against the ground-truth label yi.
+
+Program Search. The search systematically explores the space of candidate programs defined by the grammar. Specifically, we employ a top-down enumerative search starting from the start symbol bool . The search iteratively expands nonterminals, prioritizing derivations with higher cumulative rule weights to efficiently navigate the vast pro-gram space. For each fully expanded candidate program p,we compute its accuracy on X :Acc (p) = 1
+
+n
+
+> n
+
+∑
+
+> i=1
+
+1[p(Ii) = yi
+
+]
+
+as well as its generative prior W (p), which is the product of the weights of all production rules used to construct p. To improve efficiency, the outputs of all VLM functions V are precomputed for every Ii → X prior to search. Candidate programs are then ranked by a two-level crite-rion: Primary: accuracy Acc (p); Secondary: prior weight 
+
+W (p) to break ties. The top-ranked program p∗ is selected as the final solution ( cf . Fig. 2, bottom left). 
+
+## 4. Experiments 
+
+In the following, we evaluate VISION-LANGUAGE PRO-GRAMS on several datasets and tasks to assess neuro-symbolic VLP across various visual reasoning settings. We hereby address the following research questions: 
+
+(RQ1) Can VLP improve concept learning performance over VLMs across varying visual domains? 
+
+(RQ2) Can VLPs with non-reasoning models improve over dedicated reasoning models? 
+
+(RQ3) Do VLP models exhibit advantages over VLMs with an increased number of training samples? 
+
+(RQ4) Do VLP facilitate knowledge incorporation, e.g ., for shortcut mitigation? 
+
+Data. For the evaluation of our method, we use a set of different datasets across multiple domains that are based on synthetic and real-world images. Specifically, we evalu-ate on the datasets Bongard-HOI [13], Bongard-OpenWorld [44] and Bongard-RWR[19], which are based on real-world images and incorporate a diverse set of visual concepts. For a real-world dataset that provides more complex logi-cal rules, we utilize COCOLogic [36] and create 10 tasks from it, one for each class. For the synthetic dataset, we use CLEVR-Hans3 [34], where we leverage the three classes to construct three tasks with complex logical rules from it. The Bongard datasets provide 12 samples from which the target rule should be induced, 6 positives and 6 negatives. For the other two datasets, we take 20 balanced support samples. Additional details are provided in Suppl. A. 
+
+Experimental Setup. We incorporate and compare to a selection of open source VLMs with varying sizes. Namely, we utilize InternVL3-8B and InternVL3-14B [2], Kimi-VL-A3B-Instruct [18], as well as Qwen2.5-VL-72B [22] and Qwen3-VL-30B-A3B-Instruct [23]. We prompt a model three times using sampling-based generation and perform program synthesis using the Heap Search Algorithm from [5] with a 10 -second budget. The maximum program depth is 4 for Bongard-OpenWorld and Bongard HOI, and 6 for COCOLogic and CLEVR-Hans3. The DSL used for the experiments is provided in Suppl. G. In the context of RQ1 we compare the base models with and without VLP integration. In the context of RQ2 we compare instruction-tuned models with VLP to dedicated reasoning models Kimi-VL-A3B-Thinking [18], Qwen3-VL-30B-A3B-Thinking [23] and gpt-5 [21]. For RQ3 , we evaluate all models from RQ1 using an increased number of support samples and average their results. For evaluations regarding knowledge incorporation (RQ4 ) we use CLEVR-Hans3 to investigate how DSL ed-its can be used to improve performance and mitigate short-cut learning. Across all evaluations, model performance is measured using balanced accuracy, reflecting each model’s ability to correctly classify the query (test) images. 
+
+VLPs boost VLMs across domains (RQ1). In our first evaluation, we investigate the potential of our neuro-symbolic VLP framework to leverage the power of VLMs in diverse visual concept learning tasks. For this, we com-pare the performance of five different base VLMs with and without VLP processing on five datasets. We observe in Tab. 1 that VLPs obtain substantially higher results across all models, with improvements of up to 13 .5% on average across all datasets. Interestingly, model size appears to have minimal effect on VLP per-formance; however, smaller models ( e.g ., InternVL3-8B and Qwen2.5-VL-7B) tend to benefit most from VLP-based processing. The strongest improvements across all mod-17350 Table 1. Comparison of base VLMs and VLMs with VLP (averaged over three runs). Balanced accuracy (%) on 6-shot Bongard tasks and 10-shot logical reasoning benchmarks. Improvements (green / gray) denote changes relative to the baseline. Best results per model are shown in bold ; overall best results per dataset column are underlined. 
+
+Model Avg. Bongard Tasks (6-shot) Logical Reasoning (10-shot) 
+
+Bongard-HOI Bongard-OW Bongard-RWR COCOLogic CLEVR-Hans3 InternVL3-8B 57 .4 60 .5 59 .2 47 .2 71 .5 48 .3
+
+w/ VLP 70.9 (+13.5) 77.7 (+17.2) 67.5 (+8.3) 53.9 (+6.7) 81.0 (+9.5) 74.4 (+26.1) InternVL3-14B 61 .5 66 .9 62 .5 51 .4 78.4 48 .3
+
+w/ VLP 68.3 (+6.8) 74.3 (+7.4) 64.7 (+2.2) 52.8 (+1.4) 76 .7 (-1.7) 73.3 (+25.0) Kimi-VL-A3B-Instruct 58 .5 59 .8 58 .6 46 .4 77.9 50 .0
+
+w/ VLP 65.5 (+7.0) 69.4 (+9.6) 59.4 (+0.8) 52.5 (+6.1) 70 .1 (-7.8) 76.1 (+26.1) Qwen2.5-VL-7B-Instruct 60 .1 65 .2 66.2 49.7 73 .2 46 .1
+
+w/ VLP 69.5 (+9.4) 68.8 (+3.6) 62 .9 (-3.3) 49 .2 (-0.5) 80.5 (+7.3) 86.1 (+40.0) Qwen3-VL-30B-A3B-Instruct 63 .4 69 .0 68.5 55 .8 73 .9 50 .0
+
+w/ VLP 68.9 (+5.5) 74.5 (+5.5) 66 .3 (-2.2) 58.3 (+2.5) 79.1 (+5.2) 66.1 (+16.1) els occur on the compositionally complex CLEVR-Hans3 dataset, where the synthetic images are likely more out-of-distribution for pretrained VLMs, usually including 5 to 
+
+10 objects. This pattern suggests that structured reason-ing offers greater advantages when perceptual uncertainty is higher. Notably, none of the model encoders were specif-ically finetuned on these datasets, demonstrating that VLP grants domain-independent flexibility. Fig. 3 illustrates this effect of VLP’s decoupling of per-ception from reasoning on a Bongard-RWR task. When prompted directly, the base Qwen3-VL model proposes a complex rule but fails to identify the simple underlying con-cept of ”round vs. non-round objects,” ultimately classify-ing both test images as positive. In contrast, the same base model with VLP successfully discovers the program     
+
+> p∗=(exists property (get objects IMG) round )
+
+by first identifying individual objects in each image, then in-ferring through program search that all positive images con-tain objects with the property round . The resulting Vision-Language Program p∗ correctly classifies all test images. The only dataset where VLP does not achieve the overall best performance is Bongard-OpenWorld. Upon examining the failure cases on this dataset, we identified numerous an-notation errors ( cf . Suppl. F). In such cases, standard VLM prompting tends to generate plausible but loosely defined rules that accommodate these inconsistencies. In contrast, VLP ’s structured approach induces programs that remain logically consistent with the (incorrectly labeled) few-shot examples, but consequently fail the query samples. Within the context of RQ1, we additionally inves-tigate whether the observed improvements arise from the use of structured symbolic image representations (e.g ., get objects , get actions ) by comparing LLM-(exists_property (get_objects IMG) round)   
+
+> "The scene depicts a collection of items that
+> are typically associated with abundance or surplus, such as multiple instances of the same object or a large quantity of a single item."
+> VLM: Vision Language Program: Query Imgs VLM / VLP
+> Few-Shot Examples
+> Positive Positive ... ...
+> Negative Negative
+
+Figure 3. Qualitative comparison on Bongard-RWR. Direct VLM (Qwen3) prompting produces an incorrect rule about ”abun-dance”, misclassifying a query image. Qwen3 w/ VLP discovers a correct program that identifies round objects and achieves perfect query classification accuracy. based reasoning on symbolic inputs with VLP’s reason-ing in Suppl. Sec. C.1. The results indicate that, in fact, VLP’s performance gains are primarily driven by the sym-bolic search process rather than the representation format. Conclusively, the induced rules by VLP are more reliable than rules obtained by prompting the model directly, even with structured symbolic representations at hand. In summary, across these evaluations, we conclude that our neuro-symbolic VLP framework consistently enhances the reasoning capabilities of VLMs by effectively combin-ing visual perception with symbolic search. 17351 Table 2. Comparison between thinking and non-thinking mod-els with VLP . VLP performs comparably or better than thinking models while using significantly fewer tokens, and can even build upon thinking-based approaches for further improvements. COCOLogic CLEVR-Hans3 Acc Tokens Acc Tokens Kimi w/ Think 52 .2 106 , 446 30 .0 46 , 941                                
+
+> Kimi w/ VLP 68.3 43,958 83.3 6,584
+> Qwen3 w/ Think 81.8 108,346 46 .7106,922 Qwen3 w/ VLP 78 .822,341 68.3 5,052
+> GPT-5 w/ Think 78 .5115 ,813 65 .098 ,046
+> GPT-5 w/ VLP 81 .817,404 68 .38,058
+> GPT-5 w/ Think+ VLP 84.3 183 ,387 70.0 84 ,642
+
+Symbolic reasoning of VLPs outperforms VLM-based reasoning (RQ2). In our next evaluation, we compare the performance of VLP with instruction-tuned base VLMs to dedicated “reasoning” models. We focus on COCOLogic and CLEVR-Hans3 for this comparison, as these datasets exhibit the highest compositional and logical complexity, making them ideal testbeds for distinguishing structured symbolic reasoning from pure language-based inference. We compare Kimi-VL-A3B and Qwen3-VL-30B-Instruct with VLP to their “Thinking” counterparts. Additionally, we evaluate gpt-5 (high reasoning effort) against gpt-5-chat (no reasoning) and gpt-5 (low reasoning effort), both with VLP. We conduct the experiments with one run per model. The results in Tab. 2 show that integrating VLP with non-reasoning models yields substantial improvements over dedicated reasoning models in all cases except Qwen3 on COCOLogic. Moreover, VLP-based reasoning requires substantially fewer tokens than dedicated reasoning mod-els, despite executing more prompts, thereby demonstrat-ing greater computational efficiency. Interestingly, integrat-ing gpt-5 with low reasoning effort into VLP achieves im-provements over both gpt-5 with Thinking and gpt-5-chat with VLP, while increasing token count only moderately on COCOLogic and even reducing it on CLEVR-Hans3. This suggests that VLP reasoning provides an orthogonal enhancement to the thinking mode of VLMs, yielding com-plementary performance benefits. Overall, our findings suggest that VLP achieves strong reasoning performance while maintaining computational efficiency. We thus answer RQ2 affirmatively. 
+
+VLPs reliably integrate larger numbers of samples (RQ3). In many cases, having more samples for a specific task can provide valuable additional evidence for a concept and help refine it by excluding alternative explanations or shortcuts. In our third set of evaluations, we therefore ex-amine how VLP handles larger numbers of input images, Figure 4. VLP performance improves as more input images are provided , in contrast to baselines, which stagnate or decline. Results are aggregated over models from Table 1. particularly compared to the base VLM’s image processing capacity. As shown in Fig. 4, we increase the number of in-put images per task from 20 to 100 across the Bongard-HOI, COCOLogic, and CLEVR-Hans3 datasets. For a fair com-parison, the number of test images remains fixed in all runs, and we only consider concepts with sufficient support sam-ples ( cf . Suppl. A). For each dataset, we report the average performance across all VLM models from Tab. 1, compar-ing the base models with and without VLP. We observe that performance improves for models using VLPs, as the additional evidence helps iden-tify more accurate programs. For example, for the concept “ carrying surfboard ” in Bongard-HOI ( cf .Suppl. Fig. 6), InternVL3-14B with 20 task examples discovers the program ((exists action (get actions IMG) holding)) , which does not specify the object being held but still covers 96% of the few-shot examples. With 100 examples, however, the model retrieves a more precise program, including the actions holding and walking in combination with the object surfboard (cf . Sec. B.1). In contrast, the base VLMs do not benefit from an in-creased number of examples. Since they process all in-put images jointly, individual samples likely receive less attention, resulting in overly abstract learned representa-tions. E.g ., for the previous surfing task with 20 images, InternVL3-14B produces the concept “ The activity involves walking with or actively surfing on a surfboard in a beach or ocean setting ,” which is overly general and mistakenly includes negative examples ( surfing instead of carrying ). Overall, these results highlight that VLP can effectively leverage larger sets of input images by synthesizing more specific and semantically grounded programs, while base VLMs struggle to capitalize on the additional data. We hence answer RQ3 affirmatively. 
+
+VLPs enable interaction with the Solution Space of the Program (RQ4). An important feature of VLPs is their in-herent modularity, which allows users to inspect and in-17352 Figure 5. VLP performance on CLEVR-Hans3 with DSL ed-its. For InternVL3 size -related VLM functions were added, for Qwen3 shortcut-related colors ( red , gold ) removed. teract with individual processing steps. This enables tar-geted debugging of failure cases and refinement of solu-tions through step-specific feedback. To investigate how this facilitates intuitive interactions with the task’s solution space, valuable for model debugging and shortcut mitiga-tion [7, 27, 34, 35], we investigate the solutions of the mod-els InternVL3-8B and Qwen3-VL on the dataset CLEVR-Hans3 from Tab. 1. Here, we observed that, e.g ., InternVL3-8B seldom con-siders the size of the objects, which is a relevant prop-erty for the rules. Looking at the grounded properties and the object-property representations, we observed that even though the size properties, small and large , are discovered, they are not always used in the object-property represen-tation obtained by get objects . An explanation for this could be that the concept size is very relative and depends on the context. Fortunately, thanks to the flexibility of VLP one can very simply add VLM functions to the DSL that directly ask for the size of a given object ( cf . Sec. H.4) in relation 
+
+to the other objects. As Fig. 5 (left) highlights, by incorpo-rating these functions into the DSL the performance on the query samples improves substantially, i.e ., InternVL3-14B can now utilize this bias to achieve 96% accuracy. In contrast, when inspecting the results of Qwen3-VL, we identified that the VLPs indeed make use of the VLM-proposed properties, however in some cases a VLP falsely considers the colors ”red” and ”gold” as relevant properties. Manual inspection of corresponding images ( e.g . of task #2 in Suppl. Fig. 11), indeed identified these features as poten-tial shortcuts for the task. Equipped with such discoveries a human user can easily interact with the DSL by remov-ing ”red” and ”gold” from the available properties and by this targeted revision improve the model’s performance by 
+
+13 .3% (cf . Fig. 5 (right)). These evaluations demonstrated that even with limited data, solution quality can be increased by incorporating ad-ditional task knowledge, e.g ., in a human-in-the-loop set-ting. We therefore conclude RQ4 positively. 
+
+## 5. Discussion 
+
+Across our evaluations, we have observed that VLP effec-tively improves visual inductive reasoning in terms of pre-dictive performance improvements, but also model debug-ging. Below, we discuss additional considerations. Our failure analysis indicates that models occasionally exhibit errors limiting overall effectiveness ( cf . Suppl. E). These include formatting errors ( e.g ., Kimi produced mal-formed representations in ∼13% of COCOLogic cases) and incomplete property descriptions, where VLMs omit rele-vant properties despite perceiving them ( cf . Sec. E.2). Such perception failures constrain performance by limiting sym-bolic knowledge for reasoning. Notably, unlike opaque end-to-end VLMs, VLP enables tracing errors to individual im-ages, providing actionable insights for debugging. Looking forward to improving perceptual grounding quality, VLMs could be prompted for each symbol individu-ally rather than all at once ( e.g ., get objects ), though this would substantially increase prompt overhead. We view the current approach as an effective trade-off, with future work potentially pre-selecting promising symbols during search to reduce computational costs. Additionally, VLP currently lacks explicit object representations, limiting its use for spa-tial relations. Extending VLP with structured object repre-sentations would enable applications in expert domains like healthcare or mechanical engineering, where interactive hu-man feedback is valuable. Finally, a compelling frontier for future research lies in the automated expansion of the DSL, by enabling the frame-work to dynamically adapt its primitive set (including all functions, not only symbols) to the specificities of down-stream tasks. We provide an initial feasibility analysis and proof-of-concept for this adaptive approach in Suppl. D. 
+
+## 6. Conclusion 
+
+In this work, we introduced VISION-LANGUAGE PRO-GRAMS (VLP), a framework that integrates the percep-tual flexibility of VLMs with the systematic reasoning capabilities of program synthesis. By leveraging VLMs to generate structured symbolic descriptions that can be compiled into executable programs, VLP enable explicit composition, disambiguation, and, importantly, human-level interpretability beyond the natural language outputs of VLMs. Our empirical results across synthetic and real-world datasets show that VLP consistently improve gen-eralization and predictive performance compared to di-rect prompting. Our work demonstrates that VLMs can be naturally integrated into a programmatic framework as callable functions rather than monolithic end-to-end pre-dictors, bringing together the richness of neural vision-language representations with the reliability and controlla-bilty of symbolic program synthesis. 17353 Acknowledgments 
+
+This work was supported by the Priority Program (SPP) 2422 in the subproject “Optimization of active surface de-sign of high-speed progressive tools using machine and deep learning algorithms“ funded by the German Research Foundation (DFG). The Eindhoven University of Technol-ogy authors received support from their Department of Mathematics and Computer Science and the Eindhoven Ar-tificial Intelligence Systems Institute. Furthermore, this work has benefited from early stages of the Cluster of Ex-cellence ”Reasonable AI” funded by the German Research Foundation (DFG) under Germany’s Excellence Strategy (EXC-3057), funding will begin in 2026. We gratefully acknowledge support from the hes-sian.AI Service Center (funded by the Federal Ministry of Research, Technology and Space, BMFTR, grant no. 16IS22091) and the hessian.AI Innovation Lab (funded by the Hessian Ministry for Digital Strat-egy and Innovation, grant no. S-DIW04/0013/003). 
+
+## References 
+
+[1] Shraddha Barke, Emmanuel Anaya Gonzalez, Saketh Ram Kasibatla, Taylor Berg-Kirkpatrick, and Nadia Polikarpova. Hysynth: Context-free LLM approximation for guiding pro-gram synthesis. Advances in Neural Information Processing Systems , 37, 2024. 2 [2] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, and Lewei Lu. InternVL: Scaling up vision foundation models and aligning for generic visual-linguistic tasks. In IEEE/CVF Conference on Computer Vision and Pattern Recognition ,2024. 5 [3] Franc ¸ois Chollet. On the measure of intelligence. arXiv preprint arXiv:1911.01547 , 2019. 2 [4] Kevin Ellis, Lionel Wong, Maxwell Nye, Mathias Sable-Meyer, Luc Cary, Lore Anaya Pozo, Luke Hewitt, Armando Solar-Lezama, and Joshua B. Tenenbaum. Dreamcoder: growing generalizable, interpretable knowledge with wake-sleep Bayesian program learning. Philosophical Transac-tions of the Royal Society A , 381, 2023. 2 [5] Nathana¨ el Fijalkow, Guillaume Lagarde, Th´ eo Matricon, Kevin Ellis, Pierre Ohlmann, and Akarsh Nayan Potta. Scal-ing neural program synthesis with distribution-based search. In AAAI Conference on Artificial Intelligence , 2022. 4, 5 [6] Artur d’Avila Garcez, Tarek R. Besold, Luc De Raedt, Peter F¨ oldiak, Pascal Hitzler, Thomas Icard, Kai-Uwe K¨ uhnberger, Luis C. Lamb, Risto Miikkulainen, and Daniel L. Silver. Neural-symbolic learning and reasoning: contributions and challenges. In AAAI Spring Symposium Series , 2015. 1, 2 [7] Robert Geirhos, J¨ orn-Henrik Jacobsen, Claudio Michaelis, Richard S. Zemel, Wieland Brendel, Matthias Bethge, and Felix A. Wichmann. Shortcut learning in deep neural net-works. Nature Machine Intelligence , 2020. 8 [8] Sumit Gulwani. Automating string processing in spread-sheets using input-output examples. ACM SIGPLAN Notices ,46(1):317–330, 2011. 2 [9] Sumit Gulwani, Oleksandr Polozov, and Rishabh Singh. Pro-gram synthesis. Foundations and Trends in Programming Languages , 4, 2017. 2 [10] Tanmay Gupta and Aniruddha Kembhavi. Visual program-ming: Compositional visual reasoning without training. In 
+
+IEEE/CVF Conference on Computer Vision and Pattern Recognition , 2023. 2 [11] Lukas Helff, Wolfgang Stammer, Hikaru Shindo, Deven-dra Singh Dhami, and Kristian Kersting. V-LoL: A diagnos-tic dataset for visual logical learning. Journal of Data-centric Machine Learning Research , 2024. 1 [12] Lukas Helff, Ahmad Omar, Felix Friedrich, Antonia W¨ ust, Hikaru Shindo, Rupert Mitchell, Tim Woydt, Patrick Schramowski, Wolfgang Stammer, and Kristian Kersting. SLR: Automated synthesis for scalable logical reasoning. 
+
+arXiv preprint arXiv:2506.15787 , 2025. 1 [13] Huaizu Jiang, Xiaojian Ma, Weili Nie, Zhiding Yu, Yuke Zhu, and Anima Anandkumar. Bongard-HOI: Benchmark-ing few-shot visual reasoning for human-object interactions. In IEEE/CVF Conference on Computer Vision and Pattern Recognition , 2022. 5, 1 [14] Justin Johnson, Bharath Hariharan, Laurens Van Der Maaten, Li Fei-Fei, C. Lawrence Zitnick, and Ross Girshick. CLEVR: A diagnostic dataset for compositional language and elementary visual reasoning. In IEEE/CVF Conference on Computer Vision and Pattern Recognition ,2017. 1 [15] Danial Kamali and Parisa Kordjamshidi. NePTune: A neuro-pythonic framework for tunable compositional reasoning on vision-language. In The Fourteenth International Confer-ence on Learning Representations , 2026. 2 [16] Amita Kamath, Jack Hessel, and Kai-Wei Chang. What’s “up” with vision-language models? Investigating their strug-gle with spatial reasoning. In Conference on Empirical Meth-ods in Natural Language Processing , 2023. 1 [17] Henry Kautz. The third AI summer: AAAI Robert S. Engel-more memorial lecture. AI Magazine , 2022. 1, 2 [18] Kimi Team. Kimi-VL technical report, 2025. 5 [19] Miko łaj Ma łki´ nski, Szymon Pawlonka, and Jacek Ma´ ndziuk. Reasoning limitations of multimodal large language models. a case study of bongard problems. In Forty-second Interna-tional Conference on Machine Learning , 2025. 5, 1, 13 [20] Robin Manhaeve, Sebastijan Dumancic, Angelika Kimmig, Thomas Demeester, and Luc De Raedt. DeepProbLog: Neu-ral probabilistic logic programming. In Advances in Neural Information Processing Systems , 2018. 1, 2 [21] OpenAI. GPT-5. https://openai.com/index/ introducing-gpt-5/ , 2025. Accessed: 2025-11-04. 5[22] Qwen Team. Qwen2.5-VL, 2025. 5 [23] Qwen Team. Qwen3 technical report, 2025. 5 [24] Pooyan Rahmanzadehgervi, Logan Bolton, Moham-mad Reza Taesiri, and Anh Totti Nguyen. Vision language models are blind. In Asian Conference on Computer Vision ,2024. 1 17354 [25] Gabriel Herbert Sarch, Snigdha Saha, Naitik Khandelwal, Ayush Jain, Michael J. Tarr, Aviral Kumar, and Katerina Fragkiadaki. Grounded reinforcement learning for visual reasoning. In The Thirty-ninth Annual Conference on Neural Information Processing Systems , 2025. 1 [26] Md Kamruzzaman Sarker, Lu Zhou, Aaron Eberhart, and Pascal Hitzler. Neuro-symbolic artificial intelligence. AI Communications , 34, 2021. 1, 2 [27] Patrick Schramowski, Wolfgang Stammer, Stefano Teso, Anna Brugger, Franziska Herbert, Xiaoting Shao, Hans-Georg Luigs, Anne-Katrin Mahlein, and Kristian Kersting. Making deep neural networks right for the right scientific reasons by interacting with their explanations. Nature Ma-chine Intelligence , 2, 2020. 8 [28] Hikaru Shindo, Viktor Pfanschilling, Devendra Singh Dhami, and Kristian Kersting. αILP: thinking visual scenes as differentiable logic programs. Machine Learning , 2023. 1, 2 [29] Hikaru Shindo, Viktor Pfanschilling, Devendra Singh Dhami, and Kristian Kersting. Learning differentiable logic programs for abstract visual reasoning. Machine Learning ,2024. 1, 2 [30] Parshin Shojaee, Seyed Iman Mirzadeh, Keivan Alizadeh, Maxwell Horton, Samy Bengio, and Mehrdad Farajtabar. The illusion of thinking: Understanding the strengths and limitations of reasoning models via the lens of problem com-plexity. In The Thirty-ninth Annual Conference on Neural Information Processing Systems , 2025. 1 [31] Arseny Skryagin, Wolfgang Stammer, Daniel Ochs, De-vendra Singh Dhami, and Kristian Kersting. Neural-probabilistic answer set programming. In International Con-ference on Principles of Knowledge Representation and Rea-soning , 2022. 2 [32] Arseny Skryagin, Daniel Ochs, Devendra Singh Dhami, and Kristian Kersting. Scalable neural-probabilistic answer set programming. Journal of Artificial Intelligence Research ,2023. 2 [33] Charlie Victor Snell, Jaehoon Lee, Kelvin Xu, and Aviral Kumar. Scaling LLM test-time compute optimally can be more effective than scaling parameters for reasoning. In The Thirteenth International Conference on Learning Represen-tations , 2025. 1 [34] Wolfgang Stammer, Patrick Schramowski, and Kristian Kersting. Right for the right concept: Revising neuro-symbolic concepts by interacting with their explanations. In IEEE/CVF Conference on Computer Vision and Pattern Recognition , 2021. 2, 5, 8, 1 [35] David Steinmann, Felix Divo, Maurice Kraus, Antonia W¨ ust, Lukas Struppek, Felix Friedrich, and Kristian Kerst-ing. Navigating shortcuts, spurious correlations, and con-founders: From origins via detection to mitigation. arXiv preprint arXiv:2412.05152 , 2024. 8 [36] David Steinmann, Wolfgang Stammer, Antonia W¨ ust, and Kristian Kersting. Object centric concept bottlenecks. Ad-vances in Neural Information Processing Systems , 2025. 5, 1[37] Sanjay Subramanian, Medhini Narasimhan, Kushal Khangaonkar, Kevin Yang, Arsha Nagrani, Cordelia Schmid, Andy Zeng, Trevor Darrell, and Dan Klein. Modu-lar visual question answering via code generation. In Annual Meeting of the Association for Computational Linguistics ,2023. 2 [38] Vishal Sunder, Ashwin Srinivasan, Lovekesh Vig, Gautam Shroff, and Rohit Rahul. One-shot information extrac-tion from document images using neuro-deductive program synthesis. In International Workshop on Neural-Symbolic Learning and Reasoning , 2019. 2 [39] D´ ıdac Sur´ ıs, Sachit Menon, and Carl Vondrick. ViperGPT: Visual inference via python execution for reasoning. In 
+
+IEEE/CVF International Conference on Computer Vision ,2023. 2 [40] Ruocheng Wang, Eric Zelikman, Gabriel Poesia, Yewen Pu, Nick Haber, and Noah D. Goodman. Hypothesis search: In-ductive reasoning with language models. In International Conference on Learning Representations , 2024. 2 [41] Yiqi Wang, Wentao Chen, Xiaotian Han, Xudong Lin, Hait-eng Zhao, Yongfei Liu, Bohan Zhai, Jianbo Yuan, Quanzeng You, and Hongxia Yang. Exploring the reasoning abilities of multimodal large language models (MLLMs): A compre-hensive survey on emerging trends in multimodal reasoning. 
+
+arXiv preprint arXiv:2401.06805 , 2024. 1 [42] Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten Bosma, Fei Xia, Ed Chi, Quoc V. Le, and Denny Zhou. Chain-of-thought prompting elicits reasoning in large lan-guage models. Advances in Neural Information Processing Systems , 2022. 1 [43] Guojun Wu. It’s not that simple. An analysis of simple test-time scaling. arXiv preprint arXiv:2507.14419 , 2025. 1 [44] Rujie Wu, Xiaojian Ma, Zhenliang Zhang, Wei Wang, Qing Li, Song-Chun Zhu, and Yizhou Wang. Bongard-OpenWorld: Few-shot reasoning for free-form visual con-cepts in the real world. In International Conference on Learning Representations , 2024. 5, 1 [45] Antonia W¨ ust, Wolfgang Stammer, Quentin Delfosse, De-vendra Singh Dhami, and Kristian Kersting. Pix2Code: Learning to compose neural visual concepts as programs. In 
+
+Conference on Uncertainty in Artificial Intelligence , 2024. 1, 2 [46] Antonia W¨ ust, Tim Tobiasch, Lukas Helff, Inga Ibs, Wolf-gang Stammer, Devendra Singh Dhami, Constantin A. Rothkopf, and Kristian Kersting. Bongard in wonderland: Visual puzzles that still make AI go mad? In International Conference on Machine Learning , 2025. 1, 13 [47] Yuan Yang and Le Song. Learn to explain efficiently via neural logic inductive learning. In International Conference on Learning Representations , 2020. 2 [48] Zhiyuan Zeng, Qinyuan Cheng, Zhangyue Yin, Yunhua Zhou, and Xipeng Qiu. Revisiting the test-time scaling of o1-like models: Do they truly possess test-time scaling ca-pabilities? In Annual Meeting of the Association for Compu-tational Linguistics , 2025. 1 [49] Yizhe Zhang, He Bai, Ruixiang Zhang, Jiatao Gu, Shuangfei Zhai, Josh Susskind, and Navdeep Jaitly. How far are we from intelligent visual deductive reasoning? ICLR Work-shop: How Far Are We From AGI , 2024. 1 17355 [50] Kankan Zhou, Eason Lai, Wei Bin Au Yeong, Kyriakos Mouratidis, and Jing Jiang. Rome: Evaluating pre-trained vision-language models on reasoning beyond visual com-mon sense. Findings of the Association for Computational Linguistics (EMNLP) , 2023. 1 17356

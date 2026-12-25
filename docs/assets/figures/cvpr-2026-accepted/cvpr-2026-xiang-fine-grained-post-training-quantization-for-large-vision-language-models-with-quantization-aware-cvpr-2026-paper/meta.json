@@ -1,0 +1,86 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xiang-fine-grained-post-training-quantization-for-large-vision-language-models-with-quantization-aware-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 1,
+      "index": 1,
+      "width": 472,
+      "height": 368
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xiang-fine-grained-post-training-quantization-for-large-vision-language-models-with-quantization-aware-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 1,
+      "index": 2,
+      "width": 472,
+      "height": 367
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xiang-fine-grained-post-training-quantization-for-large-vision-language-models-with-quantization-aware-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 3,
+      "index": 3,
+      "width": 590,
+      "height": 580
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xiang-fine-grained-post-training-quantization-for-large-vision-language-models-with-quantization-aware-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 3,
+      "index": 4,
+      "width": 590,
+      "height": 580
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xiang-fine-grained-post-training-quantization-for-large-vision-language-models-with-quantization-aware-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 3,
+      "index": 5,
+      "width": 596,
+      "height": 580
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xiang-fine-grained-post-training-quantization-for-large-vision-language-models-with-quantization-aware-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 3,
+      "index": 6,
+      "width": 598,
+      "height": 580
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xiang-fine-grained-post-training-quantization-for-large-vision-language-models-with-quantization-aware-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 3,
+      "index": 7,
+      "width": 591,
+      "height": 580
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xiang-fine-grained-post-training-quantization-for-large-vision-language-models-with-quantization-aware-cvpr-2026-paper/fig-008.webp",
+      "caption": "",
+      "page": 3,
+      "index": 8,
+      "width": 590,
+      "height": 580
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xiang-fine-grained-post-training-quantization-for-large-vision-language-models-with-quantization-aware-cvpr-2026-paper/fig-009.webp",
+      "caption": "",
+      "page": 3,
+      "index": 9,
+      "width": 592,
+      "height": 580
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-xiang-fine-grained-post-training-quantization-for-large-vision-language-models-with-quantization-aware-cvpr-2026-paper/fig-010.webp",
+      "caption": "",
+      "page": 3,
+      "index": 10,
+      "width": 591,
+      "height": 580
+    }
+  ]
+}

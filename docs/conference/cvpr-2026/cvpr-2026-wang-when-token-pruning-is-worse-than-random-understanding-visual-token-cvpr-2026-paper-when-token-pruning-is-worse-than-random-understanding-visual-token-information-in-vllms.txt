@@ -1,0 +1,357 @@
+Title: When Token Pruning is Worse than Random: Understanding Visual Token Information in VLLMs
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Wang_When_Token_Pruning_is_Worse_than_Random_Understanding_Visual_Token_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:52:06 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# When Token Pruning is Worse than Random: Understanding Visual Token Information in VLLMs 
+
+## Yahong Wang 1,∗ Juncheng Wu 2,3,∗ Zhangkai Ni 1,† Longzhen Yang 1 Yihang Liu 1
+
+## Chengmei Yang 1 Ying Wen 4 Lianghua He 1,5,† Xianfeng Tang Hui Liu 3 Yuyin Zhou 2
+
+> 1
+
+## Tongji University 2University of California, Santa Cruz 3Amazon 
+
+> 4
+
+## East China Normal University 5Shanghai Eye Disease Prevention and Treatment Center 
+
+## Abstract 
+
+Vision Large Language Models (VLLMs) incur high computational costs due to their reliance on hundreds of visual tokens to represent images. While token pruning of-fers a promising solution for accelerating inference, this pa-per, however, identifies a key observation: in deeper lay-ers (e.g., beyond the 20th), existing training-free pruning methods perform no better than random pruning. We hy-pothesize that this degradation is caused by “vanishing to-ken information” , where visual tokens progressively lose their salience with increasing network depth. To validate this hypothesis, we quantify a token’s information content by measuring the change in the model output probabilities upon its removal. Using this proposed metric, our analy-sis of the information of visual tokens across layers reveals three key findings: (1) As layers deepen, the information of visual tokens gradually becomes uniform and eventually vanishes at an intermediate layer, which we term as “infor-mation horizon”, beyond which the visual tokens become redundant; (2) The position of this horizon is not static; it extends deeper for visually intensive tasks, such as Opti-cal Character Recognition (OCR), compared to more gen-eral tasks like Visual Question Answering (VQA); (3) This horizon is also strongly correlated with model capacity, as stronger VLLMs (e.g., Qwen2.5-VL) employ deeper visual tokens than weaker models (e.g., LLaVA-1.5). Based on our findings, we show that simple random pruning in deep lay-ers efficiently balances performance and efficiency. More-over, integrating random pruning consistently enhances existing methods. Using DivPrune with random prun-ing achieves state-of-the-art results, maintaining 96.9% of Qwen-2.5-VL-7B performance while pruning 50% of visual tokens. The code is available at https://github. com/YahongWang1/Information-Horizon .   
+
+> * Equal contribution
+> †Corresponding authors: {zkni, helianghua }@tongji.edu.cn
+
+## 1. Introduction 
+
+Vision Large Language models (VLLMs) [3, 5, 7, 17, 21, 46] have achieved remarkable success on a wide range of multi-modal tasks including knowledge QA [12, 15, 26], spatial reasoning [8, 32, 44] and OCR [25, 30, 33], by inte-grating a visual encoder [7, 31, 41] with the large language model [2, 9, 34, 35]. However, VLLMs usually convert the image into extensive visual tokens, which dominate the in-put sequence length and significantly slow down the infer-ence process. Reducing the number of visual tokens is therefore crit-ical for efficient VLLM deployment, and various training-free token pruning strategies have been explored, which can be classified into two main categories according to their cri-teria for selecting visual tokens for pruning: (1) importance-based methods, which determine the token importance via attention weights and discard tokens deemed less impor-tant [6, 23, 40, 43, 45]; (2) diversity-based methods, which assess the similarity between tokens and remove the redun-dant ones [1, 4, 36, 38]. These techniques exhibit promis-ing performance in significantly reducing inference cost while maintaining the majority of VLLMs’ performance. However, we observe a notable limitation: in deep lay-ers of VLLMs’ language decoder, existing token pruning methods perform similarly or even worse than random pruning (i.e. , randomly selecting tokens to remove). As shown in Figure 1 and Figure 2, we employ various token pruning methods at different layers of the LLaVA-1.5-7B model [22] and Qwen-2.5-VL-7B [3]. On LLaVA-1.5-7B, none of the evaluated pruning methods show better perfor-mance than random pruning in the deeper layers ( e.g. , 16th to 20th), across three benchmarks [12, 19, 26]. A similar trend is observed on Qwen-2.5-VL-7B, where random prun-ing becomes competitive after the 21st layer on MME [12] and after the 24th layer on TextVQA [33]. More results are provided in the Sec. 9. These findings lead to an intrigu-ing question: when performing no better than random, can these pruning methods identify visual tokens containing in-This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 31910 3 10 16 20 
+
+Layer 
+
+1500 1600 1700 1800 1900 
+
+> Total Score
+
+MME 
+
+3 10 16 20 
+
+Layer 
+
+67 68 69 70 ScienceQA 
+
+3 10 16 20 
+
+Layer 
+
+70 80 90 POPE 
+
+FastV SparseVLM DART Divprune Random pruning Figure 1. Existing token pruning methods exhibit similar performance to random pruning at deeper layers. We compare various pruning methods on LLaVA-1.5-7B model and three benchmarks, with 90% of visual tokens are pruned within a given language decoder layer. 1 7 14 21 24           
+
+> Layer
+> 1800 2000 2200
+> Total Score
+> MME
+> 1714 21 24 27
+> Layer
+> 60 70 80 TextVQA
+> FastV SparseVLM DART Divprune Random pruning
+
+Figure 2. We compare various pruning methods on Qwen-2.5-VL-7B model using the MME and TextVQA benchmarks. At each decoder layer, 87.5% of the visual tokens are removed. 
+
+formation necessary to produce the answer? 
+
+To answer this question, we firstly propose to estimate a visual token’s information by measuring changes in model output probabilities when this token is removed. Specifi-cally, as illustrated in Figure 4, we initially prune all visual tokens except the target one at a specific layer and calcu-late the model’s predicted probability on the ground-truth label. Subsequently, we further remove this visual token at the same layer, forcing the model to rely solely on text to-kens. Finally, the difference in probabilities with and with-out the target visual token serves as the estimate of its infor-mation at the specified layer. Experimental evidence illus-trates the effectiveness of the proposed information model-ing: removing low-information tokens based on our defini-tion consistently improves the model’s performance. From the lens of visual token information, we rethink the failure of existing token pruning methods in deep lay-ers. Our experimental results demonstrate that: most prun-ing techniques effectively retain visual tokens with high in-formation up to the 10th layer of the LLaVA-1.5-7B model. Beyond the 14th layer, however, random pruning similarly maintains visual token information. The primary cause is that visual token information vanishes uniformly as layers deepen, ultimately reaching zero beyond a specific layer (see Figure 7), which we term as “ information horizon ”. In fact, the visual tokens after the information horizon could be entirely removed without compromising the model’s perfor-mance. We further illustrate that the position of the informa-tion horizon is dynamic, influenced by two primary factors. (1) Task visual complexity: comparing to tasks where the model simply answers knowledge questions based on ob-jects [12, 26] (see Figure 3(a)), the tasks demanding more visual cues [25, 30, 33], as shown Figure 3(b), depend on deeper layer visual tokens; (2) Model visual capability: for the same task, the models with superior visual abilities ( e.g. ,Qwen-2.5-VL-7B [3]) can exploit deeper layers visual to-kens than less advanced models like LLaVA-1.5-7B [22], extending its information horizon to deeper layers. Due to the dynamic information horizon, removing all visual tokens at a fixed layer could hinder performance in tasks with higher visual complexity or for models with en-hanced visual abilities. In this paper, we demonstrate that simply integrating random pruning with existing pruning methods can more effectively balance inference efficiency and accuracy across various datasets. For example, in the case of Qwen-2.5-VL-7B, combining random pruning with DART enhances performance on OCRBench from 75.5% to 77.9%, maintaining 93.9% of the initial model perfor-mance while removing 50% visual tokens. For LLaVA-1.5-7B, employing DivPrune + Random pruning results in a 6.7% improvement on MMBench compared to using only DivPrune (61.3% vs. 54.6%). Alternatively, arming LLaVA with DART + Random pruning, the CUDA latency and FLOPs can decrease by 73.0% and 74.4%, while maintain-ing 91.6% of its original performance. Our contributions are summarized as follows: • We propose to quantify the visual token information in VLLMs by calculating the change in output probabilities, demonstrating that removing low-information visual to-kens improves the model’s performance. • We observe that the information in visual tokens grad-ually becomes uniform and eventually disappears at an intermediate layer (information horizon). Post this layer, visual tokens can be discarded without affecting model performance. 31911 Question: Is this photo taken in a place of baseball field?             
+
+> Answer: Yes
+> Question: What is the brand of this camera?
+> Answer: DAKOTA DIGITAL
+> Question: Is this an image of Beijing Guozijian?
+> Answer: Yes
+> Question: What kind of beer is this?
+> Answer: ALE
+> Lower Visual Complexity Higher Visual Complexity
+> Text
+> (a) (b) Figure 3. Tasks with different visual complexity. Low visual complexity tasks only require the VLLM to identify global information such as the main scene, while tasks with higher visual complexity require the model to focus on visual details.
+
+• We demonstrate that both task visual complexity and model visual capability impact the position of informa-tion horizon, illustrating that integrating random pruning with existing pruning methods could more effectively bal-ance the performance and efficiency. 
+
+## 2. Related Work 
+
+Visual Large Language Model. Visual Large Lan-guage Models (VLLMs) demonstrate impressive capabil-ities, showing strong performance on diverse multimodal tasks [14, 17] including (i) perception & grounding [12, 19, 27], (ii) knowledge-intensive multimodal reasoning [13, 15, 26], and (iii) text-centric understanding that requires reading in-image text [25, 28, 33]. A typical VLLM com-prises three components: (i) a vision encoder, (ii) a vi-sion–language connector, and (iii) a pretrained large lan-guage model for reasoning and generation. While this ar-chitecture has become the dominant paradigm, it incurs high computational costs as VLLMs often encode images into numerous tokens. For example, LLaVA-1.5 encodes a 336 × 336 image into 576 tokens [22], while Qwen2.5-VL can produce thousands of tokens for high-resolution im-ages [3]. Long visual sequences introduce substantial com-putational overhead, urging further research on sparsifica-tion to reduce redundancy while preserving essential infor-mation for downstream tasks. 
+
+Visual Token Pruning. To mitigate the computational overhead introduced by long visual sequences, recent works explore visual token pruning as an efficient acceleration strategy. Existing training-free visual token pruning meth-ods can be broadly divided into two categories: importance-based and diversity-based . Importance-based methods 
+
+rely on task-driven importance signals, typically guided by attention [6, 16, 39, 43, 45]. FastV [6] exploits the at-tention of the final text token, which directly determines the next output token, as a principled signal to eliminate redundant visual tokens, while SparseVLM [43] adopts a two-stage strategy by first selecting salient text tokens and subsequently leveraging their attention to more precisely guide visual token pruning. SGL [45] introduces a small-to-large guidance paradigm, where global attention aggre-gated from a small VLLM is used to guide token prun-ing in a large VLLM. PDrop [39] performs pruning pro-gressively across layers leverages the attention of the final text token. Despite their effectiveness, importance-based methods inherently rely on attention maps, making them in-compatible with FlashAttention [10, 11]. Diversity-based methods typically calculates similarity between visual to-kens and removes redundant tokens, offering efficient ac-celeration compatibility [1, 4, 18, 38, 42]. For example, DART [38] prunes redundant tokens by explicitly measur-ing duplication, and DivPrune [1] formulates token pruning as a Max–Min Diversity Problem to maximize the diversity of retained tokens. Although both categories strike a rea-sonable balance between inference speed and accuracy, we observe that, as depicted in Figure 1, pruning at deeper lay-ers can lead to performance similar to random pruning. This motivates our investigation into the role and characteristics of visual tokens at deep layers. 
+
+## 3. Methodology 
+
+In this section, we first provide an overview of VLLM in Sec. 3.1, and introduce the definition of visual token in-formation in Sec. 3.2. Subsequently, Sec. 3.3 demonstrates the effectiveness of the proposed information modeling via experimental evidence. 
+
+3.1. Preliminary: Vision Large Language Model 
+
+Current mainstream architectures of Vision Large Language Models (VLLMs) follow a common design paradigm, con-sisting of a visual encoder, a modality projector, and a lan-guage decoder. Given an input image Xv , a pretrained vi-sual encoder ( e.g. , CLIP [31] or SigLIP [41] vision encoder) 31912 ... ... ... ... ... ... 
+
+> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> What What What kind kind kind
+
+## Question: 
+
+What kind of animal is 
+
+shown in the picture? 
+
+Removed visual token 
+
+Text Image 
+
+Target visual token LLM  Layer  1 ~ 
+
+> :
+> <img> <img> <img>
+> LLM  Layer  +1 ~ L
+
+## After -th layer 
+
+0.2 
+
+0.15 0.3 
+
+0.3 0.15 
+
+0.1 
+
+## Output logits 
+
+Without target token : :
+
+0.1 
+
+> <img> <img> <img> What What What
+
+Keep target 
+
+visual token Prune all visual tokens 
+
+## ( )= 0.3-0.1 =0.2 iI<img> <img> <img>  
+
+> kind kind kind
+
+... ...   
+
+> What What What kind kind kind
+
+... ... 
+
+With target token Saved text token : :
+
+0.2  
+
+> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> <img> ii
+
+iFigure 4. Illustration of our framework for computing visual token information . At the i-th layer of VLLM’s language decoder, we firstly remove all other visual tokens except the target one and run one forward pass. Next we additionally run another forward pass by further removing the only one visual token. The difference between these two output probabilities on the ground-truth label defines the information score I i(Vk ).
+
+is used to extract image features Zv = g(Xv ), where g(·)
+
+denotes the visual encoder. To align visual and language modalities, a projection module maps Zv into visual em-beddings V ∈ Rd×Nv , where d denotes the embedding dim and Nv is the number of visual tokens, which is fixed as 576 in LLaVA-1.5 [22] or scales based on image resolu-tion in Qwen2.5-VL [3]. Subsequently, V is fed into a pre-trained language decoder fθ (·), which integrates both visual and textual embeddings to predict the probability of the next generated token in an auto-regressive manner: 
+
+p(gi) = fθ (V, T, G1: i−1), gi = arg max  
+
+> x
+
+p(x) (1) where T ∈ Rd×Nt represents the embeddings of input tex-tual tokens ( e.g. , instruction and question), gi is the i-th gen-erated token, and p(gi) denotes its probability distribution over the vocabulary. G1: i−1 ∈ R(i−1) ×d represents the em-beddings of previously generated tokens. At each decoding step, the token with the highest predicted probability is ap-pended to the generated sequence, which is then used as input for the next step. Throughout this section, we concen-trate on the prefill step, which predicts the first output token 
+
+probability as p(g1) = fθ (V, T).
+
+3.2. Visual Token Information 
+
+Let V = {1, . . . , N v } denote the set of indices for the visual tokens, y ∈ { 1, . . . , |V |} represent the vocabulary index of the first generated token in the ground-truth answer, where 
+
+|V | is the length of the vocabulary. For a specific visual token index k ∈ V , we denote the information contributed by Vk at the i-th layer of VLLM’s decoder as I i(Vk). As illustrated in Figure 4, to estimate I i(Vk), we measure the change in the probability of the first generated token g1 on 
+
+y when Vk is removed at the i-th layer. Specifically, let Hiv , Hit = f 1: iθ (V, T) denote the hidden states of the visual and text embeddings after the first i lay-ers of the decoder fθ (·), and Hiv = {Hi
+
+> 1
+
+, Hi
+
+> 2
+
+, . . . , HiNv }.To isolate the interference from other visual tokens, we first employ a binary mask M ∈ { 0, 1}1×Nv to remove all visual tokens except Hik:
+
+Mj =
+
+(
+
+1 if j = k, 
+
+0 otherwise . (2) The masked visual representation is ˆHiv = Hiv ⊙ M, where 
+
+⊙ denotes element-wise multiplication. Next, we pass the masked hidden states through the remaining decoder layers 
+
+f i+1: Lθ , where L denotes the total number of decoder layers in the model, to yield a distribution over the vocabulary: 
+
+p(g1) = f i+1: Lθ ( ˆHiv , Hit). (3) The probability assigned to the ground-truth label y could be represented as: 
+
+pk = p(g1)[ y]. (4) Subsequently, to measure the incremental contribution of 
+
+Vk, we compare pk with the probability predicted using no visual information after the i-th layer. Specifically, we set 
+
+ˆHiv = 0 to force the model to rely solely on text hidden states: 
+
+ptext = f i+1: Lθ (0, Hit)[ y]. (5) Finally, the information attributed to token Xk at layer i is defined as: Ii(Vk) = pk − ptext , (6) 31913 1 3 7 10 14 20 24 2831 
+
+Layer 
+
+0.45 0.50 0.55 
+
+> Average Information
+
+Save 60 visual tokens 
+
+1 3 7 10 14 20 24 2831 
+
+Layer 
+
+Save 148 visual tokens 
+
+1 3 7 10 14 20 24 2831 
+
+Layer 
+
+Save 292 visual tokens 
+
+FastV SGL SparseVLM DART Divprune Random pruning Figure 5. Evaluation of various pruning methods. We measure the sum of information in retained visual tokens when using different pruning methods. In the deep layers, existing pruning methods fail to retain more high-information than random pruning. 0 1 3 10 16 20                  
+
+> Layer
+> 1800 1862 2000 2200 2400
+> Total Score
+> 1955 2267 2304 2362 1909 1886 1952 2270 2287 2380 1916 1900
+> (a) MME
+> 01310 16 20
+> Layer
+> 56.0 58.3 60.0 62.0
+> 57.6 61.4 61.7 61.9 61.2 60.9 59.1 61.3 61.5 61.5 61.3 60.9
+> (b) TextVQA Original Score Ratio 88% Ratio 75%
+
+Figure 6. Effectiveness of proposed visual token informa-tion modeling. Performance of LLaVA-1.5-7B on MME (a) and TextVQA (b) when pruning 88% and 75% visual tokens with low information at different layers. Layer 0 denotes pruning applied between the visual encoder and the language decoder. Notably, re-moving the low-information visual tokens consistently improves the model’s performance across different benchmarks. 
+
+3.3. Effectiveness of visual token information 
+
+Using the proposed visual token information, we perform extensive pruning experiments using LLaVA-1.5-7B [22], a widely used baseline VLLM that encodes images into a fixed sequence of 576 visual tokens. Specifically, at dif-ferent layers of VLLM’s language decoder, we rank the visual tokens based on their information defined in Equa-tion 6. Subsequently, we remove 75% and 88% of low-information tokens, retaining 144 and 72 visual tokens, re-spectively. Our experiments are conducted on two popular VQA benchmarks: MME [12] and TextVQA [33]. As illustrated in Figure 6, across two evaluated bench-marks, removing 75% of low-information visual tokens consistently outperform the base model without pruning ,suggesting that our method effectively quantifies the infor-mation contributing to the ground-truth answer in the visual tokens. Notably, our experimental results indicate that low-information visual tokens are unnecessary and may hinder inference. For example, pruning 75% of low-information tokens at the 10th layer leads to 27.8% and 6.1% of perfor-mance improvement on MME and TextVQA, respectively. We further report the corresponding results for Qwen-2.5-VL-7B in Appendix 10. Results on Qwen-2.5-VL-7B demonstrate the robustness of this phenomenon, where re-moving low-information visual tokens achieves comparable performance to the base model. This is possibly due to low-information tokens interfering with the focus of VLLM on tokens with important information. 
+
+## 4. Experimental Analysis 
+
+4.1. Understanding token pruning using informa-tion 
+
+Firstly, we aim to investigate whether current pruning strate-gies can preserve high-information visual tokens and under-stand why they may perform no better than random pruning in the deep layers. Specifically, we employ token pruning strategies at different layers of VLLM to remove some vi-sual tokens and measure the sum of information of the re-maining ones. Our experiments are conducted on LLaVA-1.5-7B [22] and use 200 randomly selected samples from the MME benchmark [12]. We evaluate a diverse set of training-free pruning methods including both importance-based and diversity-based methods, including DivPrune [1], FastV [6], SparseVLMs [43], DART [38], SGL [45]. For each pruning method, we adopt three pruning ratios—90%, 75%, and 50%—corresponding to retaining 60, 148, and 292 visual tokens, respectively. The evaluation results are summarized in Figure 5. At shallow layers ( e.g. , 1st to 7th), most pruning methods can more effectively retain high-information visual tokens than random pruning. Notably, across three pruning ra-tios, diversity-based methods (DivPrune and DART) con-sistently outperform importance-based methods (Sparse-VLMs, SGL, FastV), suggesting that diverse visual tokens might carry more information than high-attention-scored ones. After the 10th layer, however, the gap between base-line methods and random pruning gradually narrows. By the 14th layer, random pruning surpasses all baseline meth-ods, and this continues in the subsequent layers, consistent 31914 Question: Is this picture captured in a place of baseball field? (b) (a) Figure 7. Visual token information becomes uniform in the deep layers. (a) The variance of visual token information across different layers of the language decoder. (b) Layer-wise visual token information maps at layers 3, 10, and 16. 0 5 10 15 20 25         
+
+> Layer
+> 0.00 0.01 0.02 0.03
+> Average Information
+> (a) MME
+> 0510 15 20 25
+> Layer
+> 0.000 0.002 0.004 0.006
+> (b) TextVQA
+> 40 50 60 70
+> 40 42 44 46 48 50 52 54 56 60 58.3
+> Accuracy
+> Average Information Zero Information Accuracy Original accuracy
+
+Figure 8. Information horizon of visual tokens. The purple ver-tical dashed line marks the “information horizon”. When the mean information of all visual tokens becomes close to zero at a certain layer of LLaVA-1.5-7B, removing these tokens at this layer does not impair the model’s performance. 
+
+with accuracy trends in deeper layers (as shown in Fig-ure 1). We further repeat the experiments on Qwen2.5-VL-7B, observing highly consistent results with those of LLaVA-1.5-7B, reinforcing that this phenomenon is not model-specific. The results are provided in the Sec. 11. The underlying cause could be that the visual tokens informa-tion uniformly vanish in the deep layers. As shown in Fig-ure 7, the visual tokens capture varying amounts of infor-mation across layers 1 to 7. High-information tokens cluster around key areas, such as the baseball player, whereas low-information tokens provide limited clues about the baseball, like the grass. However, from the 9th layer, the variability in token information starts diminishing. By the 16th layer, the visual tokens uniformly capture negligible information. In this case, the selection of pruned visual tokens does not influence model performance, resulting in similar results for existing pruning methods and random pruning. Furthermore, when the information of all visual tokens is uniformly low at a specific layer, we can remove all vi-sual tokens from this layer without affecting model per-formance. We refer to this layer as the “information hori-zon”. As demonstrated in Figure 8, we measure the mean information of all visual tokens across different layers and evaluate the LLaVA-1.5-7B performance when pruning all visual tokens at each layer. For the MME benchmark (Fig-ure 8(a)), at layer 16, the mean information of all visual tokens nearly becomes zero, and removing these tokens at this layer results in performance close to the original model. This phenomenon can also be observed at the 24th layer and TextVQA benchmark (see Figure 8(b)). 
+
+4.2. Position of the information horizon 
+
+To further investigate at which layer all visual tokens can be removed without loss of model performance, we conduct comprehensive experiments on Qwen-2.5-VL-7B and LLaVA-1.5-7B across 6 benchmarks, including MME [12], ScienceQA [26], POPE [19], TextVQA [33], OCRBench [25], and OCRVQA [30]. As illustrated in Fig-ure 9, we find there are two primary factors: 
+
+Task visual complexity. Comparing to knowledge question-answering [26] or hallucination detection [19], more visually complex tasks such as OCR [25] (which depend on precise visual details) rely on deeper visual tokens. For example, with Qwen-2.5-VL-7B (Figure 9(a)), pruning all visual tokens at the 20th layer leads to the highest accuracy for ScienceQA, MME, and POPE, whereas for OCRBench and TextVQA, this occurs around the 27th layer. A similar trend can also be observed on LLaVA-1.5-7B (15th vs. 24th layer in Figure 9(b)). 
+
+Model visual capability. We also compare different VLLMs under the same task. Models with stronger vi-sual understanding, such as Qwen-2.5-VL-7B, are able to exploit informative visual tokens from deeper layers than weaker models like LLaVA-1.5-7B. For example, Qwen-2.5-VL-7B leverages the visual token at the 20th layer, en-hancing question-answering precision compared to LLaVA-1.5-7B (96.4% vs. 68.6% on MME), with all visual to-kens removable without loss from the 16th layer. Moreover, on TextVQA and OCRBench, Qwen-2.5-VL-7B attains ap-proximately 80% accuracy using visual tokens by the 27th layer, whereas LLaVA-1.5-7B remains below 40% beyond the 24th layer. 
+
+4.3. Effectiveness of random pruning 
+
+Combining with random pruning improves existing pruning methods. As illustrated in Figure 8, tokens in the first 10 layers contain more information than those in deeper layers. In this section, we demonstrate that applying exist-ing pruning techniques to retain high-information tokens in shallow layers, while employing random pruning to elim-inate less informative tokens in deeper layers, can better 31915 Table 1. Performance of Qwen2.5-VL-7B under varying pruning strategies . Integrating random pruning with existing pruning methods leads to improved performance across multiple benchmarks. Acc. denotes the average accuracy across 7 benchmarks, Rel. represents the relative performance retained compared to the original model.                                                                                                           
+
+> Method MME SQA VQA Text MMB InfoVQA DocVQA OCRBench Acc. Rel. (%)
+> Upper Bound (100%)
+> Qwen2.5-VL-7B 2313 71.4 85.4 79.8 82.3 94.9 88.5 83.6 100.0
+> Retain 50% Tokens (↓50 %)
+> DART (EMNLP25) 2295 69.2 82.1 79.6 64.4 88.5 75.5 77.3 92.7 (↓7.3)
+> DivPrune (CVPR25) 2291 70.2 83.1 79.4 73.9 92.7 84.1 80.7 96.7 (↓3.3)
+> DART+VTW 2302 69.8 76.3 79.4 65.8 86.5 73.3 76.2 91.4 (↓8.6)
+> DivPrune+VTW 2308 70.0 75.8 79.4 73.0 89.8 79.9 78.6 94.2 (↓5.8)
+> DART+Random 2318 70.0 82.7 79.6 65.9 89.3 77.9 78.3 93.9 (↓6.1)
+> DivPrune+Random 2302 70.3 82.8 79.9 74.9 92.9 83.3 80.9 96.9 (↓3.1) 0510 15 20 25 30
+> Layer
+> 020 40 60 80 100
+> Accuracy
+> (a) Qwen-2.5-VL-7B
+> 0510 15 20 25 30
+> Layer
+> (b) LLaVA-1.5-7B
+> MME ScienceQA POPE TextVQA OCRBench OCRVQA
+
+Figure 9. Performance of models when pruning all visual to-kens at different decoder layers . Colored vertical dashed lines mark the convergence layers for datasets of different visual com-plexity, beyond which pruning all visual tokens has little impact on performance. This demonstrates that the layer at which visual tokens could be entirely removed depends on task visual complex-ity and model visual capability. 
+
+maintain model performance. Specifically, we select three representative pruning techniques, including FastV [6], Di-vPrune [1], and DART [38]. We also incorporate two multi-layer pruning methods, namely SparseVLM [43] and PDrop [39] for comparison. Furthermore, VTW [20] is in-cluded as it withdraws all visual tokens beyond a fixed layer, providing a contrast to our method that retains partial tokens in deeper layers. Experiments are conducted on two VLLM architectures (Qwen-2.5-VL and LLaVA-1.5) across multi-ple benchmarks with varying visual complexity. More ex-periment details are provided in Sec. 7. As depicted in Tab. 1, integrating random pruning en-hances DART’s performance on OCRBench from 75.5% to 77.9% given the same pruning ratio, maintaining 1.2% more average original Qwen-2.5-VL-7B performance across 7 evaluated benchmarks (92.7% vs. 93.9%). Similarly, on LLaVA-1.5-7B, DivPrune + Random pruning achieves 61.3% accuracy on MMBench when pruning 88.9% vi-sual tokens, which is a 6.7% improvement over using only DivPrune (see Tab. 2). Compared to multi-layer pruning methods like PDrop and SparseVLM, our methods are still competitive: at an 88.9% pruning ratio, combining random pruning with FastV achieves 5.5% higher relative perfor-mance over PDrop, while DART + Random pruning yields a 4.2% relative performance improvement over SparseVLM. 
+
+Random pruning vs. visual token withdraw. Further-more, we compare the random pruning with VTW under the same pruning ratio. According to Tab. 2, removing all visual tokens at a fixed layer results in suboptimal perfor-mance across 7 evaluated benchmark and 2 pruning ratios (DART + Random pruning achieves 98.2% and 91.5% rela-tive performance compared to 83.2% and 59.3% for VTW). According to Tab. 1, combining existing pruning methods with VTW, which prunes visual tokens in shallow layers using existing methods while removing all visual tokens in deeper layers, results in suboptimal performance on the TextVQA benchmark. Specifically, DART + Random prun-ing achieves 82.7% accuracy, compared to 76.3% for DART + VTW. This trend is evident across other visually complex benchmarks, which depend on information from deeper lay-ers. For example, DivPrune + Random pruning achieves 3.1% and 3.4% higher accuracy compared to the VTW counterpart on DocVQA and OCRBench, respectively. 
+
+4.4. Efficiency analysis 
+
+To demonstrate the efficiency of integrating existing prun-ing methods with random pruning, we perform a com-parative analysis of FLOPs, cache storage, CUDA time and inference latency on LLaVA-1.5-7B. All experiments are performed on a single NVIDIA A6000-40GB GPU, evaluated using the TextVQA benchmark. As shown in Tab. 3, by retaining only 64 tokens, combining DART with Random pruning reduces the inference latency to 0.6×
+
+the original, while retaining 91.6% of the model perfor-mance. Compared to FastV with the same reduction ratio, DART+Random pruning requires less memory, achieves faster inference and better performance. Diversity-based pruning methods enable compatibility with faster attention implementations like FlashAttention, which are infeasible for methods like FastV that require access to the text-visual attention information with in the language model. More-over, integrating random pruning reduces DART’s FLOPs from 2.44T to 2.36T while enhances its performance from 50.4% to 53.4%, under an average retained token num-31916 Table 2. Performance of LLaVA-1.5-7B under varying pruning strategies.                                                                                                                                                                                                                            
+
+> Method MME SQA POPE VQA Text MMB GQA MMB-CN Rel.
+> Upper Bound, 576 Tokens (100%)
+> LLaVA-1.5-7B 1862 69.5 85.9 58.3 64.6 62 58.1 100.0
+> Retain 192 Tokens (↓66 .7%)
+> PDrop (CVPR25) 1765 69.2 79.7 56.2 63.3 57.2 56.5 95.9
+> SparseVLM (ICML25) 1779 68.6 84.9 57.7 63.4 58.9 57.1 97.6 VTW (AAAI25) 1533 67.6 51.3 48.1 61.2 46.3 53 83.2 FastV (ECCV24) 1796 69.1 78.3 56.4 63.2 57.7 57.4 96.2 DART (EMNLP25) 1833 69.0 81.7 57.0 63.7 59.5 57.1 97.6 DivPrune (CVPR25) 1769 68.6 87.6 56.6 62.3 60.1 56.2 97.6 FastV+VTW 1848 68.6 81.8 53.6 64.7 57.5 57.6 96.7 DART+VTW 1807 69.1 84.4 56.4 64.1 59.1 57.7 97.9 DivPrune+VTW 1772 69.1 87.0 56.0 63.2 60.0 57.2 97.9 FastV+Random 1853 68.6 81.5 53.5 64.7 57.8 57.5 96.7 DART+Random 1816 69.2 84.4 56.8 63.9 59.6 57.7 98.2
+> DivPrune+Random 1777 69.3 87.1 55.9 63.2 60.1 56.9 97.9
+> Retain 64 Tokens (↓88 .9%)
+> PDrop (CVPR25) 1263 68.0 45.7 48.3 45.9 45.5 34.9 72.3
+> SparseVLM (ICML25) 1487 68.7 69.9 52.6 58.6 51.9 50.3 87.3 VTW (AAAI25) 953 65.2 25.2 43 22 38.9 40.6 59.3 FastV (ECCV24) 1088 68.2 23.0 46.0 34.1 41.4 25.9 60.9 DART (EMNLP25) 1529 68.6 59.6 50.4 55.8 51.2 46.7 83.7 DivPrune (CVPR25) 1614 67.9 85.6 55.0 54.6 57.7 52.8 92.4 FastV+VTW 1361 70.4 42.1 47.0 54.6 47.1 46.4 77.8 DART+VTW 1664 68.3 74.0 53.3 60.3 55.5 53.1 91.3 DivPrune+VTW 1677 68.2 86.8 54.1 61.6 57.1 53.7 94.6 FastV+Random 1350 70.6 42.1 47.4 54.9 46.6 46.4 77.8 DART+Random 1670 68.4 74.1 53.4 60.4 55.1 53.4 91.5 DivPrune+Random 1693 68.3 86.8 54.5 61.3 57.8 53.8 94.9
+
+ber of 64. When compared to removing all visual to-kens at a specified layer, DART+Random pruning yields both faster inference and higher performance. For exam-ple, DART+Random pruning achieves 56.8% accuracy and requires 4.06T FLOPs compared to 56.4% and 4.08T of the VTW counterpart, under the same pruning ratio of 192 to-kens. 
+
+4.5. Comparison with Prior Observations 
+
+Previous studies, such as VTW and PDrop, have highlighted the redundancy of visual tokens in the deep layers of VLMs. VTW observes that the attention values from the last text token to visual tokens approach zero in deep layers, and therefore proposes to withdraw all visual tokens beyond a fixed layer across different models and datasets. PDrop sys-tematically examines the impact of pruning visual tokens at different layers and finds that model performance degrades less when pruning occurs in deep layers, suggesting that to-ken redundancy increases with depth. Based on this ob-servation, it introduces a layer-wise pruning method with higher pruning ratios in deeper layers, guided by attention values similar to FastV. While these works reveal a common phenomenon of to-ken redundancy, our study revisits this problem from an in-
+
+Table 3. Efficiency analysis with LLaVA-1.5-7B on TextVQA. 
+
+At the same reduction ratio, DART+Random pruning requires less memory and achieves faster inference compared to other methods.                                               
+
+> Method # Token FLOPs (T) Storage (MB) CUDA Time (ms) Latency (ms) Acc. (%)
+> LLaVA-1.5-7B 576 9.22 346.2 127.4 272.4 58.3 FastV (ECCV24)
+> 192 4.18 159.1 76.7 224.2 56.4 DART (EMNLP25) 4.12 156.8 75 218.2 57.0
+> DART+VTW 4.08 154.0 67.6 184.6 56.4 DART+Random 4.06 154.2 67.4 183.6 56.8 FastV (ECCV24)
+> 64 2.59 98.9 55.7 202.0 46.0 DART (EMNLP25) 2.44 93.1 54.3 200.6 50.4 DART+VTW 2.37 90.7 47.5 164.2 53.3 DART+Random 2.36 90.1 47.1 162.2 53.4
+
+formation perspective and arrives at a distinct conclusion. We find that the depth at which visual tokens lose their in-formation, termed as “information horizon”, is not fixed but rather correlates with both the model capacity and the vi-sual complexity of the task. Consequently, unlike VTW which removes all visual tokens beyond a predetermined layer, we propose to retain a small subset of tokens in the deep layers, achieving a better trade-off between efficiency and performance. Moreover, our quantitative analysis re-veals that in deep layers, the information of all visual tokens converges toward zero. This explains why attention-based methods perform no better than random pruning at these layers. Guided by this insight, we adopt random pruning in the deep layer, which preserves accuracy while removing the need for any computation and can be seamlessly inte-grated with FlashAttention for faster inference. 
+
+## 5. Conclusion 
+
+In this paper, we investigate the visual token information in VLLMs, which is defined as the change of output prob-ability when a visual token is removed. Our experimental findings reveal that visual token information diminishes to almost zero at a particular layer, influenced by task visual complexity and model visual capability. This explains why current token pruning methods do not surpass random prun-ing at deep layers, showing that integrating random prun-ing yields superior results across various models and bench-marks. We believe our findings offer empirical insights for employing informative visual tokens to enhance VLLMs. 
+
+## 6. Acknowledgments 
+
+This work was supported by the Yeqisun Joint Funds of the National Natural Science Foundation of China under Grant U2441252, the National Natural Science Foundation of China under Grant 62571372, 62331001, 62271155, the Shanghai Municipal Science and Technology Major Project 2021SHZDZX0100, the Changjiang Scholars Program of China, the Fundamental Research Funds for the Central Universities, the Shanghai Key Technology R&D Plan-“Computational Biology” Project 25JS2840100. 31917 References 
+
+[1] Saeed Ranjbar Alvar, Gursimran Singh, Mohammad Akbari, and Yong Zhang. Divprune: Diversity-based visual token pruning for large multimodal models. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 9392–9401, 2025. 1, 3, 5, 7 [2] Jinze Bai, Shuai Bai, Yunfei Chu, Zeyu Cui, Kai Dang, Xi-aodong Deng, Yang Fan, Wenbin Ge, Yu Han, Fei Huang, Binyuan Hui, Luo Ji, Mei Li, Junyang Lin, Runji Lin, Day-iheng Liu, Gao Liu, Chengqiang Lu, Keming Lu, Jianxin Ma, Rui Men, Xingzhang Ren, Xuancheng Ren, Chuanqi Tan, Sinan Tan, Jianhong Tu, Peng Wang, Shijie Wang, Wei Wang, Shengguang Wu, Benfeng Xu, Jin Xu, An Yang, Hao Yang, Jian Yang, Shusheng Yang, Yang Yao, Bowen Yu, Hongyi Yuan, Zheng Yuan, Jianwei Zhang, Xingxuan Zhang, Yichang Zhang, Zhenru Zhang, Chang Zhou, Jingren Zhou, Xiaohuan Zhou, and Tianhang Zhu. Qwen technical report, 2023. 1 [3] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2. 5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 1, 2, 3, 4 [4] Daniel Bolya, Cheng-Yang Fu, Xiaoliang Dai, Peizhao Zhang, Christoph Feichtenhofer, and Judy Hoffman. Token merging: Your ViT but faster. In International Conference on Learning Representations , 2023. 1, 3 [5] Hardy Chen, Haoqin Tu, Fali Wang, Hui Liu, Xianfeng Tang, Xinya Du, Yuyin Zhou, and Cihang Xie. Sft or rl? an early investigation into training r1-like reasoning large vision-language models. arXiv preprint arXiv:2504.11468 ,2025. 1 [6] Liang Chen, Haozhe Zhao, Tianyu Liu, Shuai Bai, Junyang Lin, Chang Zhou, and Baobao Chang. An image is worth 1/2 tokens after layer 2: Plug-and-play inference acceleration for large vision-language models. In European Conference on Computer Vision , pages 19–35. Springer, 2024. 1, 3, 5, 7 [7] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, et al. Internvl: Scaling up vision foundation mod-els and aligning for generic visual-linguistic tasks. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 24185–24198, 2024. 1 [8] An-Chieh Cheng, Hongxu Yin, Yang Fu, Qiushan Guo, Rui-han Yang, Jan Kautz, Xiaolong Wang, and Sifei Liu. Spatial-rgpt: Grounded spatial reasoning in vision-language models. In NeurIPS , 2024. 1 [9] Wei-Lin Chiang, Zhuohan Li, Zi Lin, Ying Sheng, Zhang-hao Wu, Hao Zhang, Lianmin Zheng, Siyuan Zhuang, Yong-hao Zhuang, Joseph E. Gonzalez, Ion Stoica, and Eric P. Xing. Vicuna: An open-source chatbot impressing gpt-4 with 90%* chatgpt quality, 2023. 1 [10] Tri Dao. FlashAttention-2: Faster attention with better par-allelism and work partitioning. In International Conference on Learning Representations (ICLR) , 2024. 3 [11] Tri Dao, Daniel Y. Fu, Stefano Ermon, Atri Rudra, and Christopher R´ e. FlashAttention: Fast and memory-efficient exact attention with IO-awareness. In Advances in Neural Information Processing Systems (NeurIPS) , 2022. 3 [12] Chaoyou Fu, Peixian Chen, Yunhang Shen, Yulei Qin, Mengdan Zhang, Xu Lin, Jinrui Yang, Xiawu Zheng, Ke Li, Xing Sun, Yunsheng Wu, and Rongrong Ji. Mme: A compre-hensive evaluation benchmark for multimodal large language models, 2024. 1, 2, 3, 5, 6 [13] Mingyang Fu, Yuyang Peng, Benlin Liu, Yao Wan, and Dongping Chen. Livevqa: Live visual knowledge seeking. 
+
+arXiv preprint arXiv:2504.05288 , 2025. 3 [14] Xiaoke Huang, Juncheng Wu, Hui Liu, Xianfeng Tang, and Yuyin Zhou. Medvlthinker: Simple baselines for multimodal medical reasoning. arXiv preprint arXiv:2508.02669 , 2025. 3[15] Drew A Hudson and Christopher D Manning. Gqa: A new dataset for real-world visual reasoning and compositional question answering. Conference on Computer Vision and Pattern Recognition (CVPR) , 2019. 1, 3 [16] Chen Ju, Haicheng Wang, Haozhe Cheng, Xu Chen, Zhonghua Zhai, Weilin Huang, Jinsong Lan, Shuai Xiao, and Bo Zheng. Turbo: Informativity-driven acceleration plug-in for vision-language large models. In European Conference on Computer Vision , pages 436–455. Springer, 2024. 3 [17] Bo Li, Yuanhan Zhang, Dong Guo, Renrui Zhang, Feng Li, Hao Zhang, Kaichen Zhang, Peiyuan Zhang, Yanwei Li, Zi-wei Liu, et al. Llava-onevision: Easy visual task transfer. 
+
+arXiv preprint arXiv:2408.03326 , 2024. 1, 3 [18] Duo Li, Zuhao Yang, and Shijian Lu. Todre: Visual token pruning via diversity and task awareness for efficient large vision-language models, 2025. 3 [19] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucination in large vision-language models. In The 2023 Conference on Empirical Methods in Natural Language Processing , 2023. 1, 3, 6 [20] Zhihang Lin, Mingbao Lin, Luxi Lin, and Rongrong Ji. Boosting multimodal large language models with visual to-kens withdrawal for rapid inference. In Proceedings of the AAAI Conference on Artificial Intelligence , pages 5334– 5342, 2025. 7, 1 [21] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. Advances in neural information processing systems , 36:34892–34916, 2023. 1 [22] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In Pro-ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 26296–26306, 2024. 1, 2, 3, 4, 5 [23] Ting Liu, Liangtao Shi, Richang Hong, Yue Hu, Quanjun Yin, and Linfeng Zhang. Multi-stage vision token dropping: Towards efficient multimodal large language model. arXiv preprint arXiv:2411.10803 , 2024. 1 [24] Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang, Conghui He, Ziwei Liu, et al. Mmbench: Is your multi-modal model an all-around player? In European conference on computer vi-sion , pages 216–233. Springer, 2024. 1 31918 [25] Yuliang Liu, Zhang Li, Mingxin Huang, Biao Yang, Wenwen Yu, Chunyuan Li, Xu-Cheng Yin, Cheng-Lin Liu, Lianwen Jin, and Xiang Bai. Ocrbench: on the hidden mystery of ocr in large multimodal models. Science China Information Sciences , 67(12):220102, 2024. 1, 2, 3, 6 [26] Pan Lu, Swaroop Mishra, Tanglin Xia, Liang Qiu, Kai-Wei Chang, Song-Chun Zhu, Oyvind Tafjord, Peter Clark, and Ashwin Kalyan. Learn to explain: Multimodal reasoning via thought chains for science question answering. Advances in Neural Information Processing Systems , 35:2507–2521, 2022. 1, 2, 3, 6 [27] Chuofan Ma, Yi Jiang, Jiannan Wu, Zehuan Yuan, and Xiao-juan Qi. Groma: Localized visual tokenization for grounding multimodal large language models. In European Conference on Computer Vision , pages 417–435. Springer, 2024. 3 [28] Minesh Mathew, Dimosthenis Karatzas, and CV Jawahar. Docvqa: A dataset for vqa on document images. In Proceed-ings of the IEEE/CVF winter conference on applications of computer vision , pages 2200–2209, 2021. 3, 1 [29] Minesh Mathew, Viraj Bagal, Rub` en Tito, Dimosthenis Karatzas, Ernest Valveny, and CV Jawahar. Infographicvqa. In Proceedings of the IEEE/CVF Winter Conference on Ap-plications of Computer Vision , pages 1697–1706, 2022. 1 [30] Anand Mishra, Shashank Shekhar, Ajeet Kumar Singh, and Anirban Chakraborty. Ocr-vqa: Visual question answering by reading text in images. In 2019 international conference on document analysis and recognition (ICDAR) , pages 947– 952. IEEE, 2019. 1, 2, 6 [31] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from natural language supervi-sion. In International conference on machine learning , pages 8748–8763. PmLR, 2021. 1, 3 [32] Navid Rajabi and Jana Kosecka. Gsr-bench: A benchmark for grounded spatial reasoning evaluation via multimodal llms. arXiv preprint arXiv:2406.13246 , 2024. 1 [33] Amanpreet Singh, Vivek Natarajan, Meet Shah, Yu Jiang, Xinlei Chen, Dhruv Batra, Devi Parikh, and Marcus Rohrbach. Towards vqa models that can read. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 8317–8326, 2019. 1, 2, 3, 5, 6 [34] InternLM Team. Internlm: A multilingual language model with progressively enhanced capabilities. https : / / github.com/InternLM/InternLM- techreport ,2023. 1 [35] Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier Martinet, Marie-Anne Lachaux, Timoth´ ee Lacroix, Baptiste Rozi` ere, Naman Goyal, Eric Hambro, Faisal Azhar, Aure-lien Rodriguez, Armand Joulin, Edouard Grave, and Guil-laume Lample. Llama: Open and efficient foundation lan-guage models, 2023. 1 [36] Haicheng Wang, Zhemeng Yu, Gabriele Spadaro, Chen Ju, Victor Qu´ etu, and Enzo Tartaglione. Folder: Accelerating multi-modal large language models with enhanced perfor-mance. arXiv preprint arXiv:2501.02430 , 2025. 1 [37] Weiyun Wang, Zhangwei Gao, Lixin Gu, Hengjun Pu, Long Cui, Xingguang Wei, Zhaoyang Liu, Linglin Jing, Sheng-long Ye, Jie Shao, et al. Internvl3.5: Advancing open-source multimodal models in versatility, reasoning, and efficiency. 
+
+arXiv preprint arXiv:2508.18265 , 2025. 4 [38] Zichen Wen, Yifeng Gao, Shaobo Wang, Junyuan Zhang, Qintong Zhang, Weijia Li, Conghui He, and Linfeng Zhang. Stop looking for important tokens in multimodal language models: Duplication matters more. arXiv preprint arXiv:2502.11494 , 2025. 1, 3, 5, 7 [39] Long Xing, Qidong Huang, Xiaoyi Dong, Jiajie Lu, Pan Zhang, Yuhang Zang, Yuhang Cao, Conghui He, Jiaqi Wang, Feng Wu, et al. Pyramiddrop: Accelerating your large vision-language models via pyramid visual redundancy re-duction. arXiv preprint arXiv:2410.17247 , 2024. 3, 7 [40] Weihao Ye, Qiong Wu, Wenhao Lin, and Yiyi Zhou. Fit and prune: Fast and training-free visual token pruning for multi-modal large language models. In Proceedings of the AAAI Conference on Artificial Intelligence , pages 22128–22136, 2025. 1 [41] Xiaohua Zhai, Basil Mustafa, Alexander Kolesnikov, and Lucas Beyer. Sigmoid loss for language image pre-training. In Proceedings of the IEEE/CVF international conference on computer vision , pages 11975–11986, 2023. 1, 3 [42] Qizhe Zhang, Mengzhen Liu, Lichen Li, Ming Lu, Yuan Zhang, Junwen Pan, Qi She, and Shanghang Zhang. Beyond attention or similarity: Maximizing conditional diversity for token pruning in mllms. arXiv preprint arXiv:2506.10967 ,2025. 3 [43] Yuan Zhang, Chun-Kai Fan, Junpeng Ma, Wenzhao Zheng, Tao Huang, Kuan Cheng, Denis Gudovskiy, Tomoyuki Okuno, Yohei Nakata, Kurt Keutzer, et al. Sparsevlm: Vi-sual token sparsification for efficient vision-language model inference. In International Conference on Machine Learn-ing , 2025. 1, 3, 5, 7 [44] Yi-Fan Zhang, Huanyu Zhang, Haochen Tian, Chaoyou Fu, Shuangqing Zhang, Junfei Wu, Feng Li, Kun Wang, Qing-song Wen, Zhang Zhang, et al. Mme-realworld: Could your multimodal llm challenge high-resolution real-world scenarios that are difficult for humans? arXiv preprint arXiv:2408.13257 , 2024. 1 [45] Wangbo Zhao, Yizeng Han, Jiasheng Tang, Zhikai Li, Yib-ing Song, Kai Wang, Zhangyang Wang, and Yang You. Astitch in time saves nine: Small vlm is a precise guidance for accelerating large vlms. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 19814– 19824, 2025. 1, 3, 5 [46] Deyao Zhu, Jun Chen, Xiaoqian Shen, Xiang Li, and Mo-hamed Elhoseiny. Minigpt-4: Enhancing vision-language understanding with advanced large language models. arXiv preprint arXiv:2304.10592 , 2023. 1 31919

@@ -1,0 +1,78 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-hybrid-token-compression-for-vision-language-models-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 4,
+      "index": 1,
+      "width": 375,
+      "height": 500
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-hybrid-token-compression-for-vision-language-models-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 4,
+      "index": 2,
+      "width": 500,
+      "height": 500
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-hybrid-token-compression-for-vision-language-models-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 4,
+      "index": 3,
+      "width": 3137,
+      "height": 1891
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-hybrid-token-compression-for-vision-language-models-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 4,
+      "index": 4,
+      "width": 676,
+      "height": 518
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-hybrid-token-compression-for-vision-language-models-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 4,
+      "index": 5,
+      "width": 4160,
+      "height": 2914
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-hybrid-token-compression-for-vision-language-models-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 4,
+      "index": 6,
+      "width": 3920,
+      "height": 2674
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-hybrid-token-compression-for-vision-language-models-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 4,
+      "index": 7,
+      "width": 3920,
+      "height": 2674
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-hybrid-token-compression-for-vision-language-models-cvpr-2026-paper/fig-008.webp",
+      "caption": "",
+      "page": 8,
+      "index": 8,
+      "width": 553,
+      "height": 455
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-hybrid-token-compression-for-vision-language-models-cvpr-2026-paper/fig-009.webp",
+      "caption": "",
+      "page": 8,
+      "index": 9,
+      "width": 553,
+      "height": 455
+    }
+  ]
+}

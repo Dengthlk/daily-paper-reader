@@ -1,0 +1,312 @@
+Title: CoVFT: Context-aware Visual Fine-tuning for Multimodal Large Language Models
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Zhou_CoVFT_Context-aware_Visual_Fine-tuning_for_Multimodal_Large_Language_Models_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:50:17 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# CoVFT: Context-aware Visual Fine-tuning for Multimodal Large Language Models 
+
+## Nan Zhou 1,2 Huiqun Wang 1,2 Yaoyan Zheng 1,2 Di Huang 1,2*
+
+> 1
+
+## State Key Laboratory of Complex and Critical Software Environment, Beihang University 
+
+> 2
+
+## School of Computer Science and Engineering, Beihang University 
+
+> {zhounan0431,hqwangscse,yaoyanzheng,dhuang }@buaa.edu.cn
+
+## Abstract 
+
+Multimodal large language models (MLLMs) achieve re-markable progress in cross-modal perception and reason-ing, yet a fundamental question remains unresolved: should the vision encoder be fine-tuned or frozen? Despite the success of models such as LLaVA and Qwen-VL, incon-sistent design choices and heterogeneous training setups hinder a unified understanding of visual fine-tuning (VFT) in MLLMs. Through a configuration-aligned benchmark, we find that existing VFT methods fail to consistently out-perform the frozen baseline across multimodal tasks. Our analysis suggests that this instability arises from visual preference conflicts, where the context-agnostic nature of vision encoders induces divergent parameter updates un-der diverse multimodal context. To address this issue, we propose the Context-aware Visual Fine-tuning (CoVFT) 
+
+framework, which explicitly incorporates multimodal con-text into visual adaptation. By integrating a Context Vec-tor Extraction (CVE) and a Contextual Mixture-of-Experts (CoMoE) module, CoVFT decomposes conflicting optimiza-tion signals and enables stable, context-sensitive visual up-dates. Extensive experiments on 12 multimodal benchmarks demonstrate that CoVFT achieves state-of-the-art perfor-mance with superior stability. Notably, fine-tuning a 7B MLLM with CoVFT surpasses the average performance of its 13B counterpart, revealing substantial untapped poten-tial in visual encoder optimization within MLLMs. Code: https://github.com/weeknan/CoVFT .
+
+## 1. Introduction 
+
+Recent advancements in multimodal large language models (MLLMs) demonstrate remarkable progress in cross-modal perception and reasoning [5, 11]. These models effec-tively integrate the visual perception capabilities of vision encoders with the reasoning and language understanding 
+
+> *Corresponding author.
+
+abilities of large language models (LLMs), yielding strong cross-modal comprehension and generation capabilities. The current MLLM construction pipeline typically con-sists of two major stages [50]: a pre-training phase that aligns the vision encoder with the LLM, and an instruction-tuning phase that enhances cross-modal understanding and generation capabilities. A careful review of existing instruction-tuning practices reveals a notable divergence in visual fine-tuning (VFT)–specifically, how to fine-tune the vision encoder. Building on pre-trained vision foundation models [41, 54], VFT can be regarded as adapting the vi-sion encoder from pure visual perception to multimodal un-derstanding in collaboration with the LLM. However, in-fluential MLLMs adopt distinct VFT strategies. For in-stance, models such as InstructBLIP [12] and LLaVA-1.5 [34] freeze the vision encoder during instruction-tuning, whereas InternVL [9] and Qwen-VL [5] jointly optimize both the vision encoder and other components. This diver-gence highlights inconsistencies in adapting pre-trained vi-sion encoder to MLLM applications, making the decision of whether to fine-tune or freeze the vision encoder a long-standing yet unresolved issue in the community. To better understand this discrepancy, we follow pre-vious studies [26, 44] and adopt the widely used LLaVA paradigm to systematically investigate the effect of differ-ent VFT strategies. Specifically, we compare three repre-sentative methods for training the vision encoder during in-struction tuning: freezing, full fine-tuning, and parameter-efficient fine-tuning (PEFT) [21]. Interestingly, our ex-periments in Fig. 1 (a) reveal that VFT methods rarely achieve consistent improvements over the frozen-encoder baseline in MLLM settings. This finding contradicts the well-established advantages of VFT observed in prior pure-vision transfer studies [48, 56], where fine-tuning vision encoder consistently leads to better downstream perfor-mance, highlighting the absence of a stable and reliable VFT method for MLLMs. Upon examining the update dynamics of the vision encoder during VFT, we observe key differences be-This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 24341 Provide a short       
+
+> description for this image.
+> Provide the bounding box coordinate of :
+> black snowboard
+> on ramp.
+> LLM
+> Emb. Vision Enc.
+> Grounding task Captioning task
+> LLM
+> Emb. Vision Enc.
+> (b) (a) (c)
+> L2 Distance
+
+Figure 1. (a) Performance comparison of distinct VFT methods on multimodal tasks, showing instability compared with Freeze baseline. (b) Illustration of the visual preference conflict phenomenon. Setup: we construct grounding and captioning tasks using identical images from the Visual Genome [29] dataset and train two independent MLLMs that differ only in their textual queries. (c) The L2 distance between the two vision encoders steadily increases during VFT, indicating growing divergence in learned, especially the deeper representations, which aligns with the classical finding that deeper layers tend to capture information with task-specific preferences [36, 51]. 
+
+tween VFT in MLLMs and pure vision scenarios. Vi-sual–language tasks, which rely on linguistic supervision, are inherently more ambiguous than explicit vision-only tasks. In MLLMs, the VFT process heavily depends on contextual variation, as visual patterns differ significantly across diverse linguistic inputs. For example, ground-ing tasks [29] emphasize localizing fine-grained objects, whereas captioning tasks [8] require capturing global se-mantics. Such diversity in context-driven visual preference is natural and desirable; however, when vision encoders are jointly fine-tuned across heterogeneous contexts, conflict-ing optimization signals emerge. These conflicts pull the encoder parameters in inconsistent directions, leading to un-stable updates and degraded generalization. As illustrated in Fig. 1(b) and (c), we term this phenomenon visual pref-erence conflicts .Motivated by these observations, we aim to design a context-driven VFT framework that explicitly accounts for multimodal ambiguity and task-dependent variation. This requires addressing two key challenges. First, the vision encoder’s updates should be guided not only by visual in-puts but also by linguistic cues to achieve a more compre-hensive understanding of the multimodal context. Second, the optimization process should remain generalizable across different types of visual preference conflicts and adaptable to varying perceptual patterns. To this end, we propose Context-aware Visual Fine-Tuning (CoVFT), a framework for context-adaptive visual adaptation in MLLMs. Specif-ically, we introduce a Contextual Vector Extraction (CVE) module that progressively derives a compact representation of multimodal context through text-guided cross-modal ag-gregation within the vision encoder. In parallel, a Con-textual Mixture-of-Experts (CoMoE) module leverages this contextual signal to dynamically route visual tokens across multiple expert subspaces, effectively decomposing con-flicting optimization signals into context-specialized up-dates. By integrating both modules, CoVFT aligns visual encoding with multimodal context, mitigating visual pref-erence conflicts and enhancing multimodal capabilities. Experiments on 12 multimodal benchmarks demonstrate that CoVFT achieves state-of-the-art and remarkably stable performance among existing VFT methods. Notably, fine-tuning the vision encoder of a 7B-scale MLLM with CoVFT surpasses the average performance of its 13B counterpart, underscoring the importance of vision encoder fine-tuning in MLLMs, even though the vision encoder accounts for less than 5% of the total parameters. We hope this work sheds light on the underexplored yet essential problem of vision encoder training and inspires renewed attention to its design within the MLLM community. The main contributions are summarized as follows: • We systematically benchmark representative VFT meth-ods under the LLaVA paradigm and identify the phe-nomenon of visual preference conflicts in MLLMs. • We propose the CoVFT framework, which integrates the CVE and CoMoE modules to incorporate contextual in-formation into visual adaptation, enabling adaptive and context-conditioned fine-tuning. • We conduct experiments on 12 multimodal benchmarks, demonstrating that CoVFT not only outperforms state-of-the-art VFT methods but also exhibits strong data scala-bility and architectural generalizability. 
+
+## 2. Related Work 
+
+2.1. Multimodal Large Language Models 
+
+MLLMs integrate the visual perception capabilities of vi-sion encoders with the reasoning and language understand-ing abilities of LLMs, thereby advancing cross-modal per-ception, understanding, and generation [50]. Researchers have made rapid progress in developing architectures that effectively fuse visual and linguistic representations. Early works such as Flamingo [1] and the BLIP series [12, 30, 31] employ cross-attention mechanisms and Q-Former struc-24342 tures to bridge visual and textual embeddings, enabling the LLM to condition its reasoning on image content. More re-cently, LLaVA and LLaVA-1.5 [33, 34] simplify this design by replacing the Q-Former with a lightweight MLP pro-jector, which substantially improves scalability and training stability. This paradigm has since been widely adopted due to its simplicity and competitive performance. Models such as Qwen-VL [4] and InternVL [9] further strengthen vision-language alignment through multi-stage training pipelines and large-scale multimodal supervision, achieving signifi-cantly improved cross-modal reasoning capabilities. Building on these advances, most current MLLMs are trained through a two-stage pipeline [50]. The pre-training stage leverages large-scale paired image–text data to align the projection layer and establish strong image–text cor-respondence. The subsequent instruction-tuning stage re-fines the LLM and projector with instruction-following data to enable higher-level reasoning and generalization. However, despite remarkable progress in large-scale pre-training and instruction-tuning, visual fine-tuning (VFT) strategies within MLLMs remain underexplored. Instruct-BLIP [12] and LLaVA [33, 34] freeze the vision encoder, whereas InternVL [9] and Qwen-VL [5] adopt end-to-end joint optimization. Consequently, existing approaches em-ploy diverse and often inconsistent strategies, and prior studies report conflicting conclusions on whether freezing or fine-tuning the vision encoder yields better performance [26, 44], leaving open the question of how best to adapt pre-trained vision encoders for multimodal reasoning. 
+
+2.2. Visual Fine-tuning Methods 
+
+In contrast to its limited exploration in MLLMs, VFT has been extensively studied in vision domains [20, 48]. Main-stream VFT approaches can be broadly categorized into full parameter fine-tuning (Full FT) and linear probing (LP). Full FT updates all pre-trained model parameters, with subsequent works incorporating regularization techniques [17, 32, 49] to preserve pre-trained priors [57], or design-ing task-specific objectives [18, 55] to enhance downstream adaptation. LP, by contrast, freezes the vision backbone and trains only a lightweight task-specific head. Inspired by LP, parameter-efficient fine-tuning (PEFT) methods in-troduce lightweight adaptation modules to balance perfor-mance and efficiency. These include partial tuning [22, 52], which selectively updates sensitive parameters; prompt tun-ing [19, 25, 58], which learns visual prompts inserted into the input sequence; and adapter tuning [7, 23], which inserts additional low-rank or bottleneck layers into the network. Despite the success of VFT in vision tasks [20], our configuration-aligned benchmark shows that existing VFT methods remain unstable in MLLMs. We attribute this instability to visual preference conflicts , where a context-agnostic vision encoder receives conflicting update sig-nals from diverse multimodal objectives. Although sev-eral works explore context-aware visual representations, such as conditioned visual embeddings for composed image retrieval [6] and text-conditioned queries for aggregating frozen visual features [31, 46], these methods are mainly developed for vision-language models (VLMs) [41] with limited reasoning capabilities or rely on frozen visual rep-resentations without adapting the vision encoder. Conse-quently, the impact of context-aware visual fine-tuning in large-scale MLLMs remains largely unexplored. 
+
+## 3. Method 
+
+3.1. Formulation 
+
+Architecture. We consider an MLLM with LLaVA-style architecture [34], consisting of a vision encoder V, a pro-jector P, and an LLM L. Given an image I ∈ RH×W ×3, the vision encoder extracts visual embeddings 
+
+z = V(I) ∈ RLv ×Dv , (1) where Lv and Dv denote the sequence length and embed-ding dimension of the visual features, respectively. The pro-jector P projects z into the embedding space of the LLM: 
+
+˜z = P(z) ∈ RLv ×Dt , (2) where Dt is the textual embedding dimension of the LLM. The projected visual tokens are concatenated with the tex-tual embeddings and jointly processed by the LLM: 
+
+h = L([ ˜ z, Embed( text )]) . (3) 
+
+Training pipeline. Most MLLMs are trained in two stages. The pre-training stage aligns the vision encoder with the LLM by training only the projector on paired image-caption data (I, C). The instruction-tuning stage further optimizes the MLLM on image-instruction-answer triplets (I, Q, A),where A = {a1, . . . , a T } denotes the answer token se-quence, with the next-token prediction loss: 
+
+Linst = −
+
+> T
+
+X
+
+> t=1
+
+log pθ (at | a<t , Q, I), (4) where θ = {θv , θp, θℓ} are the parameters of the vision encoder, projector, and LLM, respectively. 
+
+Visual fine-tuning. In instruction-tuning, the vision en-coder can either be frozen ( i.e. ∇θv Linst = 0 ) or fine-tuned jointly with other modules. Despite diverse practices, cur-rent VFT approaches all implicitly model a single posterior: 
+
+pθv (z | I), (5) and update θv via ∇θv Linst . However, unlike pure vision fine-tuning, where supervision is derived solely from ex-plicit visual labels, VFT in MLLMs depends on both image 24343 Vision Encoder (V.E.)  
+
+> Multi-head Self-Attention
+> Layer Normalization
+> Layer Normalization
+> Contextual Mixture-of-Experts
+> CoMoE V.E. layer x L/2
+> Multi-head Self-Attention
+> Layer Normalization
+> Layer Normalization
+> Feed Forward Network
+> Input image
+
+Projection Layer 
+
+Standard V.E. layer     
+
+> Cross Attention
+> Textual feature 𝒕𝒕 Visual tokens 𝒛𝒛
+> Residual Block Residual Block
+
+Large Language Model   
+
+> Visual tokens 𝒛𝒛
+> Router
+> Contextual Mixture-of-Experts
+> Provide the bounding box of the region with many buildings and trees.
+> Text Encoder
+> Embedding Layer
+> Query Key / Value
+> FFN
+> Expert 2 Expert N Expert N Expert N Expert 1
+> Initialize
+> Contextual Vector Extraction
+> …
+> x L/2
+> 𝒄𝒄
+> Contextual Vector
+> 𝒄𝒄
+> FINAL FIG
+
+Figure 2. Illustration of the proposed context-aware visual fine-tuning (CoVFT) framework. Contextual vector extraction (CVE) generates a contextual vector c by aggregating multimodal cues through text-guided cross-attention. Contextual mixture-of-experts (CoMoE) injects 
+
+c into the vision encoder via context-conditioned expert routing, enabling adaptive visual parameter updates. 
+
+and linguistic context. Different instructions {q1, q2, . . . }
+
+induce distinct gradient directions ∇(qi) 
+
+> θv
+
+Linst , guiding the encoder toward different visual cues or semantic regions and producing visual preference conflicts . At an intu-itive level, these conflicts correspond to inconsistent, task-dependent visual preferences; at the optimization level, they manifest as gradient misalignment that destabilizes VFT. 
+
+3.2. Context-aware Visual Fine-tuning Framework 
+
+To overcome the context-agnostic limitation of pθv (z | I),we introduce a latent contextual variable c and reformulate the learning objective as a context-aware posterior: 
+
+pθv (z | I, c), (6) where c encodes multimodal cues derived from the instruc-tion triplet (I, Q, A) and modulates visual representations accordingly. By conditioning the posterior on c, the opti-mization of visual parameters becomes explicitly dependent on contextual semantics. This allows the vision encoder to adapt its feature updates according to the task-specific mul-timodal context, rather than relying on a single fixed map-ping p(z | I), so that gradient directions are better aligned with the underlying visual-linguistic intent. Such context conditioning mitigates interference among heterogeneous multimodal tasks and leads to more stable adaptation. 
+
+Framework overview. As illustrated in Fig. 2, the pro-posed Context-aware Visual Fine-tuning (CoVFT) frame-work instantiates this formulation through two complemen-tary modules: (1) Contextual Vector Extraction (CVE), which aggregates cross-modal information to produce c
+
+synchronously with the vision encoder, allowing text-guided attention to form a compact context vector that reflects task-specific visual preference; (2) Contextual Mixture-of-Experts (CoMoE), which injects c into the en-coder via context-conditioned expert routing. This design decomposes conflicting update directions into specialized expert subspaces, while encourages shared learning across experts with similar contextual patterns. Through this uni-fied view, CoVFT models the context-aware posterior p(z |
+
+I, c), providing a principled framework for stable and adap-tive visual encoder optimization in MLLMs. 
+
+3.3. Contextual Vector Extraction 
+
+The goal of contextual vector extraction (CVE) is to model the latent variable c as an explicit contextual vector for guiding context-aware visual adaptation. A desirable con-textual vector should satisfy two properties: (1) it should evolve synchronously with the vision encoder during for-ward propagation, avoiding additional reasoning stages; (2) it should encode multimodal context, especially task-specific cues implied by the textual instruction, rather than being dominated by raw visual features. Given a textual instruction q, a frozen text encoder (e.g., BERT [28]) pro-duces the textual embedding t. At a certain layer of the vision encoder, visual tokens z and textual embedding t are first refined by a lightweight residual block: 
+
+fres (x) = x + GeLU( x · Wup )Wdown , (7) yielding ˆz and ˆt. A cross-attention operation then extracts the contextual vector by using ˆt as the query and the con-catenated multimodal features as keys and values: 
+
+ci = CrossAttn  norm(ˆ t)q, [norm( ˆ z), norm(ˆ t)] k,v
+
+,
+
+(8) where norm( ·) denotes LayerNorm [3] and [·, ·] indicates channel-wise concatenation. The resulting c is updated layer by layer as the encoder processes the image, ensuring 24344 that contextual information remains tightly coupled with the visual inference flow. As shown in Fig. 3 (a), the extracted contextual vectors exhibit coherent semantic clustering and align well with task-specific visual preference patterns, in-dicating that c provides an effective guidance signal for ex-pert routing in CoMoE. 
+
+3.4. Contextual Mixture-of-Experts 
+
+While the contextual vector c provides multimodal cues, the original ViT [14] lacks mechanisms to incorporate non-visual conditioning into its parameter updates. We intro-duce the contextual mixture-of-experts (CoMoE) module to integrate c into the vision encoder, enabling context-aware feature extraction. As observed in Fig. 1 (c), visual prefer-ence conflicts are more pronounced in deeper layers. There-fore, starting from a designated layer, we replace the FFN with a set of N parallel expert networks {E 1, . . . , EN },each initialized from the original FFN. Given c, a learnable router computes context-conditioned routing weights: 
+
+g(c) = softmax( Wc + b) ∈ RN . (9) Each expert processes the visual tokens z, and their outputs are combined through dense aggregation: 
+
+˜z =
+
+> N
+
+X
+
+> n=1
+
+gn(c) En(z). (10) We empirically find that the above dense routing performs better than the more commonly used sparse routing (e.g., top-k activation [15]). A possible reason is that sparse rout-ing reduces the number of samples assigned to each expert and may therefore lead to under-training when data per ex-pert is limited, whereas dense routing allows all experts to receive gradients from every sample. Crucially, by com-puting routing weights from the contextual vector c, Co-MoE modulates the gradients received by each expert in a context-dependent manner. Specifically, for the n-th expert with parameters θne , its gradient under context c is scaled by the corresponding routing weight: 
+
+∇θne Linst = gn(c) · ∂Linst 
+
+∂ ˜z
+
+∂En(z)
+
+∂θne
+
+. (11) Thus, samples with similar contexts yield similar routing patterns and contribute more consistently to the same expert subspaces, while samples with different contexts are sepa-rated through differentiated gradient scaling. This context-aware gradient modulation alleviates interference among conflicting visual preferences, yielding more coherent con-vergence and more stable visual fine-tuning. 
+
+## 4. Experiments 
+
+4.1. Experimental Setup 
+
+Visual fine-tuning benchmark. To provide a comprehen-sive evaluation of representative VFT methods in MLLMs, we adopt the standard training configuration of LLaVA-1.5 [34] and consider the following approaches: (1) Freeze, the default strategy used in LLaVA-1.5; (2) Full fine-tuning; and (3) PEFT methods covering three major paradigms, including partial tuning (Bitfit [52]), prompt-based tuning (VPT [25] and SVPT [58], the latter reports state-of-the-art PEFT results on image classification [53]), and adapter tun-ing (LoRA [23]). We employ CLIP-ViT-L/14-336 [41] as the vision encoder, a two-layer MLP as the projection layer, and Vicuna-1.5 [10] as the LLM. Evaluation includes 12 multimodal benchmarks span-ning three domains: (1) General VQA: MME-Perception (MME P) [16], MMbench (MMB) [35], and GQA [24]; (2) Knowledge and OCR: ScienceQA-Image (SQA I) [38], AI2D [27], and TextVQA [43]; (3) Vision-centric tasks: 
+
+MMVP [45], RealWorldQA (RWQA) [47], and CV-Bench (COCO, ADE, and Omni3D) [44]. 
+
+Training details. Pre-training uses 558K image–caption pairs, where only the projector is optimized with a learning rate of 1 × 10 −3 and a batch size of 256. Instruction-tuning uses 665K image–instruction–answer triplets, during which the LLM and projector are jointly trained with a learning rate of 2 × 10 −5 and a batch size of 128, while the vision encoder is updated according to each VFT method using its default hyperparameters for fairness. As for CoVFT, we apply the proposed CoMoE modules to the latter half of the ViT blocks by default. Each Co-MoE layer comprises four expert networks. For the CVE module, we use the [CLS] token from a frozen BERT text encoder [28] (though other text encoders are also compat-ible) to derive the textual representation, and set the con-textual vector dimension to be the same as the visual token dimension. During instruction tuning, the CVE and CoMoE modules, together with the LayerNorm statistics of the vi-sion encoder, are optimized jointly, while all other vision parameters remain frozen. 
+
+4.2. Main Results 
+
+The detailed comparisons are presented in Table 1. From these results, we make three key observations: (1) Superiority and instability of VFT. Although sev-eral works choose to freeze the vision encoder, our bench-mark shows that most VFT methods—including full fine-tuning, LoRA, and BitFit—outperform the default Freeze strategy in average performance. This trend aligns with the findings of Cambrian-1 [44] and suggests that VFT is gen-erally beneficial for modular MLLMs, as the pre-training objective of the vision encoder often diverges from the multimodal instruction-following objective. Without visual fine-tuning, the vision encoder functions as a static bottle-neck, forcing the LLM to bear the full burden of refining visual representations. However, the task-level results re-veal significant instability: full fine-tuning, LoRA, and Bit-24345 Table 1. Comparison of diverse VFT methods on 12 multimodal benchmarks under the unified LLaVA-1.5 [34] pre-training and instruction-tuning pipeline. The best and second-best VFT results are highlighted in bold and underline, respectively. “G.”, “K.”, “V.”, and “Avg.” denote the mean scores of the three task groups, and the overall average. Results marked with “ †” are obtained from LLaVA-1.5 or evaluating its official checkpoints, while “ ∗” indicates our reproduction of LLaVA-1.5 Freeze baseline under the same configuration.                                                                                                                                                                                                                                    
+
+> General Knowledge & OCR Vision-centric Mean (%)
+> Method MME PMMB en MMB cn GQA SQA IAI2D TextVQA MMVP RWQA COCO ADE Omni3D G. K. V. Avg.
+> LLaVA-1.5-7B †1510.7 64.30 58.30 62.00 66.80 55.21 58.20 27.33 56.21 67.45 54.98 63.25 65.04 60.07 53.84 59.13 Freeze ∗1473.7 67.87 60.30 63.07 69.31 55.76 58.53 28.00 56.73 63.73 49.61 60.50 66.23 61.20 51.71 58.93 Full fine-tuning 1510.2 67.44 59.88 63.92 67.67 56.51 59.70 27.33 55.82 65.71 51.97 60.00 66.69 61.29 52.17 59.29 VPT 1452.1 67.10 58.16 63.17 67.92 56.08 57.29 24.67 56.21 65.09 51.34 58.67 65.26 60.43 51.20 58.19 SVPT 1431.7 66.58 57.90 63.26 68.82 56.54 57.89 29.33 56.86 65.34 51.03 59.29 64.83 61.08 52.37 58.70 LoRA 1494.5 67.44 57.56 63.98 67.63 55.76 59.18 28.66 55.82 64.22 53.71 59.83 65.93 60.86 52.45 59.04 BitFit 1496.8 67.27 59.02 63.43 68.86 56.77 59.12 31.33 57.12 65.34 51.03 60.67 66.14 61.58 53.10 59.57 CoVFT 1525.2 68.13 60.40 63.37 69.51 56.64 59.64 36.67 57.52 66.96 56.08 61.83 67.04 61.93 55.81 61.08
+> LLaVA-1.5-13B †1531.3 67.70 63.60 63.30 71.60 59.16 63.10 30.67 55.29 66.82 47.95 63.00 67.79 64.62 52.75 60.73 Freeze ∗1557.6 69.93 63.57 63.73 72.43 60.20 60.18 34.00 55.94 65.09 51.34 62.83 68.78 64.27 53.84 61.43 Full fine-tuning 1555.4 68.56 63.49 64.83 71.99 59.94 61.36 34.00 55.82 64.22 50.39 63.25 68.66 64.43 53.54 61.30 BitFit 1552.8 70.02 62.54 63.98 72.14 59.52 61.04 38.00 54.64 63.22 47.87 66.50 68.55 64.23 54.05 61.43 CoVFT 1590.6 70.45 64.52 63.84 72.90 60.65 61.79 38.67 58.04 65.22 51.34 67.58 69.66 65.11 56.17 62.90
+
+Fit surpass the Freeze baseline on only 6, 6, and 9 out of 12 benchmarks, respectively. This inconsistency contrasts sharply with the stable benefits of fine-tuning observed in pure vision domains [57, 59], indicating that existing VFT methods share a common limitation in overlooking context-dependent supervision and thus struggle to maintain stable cross-task generalization. (2) Consistent and leading performance of CoVFT. 
+
+Compared with the Freeze baseline, CoVFT consistently achieves improvements across all 12 benchmarks, yield-ing an average gain of 2.15%. Among all VFT methods, CoVFT attains state-of-the-art performance on 9 out of 12 tasks and all three task groups, achieving the highest over-all average score of 61.08%. These results demonstrate that context-aware visual fine-tuning effectively mitigates visual preference conflicts and enhances the adaptability of the vi-sion encoder to diverse multimodal contexts. (3) Scaling and capacity benefits of CoVFT. Notably, fine-tuning the vision encoder of a 7B-scale MLLM with CoVFT surpasses the average performance of its 13B coun-terpart under the Freeze setting. This observation highlights the substantial untapped potential of VFT: the vision en-coder accounts for less than 5% of the total parameters in the 7B model, yet its optimization brings remarkable perfor-mance gains without scaling language parameters. We fur-ther evaluate CoVFT on the 13B model and compare it with both the Freeze baseline, Full fine-tuning and BitFit—the best-performing VFT method on the 7B model. CoVFT consistently achieves superior results over both, confirming that context-aware visual adaptation remains effective even at larger scales. These findings suggest that optimizing vi-sion encoders is an underexplored yet promising direction for advancing MLLMs. 
+
+Table 2. Ablation study of the contextual vector design in CVE and the routing strategy in CoMoE under LLaVA-1.5-7B. Ablation General Know.&OCR Vision Mean (%) N/A 66.69 61.29 52.17 59.29 
+
+w.r.t. contextual vector Image-only 66.60 61.69 53.17 59.77 Text-only 66.84 61.86 54.73 60.55 Concat [I , T] 66.78 61.79 54.56 60.44 CVE 67.04 61.93 55.81 61.08 
+
+w.r.t. routing strategy Random@2 66.01 61.24 52.05 59.00 Uniform 66.18 61.75 53.05 59.60 Sparse@2 66.63 61.78 53.60 60.10 Dense 67.04 61.93 55.81 61.08 
+
+4.3. Ablation Study 
+
+To investigate the impact of the key design choices in CoVFT, we conduct ablation studies focusing on: (1) the formulation of the contextual vector c in the CVE module, and (2) the routing strategy in the CoMoE module. 
+
+Contextual vector design. We examine several strategies for constructing the contextual vector c, including averag-ing visual tokens ( Image-only ), using the text encoder out-put ( Text-only ), directly concatenating image and text fea-tures ( Concat ), and the proposed text-guided aggregation in CVE . The baseline ( N/A ) corresponds to full fine-tuning the vision encoder without auxiliary context. As shown in Table 2, incorporating textual features yields clear gains over the Image-only variant, indicating that linguistic cues provide complementary context that mitigates visual pref-erence conflicts. The naive concatenation of multimodal 24346 >> Two samples closest to cluster center:   
+
+> [A] Image: /irip/zhounan_2023/data/llava_finetune/vg/VG_100K_2/2387580.jpg
+> Question: Please provide the bounding box coordinate of the region this sentence describes: red bricked house in background.</s>
+> [B] Image: /irip/zhounan_2023/data/llava_finetune/vg/VG_100K/2363656.jpg
+> Question: Please provide the bounding box coordinate of the region this sentence describes: the sand is tan in color.</s>
+> Provide the bounding box coordinate of the region this sentence describes: red bricked house in background
+> Is there a speaker to the right of the monitor?
+> What is on the shelf to the left of the picture?
+> Cluster 0: Relationship reasoning
+> Cluster 5: Region grounding
+> (a) (b)
+> Provide the bounding box coordinate of the region this sentence describes: the sand is tan in color
+
+Figure 3. (a) PCA [40] visualization of contextual vectors extracted from the CVE module. A subset of 5,000 instruction samples is clustered via k-means [2], showing clear semantic grouping aligned with distinct visual preference patterns. (b) Correlation between contextual similarity and inference similarity, computed as the cosine similarity of routing weights aggregated across CoMoE layers. The strong positive trend ( r = 0 .76 ) indicates that samples with similar contextual vectors yield similar expert activation patterns. 
+
+features ( Concat ) performs comparably to Text-only , sug-gesting that simple feature fusion cannot effectively cap-ture fine-grained cross-modal dependencies. The proposed 
+
+CVE achieves the highest overall performance and shows notable improvements on vision-centric benchmarks, con-firming that text-guided visual aggregation is essential for generating context-aware representations and fully exploit-ing visual information in multimodal settings. 
+
+Routing strategy in CoMoE. We compare different routing mechanisms within CoMoE, including sparse activation of the top-2 experts ( Sparse@2 ) and dense activation ( Dense )of all experts weighted by routing weights. We also evalu-ate variants that equally averages all expert outputs ( Uni-form ) or randomly activates two experts ( Random@2 ) to isolate the effect of the additional parameters introduced by the MoE architecture. As shown in Table 2, Dense con-sistently outperforms Sparse@2 , suggesting that activating all experts enables better multimodal understanding and al-leviates the under-training issue [13]. Despite this, we note that Sparse@2 still performs better than existing VFT meth-ods in Table 1, implying that sparse routing remains viable. Exploring larger-scale data to balance performance with the efficiency advantages of sparse inference presents a promis-ing direction for future work. In contrast, Random@2 and 
+
+Uniform , despite increasing the model’s width, fail to yield stable gains, indicating that merely expanding the parameter space cannot resolve visual preference conflicts. 
+
+4.4. Analysis 
+
+Contextual vector. To assess whether the contextual vec-tor captures task-dependent multimodal cues and effectively guides expert routing in CoMoE, we conduct a two-stage analysis. As shown in Fig. 3 (a), the contextual vectors ex-tracted from the CVE module form clear clusters, where samples within the same cluster tend to share similar vi-sual preference requirements. The intra-cluster cosine sim-ilarity of visual and textual pairs increases by 19.23% and 10.67%, respectively, relative to inter-cluster pairs, indicat-ing that the contextual vector encodes coherent multimodal semantics. Qualitative inspection further reveals that dif-ferent clusters correspond to distinct visual preference pat-terns, such as relationship reasoning (requiring structural understanding) and region grounding (focusing on spatial localization). These observations suggest that the contex-tual vector captures task-dependent visual preferences and helps organize the heterogeneous multimodal space into more semantically coherent subregions. Moreover, as shown in Fig. 3 (b), inference similarity ex-hibits a positive correlation with contextual similarity, indi-cating that samples with similar contextual representations tend to follow similar expert activation patterns. This con-firms that CoVFT leverages the contextual vector as a cen-tral bridge between multimodal context and the visual en-coding process. By routing context-similar samples through similar expert combinations, CoVFT effectively mitigates visual preference conflicts within the vision encoder. 
+
+Data scalability. We further investigate the scalability of CoVFT by conducting ablations on the amount of training data, as shown in Fig. 4. Across all data scales and task categories, CoVFT consistently outperforms the baseline, demonstrating its ability to capture fine-grained contextual dependencies and maintain stable performance under vary-ing data volumes. Notably, CoVFT surpasses the full-data LLaVA-1.5-7B baseline when trained on 75% of the data, highlighting its strong data efficiency that is especially valu-able in real-world multimodal scenarios where high-quality annotated data is limited or expensive to acquire. A closer examination of different task groups reveals distinct scaling behaviors. For general tasks, the perfor-mance gains of CoVFT gradually saturate as data vol-24347 12.5 25.0 50.0 75.0 100.0          
+
+> Training Data (%)
+> 60 62 64 66
+> Average Performance
+> LLaVA-1.5-7B
+> General
+> Freeze Full ft. CoVFT 12.5 25.0 50.0 75.0 100.0
+> Training Data (%)
+> 59 60 61 62
+> Average Performance
+> LLaVA-1.5-7B
+> Knowledge & OCR
+> 12.5 25.0 50.0 75.0 100.0
+> Training Data (%)
+> 46 48 50 52 54 56
+> Average Performance
+> LLaVA-1.5-7B
+> Vision-centric
+> 12.5 25.0 50.0 75.0 100.0
+> Training Data (%)
+> 54 56 58 60
+> Average Performance
+> LLaVA-1.5-7B
+> All
+
+Figure 4. Analysis of data scalability. Following the two-stage LLaVA training pipeline, models are fine-tuned with varying proportions of the 665K multimodal instruction dataset during the second-stage instruction-tuning. We compare the performance of the baseline model with a frozen or full fine-tuned vision encoder and our CoVFT framework under different data scales. Table 3. Generalization evaluation of CoVFT across different MLLM architectures on 12 multimodal benchmarks. 
+
+MLLM V. E. & LLM VFT MME P MMB en MMB cn GQA SQA I AI2D TextVQA MMVP RWQA COCO ADE Omni3D Mean (%) LLaVA-1.5 SigLIP-L/16 Freeze 1393.4 65.81 58.33 62.32 70.85 55.67 58.79 28.00 56.60 61.37 46.45 56.67 57.54 Vicuna-7B CoVFT 1466.8 66.92 60.74 62.43 69.96 55.73 61.57 35.33 57.65 65.71 50.71 56.83 59.74 
+
+LLaVA-1.5 DINOv3-L/16 Freeze 1237.4 57.56 51.03 60.43 65.20 53.76 47.22 15.33 47.58 58.26 49.45 59.25 52.25 Vicuna-7B CoVFT 1309.8 58.33 51.80 62.50 64.90 52.95 49.75 20.00 52.55 67.08 50.08 62.17 54.80 
+
+InternVL 2.0 InternViT-300M Full ft. 1502.2 71.99 66.75 63.65 90.18 75.39 67.51 37.33 60.78 72.05 58.93 70.42 67.51 Phi-3-mini CoVFT 1527.0 75.95 69.33 64.47 94.25 77.46 71.16 44.00 62.35 72.80 60.35 72.83 70.11 
+
+ume increases, suggesting that visual preference conflicts in these tasks are relatively mild and can be partially mit-igated through large-scale data exposure. For Knowledge and OCR tasks, CoVFT’s improvements increase steadily with more data, indicating robust generalization across di-verse visual–linguistic contexts and a continued reduction of context-induced conflicts with richer multimodal super-vision. For vision-centric tasks, CoVFT substantially en-hances the capacity of the vision encoder: while the Freeze 
+
+and Full ft. begin to plateau after 50% of the data, CoVFT continues to deliver consistent and significant gains. These results confirm the effectiveness of context-aware visual fine-tuning, particularly in scenarios that demand strong vi-sual reasoning and high-level cross-modal alignment. 
+
+Generalizability. To assess the generalizability of CoVFT across MLLMs with diverse modules and default VFT strategies, we replace the CLIP [41] encoder in LLaVA-1.5 with SigLiP [54] and DINOv3 [42], both widely adopted in recent MLLMs [37, 44], while keeping all other experi-mental settings identical. As shown in Table 3, CoVFT con-sistently improves over the corresponding Freeze baselines on most benchmarks, demonstrating robustness to varia-tions in visual representation quality and pre-training ob-jectives. Applying CoVFT to InternVL 2.0 [9] further yields consistent gains across multiple benchmarks, indi-cating that context-aware visual adaptation generalizes well beyond the LLaVA-style pipeline. Overall, these results show that CoVFT remains broadly effective across hetero-geneous MLLM architectures. 
+
+## 5. Conclusion 
+
+We introduce the Context-aware Visual Fine-tuning (CoVFT) framework for fine-tuning the vision encoder within MLLMs. Guided by a systematic benchmark of existing VFT methods and an analysis of visual prefer-ence conflicts, CoVFT integrates two components: the Contextual Vector Extraction (CVE) module, which aggre-gates multimodal signals into a compact contextual rep-resentation, and the Contextual Mixture-of-Experts (Co-MoE) module, which enables context-aware routing within the vision encoder. Experiments demonstrate that CoVFT achieves state-of-the-art performance with superior stability over existing VFT methods, while further analysis shows that CoVFT remains consistent under varying data scales and MLLM architectures. 
+
+Limitations and Future Works. While CoVFT demon-strates advantages, several limitations remain. Our evalua-tion focuses on models up to 13B parameters and million-scale training data due to computational constraints. Al-though the observed scalability suggests promising poten-tial, exploring the behavior and upper bound of visual fine-tuning in larger MLLMs is an important direction. In addi-tion, reinforcement learning has recently shown strong po-tential for post-training MLLMs, while vision encoder op-timization under such settings still suffer from instability [39]. Developing stable visual encoder training strategies for RL-based MLLMs is therefore a promising direction for future work, and may contribute to more unified training pipelines for multimodal systems. 24348 Acknowledgment 
+
+This work is partly supported by the National Key Research and Development Plan (2024YFB3309302), the National Natural Science Foundation of China (82441024), the Re-search Program of State Key Laboratory of Complex and Critical Software Environment, and the Fundamental Re-search Funds for the Central Universities. The authors sincerely thank Hebeizi Li and Xiefan Guo for insightful discussions on the framework design, Zheng-hao Chen for assistance with the training framework, and the anonymous reviewers for their constructive comments. 
+
+## References 
+
+[1] Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, Antoine Miech, Iain Barr, Yana Hasson, Karel Lenc, Arthur Mensch, Katherine Millican, Malcolm Reynolds, et al. Flamingo: a visual language model for few-shot learning. NeurIPS , 2022. 2[2] Michael R Anderberg. Cluster analysis for applications: probability and mathematical statistics: a series of mono-graphs and textbooks . Academic press, 2014. 7 [3] Jimmy Lei Ba, Jamie Ryan Kiros, and Geoffrey E Hin-ton. Layer normalization. arXiv preprint arXiv:1607.06450 ,2016. 4 [4] Shuai Bai, Yuxuan Cai, Ruizhe Chen, Keqin Chen, Xionghui Chen, Zesen Cheng, Lianghao Deng, Wei Ding, Chang Gao, Chunjiang Ge, et al. Qwen3-vl technical report. arXiv preprint arXiv:2511.21631 , 2025. 3 [5] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2. 5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 1, 3 [6] Alberto Baldrati, Marco Bertini, Tiberio Uricchio, and Al-berto Del Bimbo. Effective conditioned and composed im-age retrieval combining clip-based features. In CVPR , 2022. 3[7] Shoufa Chen, GE Chongjian, Zhan Tong, Jiangliu Wang, Yibing Song, Jue Wang, and Ping Luo. Adaptformer: Adapt-ing vision transformers for scalable visual recognition. In 
+
+NeurIPS , 2022. 3 [8] Xinlei Chen, Hao Fang, Tsung-Yi Lin, Ramakrishna Vedan-tam, Saurabh Gupta, Piotr Doll´ ar, and C Lawrence Zitnick. Microsoft coco captions: Data collection and evaluation server. arXiv preprint arXiv:1504.00325 , 2015. 2 [9] Zhe Chen, Weiyun Wang, Hao Tian, Shenglong Ye, Zhang-wei Gao, Erfei Cui, Wenwen Tong, Kongzhi Hu, Jiapeng Luo, Zheng Ma, et al. How far are we to gpt-4v? closing the gap to commercial multimodal models with open-source suites. Science China Information Sciences , 67(12):220101, 2024. 1, 3, 8 [10] Wei-Lin Chiang, Zhuohan Li, Ziqing Lin, Ying Sheng, Zhanghao Wu, Hao Zhang, Lianmin Zheng, Siyuan Zhuang, Yonghao Zhuang, Joseph E Gonzalez, et al. Vicuna: An open-source chatbot impressing gpt-4 with 90%* chatgpt quality. 2023. 5 [11] Gheorghe Comanici, Eric Bieber, Mike Schaekermann, Ice Pasupat, Noveen Sachdeva, Inderjit Dhillon, Marcel Blis-tein, Ori Ram, Dan Zhang, Evan Rosen, et al. Gemini 2.5: Pushing the frontier with advanced reasoning, multimodality, long context, and next generation agentic capabilities. arXiv preprint arXiv:2507.06261 , 2025. 1 [12] Wenliang Dai, Junnan Li, Dongxu Li, Anthony Tiong, Junqi Zhao, Weisheng Wang, Boyang Li, Pascale N Fung, and Steven Hoi. Instructblip: Towards general-purpose vision-language models with instruction tuning. In NeurIPS , 2023. 1, 2, 3 [13] Yifeng Ding, Jiawei Liu, Yuxiang Wei, and Lingming Zhang. Xft: Unlocking the power of code instruction tuning by sim-ply merging upcycled mixture-of-experts. In ACL , 2024. 7 [14] Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov, Dirk Weissenborn, Xiaohua Zhai, Thomas Unterthiner, Mostafa Dehghani, Matthias Minderer, Georg Heigold, Syl-vain Gelly, et al. An image is worth 16x16 words: transform-ers for image recognition at scale. In ICLR , 2020. 5 [15] William Fedus, Barret Zoph, and Noam Shazeer. Switch transformers: Scaling to trillion parameter models with sim-ple and efficient sparsity. JMLR , 23(120):1–39, 2022. 5 [16] Chaoyou Fu, Yi-Fan Zhang, Shukang Yin, Bo Li, Xinyu Fang, Sirui Zhao, Haodong Duan, Xing Sun, Ziwei Liu, Liang Wang, et al. Mme-survey: A comprehensive sur-vey on evaluation of multimodal llms. arXiv preprint arXiv:2411.15296 , 2024. 5 [17] Henry Gouk, Timothy Hospedales, et al. Distance-based reg-ularisation of deep networks for fine-tuning. In ICLR , 2020. 3[18] Beliz Gunel, Jingfei Du, Alexis Conneau, and Veselin Stoy-anov. Supervised contrastive learning for pre-trained lan-guage model fine-tuning. In ICLR , 2020. 3 [19] Cheng Han, Qifan Wang, Yiming Cui, Zhiwen Cao, Wen-guan Wang, Siyuan Qi, and Dongfang Liu. Eˆ 2vpt: An effective and efficient approach for visual prompt tuning. In 
+
+ICCV , 2023. 3 [20] Cheng Han, Qifan Wang, Yiming Cui, Wenguan Wang, Lifu Huang, Siyuan Qi, and Dongfang Liu. Facing the elephant in the room: Visual prompt tuning or full finetuning? In ICLR ,2024. 3 [21] Zeyu Han, Chao Gao, Jinyang Liu, Sai Qian Zhang, et al. Parameter-efficient fine-tuning for large models: A compre-hensive survey. arXiv preprint arXiv:2403.14608 , 2024. 1 [22] Haoyu He, Jianfei Cai, Jing Zhang, Dacheng Tao, and Bohan Zhuang. Sensitivity-aware visual parameter-efficient fine-tuning. In ICCV , 2023. 3 [23] Edward J Hu, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, Weizhu Chen, et al. Lora: Low-rank adaptation of large language models. In ICLR , 2022. 3, 5 [24] Drew A Hudson and Christopher D Manning. Gqa: A new dataset for real-world visual reasoning and compositional question answering. In CVPR , 2019. 5 [25] Menglin Jia, Luming Tang, Bor-Chun Chen, Claire Cardie, Serge Belongie, Bharath Hariharan, and Ser-Nam Lim. Vi-sual prompt tuning. In ECCV , 2022. 3, 5 24349 [26] Siddharth Karamcheti, Suraj Nair, Ashwin Balakrishna, Percy Liang, Thomas Kollar, and Dorsa Sadigh. Prismatic vlms: Investigating the design space of visually-conditioned language models. In ICML , 2024. 1, 3 [27] Aniruddha Kembhavi, Mike Salvato, Eric Kolve, Minjoon Seo, Hannaneh Hajishirzi, and Ali Farhadi. A diagram is worth a dozen images. In ECCV , 2016. 5 [28] Jacob Devlin Mingwei Chang Kenton and Lee Kristina Toutanova. Bert: pre-training of deep bidirectional trans-formers for language understanding. In NAACL , 2019. 4, 5[29] Ranjay Krishna, Yuke Zhu, Oliver Groth, Justin Johnson, Kenji Hata, Joshua Kravitz, Stephanie Chen, Yannis Kalan-tidis, Li-Jia Li, David A Shamma, et al. Visual genome: Connecting language and vision using crowdsourced dense image annotations. IJCV , 123(1):32–73, 2017. 2 [30] Junnan Li, Dongxu Li, Caiming Xiong, and Steven Hoi. Blip: Bootstrapping language-image pre-training for unified vision-language understanding and generation. In ICML ,2022. 2 [31] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi. Blip-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. In ICML ,2023. 2, 3 [32] Xingjian Li, Haoyi Xiong, Hanchao Wang, Yuxuan Rao, Liping Liu, and Jun Huan. Delta: deep learning transfer us-ing feature map with attention for convolutional networks. In 
+
+ICLR , 2018. 3 [33] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. In NeurIPS , 2023. 3 [34] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In CVPR ,2024. 1, 3, 5, 6 [35] Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang, Conghui He, Ziwei Liu, et al. Mmbench: Is your multi-modal model an all-around player? In ECCV , 2024. 5 [36] Mingsheng Long, Yue Cao, Jianmin Wang, and Michael Jor-dan. Learning transferable features with deep adaptation net-works. In ICML , 2015. 2 [37] Haoyu Lu, Wen Liu, Bo Zhang, Bingxuan Wang, Kai Dong, Bo Liu, Jingxiang Sun, Tongzheng Ren, Zhuoshu Li, Hao Yang, et al. Deepseek-vl: towards real-world vision-language understanding. arXiv preprint arXiv:2403.05525 ,2024. 8 [38] Pan Lu, Swaroop Mishra, Tanglin Xia, Liang Qiu, Kai-Wei Chang, Song-Chun Zhu, Oyvind Tafjord, Peter Clark, and Ashwin Kalyan. Learn to explain: Multimodal reasoning via thought chains for science question answering. NeurIPS ,2022. 5 [39] Yan Ma, Linge Du, Xuyang Shen, Shaoxiang Chen, Pengfei Li, Qibing Ren, Lizhuang Ma, Yuchao Dai, Pengfei Liu, and Junjie Yan. One rl to see them all: Visual triple unified rein-forcement learning. arXiv preprint arXiv:2505.18129 , 2025. 8[40] Karl Pearson. Liii. on lines and planes of closest fit to sys-tems of points in space. The London, Edinburgh, and Dublin philosophical magazine and journal of science , 1901. 7 [41] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learn-ing transferable visual models from natural language super-vision. In ICML , 2021. 1, 3, 5, 8 [42] Oriane Sim´ eoni, Huy V Vo, Maximilian Seitzer, Federico Baldassarre, Maxime Oquab, Cijo Jose, Vasil Khalidov, Marc Szafraniec, Seungeun Yi, Micha¨ el Ramamonjisoa, et al. Dinov3. arXiv preprint arXiv:2508.10104 , 2025. 8 [43] Amanpreet Singh, Vivek Natarajan, Meet Shah, Yu Jiang, Xinlei Chen, Dhruv Batra, Devi Parikh, and Marcus Rohrbach. Towards vqa models that can read. In CVPR ,2019. 5 [44] Peter Tong, Ellis Brown, Penghao Wu, Sanghyun Woo, Adithya Jairam Vedagiri IYER, Sai Charitha Akula, Shusheng Yang, Jihan Yang, Manoj Middepogu, Ziteng Wang, et al. Cambrian-1: A fully open, vision-centric ex-ploration of multimodal llms. In NeurIPS , 2024. 1, 3, 5, 8[45] Shengbang Tong, Zhuang Liu, Yuexiang Zhai, Yi Ma, Yann LeCun, and Saining Xie. Eyes wide shut? exploring the visual shortcomings of multimodal llms. In CVPR , 2024. 5 [46] Hanzi Wang, Jiamin Ren, Yifeng Ding, Lei Ren, Huixing Jiang, Wei Chen, Fangxiang Feng, and Xiaojie Wang. Q-moe: Connector for mllms with text-driven routing. In ACM MM , 2024. 3 [47] xAI. Grok-1.5 vision preview. 2024. 5 [48] Yi Xin, Siqi Luo, Haodi Zhou, Junlong Du, Xiaohong Liu, Yue Fan, Qing Li, and Yuntao Du. Parameter-efficient fine-tuning for pre-trained vision models: A survey. arXiv e-prints , pages arXiv–2402, 2024. 1, 3 [49] Li Xuhong, Yves Grandvalet, and Franck Davoine. Explicit inductive bias for transfer learning with convolutional net-works. In ICML , 2018. 3 [50] Shukang Yin, Chaoyou Fu, Sirui Zhao, Ke Li, Xing Sun, Tong Xu, and Enhong Chen. A survey on multimodal large language models. National Science Review , 11(12): nwae403, 2024. 1, 2, 3 [51] Jason Yosinski, Jeff Clune, Yoshua Bengio, and Hod Lipson. How transferable are features in deep neural networks? In 
+
+NeurIPS , 2014. 2 [52] Elad Ben Zaken, Yoav Goldberg, and Shauli Ravfogel. Bitfit: simple parameter-efficient fine-tuning for transformer-based masked language-models. In ACL , 2022. 3, 5 [53] Xiaohua Zhai, Joan Puigcerver, Alexander Kolesnikov, Pierre Ruyssen, Carlos Riquelme, Mario Lucic, Josip Djo-longa, Andre Susano Pinto, Maxim Neumann, Alexey Doso-vitskiy, et al. A large-scale study of representation learning with the visual task adaptation benchmark. arXiv preprint arXiv:1910.04867 , 2019. 5 [54] Xiaohua Zhai, Basil Mustafa, Alexander Kolesnikov, and Lucas Beyer. Sigmoid loss for language image pre-training. In ICCV , 2023. 1, 8 [55] Xiaohang Zhan, Ziwei Liu, Ping Luo, Xiaoou Tang, and Chen Loy. Mix-and-match tuning for self-supervised seman-tic segmentation. In AAAI , 2018. 3 24350 [56] Jingyi Zhang, Jiaxing Huang, Sheng Jin, and Shijian Lu. Vision-language models for vision tasks: A survey. IEEE T-PAMI , 2024. 1 [57] Nan Zhou, Jiaxin Chen, and Di Huang. Dr-tune: Improving fine-tuning of pretrained visual models by distribution regu-larization with semantic calibration. In ICCV , 2023. 3, 6 [58] Nan Zhou, Jiaxin Chen, and Di Huang. Sharing task-relevant information in visual prompt tuning by cross-layer dynamic connection. IEEE T-IP , 2025. 3, 5 [59] Nan Zhou, Huiqun Wang, Yaoyan Zheng, and Di Huang. Progressive parameter efficient transfer learning for semantic segmentation. In ICLR , 2025. 6 24351

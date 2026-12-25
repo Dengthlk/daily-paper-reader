@@ -1,0 +1,134 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 2,
+      "index": 1,
+      "width": 1697,
+      "height": 1179
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 2,
+      "index": 2,
+      "width": 677,
+      "height": 492
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 2,
+      "index": 3,
+      "width": 1370,
+      "height": 1100
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 2,
+      "index": 4,
+      "width": 1107,
+      "height": 693
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 2,
+      "index": 5,
+      "width": 743,
+      "height": 465
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 4,
+      "index": 6,
+      "width": 696,
+      "height": 593
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 4,
+      "index": 7,
+      "width": 1202,
+      "height": 679
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-008.webp",
+      "caption": "",
+      "page": 4,
+      "index": 8,
+      "width": 699,
+      "height": 593
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-009.webp",
+      "caption": "",
+      "page": 4,
+      "index": 9,
+      "width": 723,
+      "height": 473
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-010.webp",
+      "caption": "",
+      "page": 4,
+      "index": 10,
+      "width": 1437,
+      "height": 286
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-011.webp",
+      "caption": "",
+      "page": 7,
+      "index": 11,
+      "width": 1133,
+      "height": 1129
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-012.webp",
+      "caption": "",
+      "page": 7,
+      "index": 12,
+      "width": 1204,
+      "height": 1152
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-013.webp",
+      "caption": "",
+      "page": 7,
+      "index": 13,
+      "width": 741,
+      "height": 487
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-014.webp",
+      "caption": "",
+      "page": 7,
+      "index": 14,
+      "width": 504,
+      "height": 331
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-015.webp",
+      "caption": "",
+      "page": 7,
+      "index": 15,
+      "width": 504,
+      "height": 330
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhou-covft-context-aware-visual-fine-tuning-for-multimodal-large-language-models-cvpr-2026-paper/fig-016.webp",
+      "caption": "",
+      "page": 7,
+      "index": 16,
+      "width": 504,
+      "height": 331
+    }
+  ]
+}

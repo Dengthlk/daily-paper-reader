@@ -1,0 +1,460 @@
+Title: b-CLIP: Text-Conditioned Contrastive Learning for Multi-Granular Vision-Language Alignment
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Zohra_b-CLIP_Text-Conditioned_Contrastive_Learning_for_Multi-Granular_Vision-Language_Alignment_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:46:11 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# β-CLIP: Text-Conditioned Contrastive Learning for Multi-Granular Vision-Language Alignment 
+
+# Fatimah Zohra Chen Zhao * Hani Itani Bernard Ghanem King Abdullah University of Science and Technology (KAUST) 
+
+# Abstract 
+
+CLIP achieves strong zero-shot image-text retrieval by aligning global vision and text representations, yet it falls behind on fine-grained tasks even when fine-tuned on long, detailed captions. In this work, we propose β-CLIP, a multi-granular text-conditioned contrastive learning framework designed to achieve hierarchical alignment between mul-tiple textual granularities—from full captions to sentences and phrases—and their corresponding visual regions. For each level of granularity, β-CLIP uses cross-attention to dynamically pool image patches into contextualized vi-sual embeddings. To address the semantic overlap inher-ent in this hierarchy, we introduce the β-Contextualized Contrastive Alignment Loss ( β-CAL), which parameterizes the trade-off between query-specific matching and intra-image contextualization under both Cross-Entropy and Bi-nary Cross-Entropy formulations. Through extensive exper-iments, we demonstrate that β-CLIP significantly improves dense alignment, achieving 91.8% T2I 92.3% I2T at R@1 on Urban1K and 30.9% on FG-OVD (Hard), setting state-of-the-art among methods trained without hard negatives. 
+
+β-CLIP establishes a robust, adaptive baseline for dense vision–language correspondence. The code and models are released at https://github.com/fzohra/B-CLIP. 
+
+# 1. Introduction 
+
+Vision-language models such as CLIP [22] have trans-formed multimodal learning by aligning visual and tex-tual representations in a shared latent space, enabling zero-shot capabilities across diverse tasks such as retrieval, classification, detection, and segmentation in various do-mains [14, 15, 25, 32, 34, 40]. More recently, CLIP has been widely adopted as either a vision or text backbone in generative models for tasks including captioning, vi-sual question answering (VQA), and even image generation [7, 16, 20, 23, 24, 37]. However, in the era of long texts, CLIP faces two primary bottlenecks: a fixed context length               
+
+> *Corresponding author.
+> Original Image CLIP ViT-B/16 β-CLIP-CE, K=6 β-CLIP-CE, K=36
+> Despite the background, the colorful tuk-tuks and chatting locals stand out in this image.
+> Nose Acloseup of abird with its wings closed. Cups of coffee
+
+Figure 1. Heatmaps of patch-text logit similarities. Compared to pretrained CLIP’s diffuse global activations, training with 5-sentences ( K = 6 ) enhances localized peaks for holistic scenes (e.g., tuk-tuks) but shows less precise localization for granular de-tails (e.g., dog’s nose); using an additional 30-concept ( K = 36 )yields spatially precise, high-contrast activations for the semantic features (e.g., nose, coffee cups). BCE variants in Supplementary Material. 
+
+of only 77 tokens and a contrastive training objective that captures coarse, global alignments between entire images and captions [28, 36]. Although this global alignment ef-fectively captures broad semantics, and to some extent fine-grained semantics as well [3], it provides no direct mech-anism to associate specific visual regions with fine-grained text . Extending CLIP to accommodate expansive contexts and granular alignments remains a significant challenge. This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 680 Prior efforts to address CLIP’s coarse-grained limitations have focused on localizing visual concepts in increasingly abstract ways. The most direct approaches explicitly align region-level features with text, for example through early works like Region-CLIP [39], which pairs image crops with phrase-level text, and more recent advances like FG-CLIP [30], which scales alignment by constructing a cor-pus of 1.6B long captions and 40M region-level boxes and training RoI features to contrast with phrases. Moving beyond explicit regions, patch-text alignment methods more abstractly refine these correspondences by grouping vision patches with text tokens—typically using similarity measures or heuristics for averaging [4, 17, 33] or through trainable modules for aggregating patches and text tokens as in [1]. Notably, DreamLIP [38] observed that sentences within MLLM-generated long captions often describe only partial aspects of an image—such as a spe-cific object or scene. Rather than relying on region-level supervision or explicit token grouping, it decomposes each long caption into sub-captions to create multiple positive text pairs, aligning them globally with a multi-positive con-trastive loss and locally via cosine-similarity–based patch pooling. FLAIR [29] advances this idea by replacing the cosine-based pooling with text-conditioned attention pool-ing that extracts patch features specific to a given query. In this work, we adapt FLAIR’s attention pooling to select visual features for a hierarchy of textual queries .Specifically, β-CLIP decomposes long captions into con-stituent sentences and phrases, replacing standard pool-ing with a shallow Transformer block modified for Cross-Attention Pooling. This refines query–patch interactions to improve fine-grained selection while retaining broader con-text. By densely probing visual features at multiple gran-ularities, our method concentrates attention on fine-grained details where global representations exhibit poor separabil-ity. Unlike FLAIR, which relies on text-conditioned pool-ing at both training and inference, β-CLIP uses it only during training and reduces to standard CLIP at inference, preserving its caching efficiency. However, training with multi-granular queries poses unique challenges for con-trastive learning due to semantic overlap across granulari-ties. Unlike traditional region alignment—where local re-gions explicitly align with queries—our pooled features are inherently contextualized within global image semantics, as cross-attention preserves contributions from contextual patch tokens. To handle overlapping semantics, we propose a β-contextualized contrastive alignment loss ( β-CAL): a pa-rameterized contrastive objective that treats all feature pairs from the same image as positives. The objective is con-trolled by a weighting factor β ∈ [0 , 1] , that interpolates between strict and relaxed positive alignments across two contrastive variants—a soft Cross-Entropy (CE) form or a hard Binary Cross-Entropy (BCE) form. Specifically, at 
+
+β = 0 , it enforces strict self-matching (treating only the most precise intra-image pair as a full positive) to priori-tize sharp, fine-grained alignments; at higher β values (ap-proaching 1), it promotes more uniform competition among all these intra-image positives—tuning soft probability tar-gets in the CE variant or β-weighted gradients in the BCE variant—to better integrate contextual information without diluting specificity. Our primary contributions are summarized as follows: • We propose β-CLIP, a multi-granular text-conditioned contrastive learning framework that densely aligns im-age representations with hierarchical text descriptions, demonstrating the effectiveness of probing visual features at multiple granularities for fine-grained understanding. • We introduce a β-weighted contrastive objective (β-CAL) to address overlapping semantics in text-conditioned patch pooling. This objective supports both smooth-target cross-entropy and hard-target binary cross-entropy losses, enabling fine-grained learning from long captions. • We validate β-CLIP by fine-tuning CLIP on long-text and image pairs from ShareGPT4V, yielding significant im-provements on the challenging fine-grained and long-text retrieval benchmarks FG-OVD, DCI, and Urban1K, with-out relying on hard negatives. • We identify a trade-off between specificity and contextu-alization when training on long captions, which can lead to overfitting in long-text retrieval tasks. We demonstrate that this issue affects different types of losses differently and can be navigated using the β-CAL loss. 
+
+# 2. Related Work 
+
+2.1. Fine-Grained Vision-language Alignment 
+
+CLIP’s single global image embedding has motivated many approaches to incorporate fine-grained vision-text align-ment in diverse ways. For explicit region-text alignment, RegionCLIP [39] mines pseudo region–caption pairs for regional contrastive learning, while FineCLIP [12] com-bines object crops with VLM-generated region captions and self-distillation to supervise patch-level features. FG-CLIP [30] scales this paradigm with tens of millions of re-gion captions, long descriptions, and hard compositional negatives. Other methods avoid explicit bounding boxes entirely: FILIP [33] and PACL [17] introduce token-wise or patch-based alignment, while SPARC [4] learns sparse groupings of patches for specific tokens. Recently, [21] showed that naively projecting all patch tokens into text space can collapse spatial correlations despite strong re-trieval performance. Moving beyond such projections, re-cent works have shifted toward text-conditioned feature selection, where the text query dynamically selects rele-681 vant visual features. FLAIR [29] applies text-conditioned cross-attention to pool specific patch features, while Smart-CLIP [31] learns a binary mask over visual embeddings to select feature dimensions most relevant to the text. [3] pro-vides a complementary view of CLIP’s fine-grained limi-tations, showing that while attributes such as color, mate-rial, and patterns are present in its embeddings, contrastive pretraining biases the latent space toward coarse, category-level semantics. This suggests that CLIP’s shortcomings stem not from a lack of localization alone, but from its la-tent representation, motivating methods that better disen-tangle fine-grained attributes within the shared image–text space. 
+
+2.2. Long Captions in CLIP 
+
+CLIP is pre-trained with a 77-token text window, which limits its use with long descriptions. [26] show that CLIP-based models underutilize rich visual detail and introduce DCI—human-annotated, mask-aligned captions that are ≈
+
+1k words in length—along with a summarized variant, sDCI, that fits within 77 tokens. Fine-tuning CLIP on the small sDCI set (with LLM-generated summaries and nega-tives) yields improvements on fine-grained discrimination. Similarly efforts have been made by DOCCI [19] to in-crease fine-grained details in captions and DreamLIP [38] and ShareGPT4V [5] with synthetically generated long cap-tions. Using ShareGPT4V captions, LongCLIP [36] shows that by fixing the first 20 positional embeddings and 4x interpolating the rest, CLIP can be fine-tuned to handle longer captions (up to 248 tokens), partially mitigating the context-length bottleneck; this approach is being increas-ingly adopted [1, 30, 31], as do we. TULIP [18] replaces ab-solute encodings with relative ones and uses distillation plus long-caption finetuning to finetune CLIP to arbitrary token lengths. Interestingly, [28] observe that training with long captions boosts long-text retrieval but degrades short-text retrieval; they subsequently propose using learnable tokens in the text encoder to aggregate diverse features via atten-tion masks, which helps recover short-text performance. In our work, we also observe this phenomena in the CE vari-ants, and observe that the BCE variants can help mitigate this. 
+
+# 3. Methodology 
+
+Our approach extends CLIP for fine-grained, multi-granular alignment by decomposing each caption into sentence- and phrase-level queries. These queries guide text-conditioned attention pooling—implemented with a shallow modified Transformer block—to extract scale-specific features. We align these features using the β-contextualized contrastive alignment loss ( β-CAL), which balances fine-grained pre-cision with contextual integration. Figure 2 provides an overview. 
+
+3.1. Hierarchical Text Decomposition 
+
+Given an image–caption pair (I, C ), we decompose the cap-tion into three semantic scales. 
+
+Caption level: The full caption provides global context: 
+
+tcap = ftext (C) ∈ RD ,
+
+where ftext is the CLIP text encoder. 
+
+Sentence-Level : We segment the caption into Ksent indi-vidual sentences for coarse-grained semantics: 
+
+{ti
+
+> sent
+
+}Ksent  
+
+> i=1
+
+= {ftext (si) : si ∈ split (C)}.
+
+Phrase-Level : We extract Kphrase key concepts (noun phrases and verb phrases) using dependency parsing (via spaCy [11]) for localized/fine-grained semantics: 
+
+{tj
+
+> phrase
+
+}Kphrase  
+
+> j=1
+
+= {ftext (pj ) : pj ∈ extract (C)}.
+
+This yields K = 1 + Ksent + Kphrase text embeddings per image, forming the multi-scale text representation T =[t1, . . . , tK ] ∈ RK×D . Since the CLIP text encoder is trained with a causal mask, we need to extract the EOS to-ken for each text query rather than simply reusing the cor-responding text tokens from the full caption. 
+
+3.2. Multi-Granularity Visual Feature Selection 
+
+For the input image I, we extract patch embeddings using the CLIP vision transformer using the approach from [8], skipping the Q − K mixing in the final attention block for the patch tokens of the ViT to preserve localized features: 
+
+[vCLS ; P] = fvision (I) ∈ R(N +1) ×D ,
+
+where P = [ p1, . . . , pN ] are the patch tokens and N is the number of visual patches ( N = 196 for ViT-B/16) and 
+
+vCLS ∈ RD is the global image token. We then generate 
+
+K text-conditioned image embeddings via cross-attention pooling. For each text query tk ∈ T, we compute attention weights over the patches: 
+
+Qk = tkWQ, K = PW K , V = PW V ,αk = softmax QkK⊤
+
+pD/h 
+
+!
+
+, vk = αkV. (1) where WQ, WK , WV ∈ RD×D are learned projections, 
+
+h = 8 is the number of attention heads, and D/h is the head dimension. The Transformer block is modified to skip the first residual connection around the multi-head self-attention layer. Instead, after computing the attention-weighted values, the model directly normalizes and ap-plies a 2-layered MLP to each query-specific value vec-tor vk, followed by a residual connection. This produces query-specific visual representations V = [ v1, . . . , vK ] ∈
+
+RK×D , where each vk attends to visual regions relevant to 
+
+tk.682 Figure 2. Overview of the β-CLIP architecture (B = 2 and K = 6 shown for illustrative purposes). For each image, the text is decom-posed into K multi-granular inputs and independently encoded using the CLIP vision and text encoders respectively. The patch tokens P
+
+( ) and EOS tokens T ( ) serve as the keys/values and queries to compute the multi-granular, text-conditioned visual embeddings V ( )via the cross-attention pooling block . We compute the similarities between the flattened text tokens T and the flattened text-conditioned visual embeddings V and symmetrically apply β-CAL using either normalized soft targets with cross-entropy (CE) or hard targets with binary cross-entropy (BCE) . For BCE, the β-weights are applied to loss as described in Eq. (5). We omit the visualizations for the 
+
+CLS tokens and the details of the global loss for the CLS tokens and caption-level text EOS tokens. 
+
+3.3. β-Contextualized Contrastive Alignment Loss 
+
+Since the hierarchical features introduce semantic overlaps, phrase features vphrase j may subsume parts of sentence fea-tures vsent i . Given this contextualization, we treat all intra-image feature pairs as positives with tunable overlap via 
+
+β ∈ [0 , 1] . For a batch of B images, both variants con-struct a flattened similarity matrix S ∈ RBK ×BK where 
+
+Sij = v⊤ 
+
+> i
+
+tj /τ , and τ is a learned temperature. We then ap-ply β differently for each variant: in the soft Cross-Entropy (CE) form, it interpolates probabilistic targets; in the hard Binary Cross-Entropy (BCE) form, it modulates gradient weights on binary positives, as detailed below. 
+
+3.3.1. Soft Targets with Cross-Entropy 
+
+To form the training targets, we first define the target weights wij , which represent the desired strength of align-ment between features i and j. These weights label exact matches as positives, related intra-image pairs as tunable soft positives modulated by β, and cross-image pairs as neg-atives:                
+
+> wij =
+> 
+> 1if i=j(positive )
+> βif ⌊i/K ⌋=⌊j/K ⌋, i ̸=j(intra-image positives )0otherwise (cross-image negatives )
+
+(2) and row-normalize them to get a soft distribution 
+
+pij = wij 
+
+PBK l=1 wil 
+
+.
+
+We use these weights in lieu of the labels. Per standard Cross-Entropy, we apply softmax to the similarities S to yield predicted probability distributions qv2t  
+
+> ij
+
+and qt2v  
+
+> ji
+
+. The 
+
+β-CAL loss is computed as the symmetric cross-entropy [27]: 
+
+LCE v2t = − 1
+
+BK 
+
+X
+
+> i,j
+
+pij log qv2t  
+
+> ij
+
+,
+
+LCE t2v = − 1
+
+BK 
+
+X
+
+> i,j
+
+pij log qt2v  
+
+> ji
+
+,
+
+LCE  
+
+> β-CAL
+
+= 12
+
+ LCE v2t + LCE t2v 
+
+
+
+(3) These soft interpolated weights promotes exact self-alignment (via the diagonal wij = 1) while controlling the alignment of contextual information from related intra-image features (via β). When β = 0 , only exact matches contribute; as β increases to 1, the full intra-image set acts as positives. The softmax step ensures the predictions form a valid probability distribution over all possible pairs. The complete objective combines β-CAL with standard CLIP 683 loss where the Lglobal is applied to the similarities between the global image tokens and the full caption tokens respec-tively: 
+
+Ltotal = Lβ-CAL + Lglobal .
+
+3.3.2. Hard Targets with Binary Cross-Entropy 
+
+In the Binary Cross Entropy formulation, the targets Y =
+
+{yi,j } remain strictly binary such that all intra-image pairs are positives: 
+
+yij =
+
+(
+
+1 if ⌊i/K ⌋ = ⌊j/K ⌋
+
+0 otherwise ,
+
+The similarities S are passed through a sigmoid activation to yield independent binary probabilities qv2t  
+
+> ij
+
+= σ(Sij ) and 
+
+qt2v  
+
+> ji
+
+= σ(Sji ) [35]. The weights W = {wi,j } for modulat-ing the loss are computed as:                
+
+> wij =
+> 
+> 1if i=j(positive )
+> βif ⌊i/K ⌋=⌊j/K ⌋, i ̸=j(intra-image positives )1otherwise (cross-image negatives )
+
+(4) We then compute the symmetric BCE loss as:                          
+
+> LBCE v2t =−1
+> BK
+> X
+> i,j
+> wij
+> h
+> yij log qv2t
+> ij + (1 −yij ) log  1−qv2t
+> ij
+> i
+> ,
+> LBCE t2v =−1
+> BK
+> X
+> i,j
+> wij
+> h
+> yji log qt2v
+> ji + (1 −yji ) log  1−qt2v
+> ji
+> i
+> ,
+> LBCE
+> β-CAL =12
+>  LBCE v2t +LBCE t2v
+> .
+
+(5) The weights wij (from Eq. 4) scale each pair’s contribu-tion. In this way, this BCE formulation assigns binary pos-itives to all intra-image pairs, but modulates their gradi-ent contributions via β, downweighting off-diagonal terms when β < 1. By scaling the influence of these contex-tual positives, it provides an alternative way to navigate the precision-generalization trade-off. 
+
+3.4. The Role of β
+
+The parameter β controls the balance between query-specific precision and intra-image contextualization. As 
+
+β → 0, the target concentrates on the self-match, yielding text-specific features but collapsing multi-scale representa-tions. As β → 1, target mass spreads uniformly across intra-image positives, encouraging cross-scale consistency, but potentially diluting query-specific signals. This trade-off is captured by the diagonal fraction fdiag = 1 / 1+( K −
+
+1) β, which determines how much target mass is assigned to the self-match relative to other intra-image positives. 
+
+# 4. Experiments 
+
+We evaluate β-CLIP on fine-grained, long-text, and coarse-grained retrieval tasks. Models are fine-tuned on a safety-filtered subset of ShareGPT4V-1.24M 1 using AdamW with learning rates of 10 −5 for the pre-trained parameters and 
+
+10 −3 for the added Transformer block, an effective batch size of 2048 (per-GPU batch size of 64, 4 A100 GPUs, 8 gradient accumulation steps), and 10 training epochs. We note that because each image is paired with K captions of varying granularity, the resulting similarity matrix is of size 
+
+BK ×BK , meaning each image is compared against signif-icantly more negatives than the nominal batch size suggests. See Supplementary for more details. 
+
+4.1. Fine-Grained Retrieval 
+
+FG-OVD [2] evaluates fine-grained alignment using region-level queries derived from bounding-box annotations. Each region is paired with a positive description and ten hard neg-atives as semantic distractors. Performance is measured across four difficulty splits—Trivial, Easy, Medium, and Hard. Following [30], we extract region features using RoI pooling over patch embeddings and compute alignment via cosine similarity to text queries. Baselines highlight the task’s difficulty: CLIP achieves 12.0% on the Hard split, while region-supervised methods such as FG-CLIP reach 46.1% when trained with hard-negatives. As shown in Table 1, the β-CLIP variants outper-form CLIP and other baselines on fine-grained retrieval benchmarks. With the Cross-Entropy (CE) objective, ac-curacy increases sharply from the CLIP baseline across all FG-OVD splits, surpassing the region-aligned Fine-CLIP by +4.1, +5.6, +10.0, and +8.4 points on the Hard, Medium, Easy, and Trivial splits, respectively. Notably, 
+
+β-CLIP outperforms all methods trained on the same ShareGPT4V-1M data—such as Long-CLIP and Smart-CLIP—demonstrating that data alone does not account for the performance increase. We further observe the effective-ness of our multi-granular text-conditioned approach when compared to the region-aligned FG-CLIP †† . Despite using significantly less training data (1.2M vs. 1.6B+12M+50M region proposals) and training without hard negatives, the 
+
+β contextualized alignment allows us to recover 55% of the performance gap between standard CLIP and FG-CLIP—calculated as the ratio of our absolute gain over CLIP to the FG-CLIPs absolute gain over CLIP. 
+
+4.2. Long-Text Retrieval 
+
+We evaluate zero-shot retrieval on extended captions using the DCI, SV-1k, and Urban-1k benchmarks, where long de-scriptions challenge CLIP’s 77-token limit and its global alignment objective. DCI [26] provides dense, region-level narratives spanning multiple entities per image. SV-1k [5] contains 1K validation ShareGPT4V captions and serves   
+
+> 1We remove ≈2K image–text pairs containing abusive content using Detoxify [10] for text and FalconsAI [9] for images (full filtering details in Supplementary).
+
+684 Method Data Fine-Grained Retrieval Long-Text Retrieval FG-OVD DCI SV-1k Urban-1k        
+
+> ViT-B/16 Hard Medium Easy Trivial T2I I2T T2I I2T T2I I2T
+
+CLIP WIT-400M 12.0 23.1 22.2 58.5 43.0 45.5 79.6 78.2 53.2 67.5 EVA-CLIP Merged-2B † 14.0 30.1 29.4 58.3 41.2 41.9 85.5 90.5 - -SigLIP WebLI-1B - - - - 56.2 57.7 83.4 85.8 62.1 62.7 Fine-CLIP CC2.5M + 10.4M reg. 26.8 49.8 50.4 71.9 34.4 35.5 73.3 70.6 - -LoTLIP Mixed-100M § - - - - 61.0 62.1 86.8 95.5 - -FLAIR* DreamLIP 30M 13.3 27.5 28.6 79.3 66.2 61.3 98.0 98.5 87.7 83.6 FG-CLIP ‡ WIT-400M + LAION-1.6B + GRIT-12M + 40M reg. 24.5 47.1 49.5 - - - - - - -FG-CLIP †† +10M hard negatives 46.1 66.6 68.7 83.4 60.6 61.8 94.9 96.7 89.9 93.0 
+
+Methods fine-tuning CLIP on WIT-400M + ShareGPT4V-1M 
+
+Long-CLIP *
+
+> WIT-400M + ShareGPT4V-1M
+
+9.2 18.4 16.2 51.8 57.4 51.8 93.4 94.7 79.5 78.9 TULIP - - - - 50.6 50.2 98.6 98.6 86.6 88.1 FineLIP - - - - - - 89.3 90.7 87.4 90.0 Smart-CLIP * 18.9 37.0 37.9 70.1 64.5 65.3 98.1 98.7 87.4 90.0 
+
+Ours: β-CLIP 
+
+K=36, β=0.5, CE WIT-400M + ShareGPT4V-1M 
+
+30.9 55.4 60.4 80.3 59.9 58.4 93.7 94.0 89.0 88.6 K=36, β=0.5, BCE 20.1 38.5 34.2 71.3 65.1 63.6 94.4 94.1 91.8 92.3 
+
+Table 1. Performance on fine-grained and long-text retrieval tasks. ‡ denotes FG-CLIP trained without 10M hard negatives while †† 
+
+denotes FG-CLIP trained with 10M hard negatives . We gray out FG-CLIP for fair comparison with our method, which does not use Hard Negatives during training. † marks models trained on a dataset combining 1.6B LAION-2B and 0.4B COYO-700M samples. §refers to a 100M-image recaptioned dataset (CC3M, CC12M, YFCC15M, LAION, COYO). “reg.” denotes the use of additional region-level supervision. * indicates models we evaluate: SmartCLIP (FG-OVD, DCI), LongCLIP (DCI), and FLAIR (FG-OVD). 
+
+as an in-distribution evaluation. Urban-1k [36] comprises visually similar urban scenes from Visual Genome [13], each paired with a GPT-4V–generated caption averaging 107 words. As shown in table 1, β-CLIP (BCE) estab-lishes a new state-of-the-art on the Urban-1k benchmark, achieving 91.8% (T2I) and 92.3% (I2T). Notably, it out-performs models specifically designed for long-text under-standing trained on the same data, including Smart-CLIP (87.4% T2I) and Long-CLIP (79.5% T2I). On the DCI benchmark, which requires understanding multiple entities and relationships, β-CLIP achieves 65.1% R@1, surpass-ing Long-CLIP by a wide margin (+7.7%) and performing comparably to FLAIR and SmartCLIP. 
+
+4.3. Coarse-Grained Retrieval 
+
+Standard coarse-grained retrieval is evaluated on short-caption datasets (MSCOCO and Flickr30k) to assess whether multi-granular training preserves CLIP’s global alignment behavior. Across both datasets, methods that rely on sigmoid-based objectives—notably SigLIP and FLAIR—consistently outperform CLIP and other CE-based variants, suggesting that optimizing for independent binary matching helps with coarse-grained retrieval. As shown in Table 2, the CE-based β-CLIP model per-forms comparably to the CLIP baseline. In contrast, the BCE variant of β-CLIP consistently achieves stronger per-formance on these tasks, surpassing both the CE variant and the CLIP baseline. Notably, whereas prior work has shown that naively fine-tuning on detailed captions can degrade short-text alignment [28, 36], our BCE variant maintains absolute gains over the CLIP baseline on both MSCOCO (+6.7 T2I and +1.5 I2T R@1) and Flickr30k (+7.7 T2I and +1.5 I2T R@1), comparable to the improvements achieved by dedicated long-caption methods such as LongCLIP and SmartCLIP. 
+
+# 5. Ablations 
+
+We ablate the main components of β-CLIP: the alignment objective, β, hierarchy size K, and text-conditioning strate-gies. 
+
+Contextualized Contrastive Alignment. Table 3 isolates the impact of our proposed objective by comparing standard fine-tuning against β-CLIP. We apply Symmetric Cross-Entropy (CE) with either a single positive ( K=1 ) long cap-tion or strictly intra-image positive sentences ( K=6 ). Di-rect fine-tuning without text-conditioning demonstrates a limited capacity to leverage multiple positives. In con-trast, applying the β-CAL objective (with β=0 .5) increases 685 Coarse-Grained Retrieval 
+
+Method Data MSCOCO Flickr30k T2I I2T T2I I2T 
+
+ViT-B/16 R@1 R@5 R@1 R@5 R@1 R@5 R@1 R@5 CLIP WIT-400M 33.1 58.4 52.5 76.7 62.1 85.6 81.9 96.2 SigLIP WebLI-1B 47.2 72.1 65.5 86.2 75.6 92.8 89.1 98.6 FineCLIP WIT-400M + CC2.5M + 10.4M reg. 40.2 66.5 54.5 78.6 67.9 89.1 82.5 96.4 LoTLIP Mixed-100M 38.06 63.81 59.66 81.50 65.22 87.98 86.90 97.80 DreamLIP DreamLIP-30M 44.8 69.8 62.3 84.5 73.3 91.8 89.9 99.0 FLAIR 53.3 77.5 68.0 87.8 81.1 94.9 94.7 99.3 
+
+FG-CLIP WIT-400M + LAION-1.6B + GRIT-12M + 40M reg + 10M hard negatives 45.4 - 64.1 - 76.4 - 90.7 -
+
+Methods fine-tuning CLIP on WIT-400M + ShareGPT4V-1M 
+
+TULIP WIT-400M + ShareGPT4V-1M 40.7 66.1 56.8 80.3 - - - -LongCLIP * 40.4 65.8 57.6 81.1 70.4 90.5 84.1 98.0 SmartCLIP * 42.4 68.2 61.9 83.3 72.5 91.4 90.1 98.4 
+
+β-CLIP K=36, β=0.5, CE 34.0 60.2 46.0 74.2 62.6 87.1 73.2 95.2 
+
+β-CLIP K=36, β=0.5, BCE 39.8 66.0 54.0 79.3 69.8 90.5 83.4 97.2 
+
+Table 2. β-CLIP variants largely preserve CLIP’s coarse-grained retrieval performance on MSCOCO and Flickr30k, avoiding the degrada-tion typically observed when fine-tuning CLIP on long text. * denotes our evaluation on Flickr30k using [6]. 
+
+FG-OVD performance by 7–12 points across the Hard, Medium, and Easy splits compared to the baseline. Interest-ingly, at K=1 β=0 where no sub-caption hierarchy is used but text-conditioning is still present—CE and BCE perform similarly (Hard: ≈22, U-1k: ≈88). The distinction emerges once hierarchy is introduced. Although both losses benefit from hierarchical supervision, they interact with it differ-ently. CE improves fine-grained discrimination (Hard: 22 
+
+→29.2 at K=6), whereas BCE favors long-text retrieval (U-1k: 87.6 →91.8, 89.5 →92.0 at K=6).                                               
+
+> Method FG-OVD SV-1k U-1k
+> ViT-B/16 Hard Medium Easy Trivial T2I I2T T2I I2T
+> finetuning with CLIP’s global loss
+> Single positive, K=1 22.0 44.6 44.2 69.6 93.8 94.3 88.6 88.3 Multiple positive, K=6 19.7 40.1 40.8 67.2 93.9 93.5 89.0 87.5
+> β-CLIP
+> CE K=1, β=0 22.0 46.3 44.5 72.7 93.9 94.2 88.4 89.2 BCE K=1, β=0 21.3 44.7 43.6 70.9 94.1 94.3 87.6 89.5 CE K=6, β=0.5 29.2 51.3 56.4 81.5 93.5 94.0 87.9 88.4 BCE K=6, β=0.5 20.6 42.7 45.3 71.2 94.5 94.0 91.8 92.0
+
+Table 3. Comparison of baseline methods fine-tuning CLIP on long-text without text-conditioning. K=1 includes only the long caption, K=6 includes long-caption and sentence-level captions. 
+
+The Specificity–Contextualization Trade-off. The hy-perparameter β governs the trade-off between diagonal specificity and off-diagonal contextualization discussed in Section 3.4. Table 4 illustrates this dynamic. At β = 0 ,the loss focuses strictly on self-matching, which favors long-text retrieval but yields poor fine-grained performance.                                                                                                   
+
+> Method FG-OVD SV-1k U-1k
+> ViT-B/16 Hard Medium Easy Trivial T2I I2T T2I I2T Sim
+> β-CLIP (CE)
+> β=0 3.6 7.1 8.9 11.5 94.4 93.8 90.7 91.4 0.14
+> β=0.1 23.2 45.3 48.9 77.5 94.0 94.1 89.2 87.9 0.92
+> β=0.15 27.8 51.0 56.4 79.4 93.7 94.3 88.5 87.9 0.94
+> β=0.5 30.9 55.4 60.4 80.3 93.7 94.0 89.0 88.6 0.98
+> β=1 30.8 54.4 59.0 80.6 93.4 94.1 88.7 88.7 0.98
+> β-CLIP (BCE)
+> β=0 14.8 30.1 31.8 64.6 94.0 94.3 91.9 91.6 0.66
+> β=0.25 18.1 35.6 30.0 72.8 94.2 94.1 92.1 91.9 0.96
+> β=0.5 20.1 38.5 34.2 71.3 94.4 94.1 91.8 92.3 0.98
+> β=0.75 19.8 38.0 34.2 72.8 94.3 93.8 91.8 91.8 0.98
+> β=1 20.2 40.4 36.3 70.4 94.3 93.9 92.0 91.9 0.98
+
+Table 4. Effect of varying β at K = 36 . β controls the specificity-contextualization tradeoff between diagonal specificity and off-diagonal contextualization. 
+
+Both CE and BCE rely on β > 0 for fine-grained gains: CE Hard accuracy rises from 3.6% to 30.9% at β = 0 .5, while BCE Hard increases from 14.8% to 20.2% at β = 1 . The two losses differ, however, in their sensitivity on long-text retrieval: CE incurs minor drops ( < 1% ) as β increases, whereas BCE remains largely unaffected. Similar trends hold at K=6 (see Supplementary). 
+
+Increasing Fine-Grained Semantics for Multi-Granular Alignment. Table 5 analyzes the impact of increasing the number of positive phrases. We observe that increasing K
+
+from 6 to 36 improves performance on the Hard split by 
+
++1 .7 points (reaching 30 .9% ), with even larger gains of 
+
++4 .1 and +4 .0 on the Medium and Easy splits, respectively. 686 Method FG-OVD DCI SV-1k U-1k Hard Medium Easy Trivial T2I I2T T2I I2T T2I I2T                                                
+
+> β-CLIP (CE)
+> K=6, β=0.5 29.2 51.3 56.4 81.5 56.0 51.5 93.5 94.0 87.9 88.4 K=16, β=0.5 29.2 52.2 58.6 80.8 59.7 56.5 93.3 94.5 88.1 87.9 K=36, β=0.5 30.9 55.4 60.4 80.3 59.9 58.4 93.7 94.0 89.0 88.6
+> β-CLIP (BCE)
+> K=6, β=0.5 20.6 42.7 45.3 71.2 64.9 62.7 94.5 94.0 91.8 92.0 K=16, β=0.5 20.9 42.7 41.6 71.0 65.2 63.2 94.0 94.2 92.2 91.8 K=36, β=0.5 20.1 38.5 34.2 71.3 65.1 63.6 94.4 94.1 91.8 92.3
+
+Table 5. Effect of varying K. K = 6 : 1 caption + 5 sentences; 
+
+K = 16 : +10 phrases; K = 36 : +30 phrases. 
+
+This suggests that phrase-level text-conditioned features ef-fectively localize fine-grained semantics, with performance on fine-grained FG-OVD improving as the number of de-scriptive phrases increases. Long-text retrieval similarly benefits from larger K, with DCI scores increasing by +3.9 (T2I) and +6.9 (I2T). The BCE variant, however, shows a different pattern. It generally scores lower on FG-OVD than CE, and perfor-mance plateaus or diminishes as K increases (e.g., Easy split accuracy drops to 34.2% at K = 36 ). This pattern re-flects BCE’s weaker fine-grained separation at β=0.5. This difference likely stems from the way the BCE loss defines its supervision: all intra-image pairs are treated as indepen-dent binary positives, with the loss for off-diagonal pairs downweighted by β=0.5. This encourages the model to dis-tribute its focus across multiple related matches, thereby ef-fecting its ability to distinguish precise query-image align-ments from similar ones. Conversely, the CE variant gener-ates a probability distribution over the logits (via softmax) in addition to normalized target weights, where intra-image positives compete against each other. This has the effect of encouraging the model to assign higher probabilities to ex-act matches. Despite this, BCE remains highly effective for long-text retrieval, consistently matching or surpassing CE across all K values (e.g., +5.2 to +5.5 gain on DCI T2I). 
+
+Inference With Text-Conditioned Image Representa-tions. Table 6 compares long-text retrieval performance when using the text-conditioned image ( TCI ) representa-tions, by conditioning each image embedding on its ground-truth caption, in lieu of the standard image CLS token. As shown, under the CE loss, TCI yields considerable im-provements across both SV-1k and U-1k for K = 6 and 
+
+K = 36 , indicating that aligning image features to the spe-cific query text greatly improves long-text matching. How-ever, as K, increases, the advantage of the TCI dimin-ishes under binary cross-entropy (BCE) loss, which gener-ally outperforms CE loss when using the CLS token. 
+
+Cross-Attention Pooling with Negative Text Queries. 
+
+We explore the use of text-conditioned negatives, which in-                                           
+
+> Method SV-1k U-1k
+> ViT-B/16 Token T2I I2T T2I I2T
+> β-CLIP (CE)
+> K=6, β=0.5 CLS 93.5 94.0 87.9 88.4 K=6, β=0.5 TCI 95.0 94.7 99.1 97.2
+> K=36, β=0.5 CLS 93.7 94.0 89.0 88.6
+> K=36, β=0.5 TCI 94.7 94.5 95.5 85.4
+> β-CLIP (BCE)
+> K=6, β=0.5 CLS 91.8 92.0 94.5 94.0 K=6, β=0.5 TCI 94.9 94.6 97.0 95.3
+> K=36, β=0.5 CLS 91.8 92.3 94.4 94.1
+> K=36, β=0.5 TCI 93.9 93.2 88.9 83.6
+
+Table 6. Effect of evaluating with text-conditioned image repre-sentations ( TCI ) on long-text retrieval instead of the standard CLS 
+
+embedding. 
+
+FG-OVD SV-1k U-1k C S P Hard Medium Easy Trivial T2I I2T T2I I2T Sim 
+
+β-CLIP (CE) 
+
+- - - 30.8 54.4 59.0 80.6 93.4 94.1 88.7 88.7 0.98 
+
++ Text-Conditioned Negatives 
+
+✓ ✓ 28.3 48.1 52.9 79.9 93.7 94.0 88.4 88.5 0.98 
+
+✓ ✓ 28.9 52.3 55.4 80.9 93.6 93.9 87.6 88.3 0.97 
+
+✓ ✓ ✓ 27.3 50.1 54.0 80.6 93.8 93.6 87.7 87.9 0.97 
+
+β-CLIP (BCE) 
+
+- - - 20.2 40.4 36.3 70.4 94.3 93.9 92.0 91.9 0.98 
+
++ Text-Conditioned Negatives 
+
+✓ ✓ 22.2 44.1 40.2 73.1 94.3 94.0 91.1 92.1 0.98 
+
+✓ ✓ 22.3 43.8 39.0 69.6 94.3 93.9 92.4 92.0 0.86 
+
+✓ ✓ ✓ 22.5 44.2 43.3 72.9 94.1 94.1 91.8 92.4 0.85 
+
+Table 7. Effectiveness of negative hierarchical text conditioning at 
+
+K=36 and β=1. Columns “C”, “S”, and “P” correspond to Cap-tion, Sentence, and Phrase inputs, respectively. 
+
+troduce additional negative contrasts by sampling texts from specific hierarchy levels across other images in the batch. This approach supplements the positive text-conditioned representations with negative ones. These additional text-conditioned representations are then explicitly treated as negatives within the loss function by augmenting the stan-dard set of negative pairs. As show in Table 7, at K = 36 ,CE does not benefit from this type of conditioning. BCE, however, consistently improves FG-OVD and representa-tion diversity while maintaining retrieval performance. 
+
+# 6. Conclusion 
+
+We introduced β-CLIP, a framework that aligns hierarchi-cally decomposed text with text-conditioned visual features, enabling fine-grained multimodal understanding without region-level supervision. Through the β-CAL objective, we show that explicitly modeling intra-image granularity of-fers a strong alternative to region-supervised approaches for learning dense vision-language representations. 687 References 
+
+[1] Mothilal Asokan, Kebin Wu, and Fatima Albreiki. Finelip: Extending clip’s reach via fine-grained alignment with longer text inputs. In CVPR , pages 14495–14504, 2025. 2, 3 [2] Lorenzo Bianchi, Fabio Carrara, Nicola Messina, Claudio Gennaro, and Fabrizio Falchi. The devil is in the fine-grained details: Evaluating open-vocabulary object detectors for fine-grained understanding. arXiv , 2023. 5 [3] Lorenzo Bianchi, Fabio Carrara, Nicola Messina, and Fab-rizio Falchi. Is clip the main roadblock for fine-grained open-world perception? In 21st International Conference on Content-Based Multimedia Indexing, CBMI 2024, Reykjavik, Iceland, September 18-20, 2024 , pages 1–8. IEEE, 2024. 1, 3[4] Ioana Bica, Anastasija Ili´ c, Matthias Bauer, Goker Erdogan, Matko Boˇ snjak, Christos Kaplanis, Alexey A. Gritsenko, Matthias Minderer, Charles Blundell, Razvan Pascanu, and Jovana Mitrovi´ c. Improving fine-grained understanding in image-text pre-training, 2024. 2 [5] Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Conghui He, Jiaqi Wang, Feng Zhao, and Dahua Lin. Sharegpt4v: Improving large multi-modal models with better captions. In 
+
+European Conference on Computer Vision , pages 370–387. Springer, 2024. 3, 5 [6] Mehdi Cherti and Romain Beaumont. Clip benchmark, 2022. 7 [7] Matt Deitke, Christopher Clark, Sangho Lee, Rohun Tri-pathi, Yue Yang, Jae Sung Park, Mohammadreza Salehi, Niklas Muennighoff, Kyle Lo, Luca Soldaini, Jiasen Lu, Taira Anderson, Erin Bransom, Kiana Ehsani, Huong Ngo, YenSung Chen, Ajay Patel, Mark Yatskar, Chris Callison-Burch, Andrew Head, Rose Hendrix, Favyen Bastani, Eli VanderBilt, Nathan Lambert, Yvonne Chou, Arnavi Chheda, Jenna Sparks, Sam Skjonsberg, Michael Schmitz, Aaron Sarnat, Byron Bischoff, Pete Walsh, Chris Newell, Piper Wolters, Tanmay Gupta, Kuo-Hao Zeng, Jon Borchardt, Dirk Groeneveld, Jen Dumas, Crystal Nam, Sophie Le-brecht, Caitlin Wittlif, Carissa Schoenick, Oscar Michel, Ranjay Krishna, Luca Weihs, Noah A. Smith, Hannaneh Ha-jishirzi, Ross Girshick, Ali Farhadi, and Aniruddha Kem-bhavi. Molmo and pixmo: Open weights and open data for state-of-the-art multimodal models. arXiv preprint arXiv:2409.17146 , 2024. 1 [8] Xiaoyi Dong, Jianmin Bao, Yinglin Zheng, Ting Zhang, Dongdong Chen, Hao Yang, Ming Zeng, Weiming Zhang, Lu Yuan, Dong Chen, Fang Wen, and Nenghai Yu. Maskclip: Masked self-distillation advances contrastive language-image pretraining, 2023. 3 [9] Falconsai. nsfw image detection. https : / / huggingface . co / Falconsai / nsfw _ image _ detection . Hugging Face. 5 [10] Laura Hanu and Unitary team. Detoxify. Github. https://github.com/unitaryai/detoxify, 2020. 5 [11] Matthew Honnibal, Ines Montani, Sofie Van Landeghem, and Adriane Boyd. spaCy: Industrial-strength Natural Lan-guage Processing in Python. 2020. 3 [12] Dong Jing, Xiaolong He, Yutian Luo, Nanyi Fei, Guoxing Yang, Wei Wei, Huiwen Zhao, and Zhiwu Lu. FineCLIP: Self-distilled region-based CLIP for better fine-grained un-derstanding. In The Thirty-eighth Annual Conference on Neural Information Processing Systems , 2024. 2 [13] Ranjay Krishna, Yuke Zhu, Oliver Groth, Justin Johnson, Kenji Hata, Joshua Kravitz, Stephanie Chen, Yannis Kalan-tidis, Li-Jia Li, David A. Shamma, Michael S. Bernstein, and Fei-Fei Li. Visual genome: Connecting language and vision using crowdsourced dense image annotations, 2016. 6 [14] Feng Li and et al. Grounded language-image pre-training. In 
+
+CVPR , 2022. 1 [15] Feng Liang, Bichen Wu, Xiaoliang Dai, Kunpeng Li, Yinan Zhao, Hang Zhang, Peizhao Zhang, Peter Vajda, and Diana Marculescu. Open-vocabulary semantic segmentation with mask-adapted clip, 2023. 1 [16] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning, 2023. 1 [17] Jishnu Mukhoti, Tsung-Yu Lin, Omid Poursaeed, Rui Wang, Ashish Shah, Philip H. S. Torr, and Ser-Nam Lim. Open vocabulary semantic segmentation with patch aligned con-trastive learning, 2022. 2 [18] Ivona Najdenkoska, Mohammad Mahdi Derakhshani, Yuki M. Asano, Nanne van Noord, Marcel Worring, and Cees G. M. Snoek. Tulip: Token-length upgraded clip, 2025. 3[19] Yasumasa Onoe, Sunayana Rane, Zachary Berger, Yonatan Bitton, Jaemin Cho, Roopal Garg, Alexander Ku, Zarana Parekh, Jordi Pont-Tuset, Garrett Tanzer, Su Wang, and Ja-son Baldridge. Docci: Descriptions of connected and con-trasting images, 2024. 3 [20] Dustin Podell, Zion English, Kyle Lacey, Andreas Blattmann, Tim Dockhorn, Jonas M¨ uller, Joe Penna, and Robin Rombach. Sdxl: Improving latent diffusion models for high-resolution image synthesis, 2023. 1 [21] Congpei Qiu, Yanhao Wu, Wei Ke, Xiuxiu Bai, and Tong Zhang. Refining clip’s spatial awareness: A visual-centric perspective, 2025. 2 [22] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, and Ilya Sutskever. Learning transferable visual models from natural language supervision, 2021. 1 [23] Quan Sun, Qiying Yu, Yufeng Cui, Fan Zhang, Xiaosong Zhang, Yueze Wang, Hongcheng Gao, Jingjing Liu, Tiejun Huang, and Xinlong Wang. Emu: Generative pretraining in multimodality, 2024. 1 [24] Hao Tang, Chenwei Xie, Xiaoyi Bao, Tingyu Weng, Pan-deng Li, Yun Zheng, and Liwei Wang. Unilip: Adapting clip for unified multimodal understanding, generation and edit-ing, 2025. 1 [25] Shuyuan Tu, Qi Dai, Zuxuan Wu, Zhi-Qi Cheng, Han Hu, and Yu-Gang Jiang. Implicit temporal modeling with learn-able alignment for video recognition. In ICCV , 2023. 1 [26] Jack Urbanek, Florian Bordes, Pietro Astolfi, Mary Williamson, Vasu Sharma, and Adriana Romero-Soriano. A picture is worth more than 77 text tokens: Evaluating clip-style models on dense captions, 2024. 3, 5 688 [27] Aaron van den Oord, Yazhe Li, and Oriol Vinyals. Repre-sentation learning with contrastive predictive coding, 2019. 4[28] Wei Wu, Kecheng Zheng, Shuailei Ma, Fan Lu, Yuxin Guo, Yifei Zhang, Wei Chen, Qingpei Guo, Yujun Shen, and Zheng-Jun Zha. Lotlip: Improving language-image pre-training for long text understanding, 2024. 1, 3, 6 [29] Rui Xiao, Sanghwan Kim, Mariana-Iuliana Georgescu, Zeynep Akata, and Stephan Alaniz. Flair: Vlm with fine-grained language-informed image representations, 2024. 2, 3[30] Chunyu Xie, Bin Wang, Fanjing Kong, Jincheng Li, Dawei Liang, Gengshen Zhang, Dawei Leng, and Yuhui Yin. Fg-clip: Fine-grained visual and textual alignment, 2025. 2, 3, 5[31] Shaoan Xie, Lingjing Kong, Yujia Zheng, Yu Yao, Zeyu Tang, Yenan Tang, Xiaokang Yang, and Tuo Zhao. Smart-clip: Modular vision-language alignment with identification guarantees. In CVPR , 2025. 3 [32] Xiaolong Xu and et al. Vild: Open-vocabulary object detec-tion via vision-language distillation. In ICLR , 2021. 1 [33] Lewei Yao, Runhui Huang, Lu Hou, Guansong Lu, Minzhe Niu, Hang Xu, Xiaodan Liang, Zhenguo Li, Xin Jiang, and Chunjing Xu. Filip: Fine-grained interactive language-image pre-training, 2021. 2 [34] Xiaohua Zhai, Xiao Wang, Basil Mustafa, Andreas Steiner, Daniel Keysers, Alexander Kolesnikov, and Lucas Beyer. Lit: Zero-shot transfer with locked-image text tuning, 2022. 1[35] Xiaohua Zhai, Basil Mustafa, Alexander Kolesnikov, and Lucas Beyer. Sigmoid loss for language image pre-training, 2023. 5 [36] Beichen Zhang, Pan Zhang, Xiaoyi Dong, Yuhang Zang, and Jiaqi Wang. Long-clip: Unlocking the long-text capability of clip, 2024. 1, 3, 6 [37] Boqiang Zhang, Kehan Li, Zesen Cheng, Zhiqiang Hu, Yuqian Yuan, Guanzheng Chen, Sicong Leng, Yuming Jiang, Hang Zhang, Xin Li, Peng Jin, Wenqi Zhang, Fan Wang, Li-dong Bing, and Deli Zhao. Videollama 3: Frontier multi-modal foundation models for image and video understand-ing, 2025. 1 [38] Kecheng Zheng, Yifei Zhang, Wei Wu, Fan Lu, Shuailei Ma, Xin Jin, Wei Chen, and Yujun Shen. Dreamlip: Language-image pre-training with long captions, 2024. 2, 3 [39] Yiwu Zhong, Jianwei Yang, Pengchuan Zhang, Chun-yuan Li, Noel Codella, Liunian Harold Li, Luowei Zhou, Xiyang Dai, Lu Yuan, Yin Li, et al. Regionclip: Region-based language-image pretraining. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 16793–16803, 2022. 2 [40] Fatimah Zohra, Chen Zhao, Shuming Liu, and Bernard Ghanem. Effectiveness of max-pooling for fine-tuning clip on videos. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) Work-shops , pages 3291–3300, 2025. 1 689
