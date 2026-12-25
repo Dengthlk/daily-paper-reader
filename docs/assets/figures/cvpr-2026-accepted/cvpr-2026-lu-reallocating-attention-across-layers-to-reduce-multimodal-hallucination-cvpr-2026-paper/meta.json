@@ -1,0 +1,134 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 3,
+      "index": 1,
+      "width": 486,
+      "height": 291
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 3,
+      "index": 2,
+      "width": 482,
+      "height": 497
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 3,
+      "index": 3,
+      "width": 464,
+      "height": 464
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 3,
+      "index": 4,
+      "width": 464,
+      "height": 464
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 3,
+      "index": 5,
+      "width": 464,
+      "height": 464
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 3,
+      "index": 6,
+      "width": 464,
+      "height": 464
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 3,
+      "index": 7,
+      "width": 1482,
+      "height": 198
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-008.webp",
+      "caption": "",
+      "page": 3,
+      "index": 8,
+      "width": 1235,
+      "height": 1103
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-009.webp",
+      "caption": "",
+      "page": 3,
+      "index": 9,
+      "width": 1232,
+      "height": 1115
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-010.webp",
+      "caption": "",
+      "page": 3,
+      "index": 10,
+      "width": 486,
+      "height": 285
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-011.webp",
+      "caption": "",
+      "page": 3,
+      "index": 11,
+      "width": 483,
+      "height": 291
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-012.webp",
+      "caption": "",
+      "page": 3,
+      "index": 12,
+      "width": 486,
+      "height": 276
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-013.webp",
+      "caption": "",
+      "page": 3,
+      "index": 13,
+      "width": 506,
+      "height": 488
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-014.webp",
+      "caption": "",
+      "page": 7,
+      "index": 14,
+      "width": 848,
+      "height": 848
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-015.webp",
+      "caption": "",
+      "page": 7,
+      "index": 15,
+      "width": 848,
+      "height": 848
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-lu-reallocating-attention-across-layers-to-reduce-multimodal-hallucination-cvpr-2026-paper/fig-016.webp",
+      "caption": "",
+      "page": 7,
+      "index": 16,
+      "width": 848,
+      "height": 848
+    }
+  ]
+}

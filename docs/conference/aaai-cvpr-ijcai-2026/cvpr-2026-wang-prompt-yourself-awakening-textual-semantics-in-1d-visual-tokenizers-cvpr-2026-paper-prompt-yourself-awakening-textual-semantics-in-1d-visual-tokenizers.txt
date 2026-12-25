@@ -1,0 +1,344 @@
+Title: Prompt Yourself: Awakening Textual Semantics in 1D Visual Tokenizers
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Wang_Prompt_Yourself_Awakening_Textual_Semantics_in_1D_Visual_Tokenizers_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:48:12 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Prompt Yourself: Awakening Textual Semantics in 1D Visual Tokenizers 
+
+## Hualiang Wang 1, Siming Fu 2, Weinan Jia 3, Yuning Lu 3, Mu Liu 4, Jidong Jiang 5, Xiaomeng Li 1,6* 1 The Hong Kong University of Science and Technology 2 Zhejiang University  
+
+> 3
+
+## University of Science and Technology of China 4 Tsinghua University 5 Nanjing University  
+
+> 6
+
+## Shenzhen Loop Area Institute, Shenzhen, China 
+
+## Abstract 
+
+One-dimensional (1D) visual tokenizers offer notable se-mantic compactness by discarding local spatial priors, and have become increasingly popular for image reconstruction and generation tasks. However, such global and sequen-tial representations struggle to preserve fine-grained visual content; simply increasing network size or token count of-fers only superficial mitigation. To address this, we in-troduce VLTok , a novel 1D hybrid tokenizer that unifies 
+
+Visual and Language representations in a shared Tok en space through a self-prompted training paradigm. Dur-ing training, VLTok simultaneously generates 1D visual and textual tokens from images, aligning the textual tokens with embeddings from a pre-trained language model. This cross-modal alignment infuses implicit linguistic cues into the to-kenizer, enhancing fine-grained image encoding. During in-ference, the self-prompted paradigm eliminates the need for external text, maintaining the simplicity of the image-only framework while benefiting from multi-modal guidance. Ex-tensive experiments on the ImageNet benchmark demon-strate that VLTok achieves state-of-the-art performance in both image reconstruction and image generation. For ex-ample, under the same model parameter budget, our method achieves a relative reduction of 11.1% in rFID and 18.7% in gFID compared to GigaTok. 
+
+## 1. Introduction 
+
+Visual tokenizers, a cornerstone of image reconstruction and generation [5, 37, 43, 57], project images into a com-pressed latent space. Conventional tokenizers [47] use spa-tially regular projections, preserving the 2D grid so that each latent token corresponds to a fixed local patch. Al-though efficient, this approach inherits the spatial redun-dancy of images, thereby limiting token semantic capacity. TiTok [59], recently demonstrates that discarding the spatial grid entirely and representing an image as a short   
+
+> *Corresponding author, eexmli@ust.hk (a) Input
+> (b) Recon. of FlexTok
+> (c) Recon. of VLTok
+> 1. wrong numbers, 2. extra objects 1. unrealistic face 1. mixed animal traits 1. incorrect posture, 2. missing objects
+> (d) Flaws in details
+> Number: 1760, Tree golden-colored Hamster light-brown Norfolk Terrier smiling white Poodle, watch
+> (e) textual cues
+
+Figure 1. Challenges of 1D tokenizers in fine-grained content encoding . (a) Input images. (b) Reconstructions by FlexTok [1], an enhanced variant of TiTok [59], using 128 tokens. (c) Recon-structions by our VLTok using 128 tokens. (d) Critical flaws in FlexTok’s reconstructions, e.g ., unrealistic face features, mixed animal traits, incorrect postures, missing objects, wrong numbers, and extra objects. (e) Textual cues reveal that these errors stem from cognitive biases related to specific critical cues that convey the content of the images .
+
+one-dimensional (1D) sequence can yield less tokens. How-ever, without local spatial priors, 1D tokenizers struggle to encode fine-grained structure. Subsequent efforts have pri-marily focused on dedicating heavier-weight architectures or increasing the number and information density of to-kens . For instance, GigaTok [53] scales model size to the billion-parameter regime, while ALIT [15] and FlexTok [1] dynamically allocate a variable number of tokens based on image complexity. These strategies improve fidelity, but at the price of substantially higher training and inference budgets. Furthermore, the core limitation of 1D tokeniz-ers, i.e ., the loss of image details, remains unaddressed. As shown in Figure 1, FlexTok fails to adequately convey the image content , resulting in numerous factual errors in the This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 14864 text-free inference 1D tokens 1D Tokenizer 1D De-Tokenizer (a) vanilla 1D tokenizer hybrid 1D tokens 1D Tokenizer 1D De-Tokenizer (d) Our 1D hybrid tokenizer Text Encoder   
+
+> 1D tokens 1D Tokenizer 1D De-Tokenizer (b) 1D tokenizer with
+> external texts
+> Text Encoder
+> 2D tokens 2D Tokenizer 2D De-Tokenizer (c) vanilla 2D tokenizer with visual-textual contrastive learning Text Encoder
+> global contrastive
+> pooling
+> fine-grained alignment training and inference workflow training-only guidance textual token visual token text compulsory coarse guidance
+
+Figure 2. Comparison of different 1D tokenizer architectures . (a) Vanilla 1D visual tokenizer (e.g., TiTok [59]) processes only visual information. (b) 1D visual tokenizer with textual inputs (e.g., TexTok [60]) requires compulsory external text and heavy-weight text encoder during both training and inference. (c) Solutions from 2D tokenizers [33, 51] achieve cross-modal representations with coarse-level guidance, failing to provide effective insight for learning 1D tokenizers. (d) Our 1D hybrid tokenizer (VLTok) learns to generate fine-grained textual tokens alongside visual tokens through training-stage feature alignment, maintaining an image-only inference pipeline. 
+
+reconstructed images, such as inconsistent fur colors, mixed facial features from different species, incorrect poses, and misidentified numbers. 
+
+Cross-modal cues offer an alternative channel for con-veying the image content . TA-TiTok [22] and TexTok [60], depicted in Figure 2(b), inject textual captions associated with images into the tokenizer or de-tokenizer as additional tokens. Nevertheless, these approaches rely on compulsory text input and a text encoder during inference, restricting their application to text-dependent generation and further inflating the parameter footprint. In 2D tokenizer-based so-lutions, VILA-U [51] and UniTok [33] jointly train mod-els using reconstruction loss and visual–textual contrastive learning. However, such 2D grid-based representations rely on visual token pooling for global and coarse alignment, which inevitably limits the richness of textual cues, as illus-trated in Figure 2(c). Consequently, these approaches fail to provide effective learning signals for 1D tokenizers to cap-ture fine-grained visual–textual correspondences. Given these challenges, an intriguing question emerges: 
+
+can visual tokenizers be intrinsically endowed with the abil-ity to perceive fine-grained textual semantics of images? 
+
+Revisiting the encoding mechanism of 1D tokenizers re-veals that modeling images as text-like sequences naturally enables tokenizers to unify visual and textual information within a single sequence. In other words, this sequential structure supports the joint encoding of both the visual ap-pearance ( “what the image looks like” ) and the textual se-mantics ( “what the image conveys” ). Inspired by this per-spective, we introduce a novel concept: 1D hybrid tokens ,which comprise both visual and textual tokens. In particu-lar, the newly introduced textual tokens are specialized for capturing content cues conveyed by images from a linguis-tic perspective, to correct potential information bias in vi-sual representations. Building on this concept, we propose VLTok , a 1D to-kenizer with hybrid tokens that natively blend visual and linguistic information within a unified token sequence. As illustrated in Figure 2(c), without altering the model archi-tecture, the original token sequence derived from the image is functionally partitioned into two subsequences: a visual sequence and a textual sequence. During training, linguis-tic cues are distilled into the textual tokens using embed-dings generated by an offline pre-trained text encoder (e.g., SigLIP2’s text encoder [46]). Given that the textual to-kens are directly generated from the image itself , we term this strategy self-prompted , effectively removing the depen-dence on external text or a text encoder during inference. Accordingly, VLTok preserves the efficiency of a purely image-only framework while simultaneously harnessing the advantages of multi-modal guidance. Awakened to textual semantics, VLTok is capable of per-ceiving the content conveyed by images from a multi-modal perspective during inference, thereby encoding images with reduced information loss. The highly consistent reconstruc-tion results shown in the third row of Figure 1 further sub-stantiate the effectiveness of the multi-modal guidance pro-vided by VLTok. In summary, this paper makes the follow-ing contributions: 
+
+Conceptual Contributions. We show that representing im-ages as text-like sequences enables the tokenizer to unify vi-sual and textual semantics within a single sequence. Build-ing on it, we propose a novel concept: 1D hybrid tokens. 
+
+Representation Learning Contributions. To achieve the 14865 unified textual and visual representations within 1D tokens, we propose a self-prompted alignment (SPA) strategy that distills linguistic cues into textual tokens while simultane-ously capturing visual features. 
+
+Experimental Contributions. Comprehensive evaluations on widely used benchmarks confirm the effectiveness of VLTok, consistently demonstrating strong performance in both image reconstruction and generation tasks. 
+
+## 2. Related Work 
+
+2.1. Image Tokenization 
+
+Within conventional paradigms of image reconstruction and generation, the tokenizer is responsible for mapping images into a compressed latent space that preserves 2D grid struc-tures, while the de-tokenizer reconstructs images from these latent tokens. Variational Autoencoders (VAEs) [20, 23, 48] extend this framework by learning to map inputs to a prob-abilistic latent distribution. In contrast to VAEs, which model continuous distributions, Vector Quantized Varia-tional Autoencoders (VQ-VAEs) [47] learn discrete rep-resentations, thereby forming a categorical distribution in the latent space. Subsequent research has further pro-pelled the development of discrete tokenizers through the design of more effective network architectures, such as VQ-GAN [16] and ViT-VQGAN [55], and advanced vector quantization strategies, e.g ., residual quantization [24], fi-nite scalar quantization [35], product quantization [28], and lookup-free quantization [58]. Distinct from the aforementioned approaches, TiTok [59] introduces a novel 1D tokenizer that en-ables models to autonomously encode image content into sequences of tokens without relying on spatial prior constraints. Building upon this paradigm, works such as GigaTok [53] and FlexTok [1] have explored strategies that either scale model parameters or adaptively increase the number of tokens according to image complexity. Orthogo-nal to these efforts, TA-TiTok [22] and TexTok [60] propose a text-guided tokenizer and de-tokenizer for text-to-image generation, aiming to compensate for information loss incurred during 1D tokenization. Admittedly, whether by increasing model complexity or by introducing compensation mechanisms via additional texts, these approaches do not overcome the inherent flaws of 1D tokens in capturing fine-grained visual content. 
+
+2.2. Image Generation 
+
+Image generation methods span a wide spectrum, includ-ing sampling from VAEs [23], employing GANs [11, 18], and utilizing diffusion [13, 17, 40] or autoregressive mod-els [8, 43, 56]. Among these, autoregressive transform-ers [8, 43], akin to decoder-only language models, gen-erate each patch sequentially, necessitating as many in-ference steps as the number of tokens. In contrast, non-autoregressive (or bidirectional) transformers [57], such as MaskGIT [5], predict multiple tokens per step, requiring substantially fewer steps to generate a complete image. Orthogonal to the research of this paper, we adopt both the non-autoregressive sampling scheme of MaskGIT and autoregressive models as our generation framework to com-prehensively validate the effectiveness of our tokenizers. 
+
+2.3. Textual Guidance for Visual Models 
+
+Multimodal visual models [26, 27, 38] guided by textual information have witnessed rapid development in recent years. Early contrastive language-image pre-training mod-els [38] leveraged image-text contrastive learning to ac-quire discriminative visual features. Subsequently, vari-ous pre-training objectives have been proposed, and the field has progressively converged on a few well-established approaches: image-text contrastive learning [25, 38], image-text matching [2], and image-to-caption language modeling [50], all utilizing large-scale image-text paired datasets [6, 42]. More recently, in the pursuit of unified gen-erative and understanding tasks [9, 52], VILA-U [51] and UniTok [33] introduced a 2D tokenizer trained with joint image reconstruction and image-text contrastive learning, thereby endowing the model with both capabilities. Distinct from prior methods, our approach operates in the 1D latent space, generating hybrid visual and textual tokens directly from image content instead of utilizing ex-ternal text as inputs or to enhance the visual tokens. 
+
+## 3. Methodology 
+
+3.1. Preliminary: 1D Visual Tokenizer 
+
+Model architecture. TiTok, the vanilla 1D tokenizer [59], comprises a pure transformer-based [14] architecture. To further enhance performance, subsequent models such as GigaTok [53] extend the architecture to a CNN-Transformer hybrid version. Specifically: (1) The tokenizer consists of a CNN-based image en-coder to learn the visual features, a Q-Former-based [4] 2D-to-1D encoder to map 2D visual features to 1D tokens, and a vector quantizer [47] to project 1D tokens as discrete codes. (2) The de-tokenizer consists of a Q-Former-based 1D-to-2D decoder to map the 1D codes back to 2D features and a CNN-based image decoder to reconstruct the images. Here, we employ the CNN-Transformer hybrid architec-ture and keep exactly the same configuration as GigaTok. 
+
+Common training losses. To achieve more competitive performance, in addition to the customized losses proposed by individual works, the following combinations of loss functions are typically employed: (1) image reconstruction loss, (2) PatchGAN adversarial loss, (3) VQ reconstruction loss, and (4) DINOv2-based [36] semantic regularization 14866 (c) Self-Prompted Align. (d) Pipeline of Q-Former (a) used for inference      
+
+> (a)+(c) used for training
+> ... ...
+> Queries
+> Transformers
+> ...
+> Input tok. Output tok. 1D queries Text queries
+> On the left side, a pug sits among leaves. On the right, two pugs sit close together in the leaves.
+> Image Encoder
+> 2D visual tokens 2D-to-1D Q-Former 1D tokens VQ 1D-to-2D Q-Former 2D queries Image Decoder
+> Text Encoder Text Q-Former Input Reconstruction vLLM Captioner
+> (a) Forward Workflow (b) Off-Line Text Generation
+> Text emb. alignment loss
+> (c) SPA
+> visual tokens textual tokens
+> (d)
+
+Figure 3. An illustration of VLTok . (a) The forward workflow of VLTok, where 2D visual tokens are converted to 1D hybrid tokens (visual in pink, textual in yellow) and then reconstructed. (b) The offline text generation pipeline to construct image-caption pairs and extract text embeddings. (c) The self-prompted alignment (SPA) module that distills linguistic cues from the pre-trained text encoder into textual tokens. (d) The overall pipeline of Q-Former. During training, all models in (a) and (c) are trained via the standard tokenizer losses and our alignment loss, while only models in (a) are used during inference. 
+
+(REPA) loss for the image decoder. 
+
+Training recipe for 1D tokenizer. Typically, the image tokenizer and de-tokenizer are first jointly trained via the image reconstruction task in the first training stage. For better reconstruction fidelity, the image decoder of the de-tokenizer is further fine-tuned in the second training stage. 
+
+Training recipe for image generation. In addition to the image reconstruction task for which the tokenizer is trained, image generation is also commonly used to evaluate the ef-fectiveness of the 1D tokenizer. Two optional generation frameworks are typically considered for discrete tokeniz-ers: MaskGIT [5] and auto-regressive Transformers ( e.g ., LlamaGen [43]). 
+
+To verify the generality of our algorithm, we validate the performance under both generation frameworks. 
+
+3.2. VLTok 
+
+In this section, we first elaborate on the model architecture and the forward workflow of VLTok, followed by an in-troduction to the proposed self-prompted alignment (SPA) loss. Finally, we describe the training recipes for VLTok and its application to image generation. 
+
+Model architecture of VLTok. VLTok adopts the same CNN-Transformer hybrid architecture as prior works such as GigaTok and FlexTok. However, we extend traditional 1D tokens by introducing multi-modal tokens that jointly encode both visual and textual information in a 1D format. Specifically, given the effectiveness of CNNs in captur-ing fine-grained local details, both the image encoder and decoder are constructed based on convolutional neural net-works. The image encoder E comprises a series of CNN blocks that progressively downsample the input image by a factor of 16. Similarly, the image decoder D is composed of CNN blocks with upsampling layers to reconstruct images. The 2D-to-1D encoder E1d and the 1D-to-2D decoder 
+
+D1d are both constructed based on the Q-Former architec-ture [4]. The query input to E1d consists of N v and N t
+
+learnable tokens, representing the visual and textual 1D to-kens, respectively. Similarly, the query input to D1d com-prises N s 2D learnable tokens, where N s = H 
+
+> 16
+
+× W 
+
+> 16
+
+de-notes the number of spatial tokens and (H, W ) is the height and width of input images. The vector quantizer (VQ) module Q is instantiated as a vanilla nearest-distance-based quantizer, including a code-book with the number of C latent codes. 
+
+Forward workflow of VLTok. Given the input image X ∈
+
+RH×W ×3, 2D visual features are extracted as following: 
+
+f 2d = E(X), (1) where f 2d ∈ R H    
+
+> 16 ×W
+> 16 ×D
+
+, H and W denote the height and width of the input image, respectively, and D is the feature dimension of the visual 2D feature. Given query tokens qv ∈ RN v ×D and qt ∈ RN t×D to 
+
+E1d, we first flatten the visual 2D features and concatenate them with query tokens before feeding the combined tokens into E1d. The output hybrid tokens are formulated as: 
+
+zv ⊥ zt = E1d(qv ⊥ qt ⊥ f 2d), (2) where zv ∈ RN v ×d and zt ∈ RN t×d indicate the output visual and textual tokens with the feature dimension d. ⊥
+
+indicates the concatenation function among token levels. Next, each token zi from zv ⊥ zt is replaced (via the vector quantizer Q) with the nearest code in a learnable 14867 codebook, comprising C codes. Formally, we have: 
+
+ˆzi = Q(zi) = cj , j = arg min 
+
+> k∈{ 1,...,C }
+
+∥zi − ck∥2. (3) This signifies that the i-th token zi is discretized as the 
+
+j-th code cj in the codebook C by selecting the code with the minimal L2 distance. After a Linear layer to project the feature dimension from d to D, the projected hybrid 1D tokens ˆzv ⊥ ˆzt is concatenated with the input 2D query tokens q2d ∈ RN s×D
+
+of 1D-to-2D decoder D1d. The reconstructed 2D visual fea-ture ˆf 2d
+
+∈ RN s×D is formulated as: 
+
+ˆf 2d
+
+= D1d(q2d ⊥ ˆzv ⊥ ˆzt). (4) Finally, the image decoder D is employed to reconstruct the images from ˆf 2d
+
+as follows: 
+
+ˆX = D(ˆf 2d
+
+). (5) 
+
+Self-prompted alignment (SPA) of VLTok. Existing image-text contrastive loss approaches [38] employ token pooling strategies to visual feature maps, providing a fea-sible means to align visual features to textual embeddings. However, our primary objective is to distill fine-grained tex-tual semantics into the 1D textual tokens, rendering such global contrastive strategies suboptimal. To achieve it, we propose an alignment strategy that en-ables fine-grained feature distillation and off-line prepro-cessing of image captions and text embeddings . Specifi-cally, we employ a pre-trained vision-language model ET
+
+(e.g., the text encoder of CLIP [38]) to generate text em-beddings et from the paired text captions T associated with the images. Formally, we have: 
+
+et = ET (T ), (6) where et ∈ RN e×De
+
+. N e is the number of textual embed-ding tokens with De dimensions. After preparing the text embeddings offline, an auxiliary Q-Former is utilized to project the 1D textual tokens into the embedding space of the pre-trained text encoder. To be specific, the text Q-Former, defined as Eaux , has N e query tokens qte ∈ RN e×De
+
+indicating the registers of target text embeddings. The 1D textual tokens derived from the im-ages are first projected via a Linear layer to adjust the fea-ture dimension as De. Then the concatenated tokens of the projected 1D textual tokens and query tokens are fed into the auxiliary Q-Former to predict embeddings as follows: 
+
+ˆet = Eaux (qte ⊥ zt). (7) The alignment loss among the target text embeddings and the self-prompted 1D textual tokens is calculated via the L2 distance in the embedding space, as: 
+
+Lsp = ∥ˆet − et∥2. (8) Overall, the token-level alignment loss encourages the 1D textual tokens to align with fine-grained image descrip-tions, thereby serving as a strong semantic complement to compensate for the content loss incurred when mapping im-ages to 1D visual tokens. As aforementioned, in addition to the alignment loss we introduce, training the 1D tokenizer also requires an image reconstruction loss, a VQ reconstruction loss, a GAN-based adversarial loss, and a DINOv2-based semantic regulariza-tion loss. For simplicity, we set the weight of our Lsp to 1. Weights for other loss items keep the same as GigaTok [53] .
+
+Data Construction for the Training of VLTok. Train-ing tokenizers via image reconstruction tasks on ImageNet-1K [12] has become a standard paradigm. However, the original ImageNet-1K dataset lacks paired textual cap-tions and is therefore not directly applicable to our algo-rithm. To overcome this limitation, by default, we uti-lize Qwen2.5-VL-7B [49], a multi-modal vision-language model, to automatically generate descriptive captions for images from ImageNet-1K, thereby extending it into an image-text paired dataset. 
+
+## 4. Experiment 
+
+4.1. Implement Details 
+
+Model Configuration. Unless specified otherwise, all models are trained with images of resolution H = 256 and 
+
+W = 256 . The image encoder employs a down-sampling ratio of 16 . The number of codes in the vector quantizer Q
+
+is set to C = 16 , 384 , with a feature dimension of d = 8 .The number of 1D tokens is set as N v = 224 , N t = 32 for 
+
+256 tokens and N v = 96 , N t = 32 for 128 tokens. To enable an objective evaluation of the effectiveness of VLTok, the architectures of the image encoder, image de-coder, 2D-to-1D encoder, and 1D-to-2D decoder are kept exactly the same as those in GigaTok [53]. The textual fea-tures are from SigLIP2 [46] by default. For the generation framework, we use MaskGIT-UViT-L [59] with about 287 M parameters and LlamaGen [43] with about 111 M parameters. 
+
+Training Configuration. VLTok is trained with a batch size of 256 for 100 epochs. For the image generation task, the model is trained with a batch size of 2048 for 300 
+
+epochs. For both tasks, the AdamW optimizer [32] is used, with a learning rate of 1×10 −4, a weight decay of 1×10 −4,and a cosine learning rate schedule. 
+
+Evaluation Protocol. For a comprehensive evaluation, we employ multiple metrics, including rFID for reconstruction fidelity and gFID for generation performance, and compare our results with baseline methods. In addition, in the ab-lation study, we report LPIPS scores and linear probing accuracy of the tokenizers to further demonstrate the im-provements in perceptual quality and representation power 14868 Tokenizer Type Param Tokens rFID ↓ Generator Param Type gFID ↓                                                                                                                                                                 
+
+> Continuous token modeling
+> VAE [40] KL †55M 4096 0.27 LDM-4 [40] 400M Diff. 3.60 DiT-XL/2 [37] 675M Diff. 2.27 VAE [40] KL †84M 1024 0.62 SiT-XL/2 [34] 675M Diff. 2.06 SiT-XL/2 + REPA [34] 675M Diff. 1.42 VA-VAE [54] KL 70M 256 0.28 LightningDiT [54] 675M Diff. 1.35
+> 2D Discrete token modeling
+> VQGAN [16] VQ 23M 256 4.98 MaskGIT [5] 227M Mask. 6.18 ViT-VQGAN [55] VQ 64M 1024 1.28 VIM [55] 1.7B AR 4.17 VAR [45] MSRQ 109M 680 1.00 VAR-d24 [45] 1.0B VAR 2.09 VAR-d30 [45] 2.0B VAR 1.92 ImageFolder [28] MSRQ 176M 286 0.80 VAR [45] 362M VAR 2.60 LlamaGen [43] VQ 72M 256 2.19 LlamaGen [43] 1.4B AR 3.09 LlamaGen [43] VQ 72M 576 0.94 LlamaGen [43] 1.4B AR 2.34
+> 1D Discrete token modeling
+> TiTok-S [59] VQ 72M 128 1.71 MaskGIT-UViT-L [5] 287M Mask. 1.97 FlexTok-d18-d28 [1] LFQ 1.4B 128 1.20 LlamaGen [43] 1.3B AR 1.89 256 1.08 LlamaGen [43] 1.3B AR 2.45 TexTok + T5-XL ‡[60] VQ 176M+3B 128+128 1.04 DiT-XL [37] 675M Diff. 1.66 256+128 0.69 DiT-XL [37] 675M Diff. 1.46 GigaTok-B-L ⋆[53] VQ 622M 256 0.81 LlamaGen ⋆[43] 111M AR 3.26 LlamaGen [43] 1.4B AR 2.03 GigaTok-XL-XXL [53] VQ 2.9B 256 0.79 LlamaGen [43] 111M AR 3.15 VLTok-B-L (Ours) VQ 622M 128 1.01 MaskGIT-UViT-L [5] 287M Mask. 1.79 LlamaGen [43] 111M AR 2.42 VLTok-B-L ⋆(Ours) VQ 622M 256 0.72 MaskGIT-UViT-L [5] 287M Mask. 1.70 LlamaGen ⋆[43] 111M AR 2.65
+
+Table 1. Quantitative comparison of tokenizers and downstream generation models on ImageNet at a resolution of 256 × 256 . † indicates that the training set includes data beyond ImageNet. ‡ indicates that the method requires external text and a heavy-weight text encoder.  
+
+> ⋆
+
+presents models with the same structure and input tokens. In addition, the patch size (or down-sampling ratio) of images for TiTok, FlexTok, GigaTok, and our VLTok is 16 , while that for TexTok is 8.
+
+brought by the proposed self-prompted alignment module. 
+
+Dataset. For both the training of VLTok and class-conditional image generation, the ImageNet-1K training set [12] is employed. All evaluations are conducted on the ImageNet-1K validation set. 
+
+4.2. Main Results 
+
+4.2.1. Performance comparison of image reconstruction. 
+
+As shown in the left part of Table 1, our VLTok-B-L model with 256 tokens achieves the lowest rFID among all dis-crete tokenizers, including both 1D and 2D approaches. We provide detailed comparisons below: 
+
+(1) Comparison with GigaTok: Under identical condi-tions (same parameter count of 622M, architecture, and 256 tokens), VLTok-B-L surpasses GigaTok-B-L by 0.09 rFID . Remarkably, even when compared to the much larger GigaTok-XL-XXL (2.9B parameters), VLTok-B-L main-tains a 0.07 rFID advantage . This is particularly signifi-cant considering that scaling GigaTok from 622M to 2.9B parameters yields only a marginal 0.02 rFID improvement ,highlighting the efficiency of our approach. 
+
+(2) Comparison with TexTok: VLTok achieves rFID im-provements of 0.03 and decreasing of 0.03 with 128 and 256 tokens respectively, compared to TexTok. In fact, the token number of TexTok is 128 + 128 and 256 + 128 , where the extra 128 are external textual tokens from T5 [39]. In terms of PSNR, our VLTok with 256 tokens achieve 26.12, outperforming 24.38 from TexTok. In summary, TexTok leverages several tricks : additional textual inputs and 128 tokens during inference, a smaller patch size of 8 and pre-trained T5 models with up to 3B parameters . Furthermore, TexTok’s workflow implicitly includes Gemini v1.5 Flash [44] for caption generation ,adding significant computational overhead to its pipeline. 
+
+4.2.2. Performance comparison of class conditional im-age generation on two frameworks. 
+
+Given that gFID is highly dependent on the adopted gener-ative framework, we employ two commonly used frame-works for discrete tokenizers, MaskGIT and LlamaGen, to objectively compare performance differences with base-lines. Overall, under the same architecture, our method con-sistently outperforms the baselines: 
+
+(1) MaskGIT-UViT-L framework: Under identical condi-tions (287M parameters), VLTok with 128 tokens reduces the gFID from 1.97 to 1.79 compared to TiTok, achieving a 
+
+significant improvement of 0.18 gFID. 
+
+(2) LlamaGen framework: With 111M parameters and 256 tokens, VLTok-B-L surpasses GigaTok-B-L by 0.61 14869 Model rFID ↓ LPIPS ↓ gFID ↓ Lin Acc. ↑
+
+w/o SPA 0.90 0.211 2.08 66.2 w/ SPA 0.72 0.203 1.70 69.9 
+
+△ -0.18 -0.08 -0.38 +3.7 
+
+Table 2. The effectiveness of the self-prompted alignment (SPA) module. The generation framework is MaskGIT-UViT-L and num-ber of tokens is 256.                     
+
+> Text Encoder rFID ↓LPIPS ↓gFID ↓Lin Acc. ↑
+> CLIP-B-16 [38] 0.81 0.216 1.98 68.7 SigLIP2-so-400m [46] 0.72 0.203 1.70 69.9 T5-XL [39] 0.75 0.205 1.84 68.2 Qwen2.5-VL-7B [49] 0.84 0.227 2.01 67.5
+
+Table 3. The effectiveness of different text encoders. The genera-tion framework is MaskGIT-UViT-L and number of tokens is 256. 
+
+gFID (2.65 vs. 3.26, 18.7% relative reduction) under identi-cal configurations , demonstrating the robustness of our ap-proach across different generative architectures. 
+
+4.3. Ablation Study 
+
+4.3.1. The effectiveness of self-prompted alignment. 
+
+Table 2 demonstrates that incorporating textual semantics through self-prompted alignment fundamentally enhances VLTok’s discriminative capability. The introduction of SPA enables VLTok to learn richer semantic representa-tions, as evidenced by substantial improvements across all metrics: reconstruction quality (rFID: 0.90 →0.72, LPIPS: 0.211 →0.203), generation fidelity (gFID: 2.08 →1.70), and most notably, linear probing accuracy ( +3.7% ). This significant boost in linear evaluation performance (66.2% →69.9%) directly validates our core hypothesis : by learning textual semantics through self-prompting, VLTok achieves stronger encoding with less information bias 
+
+compared to the vanilla visual-only tokenizers. 
+
+4.3.2. Discussion on the text encoder. 
+
+We compare two discriminative text encoders from CLIP-B-16 [38], SigLIP2-so-400m [46], and two generative text encoders from T5-XL [39] and Qwen2.5-VL-7B [49]. As shown in Tab. 3, discriminative text encoder from SigLIP2 achieves the best results across all evaluation metrics. 
+
+4.3.3. Sensitivity analysis of the textual generation. 
+
+Although VLTok maintains strictly consistent computa-tional costs with the baseline models during inference, ad-ditional costs are introduced in both the data construction and training phases. Overall, (1) Qwen2.5-VL-7B takes, on average, 1.03 seconds to generate image captions consist-ing of 2-3 sentences per image on a single NVIDIA H20 GPU. (2) The newly introduced Q-Former for SPA adds ap-Captioner HallBench MMBv1.1 rFID ↓ gFID ↓                
+
+> LLaVA-Next-3B [30] --0.82 1.94 Qwen2.5-VL-7B [49] 52.9 82.6 0.72 1.70 InternVL3-8B [61] 49.9 81.7 0.75 1.77 GPT-4o-20240513 55.0 83.1 --
+
+Table 4. Sensitivity analysis of the textual generation process. Scores on MMBv1.1 [31] and HallBench [19] are used to judge the understanding and hallucination performance of models. The number of textual tokens is set to 32, within a total of 256 tokens. 
+
+proximately 2% additional FLOPs compared to the main architecture in VLTok. In addition, given that the captioner may introduce a small amount of noise in the generated captions, such as hallucinations or incorrect semantics, we perform the following sensitivity analysis to evaluate its impact. We select InternVL3-8B [61], Qwen2.5-VL-7B [49], and LLaVA-Next-3B [30] (which has relatively weaker multi-modal understanding capabilities) as captioners. Follow-ing the same prompts, each model generates image captions that are subsequently used to train VLTok. The correspond-ing performance results are presented in Table 4. Captioners with stronger multimodal modeling capabilities tend to pro-duce higher-quality captions, leading to better overall per-formance. However, for advanced models, the performance differences become marginal. 
+
+4.3.4. Global semantics vs. fine-grained semantics.                         
+
+> Model Images PreT. Tokens rFID ↓
+> VILA-U [51] COYO 700M [3] SigLIP-L [46] 256(d=4) 1.80 ⋆
+> UniTok [33] DataComp 1B [41] ViTamin-L [7] 256(d=64) 0.38 ⋆
+> VLTok ImageNet 1M [12] None 128(d=8) 1.42 w/ CL ImageNet 1M [12] None 128(d=8) 1.26 w/ SPA ImageNet 1M [12] None 128(d=8) 1.01
+
+Table 5. Performance comparison in terms of rFID on the Ima-geNet validation set. ⋆ indicates reported performance in the orig-inal papers. “w/ CL” denotes models trained with image-text con-trastive loss, while “w/ SPA” refers to training with self-prompted alignment loss (SPA). d indicates the token dimensions. 
+
+To further evaluate the effectiveness of VLTok, we report the original performance of 2D methods with global con-trastive learning, trained on the larger-scale datasets [3, 41] while using the pre-trained visual encoders [7, 46]. Then we compare our self-prompted alignment loss within VL-Tok to the contrastive loss under the same configurations. Table 5 reveals striking differences between VLTok and to-kenizers trained via contrastive loss. Our alignment strate-gies demonstrate progressive improvements: contrastive learning (w/ CL) achieves an rFID of 1.26, while our Self-Prompted Alignment (w/ SPA) achieves rFiD of 1.01, a 
+
+24% relative improvement over CL. 14870 25w: 0.8151 ImageNet 25w: 1.2992 CoCo         
+
+> 0.74 0.72 0.97 1.21 1.78 1.79 1.7 2.1 2.3 3.8 16 32 64 128 256
+> rFID gFID
+
+Figure 4. The performance of VLTok-B-L with different number of textual tokens. The total number of 1D tokens is 256.                     
+
+> Model COCO [29] AF-D. [10] AF-C. [10] AF-W. [10] FF [21] w/o SPA 2.28 14.40 7.85 14.29 4.97 w/ SPA 1.29 10.91 5.62 10.28 3.78
+> △-0.99 -3.49 -2.23 -4.01 -1.19
+
+Table 6. The generalization of VLTok on out-of-domain datasets. The model is trained on ImageNet and evaluated on the validation set of each datasets . AF-C, AF-D and AF-W indicate the AFHQ-dog, AFHQ-cat, and AFHQ-wild validation sets. FF presents the FFHQ validation set. The reported metric is rFiD. 
+
+4.3.5. The number of textual tokens. 
+
+Figure 4 reveals a critical trade-off in multi-modal tok-enization. As the textual token count increases, we ob-serve an increase in both rFID and gFID metrics. This sug-gests that excessive textual tokens force the model to over-prioritize cross-modal alignment, compromising its visual reconstruction fidelity. Our experiments identify an opti-mal range of 16-32 textual tokens, where the model suc-cessfully balances multi-modal representations with recon-struction quality, achieving the best performance. 
+
+4.3.6. Generalization on out-of-domain datasets. 
+
+To evaluate the zero-shot generalization capability of our approach, we conduct extensive image reconstruction ex-periments on five out-of-domain (OOD) datasets spanning diverse visual domains: COCO [29], AFHQ subsets [10], and FFHQ [21]. Table 6 demonstrates that capturing textual information through SPA enables VLTok to transcend the limitations of purely visual features. The improvements are particularly striking: rFID reductions range from 0.99 to 4.01 ( 23.9%– 43.4% relative improvement). The most compelling evi-dence lies in the domain-specific results. Despite training exclusively on ImageNet’s object-centric images, VLTok with SPA achieves remarkable rFID improvements on fun-damentally different domains: 3.49 on AFHQ-Dog, 2.23 on AFHQ-Cat, and 4.01 on AFHQ-Wild. 
+
+4.3.7. Visualization of textual-visual correspondence. 
+
+Figure 5 provides compelling visual evidence of how VL-Tok learns to bridge textual semantics and visual features through self-prompted alignment. The activation maps in (c) reveal that textual tokens automatically attend to se-mantically relevant visual regions without explicit supervi-A black poodle            
+
+> with curly fur
+> and a red collar stands outdoors, looking to the side.
+> Abird with a
+> dark blue head, brown body, and long tail is walking on sandy ground.
+> Abutterfly
+> with black wings marked by orange and white patterns is perched on
+> yellow flowers
+> A small bird
+> with a brown head, and white belly is perched on a
+> snow-covered pine branch.
+> (a) Input (b) Recon. (c) Attn. (d) Capt.
+
+Figure 5. (a) and (b) show the input and reconstructed images. (c) presents the attention maps illustrating the correspondence be-tween the average-pooling token of 1D textual tokens and 2D vi-sual tokens. (d) displays the captions of the input images. 
+
+sion. For instance, textual tokens corresponding to “curly fur” precisely localize to the poodle’s textured coat, while “snow-covered pine branch” tokens focus on the exact perching location of the bird. 
+
+## 5. Conclusion 
+
+In this paper, we present VLTok, a novel 1D hybrid tok-enizer that addresses the fundamental limitation of exist-ing tokenizers in preserving fine-grained visual information through a self-prompted training paradigm. By partition-ing token sequences into visual and textual subsequences, where textual tokens are directly generated from images and aligned with pre-trained language embeddings, VLTok inte-grates multi-modal understanding without requiring exter-nal text inputs at inference. Extensive experiments demon-strate that VLTok achieves state-of-the-art performance on ImageNet for both reconstruction and generation tasks, with significant improvements in rFID and LPIPS metrics. 
+
+## 6. Acknowledgments 
+
+This work was partially supported by a grant from the Re-search Grants Council of the Hong Kong Special Admin-istrative Region, China (Project Reference No. AoE/E-601/24-N); by a research grant under the Joint Research Scheme (JRS) of the National Natural Science Foundation of China (NSFC) and the Research Grants Council (RGC) of Hong Kong (Project No.N HKUST654/24); and by an-other grant from the RGC of the Hong Kong Special Ad-ministrative Region, China (Project No. R6005-24). 14871 References 
+
+[1] Roman Bachmann, Jesse Allardice, David Mizrahi, Enrico Fini, O˘ guzhan Fatih Kar, Elmira Amirloo, Alaaeldin El-Nouby, Amir Zamir, and Afshin Dehghan. Flextok: Resam-pling images into 1d token sequences of flexible length. In 
+
+Forty-second International Conference on Machine Learn-ing , 2025. 1, 3, 6 [2] Hangbo Bao, Wenhui Wang, Li Dong, Qiang Liu, Owais Khan Mohammed, Kriti Aggarwal, Subhojit Som, Songhao Piao, and Furu Wei. Vlmo: Unified vision-language pre-training with mixture-of-modality-experts. Advances in neural information processing systems , 35:32897–32912, 2022. 3 [3] Minwoo Byeon, Beomhee Park, Haecheon Kim, Sungjun Lee, Woonhyuk Baek, and Saehoon Kim. Coyo-700m: Image-text pair dataset. https : / / github . com / kakaobrain/coyo-dataset , 2022. 7 [4] Nicolas Carion, Francisco Massa, Gabriel Synnaeve, Nicolas Usunier, Alexander Kirillov, and Sergey Zagoruyko. End-to-end object detection with transformers. In European confer-ence on computer vision , pages 213–229. Springer, 2020. 3, 4[5] Huiwen Chang, Han Zhang, Lu Jiang, Ce Liu, and William T Freeman. Maskgit: Masked generative image transformer. In Proceedings of the IEEE/CVF conference on computer vi-sion and pattern recognition , pages 11315–11325, 2022. 1, 3, 4, 6 [6] Soravit Changpinyo, Piyush Sharma, Nan Ding, and Radu Soricut. Conceptual 12m: Pushing web-scale image-text pre-training to recognize long-tail visual concepts. In Proceed-ings of the IEEE/CVF conference on computer vision and pattern recognition , pages 3558–3568, 2021. 3 [7] Jieneng Chen, Qihang Yu, Xiaohui Shen, Alan Yuille, and Liang-Chieh Chen. Vitamin: Designing scalable vision models in the vision-language era. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 12954–12966, 2024. 7 [8] Mark Chen, Alec Radford, Rewon Child, Jeffrey Wu, Hee-woo Jun, David Luan, and Ilya Sutskever. Generative pre-training from pixels. In International conference on machine learning , pages 1691–1703. PMLR, 2020. 3 [9] Xiaokang Chen, Zhiyu Wu, Xingchao Liu, Zizheng Pan, Wen Liu, Zhenda Xie, Xingkai Yu, and Chong Ruan. Janus-pro: Unified multimodal understanding and generation with data and model scaling. arXiv preprint arXiv:2501.17811 ,2025. 3 [10] Yunjey Choi, Youngjung Uh, Jaejun Yoo, and Jung-Woo Ha. Stargan v2: Diverse image synthesis for multiple domains. In Proceedings of the IEEE/CVF conference on computer vi-sion and pattern recognition , pages 8188–8197, 2020. 8 [11] Ugur Demir and Gozde Unal. Patch-based image inpaint-ing with generative adversarial networks. arXiv preprint arXiv:1803.07422 , 2018. 3 [12] Jia Deng, Wei Dong, Richard Socher, Li-Jia Li, Kai Li, and Li Fei-Fei. Imagenet: A large-scale hierarchical image database. In 2009 IEEE conference on computer vision and pattern recognition , pages 248–255. Ieee, 2009. 5, 6, 7 [13] Prafulla Dhariwal and Alexander Nichol. Diffusion models beat gans on image synthesis. Advances in neural informa-tion processing systems , 34:8780–8794, 2021. 3 [14] Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov, Dirk Weissenborn, Xiaohua Zhai, Thomas Unterthiner, Mostafa Dehghani, Matthias Minderer, Georg Heigold, Syl-vain Gelly, et al. An image is worth 16x16 words: Trans-formers for image recognition at scale. arXiv preprint arXiv:2010.11929 , 2020. 3 [15] Shivam Duggal, Phillip Isola, Antonio Torralba, and William T Freeman. Adaptive length image tokenization via recurrent allocation. In First Workshop on Scalable Op-timization for Efficient and Adaptive Foundation Models ,2024. 1 [16] Patrick Esser, Robin Rombach, and Bjorn Ommer. Taming transformers for high-resolution image synthesis. In Pro-ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 12873–12883, 2021. 3, 6 [17] Shanghua Gao, Pan Zhou, Ming-Ming Cheng, and Shuicheng Yan. Masked diffusion transformer is a strong image synthesizer. In Proceedings of the IEEE/CVF interna-tional conference on computer vision , pages 23164–23173, 2023. 3 [18] Ian J Goodfellow, Jean Pouget-Abadie, Mehdi Mirza, Bing Xu, David Warde-Farley, Sherjil Ozair, Aaron Courville, and Yoshua Bengio. Generative adversarial nets. Advances in neural information processing systems , 27, 2014. 3 [19] Tianrui Guan, Fuxiao Liu, Xiyang Wu, Ruiqi Xian, Zongxia Li, Xiaoyu Liu, Xijun Wang, Lichang Chen, Furong Huang, Yaser Yacoob, et al. Hallusionbench: an advanced diagnos-tic suite for entangled language hallucination and visual il-lusion in large vision-language models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 14375–14385, 2024. 7 [20] Geoffrey E Hinton and Ruslan R Salakhutdinov. Reducing the dimensionality of data with neural networks. science ,313(5786):504–507, 2006. 3 [21] Tero Karras, Samuli Laine, and Timo Aila. A style-based generator architecture for generative adversarial networks. In Proceedings of the IEEE/CVF conference on computer vi-sion and pattern recognition , pages 4401–4410, 2019. 8 [22] Dongwon Kim, Ju He, Qihang Yu, Chenglin Yang, Xiao-hui Shen, Suha Kwak, and Liang-Chieh Chen. Democra-tizing text-to-image masked generative models with com-pact text-aware one-dimensional tokens. arXiv preprint arXiv:2501.07730 , 2025. 2, 3 [23] Diederik P Kingma, Max Welling, et al. Auto-encoding vari-ational bayes, 2013. 3 [24] Doyup Lee, Chiheon Kim, Saehoon Kim, Minsu Cho, and Wook-Shin Han. Autoregressive image generation using residual quantization. In Proceedings of the IEEE/CVF con-ference on computer vision and pattern recognition , pages 11523–11532, 2022. 3 [25] Junnan Li, Ramprasaath Selvaraju, Akhilesh Gotmare, Shafiq Joty, Caiming Xiong, and Steven Chu Hong Hoi. Align before fuse: Vision and language representation learn-ing with momentum distillation. Advances in neural infor-mation processing systems , 34:9694–9705, 2021. 3 14872 [26] Junnan Li, Dongxu Li, Caiming Xiong, and Steven Hoi. Blip: Bootstrapping language-image pre-training for unified vision-language understanding and generation. In Interna-tional conference on machine learning , pages 12888–12900. PMLR, 2022. 3 [27] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi. Blip-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. In In-ternational conference on machine learning , pages 19730– 19742. PMLR, 2023. 3 [28] Xiang Li, Kai Qiu, Hao Chen, Jason Kuen, Jiuxiang Gu, Bhiksha Raj, and Zhe Lin. Imagefolder: Autoregres-sive image generation with folded tokens. arXiv preprint arXiv:2410.01756 , 2024. 3, 6 [29] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ ar, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In 
+
+European conference on computer vision , pages 740–755. Springer, 2014. 8 [30] Haotian Liu, Chunyuan Li, Yuheng Li, Bo Li, Yuanhan Zhang, Sheng Shen, and Yong Jae Lee. Llava-next: Im-proved reasoning, ocr, and world knowledge, 2024. 7 [31] Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang, Conghui He, Ziwei Liu, et al. Mmbench: Is your multi-modal model an all-around player? In European conference on computer vi-sion , pages 216–233. Springer, 2024. 7 [32] Ilya Loshchilov and Frank Hutter. Decoupled weight decay regularization. arXiv preprint arXiv:1711.05101 , 2017. 5 [33] Chuofan Ma, Yi Jiang, Junfeng Wu, Jihan Yang, Xin Yu, Ze-huan Yuan, Bingyue Peng, and Xiaojuan Qi. Unitok: A uni-fied tokenizer for visual generation and understanding. arXiv preprint arXiv:2502.20321 , 2025. 2, 3, 7 [34] Nanye Ma, Mark Goldstein, Michael S Albergo, Nicholas M Boffi, Eric Vanden-Eijnden, and Saining Xie. Sit: Explor-ing flow and diffusion-based generative models with scalable interpolant transformers. In European Conference on Com-puter Vision , pages 23–40. Springer, 2024. 6 [35] Fabian Mentzer, David Minnen, Eirikur Agustsson, and Michael Tschannen. Finite scalar quantization: Vq-vae made simple. arXiv preprint arXiv:2309.15505 , 2023. 3 [36] Maxime Oquab, Timoth´ ee Darcet, Th´ eo Moutakanni, Huy Vo, Marc Szafraniec, Vasil Khalidov, Pierre Fernandez, Daniel Haziza, Francisco Massa, Alaaeldin El-Nouby, et al. Dinov2: Learning robust visual features without supervision. 
+
+arXiv preprint arXiv:2304.07193 , 2023. 3 [37] William Peebles and Saining Xie. Scalable diffusion models with transformers. In Proceedings of the IEEE/CVF inter-national conference on computer vision , pages 4195–4205, 2023. 1, 6 [38] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from natural language supervi-sion. In International conference on machine learning , pages 8748–8763. PmLR, 2021. 3, 5, 7 [39] Colin Raffel, Noam Shazeer, Adam Roberts, Katherine Lee, Sharan Narang, Michael Matena, Yanqi Zhou, Wei Li, and Peter J Liu. Exploring the limits of transfer learning with a unified text-to-text transformer. Journal of machine learning research , 21(140):1–67, 2020. 6, 7 [40] Robin Rombach, Andreas Blattmann, Dominik Lorenz, Patrick Esser, and Bj¨ orn Ommer. High-resolution image synthesis with latent diffusion models. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 10684–10695, 2022. 3, 6 [41] Gabriel Ilharco Samir Yitzhak Gadre. Datacomp: In search of the next generation of multimodal datasets. arXiv preprint arXiv:2304.14108 , 2023. 7 [42] Christoph Schuhmann, Romain Beaumont, Richard Vencu, Cade Gordon, Ross Wightman, Mehdi Cherti, Theo Coombes, Aarush Katta, Clayton Mullis, Mitchell Worts-man, et al. Laion-5b: An open large-scale dataset for training next generation image-text models. Advances in neural in-formation processing systems , 35:25278–25294, 2022. 3 [43] Peize Sun, Yi Jiang, Shoufa Chen, Shilong Zhang, Bingyue Peng, Ping Luo, and Zehuan Yuan. Autoregressive model beats diffusion: Llama for scalable image generation. arXiv preprint arXiv:2406.06525 , 2024. 1, 3, 4, 5, 6 [44] Gemini Team, Petko Georgiev, Ving Ian Lei, Ryan Burnell, Libin Bai, Anmol Gulati, Garrett Tanzer, Damien Vincent, Zhufeng Pan, Shibo Wang, et al. Gemini 1.5: Unlocking multimodal understanding across millions of tokens of con-text. arXiv preprint arXiv:2403.05530 , 2024. 6 [45] Keyu Tian, Yi Jiang, Zehuan Yuan, Bingyue Peng, and Li-wei Wang. Visual autoregressive modeling: Scalable image generation via next-scale prediction. Advances in neural in-formation processing systems , 37:84839–84865, 2024. 6 [46] Michael Tschannen, Alexey Gritsenko, Xiao Wang, Muham-mad Ferjad Naeem, Ibrahim Alabdulmohsin, Nikhil Parthasarathy, Talfan Evans, Lucas Beyer, Ye Xia, Basil Mustafa, et al. Siglip 2: Multilingual vision-language en-coders with improved semantic understanding, localization, and dense features. arXiv preprint arXiv:2502.14786 , 2025. 2, 5, 7 [47] Aaron Van Den Oord, Oriol Vinyals, et al. Neural discrete representation learning. Advances in neural information pro-cessing systems , 30, 2017. 1, 3 [48] Pascal Vincent, Hugo Larochelle, Yoshua Bengio, and Pierre-Antoine Manzagol. Extracting and composing robust features with denoising autoencoders. In Proceedings of the 25th international conference on Machine learning , pages 1096–1103, 2008. 3 [49] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, et al. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution. arXiv preprint arXiv:2409.12191 , 2024. 5, 7 [50] Wenhui Wang, Hangbo Bao, Li Dong, Johan Bjorck, Zhil-iang Peng, Qiang Liu, Kriti Aggarwal, Owais Khan Mo-hammed, Saksham Singhal, Subhojit Som, et al. Image as a foreign language: Beit pretraining for vision and vision-language tasks. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 19175– 19186, 2023. 3 14873 [51] Yecheng Wu, Zhuoyang Zhang, Junyu Chen, Haotian Tang, Dacheng Li, Yunhao Fang, Ligeng Zhu, Enze Xie, Hongxu Yin, Li Yi, et al. Vila-u: a unified foundation model inte-grating visual understanding and generation. arXiv preprint arXiv:2409.04429 , 2024. 2, 3, 7 [52] Jinheng Xie, Weijia Mao, Zechen Bai, David Junhao Zhang, Weihao Wang, Kevin Qinghong Lin, Yuchao Gu, Zhijie Chen, Zhenheng Yang, and Mike Zheng Shou. Show-o: One single transformer to unify multimodal understanding and generation. arXiv preprint arXiv:2408.12528 , 2024. 3 [53] Tianwei Xiong, Jun Hao Liew, Zilong Huang, Jiashi Feng, and Xihui Liu. Gigatok: Scaling visual tokenizers to 3 bil-lion parameters for autoregressive image generation. arXiv preprint arXiv:2504.08736 , 2025. 1, 3, 5, 6 [54] Jingfeng Yao, Bin Yang, and Xinggang Wang. Reconstruc-tion vs. generation: Taming optimization dilemma in latent diffusion models. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 15703–15712, 2025. 6[55] Jiahui Yu, Xin Li, Jing Yu Koh, Han Zhang, Ruoming Pang, James Qin, Alexander Ku, Yuanzhong Xu, Jason Baldridge, and Yonghui Wu. Vector-quantized image modeling with improved vqgan. arXiv preprint arXiv:2110.04627 , 2021. 3, 6[56] Jiahui Yu, Yuanzhong Xu, Jing Yu Koh, Thang Luong, Gun-jan Baid, Zirui Wang, Vijay Vasudevan, Alexander Ku, Yin-fei Yang, Burcu Karagol Ayan, et al. Scaling autoregres-sive models for content-rich text-to-image generation. arXiv preprint arXiv:2206.10789 , 2(3):5, 2022. 3 [57] Lijun Yu, Yong Cheng, Kihyuk Sohn, Jos´ e Lezama, Han Zhang, Huiwen Chang, Alexander G Hauptmann, Ming-Hsuan Yang, Yuan Hao, Irfan Essa, et al. Magvit: Masked generative video transformer. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 10459–10469, 2023. 1, 3 [58] Lijun Yu, Jos´ e Lezama, Nitesh B Gundavarapu, Luca Ver-sari, Kihyuk Sohn, David Minnen, Yong Cheng, Vighnesh Birodkar, Agrim Gupta, Xiuye Gu, et al. Language model beats diffusion–tokenizer is key to visual generation. arXiv preprint arXiv:2310.05737 , 2023. 3 [59] Qihang Yu, Mark Weber, Xueqing Deng, Xiaohui Shen, Daniel Cremers, and Liang-Chieh Chen. An image is worth 32 tokens for reconstruction and generation. Advances in Neural Information Processing Systems , 37:128940– 128966, 2024. 1, 2, 3, 5, 6 [60] Kaiwen Zha, Lijun Yu, Alireza Fathi, David A Ross, Cordelia Schmid, Dina Katabi, and Xiuye Gu. Language-guided image tokenization for generation. In Proceedings of the Computer Vision and Pattern Recognition Conference ,pages 15713–15722, 2025. 2, 3, 6 [61] Jinguo Zhu, Weiyun Wang, Zhe Chen, Zhaoyang Liu, Shen-glong Ye, Lixin Gu, Hao Tian, Yuchen Duan, Weijie Su, Jie Shao, et al. Internvl3: Exploring advanced training and test-time recipes for open-source multimodal models. arXiv preprint arXiv:2504.10479 , 2025. 7 14874

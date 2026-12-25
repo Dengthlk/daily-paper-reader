@@ -1,0 +1,372 @@
+Title: CIGMA: Causal Information-Gain Mechanistic Attribution of Attention Heads in Vision Transformers
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Maliha_CIGMA_Causal_Information-Gain_Mechanistic_Attribution_of_Attention_Heads_in_Vision_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:47:25 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# CIGMA: Causal Information-Gain Mechanistic Attribution of Attention Heads in Vision Transformers 
+
+## Maisha Maliha School of Computer Science University of Oklahoma, Norman, OK, USA 
+
+maisha.maliha-1@ou.edu 
+
+## Dean F. Hougen School of Computer Science University of Oklahoma, Norman, OK, USA 
+
+hougen@ou.edu 
+
+## Abstract 
+
+Vision Transformers often rely on spurious background cor-relations rather than foreground object features. While prior model pruning approaches focus solely on improv-ing accuracy, they lack interpretability and fail to ver-ify whether predictions are actually made by focusing on the main foreground object, providing no causal valida-tion of which components drive spurious behavior. We in-troduce Causal Information Gain Mechanistic Attribution 
+
+(CIGMA) , a general framework for explaining the inter-nal computation of Vision Transformers. CIGMA provides a mechanistic, information theoretic explanation by quan-tifying the importance of each attention head and deter-mining whether it supports the main object or routes spu-rious background cues. It ranks attention heads by mea-suring object versus context reliance with Jensen Shannon based information gain computed from the model’s full pre-dictive distributions after two complementary edits, remov-ing the object region and removing the surrounding context, which reveals a spurious subnet that carries background signals and a complementary set of evidence aligned heads. Evaluated on CIFAR-10, CIFAR-100, and Tiny-ImageNet across three VLM architectures (InternVL2-26B, LLaVA-1.6, LLaVA-1.5-13B), CIGMA improves accuracy by 7.6 to 24.8 percentage points over unmodified models while reducing background reliance by 79.5% to 88.1%, sub-stantially outperforming all baselines, demonstrating that causal head-level interventions enable more effective spuri-ous correlation mitigation than token pruning or retraining approaches. Our code is available here 1.
+
+## 1. Introduction 
+
+Vision Transformers (ViTs) and large vision–language models (LVLMs) deliver strong results across diverse visual reasoning tasks [4, 8, 19]. However, their scale drives sub-
+
+> 1https://github.com/MaishaMaliha1/CIGMA.git
+
+Figure 1. Background Influence Ratio (BIR; lower is better )across methods, averaged over the full dataset. CIGMA attains the lowest BIR ( ∼ 0.07 ), indicating minimal background reliance; 
+
+MDP is second–lowest ( < 0.5), while Original , TopV , ATP-LLaVA , DivPrune , and Efficient-LLaVA all exceed 0.5, reflect-ing stronger dependence on background cues. Consistent with these numbers, Grad-CAM visualizations show other methods fo-cusing more on background regions than CIGMA . The images follow this order (left to right, top to bottom): Original Image, TopV, ATP-LLaVA, DivPrune, Efficient-LLaVA, MDP, CIGMA. 
+
+stantial memory use and inference latency, limiting deploy-ment on resource-constrained devices (e.g., smartphones, mobile robots, autonomous vehicles, cyber-physical sys-tems). This motivates reducing model complexity while preserving performance. However, as shown in Figure 1, these models often exploit background shortcuts —spurious correlations between scene context and labels—rather than genuine foreground evidence [3, 21] which harms robust-ness, calibration, and interpretability under distribution This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 9891 Baseline Prediction: Golden retriever CIGMA: English Foxhound 
+
+Input Image 
+
+> IG from foreground (FIG) < IG from background (BIG)
+
+Get minimal 
+
+evidence mask Ablate heads → ΔBIG = 
+
+CIGMA; rank top-K 
+
+spurious and remove New Prediction after 
+
+removal of spurious heads Figure 2. An illustration of our CIGMA pipeline for identifying and pruning spurious attention-heads. Without CIGMA  Prediction: Tiger cat (p=0.70)             
+
+> With CIGMA Prediction: Tabby (p=0.87)
+> Without CIGMA Prediction: Squid (p=0.65)
+> With CIGMA Prediction: Ch ambered Nautilus (p=0.87)
+> Without CIGMA Prediction: Letter Opener (p=0.67)
+> With CIGMA Prediction: Sea Horse (p=0.77)
+> Without CIGMA Prediction: Goose (p=0.53)
+> With CIGMA Prediction: Stork (p=0.91)
+
+Figure 3. For each example, we present a four-panel visualization: top-left shows the original image with the baseline prediction; top-right displays the corresponding Grad-CAM heatmap for the baseline; bottom-left shows the prediction after removing the spurious heads identified by the CIGMA scores; and bottom-right presents the Grad-CAM heatmap under this edited model. Across cases, removing spurious heads shifts model focus from background context to the main object (foreground), yielding more accurate and reliable predictions. 
+
+shift. Heavy visual tokenization further exacerbates both compute and spurious pathways: for example, LLaVA-1.5-13B processes 576 visual tokens per image (up to 87% of total input) [13], while InternVL produces 256–1792 tokens (as much as 95% of input) [5], creating inference bottle-necks and numerous attention routes through which back-ground signals can propagate. Token redundancy in LVLMs has motivated a wave of vision-token and structure pruning methods that cut com-pute while preserving accuracy. Diversity-aware token se-lection (DivPrune) shows that keeping more diverse to-kens improves retention under high compression [2]; auto-pruning policies in EfficientLLaVA transfer across distribu-tions with minimal tuning [12]; and MDP formalizes multi-granularity pruning (channels, heads, embeddings, blocks) under explicit latency constraints [20]. Complementary work optimizes pruning for inference time (TopV) [23] or adapts the pruning ratio per layer and instance (ATP-LLaVA) to better match sample difficulty [24]. Beyond to-ken pruning, structured pruning at the kernel/group level (e.g., flexible grouped-convolution pruning) underscores the deployment benefits of dense, hardware-friendly spar-sity patterns. While effective for efficiency, these ap-proaches do not explicitly localize which attention heads 
+
+propagate spurious background cues; our work targets that gap by diagnosing and excising the head-level subnetwork responsible for background shortcuts. We propose a mechanistically interpretable head-pruning approach that reduces model size and improves re-liability by removing only those attention heads that con-tribute more background than foreground evidence. Con-cretely, we introduce CIGMA (Causal Information Gain Mechanistic Attribution), a training-free , head-level frame-work that removes spurious heads, yielding a smaller, faster, foreground-focused model (Figures 2 and 3). The main contributions of our work are as follows: 
+
+(1) CIGMA: We provide a training-free way to find and remove the specific attention heads that route background (spurious) signals. This makes the model smaller , faster 
+
+and more reliable .
+
+(2) BIR (Background Influence Ratio): We introduce an easy-to-read score in [0 , 1] that measures how much a model relies on background versus the actual object. It’s computed from how predictions change when we hide fore-ground or background. Lower is better. (3) Strong evidence: On CIFAR-10/100 and Tiny-ImageNet, across InternVL2-26B [5], LLaVA-1.6 [14], and LLaVA-1.5-13B [13], we consistently improve accuracy ,
+
+calibration (NLL/ECE), and BIR , while using fewer ac-tive heads (less compute). 9892 2. Related Works & Background 
+
+A coherent path to our approach emerges from three strands of prior work. First, efficiency papers show we can cut compute without large accuracy loss by pruning tokens or structure—DynamicViT [17] prunes tokens per input and EViT [11] drops/reorganizes inattentive tokens; in LVLMs, DivPrune [2] favors diverse tokens, EfficientLLaVA[12] learns transferable auto-pruning policies, MDP [20] prunes channels/heads/blocks under latency constraints, and TopV / ATP-LLaVA optimize time and adapt ratios. Sec-ond, perturbation-based explanations isolate the minimal region that preserves the prediction , suggesting a way to separate foreground evidence from background short-cuts—meaningful perturbations [7] and extremal masks [6]. Third, information-theoretic views (e.g., the variational in-formation bottleneck [1]) motivate measuring how the pre-dictive distribution changes under controlled edits, while transformer studies show many attention heads are redun-dant [22]. Together, these insights inspire our method: use minimal-evidence masking and information-theoretic com-parisons to quantify foreground vs. background influence, then prune the specific attention heads that carry spurious background signals. 
+
+## 3. Motivation 
+
+Modern VLMs and ViTs often take background short-cuts —they rely on scene context instead of the actual ob-ject. This hurts robustness, calibration, and explanations. Using Background Influence Ratio (BIR; Appendix B; lower is better; see Figure 1), we observe that Original mod-els and strong baselines (TopV, ATP-LLaVA, DivPrune, Efficient-LLaVA) show high BIR (indicating that the mod-els rely more on background context than on the foreground object when making decisions), and Grad-CAM confirms attention drifting to background regions. Prior fixes mostly steer outputs or prune tokens/blocks, but they don’t pinpoint 
+
+which attention heads cause the problem and can suppress useful computation. As a result, background reliance of-ten remains. Our method, CIGMA , directly addresses the cause. It measures foreground vs. background influence (FIG/BIG and BIR), then causally ranks and removes the few heads that route background signals—no training re-quired. This yields lower BIR ( ∼0.07) and Grad-CAM maps that focus on the true object, delivering robust, in-terpretable gains beyond existing baselines. 
+
+## 4. Methodology 
+
+In this section, we introduce CIGMA , a training-free ,head-level framework that (i) discovers minimal foreground masks while preserving the model’s predictive distribu-tion; (ii) quantifies foreground vs. background reliance via Jensen–Shannon–based information gains; and (iii) per-forms head-wise causal interventions to rank and ablate the top-K spurious heads (overview depicted in Figure 2 and the detailed algorithm in Appendix A). 
+
+4.1. Problem Setup 
+
+Consider a pretrained image classifier fθ : I → RC that maps input images to logits over C classes, where I ⊆
+
+RH×W ×3 denotes the space of RGB images with height 
+
+H and width W . We focus on Vision Transformer archi-tectures and keep the model weights frozen throughout our analysis—no fine-tuning or retraining is performed. We work with a curated set of true positive images D =
+
+{I1, I 2, . . . , I N }, where each image Ii ∈ I is correctly clas-sified by the model with the predicted class matching the ground truth label. Critically, these are genuine true posi-tives where the model’s correct prediction relies on legiti-mate foreground features rather than spurious background correlations. This selection ensures our analysis focuses on identifying spurious pathways that could potentially be ex-ploited, rather than analyzing already-failed cases. For each image Ii ∈ D , the model produces a predic-tive distribution over classes through a temperature-scaled softmax function: 
+
+pτ (y | Ii) = softmax  fθ (Ii)/τ 
+
+= exp( fθ (Ii)y /τ )
+
+PCc=1 exp( fθ (Ii)c/τ )
+
+(1) where τ > 0 is the softmax temperature parameter that con-trols the sharpness of the distribution, and fθ (Ii)c denotes the logit for class c. The resulting distribution lies on the 
+
+(C − 1) -dimensional probability simplex: pτ (y | Ii) ∈
+
+∆C−1. For notational convenience, we denote the original predictive distribution for image Ii as qi = pτ (y | Ii).Our methodology identifies spurious attention heads through three sequential steps applied to the image set 
+
+D. First, we discover minimal foreground masks via self-supervised optimization that preserves the model’s predic-tive distribution for each image, requiring no external anno-tations. Second, we quantify foreground versus background reliance using information-theoretic metrics (FIG and BIG) that measure how predictions change under selective re-gion ablation. Third, we perform causal interventions on individual attention heads, measuring each head’s contribu-tion to background processing through aggregated CIGMA scores across all images in D. This pipeline enables us to identify and rank the spurious subnetwork—the minimal set of heads whose removal reduces background dependence while preserving legitimate feature extraction, all without model retraining (see Appendix B for formal definitions). 
+
+4.2. Self-Optimized Foreground Mask 
+
+Our approach automatically discovers the minimal image region containing the evidence that drives the model’s pre-9893 diction for each image in D, without requiring external seg-mentation annotations. We formulate this as an optimiza-tion problem that learns a mask identifying which pixels the model relies upon for its decision. For each image Ii ∈ D , we seek a minimal binary fore-ground mask Si ∈ { 0, 1}H×W . This mask should pre-serve the model’s predictive distribution when only the fore-ground pixels are retained and the background is replaced with a neutral baseline. To make the optimization tractable, we parameterize the mask in a low-resolution continuous space Mi ∈ [0 , 1] h×w where h ≪ H and w ≪ W . This re-duces the optimization space from H ×W to h×w variables while naturally encouraging spatial coherence and aligning with the model’s patch-based representation. To apply this low-resolution mask to the full image, we employ bilinear interpolation U : [0 , 1] h×w → [0 , 1] H×W ,which smoothly upsamples Mi to input resolution while maintaining differentiability. Given the upsampled mask 
+
+U (Mi), we construct a counterfactual image that retains only foreground information: 
+
+Ii, keep (Mi) = U (Mi) ⊙ Ii +  1 − U (Mi) ⊙ Bi, (2) where ⊙ denotes element-wise multiplication, Ii is the orig-inal input image, and Bi is a baseline image serving as an uninformative replacement for masked regions. We use the per-image mean color as the baseline, computed as 
+
+(Bi)jk = 1
+
+> HW
+
+P 
+
+> j′k′
+
+(Ii)j′k′ for all pixel locations (j, k ).This choice preserves global color statistics while remov-ing all spatial structure and texture information [7]. We formulate mask discovery as minimizing a composite objective balancing prediction preservation, mask minimal-ity, and spatial smoothness: 
+
+M ∗ 
+
+> i
+
+= arg min 
+
+> Mi∈[0 ,1] h×w
+
+λJS · JS 
+
+
+
+qi, p τ
+
+ y | Ii, keep (Mi)
+
++ λ1 · ∥ Mi∥1 + λTV · TV (Mi),
+
+(3) where qi = pτ (y | Ii) is the original predictive distribu-tion. The Jensen-Shannon (JS) divergence (Eq. (6), §4.3) measures similarity between the original and masked pre-dictions, ensuring the mask preserves the model’s com-plete belief state across all classes rather than just the top prediction. The ℓ1 norm ∥Mi∥1 = P
+
+> j,k
+
+(Mi)jk encour-ages discovering minimal sufficient regions by penalizing total mask area. The total variation regularizer TV (Mi) = P
+
+> j,k
+
+(|(Mi)j+1 ,k − (Mi)j,k | + |(Mi)j,k +1 − (Mi)j,k |) pro-motes spatial coherence by penalizing rapid changes be-tween adjacent mask values, encouraging contiguous re-gions rather than scattered pixels. We optimize Eq. (3) independently for each image Ii ∈D using gradient descent with the Adam optimizer for 200-300 iterations until convergence. The hyperparameters are set to λJS = 1 .0, λ1 = 0 .01 , and λTV = 0 .1 based on vali-dation experiments. After optimization, we binarize the soft mask through percentile-based thresholding: we upsample the optimized mask ˜Mi = U (M ∗ 
+
+> i
+
+), compute the ρ-th per-centile threshold ti = percentile ( ˜Mi, 100 · (1 − ρ)) , and binarize as (Si)jk = 1[( ˜Mi)jk > t i], where ρ controls the fraction of pixels retained as foreground (we use ρ = 0 .35 ). The resulting set of binary masks {S1, S 2, . . . , S N } cor-responding to images in D represents model-defined fore-grounds that directly reflect what the model considers es-sential for its predictions. This self-supervised discovery reveals the model’s actual decision process without exter-nal annotations and provides a principled foundation for measuring foreground versus background reliance in sub-sequent analyses. 
+
+4.3. Information-Theoretic Reliance on Foreground versus Background 
+
+Having obtained the binary foreground mask Si for each image Ii ∈ D , we quantify the model’s reliance on fore-ground versus background regions through an information-theoretic framework. This analysis reveals the extent to which the model’s predictions depend on spurious back-ground correlations versus legitimate foreground evidence. For each image Ii with corresponding mask Si, we con-struct two complementary counterfactual images to isolate the contribution of foreground and background regions sep-arately: 
+
+Ii, -fg = (1 − Si) ⊙ Ii + Si ⊙ Bi (remove foreground) 
+
+Ii, -bg = Si ⊙ Ii + (1 − Si) ⊙ Bi (remove background) (4) where Bi is the same baseline used in mask optimization for image Ii. These counterfactuals enable causal analy-sis by selectively ablating different image regions. When foreground is removed ( Ii, -fg ), only background pixels re-main visible to the model; conversely, when background is removed ( Ii, -bg ), only foreground pixels contribute to the prediction. For each counterfactual, we obtain the corresponding predictive distribution: 
+
+qi, -fg = pτ (y | Ii, -fg ) (prediction without foreground) 
+
+qi, -bg = pτ (y | Ii, -bg ) (prediction without background) (5) These distributions capture how the model’s beliefs change when specific image regions are ablated. Comparing these with the original distribution qi = pτ (y | Ii) reveals the information content of each region. We measure the information contribution of each region using Jensen-Shannon divergence between the original and counterfactual distributions. The JS divergence between distributions p and q is defined as: JS (p, q ) = 12 KL  p∥m + 12 KL  q∥m (6) 9894 where m = 12 (p + q) is the mixture distribution and KL denotes Kullback-Leibler divergence. This formulation en-sures the measure is symmetric, bounded in [0 , log 2] , and always finite even when distributions have disjoint support. We define the Foreground Information Gain (FIG) and Background Information Gain (BIG) for each image Ii as: FIG i = JS  qi, q i, -fg 
+
+
+
+BIG i = JS  qi, q i, -bg 
+
+ (7) The FIG i quantifies how much the prediction changes when foreground is removed—a large value indicates the model heavily relies on foreground evidence for image Ii. Sim-ilarly, BIG i measures the change when background is re-moved—a large value suggests the model extracts signifi-cant information from background regions, potentially in-dicating spurious correlations. The information-theoretic metrics FIG and BIG com-puted for all images in D provide a quantitative foundation for the model’s reliance patterns. In the following section, we leverage these metrics across the image set to perform causal interventions at the attention head level, identifying the specific model components responsible for routing spu-rious background information. 
+
+4.4. Head-Level Causal Scan via Background Infor-mation Gain 
+
+We now identify which specific attention heads in the Vi-sion Transformer are responsible for routing spurious back-ground information across the image set D. Rather than treating the model as a monolithic black box, we perform targeted causal interventions on individual attention heads and measure the resulting changes in background reliance aggregated over all images. This fine-grained analysis en-ables surgical removal of spurious pathways while preserv-ing legitimate computational mechanisms. Vision Transformers employ multi-head attention (MHA) mechanisms across L layers, with H heads per layer, yielding a total of L × H attention heads. We denote a specific attention head by h ∈ { 1, . . . , L × H},where each head potentially specializes in different visual patterns. Our goal is to identify which subset of these heads primarily processes background information that could lead to spurious correlations. For a head h, we perform a surgical ablation that com-pletely disables its computation while leaving all other heads intact. In a standard ViT, each attention head oper-ates on a specific subset of the hidden dimension d. Let 
+
+dh = d/H denote the dimension per head, and let Sh ⊂{1, . . . , d } denote the index set of dimensions correspond-ing to head h, where |S h| = dh. The ablation zeroes the head’s query, key, value, and output projection weights: 
+
+(WQ)Sh,: = 0 , (WK )Sh,: = 0 (WV )Sh,: = 0 , (WO ):,Sh = 0 (8) where (WQ)Sh,: denotes the rows of the query weight ma-trix corresponding to head h, and (WO ):,Sh denotes the cor-responding columns of the output projection matrix. This intervention ensures the ablated head contributes zero to the residual stream, effectively removing it from the computa-tion graph while preserving the architectural structure and all other heads’ computations. To quantify each head’s role in processing background information, we measure how background reliance changes when the head is ablated across all images in D. For each head h, we perform the following causal analysis: 1. Compute the baseline Background Information Gain BIG i for each image Ii ∈ D using the original (unmodi-fied) model. 2. Ablate head h using the surgical intervention described above, creating a modified model denoted as f (−h) 
+
+> θ
+
+.3. Recompute the Background Information Gain for each image Ii using the modified model. Specifically, we compute: 
+
+q(−h) 
+
+> i, -bg
+
+= p(−h) 
+
+> τ
+
+(y | Ii, -bg )
+
+q(−h) 
+
+> i
+
+= p(−h) 
+
+> τ
+
+(y | Ii)
+
+BIG (−h) 
+
+> i
+
+= JS  q(−h) 
+
+> i
+
+, q (−h)
+
+> i, -bg
+
+
+
+(9) where p(−h) 
+
+> τ
+
+denotes the predictive distribution from the modified model with head h ablated. The difference BIG i − BIG (−h) 
+
+> i
+
+for each image reveals how much head h contributes to background processing for that specific image. We aggregate these differences across all images to obtain a robust estimate of the head’s overall contribution. We formalize this as the Causal Information Gain from Masked Attention (CIGMA) score: CIGMA (h) = 1
+
+N
+
+> N
+
+X
+
+> i=1
+
+ BIG i − BIG (−h)
+
+> i
+
+ (10) The CIGMA score directly measures the average reduction in background reliance caused by removing head h across the entire image set D. A positive CIGMA score indicates that the head contributes to processing background informa-tion—removing it reduces the model’s dependence on back-ground cues. Conversely, a near-zero or negative CIGMA score suggests the head primarily processes foreground in-formation or plays a negligible role in background process-ing. This metric is inherently causal rather than merely corre-lational because it measures the effect of a surgical interven-tion. Unlike attention visualization or gradient-based attri-bution methods that show correlations, CIGMA quantifies the actual change in model behavior when a specific mech-anism is removed. This distinction is crucial for identifying 9895 heads whose removal would genuinely reduce spurious cor-relations. After computing CIGMA scores for all L × H heads, we rank them in descending order and identify the top-K heads with the highest scores as the spurious subnetwork: 
+
+Hspur = {h1, h 2, . . . , h K } (11) where CIGMA (h1) ≥ CIGMA (h2) ≥ · · · ≥
+
+CIGMA (hK ) ≥ CIGMA (hK+1 ) for all other heads 
+
+hK+1 , . . . , h L×H . The parameter K controls the size of the identified subnetwork and can be selected based on the de-sired trade-off between spurious correlation reduction and model capacity preservation. The identified spurious subnetwork Hspur represents the minimal set of attention heads whose collective removal maximally reduces the model’s reliance on background cor-relations across the true positive image set D. This princi-pled identification enables targeted interventions to improve model robustness without retraining the entire model, as we demonstrate in our experiments. 
+
+## 5. Experimental Design 
+
+We evaluate whether CIGMA reduces background reliance while improving accuracy and calibration for image classi-fication. We compare against strong token/attention editing and pruning baselines in two complementary regimes: (i) 
+
+zero-shot (no gradient updates; Table 1) and (ii) fine-tuned 
+
+(task training permitted; Table 2). 
+
+5.1. Datasets and Models 
+
+We benchmark on three standard classification datasets: 
+
+CIFAR-10 , CIFAR-100 [9] and Tiny-ImageNet [10]. For each dataset, we use the canonical train/validation/test splits. The validation set is used only for selecting baseline-specific meta-parameters (e.g., pruning rates) and for re-porting expected calibration error (ECE) when a valida-tion binning scheme is required for the baselines but not for our method. All reported numbers are test-set means over three independent runs with different random seeds (setup details are in Appendix C). We evaluate three widely used VLM backbones spanning different sizes and train-ing recipes: InternVL2-26B [5], LLaVA-1.6 [14], and 
+
+LLaVA-1.5-13B [13]. In the zero-shot regime, all back-bone weights remain frozen throughout evaluation. 
+
+5.2. Baseline Methods 
+
+Zero-shot baselines (Table 1). For the first experi-ment, we compare CIGMA against five training-free base-lines: TopV [23], ATP-LLaVA [24], DivPrune [2], Effi-cientLLaVA [12], and MDP [20]. These methods edit to-kens or attention mechanisms at inference time without re-quiring gradient updates. For the zero-shot protocol, prun-ing and ablation hyperparameters (e.g., token budget, head budget K) are chosen on the validation set to match each baseline’s recommended keep-rate or latency target. 
+
+Fine-tuned baselines (Table 2). We also demonstrate that CIGMA outperforms methods that remove spurious correlations in ViTs through fine-tuning. For the fine-tuned baselines, we compare against three state-of-the-art learning-based mitigation approaches: CoBalT [3] (con-cept balancing technique), RAVL [21] (region-aware dis-covery and mitigation of fine-grained spurious correlations in VLMs), and CHG [16] (Causal Head Gating). We train the backbone heads end-to-end following each baseline’s recommended training procedure. These methods require task-specific training and represent strong state-of-the-art learning-based mitigations. We report results for the Orig-inal model (fine-tuned backbone without spurious correla-tion mitigation) alongside CIGMA applied post-training. 
+
+5.3. Evaluation Metrics and Hyperparameters 
+
+For both experiments, we report four complementary met-rics: Acc ↑ (top-1 classification accuracy), NLL ↓ (negative log-likelihood over the full predictive distribution), ECE ↓
+
+(expected calibration error with 15 bins, following [20]), and BIR ↓ (Background Influence Ratio from § 4), our pro-posed metric that directly measures the model’s reliance on background regions versus foreground objects. All metrics are averaged over 3 runs. We fix the softmax temperature to τ = 1 unless a baseline specifies otherwise. No post-hoc calibration is applied unless mandated by a baseline method; when required, such calibration uses only valida-tion data and is applied consistently across all methods. We set the mask resolution to h = w = 32 and optimize using Adam with learning rate η = 0 .05 for 250 iterations. The objective weights are λJS = 1 .0, λ1 = 0 .01 , and λTV =0.1. We binarize masks at the 65th percentile ( ρ = 0 .35 )and use per-image mean color as the baseline replacement. The softmax temperature is τ = 1 .0. For the true positive set D, we select 40% of correctly classified images from each dataset where predictions match ground truth labels. We compute CIGMA scores across all attention heads and ablate the top-K = 16 spurious heads (see Appendix E). 
+
+5.4. Results and Analysis 
+
+Tables 1 and 2 present results for zero-shot (training-free) and fine-tuned regimes respectively. In the zero-shot regime (Table 1), CIGMA improves accuracy by 7.6-24.8 percent-age points over Original models (average +18.6 points) while reducing BIR by 79.5-88.1% (average 83.4% reduc-tion) (for examples see Figure 3). Against the strongest baseline MDP, CIGMA achieves 7.3-22.1 point accuracy improvements and 80.0-87.9% BIR reductions. In the fine-tuned regime (Table 2), where the Original (ft) base-line already shows improved performance through task-9896 Table 1. Image classification on CIFAR-10, CIFAR-100, and Tiny-ImageNet across three VLM backbones. Each block lists Original 
+
+(unmodified model) at the top, followed by baselines and our CIGMA method. Per dataset we report Acc ↑, NLL ↓, ECE ↓, and BIR ↓.Results are means over 3 independent runs (standard deviations < ±0.5). A thin black rule separates sections after the first two CIGMA rows. Bold blue = best (Ours). Model Method CIFAR-10 CIFAR-100 Tiny-ImageNet 
+
+Acc ↑ NLL ↓ ECE ↓ BIR ↓ Acc ↑ NLL ↓ ECE ↓ BIR ↓ Acc ↑ NLL ↓ ECE ↓ BIR ↓
+
+InternVL2-26B 
+
+Original 92.0 0.214 0.027 0.35 75.9 1.03 0.058 0.43 68.0 1.35 0.067 0.46 TopV 91.1 0.235 0.032 0.38 73.8 1.12 0.065 0.46 66.2 1.43 0.074 0.48 ATP-LLaVA 91.6 0.225 0.030 0.36 74.6 1.09 0.062 0.44 66.9 1.40 0.071 0.47 DivPrune 92.0 0.214 0.028 0.35 75.4 1.05 0.060 0.43 67.6 1.36 0.069 0.46 EfficientLLaVA 91.4 0.229 0.031 0.37 74.9 1.07 0.061 0.45 67.1 1.38 0.070 0.47 MDP 92.3 0.209 0.026 0.34 76.1 1.01 0.057 0.42 68.3 1.33 0.066 0.45 
+
+Ours (CIGMA) 99.6 0.013 0.003 0.068 97.9 0.148 0.017 0.051 90.4 0.058 0.003 0.071 LLaVA-1.6 
+
+Original 91.4 0.241 0.035 0.38 74.5 1.09 0.064 0.46 66.8 1.41 0.073 0.49 TopV 90.2 0.265 0.041 0.41 72.1 1.19 0.071 0.49 64.9 1.50 0.080 0.51 ATP-LLaVA 90.9 0.252 0.038 0.39 73.2 1.15 0.068 0.47 65.7 1.46 0.077 0.50 DivPrune 91.4 0.241 0.036 0.38 74.0 1.11 0.065 0.46 66.4 1.42 0.074 0.49 EfficientLLaVA 90.8 0.256 0.039 0.40 73.7 1.13 0.067 0.47 65.9 1.45 0.076 0.50 MDP 91.7 0.237 0.034 0.37 74.8 1.07 0.063 0.45 67.1 1.39 0.072 0.48 
+
+Ours (CIGMA) 99.2 0.017 0.003 0.076 97.4 0.162 0.019 0.052 89.6 0.067 0.003 0.074 LLaVA-1.5-13B 
+
+Original 90.2 0.271 0.042 0.40 72.1 1.18 0.071 0.48 65.0 1.49 0.079 0.51 TopV 88.9 0.295 0.048 0.43 69.8 1.28 0.079 0.51 63.1 1.58 0.086 0.53 ATP-LLaVA 89.5 0.282 0.045 0.41 70.8 1.24 0.075 0.49 63.9 1.54 0.083 0.52 DivPrune 90.1 0.271 0.043 0.40 71.6 1.20 0.072 0.48 64.8 1.50 0.079 0.51 EfficientLLaVA 89.8 0.285 0.046 0.42 71.2 1.22 0.074 0.50 64.1 1.53 0.082 0.52 MDP 90.5 0.267 0.041 0.39 72.4 1.16 0.070 0.47 65.3 1.47 0.078 0.50 
+
+Ours (CIGMA) 98.9 0.019 0.004 0.082 96.9 0.173 0.021 0.061 88.9 0.071 0.004 0.081 
+
+Table 2. Image classification on CIFAR-10, CIFAR-100, and Tiny-ImageNet across three VLM backbones. Each block lists Original 
+
+(fine-tuned) at the top, followed by baselines (CoBalT, RAVL, CHG) and our CIGMA method (fine-tuned). Per dataset we report Acc ↑,NLL ↓, ECE ↓, and BIR ↓. Results are means over 3 independent runs (standard deviations < ±0.4). Bold blue = (Ours). Model Method CIFAR-10 CIFAR-100 Tiny-ImageNet 
+
+Acc ↑ NLL ↓ ECE ↓ BIR ↓ Acc ↑ NLL ↓ ECE ↓ BIR ↓ Acc ↑ NLL ↓ ECE ↓ BIR ↓
+
+InternVL2-26B 
+
+Original (ft) 95.1 0.160 0.020 0.30 79.5 0.95 0.050 0.39 71.5 1.25 0.060 0.42 CoBalT 93.1 0.200 0.024 0.33 77.2 0.98 0.055 0.41 69.4 1.30 0.065 0.45 RAVL 93.5 0.195 0.023 0.32 77.6 0.96 0.054 0.40 69.8 1.28 0.064 0.44 CHG 94.4 0.182 0.021 0.30 78.5 0.92 0.052 0.39 70.9 1.24 0.062 0.43 
+
+Ours (CIGMA, ft) 99.8 0.010 0.002 0.055 98.5 0.130 0.014 0.042 91.8 0.050 0.003 0.060 LLaVA-1.6 
+
+Original (ft) 94.2 0.190 0.028 0.34 78.1 1.00 0.058 0.43 69.9 1.32 0.067 0.46 CoBalT 92.3 0.229 0.033 0.36 75.6 1.05 0.061 0.45 67.8 1.37 0.071 0.48 RAVL 92.6 0.224 0.032 0.35 76.0 1.03 0.060 0.44 68.2 1.35 0.070 0.47 CHG 93.3 0.212 0.030 0.33 76.7 0.99 0.058 0.43 68.9 1.31 0.068 0.46 
+
+Ours (CIGMA, ft) 99.6 0.014 0.002 0.060 98.1 0.140 0.016 0.045 91.1 0.057 0.003 0.062 LLaVA-1.5-13B 
+
+Original (ft) 93.1 0.220 0.034 0.36 75.9 1.08 0.065 0.45 68.4 1.40 0.073 0.48 CoBalT 91.1 0.259 0.040 0.39 73.3 1.14 0.069 0.47 66.0 1.45 0.077 0.50 RAVL 91.5 0.253 0.039 0.38 73.8 1.12 0.068 0.46 66.5 1.43 0.076 0.49 CHG 92.1 0.244 0.037 0.36 74.6 1.08 0.066 0.45 67.2 1.40 0.074 0.48 
+
+Ours (CIGMA, ft) 99.4 0.016 0.003 0.066 97.6 0.150 0.018 0.050 90.3 0.062 0.003 0.069 
+
+specific fine-tuning (e.g., 95.1% vs. 92.0% on InternVL2-26B CIFAR-10), CIGMA (ft) further improves accuracy by 4.7-22.9 points over Original (ft) and achieves 41.7-86.0% BIR reduction. Compared to the strongest training-9897 based baseline CHG, CIGMA (ft) surpasses it by 5.4-20.0 accuracy points with 33.3-86.2% BIR reductions. No-tably, other training-free baselines (TopV, ATP-LLaVA, Di-vPrune, EfficientLLaVA) often increase BIR or decrease ac-curacy, while training-based methods CoBalT and RAVL underperform the Original (ft) baseline, indicating that these approaches can inadvertently amplify spurious cor-relations. CIGMA also achieves 5-20× better calibra-tion (lower NLL and ECE) than all baselines across both regimes. The consistency of improvements across all nine architecture-dataset combinations in both tables demon-strates that CIGMA identifies systematic spurious pathways in vision transformers, and its training-free nature makes it practical for scenarios where retraining is infeasible. Ap-pendix G further validates CIGMA on Waterbirds [18] and CelebA [15], showing large worst-group accuracy gains. 
+
+## 6. Case Study: Head Pruning on Brain MRI 
+
+We evaluate our approach on the Brain MRI Images for Brain Tumor Detection dataset 2, which consists of T1-weighted axial MR slices with image-level labels tumor and 
+
+no tumor and use these images to study the effect of spu-rious attention heads in a ViT-B/16 classifier. We apply conventional Grad-CAM to visualize class-discriminative regions, and then use our CIGMA procedure to identify and prune attention heads that primarily encode spurious, non-diagnostic cues. Figure 4a illustrates the qualitative be-havior of this process on four representative tumor-positive MRI slices. Each column corresponds to a single image, and the three rows show (from top to bottom): the origi-nal MRI slice, the Grad-CAM heatmap of the baseline ViT (with all heads active), and the Grad-CAM heatmap after pruning the top-16 spurious heads with CIGMA. In the first two columns, the baseline model erroneously predicts no tumor despite the ground-truth tumor label; the associated Grad-CAM maps focus on background structures and non-pathological regions, indicating that the decision is domi-nated by spurious evidence. After applying CIGMA, the pruned model correctly predicts tumor on these same im-ages, and the Grad-CAM activation shifts to the visible le-sion region, demonstrating that suppressing spurious heads can directly correct clinically relevant false negatives. In the remaining two columns, the baseline predictions are al-ready correct ( tumor ), but the corresponding tumor-class probabilities are relatively low and the Grad-CAM maps are spatially diffuse. Once CIGMA is applied, the model’s probability for the tumor class increases and the Grad-CAM heatmaps become more sharply concentrated on the tumor core, suggesting that the classifier is now relying more faith-fully on the main pathological region rather than on inciden-tal anatomy or background artifacts. 
+
+> 2
+
+https : / / www . kaggle . com / datasets / navoneel / brain-mri-images-for-brain-tumor-detection 
+
+(a) 0 5 10 15 20 25 30      
+
+> Number of Pruned Heads (K)
+> 79.0 79.5 80.0 80.5 81.0 81.5 82.0 82.5 83.0
+> Top-1 Accuracy (%)
+> Optimal: K=16
+> (a) Impact of Pruned Heads
+> 20 40 60 80 100
+> True Positive Images (%)
+> 79.0 79.5 80.0 80.5 81.0 81.5 82.0 82.5 83.0
+> Top-1 Accuracy (%)
+> Optimal: 40%
+> (b) Impact of True Positive Fraction
+
+(b) 
+
+Figure 4. (a) Qualitative (ViT-B/16, Brain MRI Images for Brain Tumor Detection). Rows show input, baseline Grad-CAM, and post-CIGMA Grad-CAM. Left columns: baseline predicts no tu-mor with background focus; CIGMA shifts attention to the lesion and corrects to tumor . Right columns: baseline already correct; CIGMA sharpens lesion focus and increases tumor confidence. (b) 
+
+Ablations (Tiny-ImageNet, InternVL2-26B): accuracy vs. pruned heads K (TP fraction 40% ) peaks at K=16 (82.1%); with K=16 ,varying TP fraction peaks at 40% .
+
+## 7. Ablation Study 
+
+We conduct two ablation studies on Tiny-ImageNet us-ing InternVL2-26B to validate our hyperparameter choices (setup in Appendix D; additional sensitivity analyses in Ap-pendix F). As shown in Figure 4b (top), varying the num-ber of pruned heads K ∈ { 0, 4, 8, 16 , 24 , 32 } while keeping the true positive fraction at 40% reveals that accuracy im-proves from 79.6% (baseline) to 82.1% at K = 16 , then declines to 80.2% at K = 32 , indicating that excessive pruning removes legitimate features. Figure 4b (bottom) shows that varying the true positive fraction from 10% to 100% with K = 16 fixed yields peak accuracy of 82.1% at 40%; fewer images (10%: 81.1%) provide insufficient di-versity for robust CIGMA estimation, while more images (100%: 81.6%) offer diminishing returns with increased computational cost. These results validate our choices of 
+
+K = 16 and 40% true positives as optimal for balancing spurious correlation mitigation, model capacity preserva-tion, and computational efficiency. 
+
+## 8. Conclusion 
+
+We presented CIGMA , a training-free, head-level causal attribution and pruning method that identifies and excises spurious attention heads, yielding smaller, faster, and more reliable models with improved accuracy, calibration, and markedly lower BIR. Beyond the gains reported across datasets and backbones, CIGMA composes with stan-dard fine-tuning and complements token/structure prun-ing, offering a practical and interpretable path to compact, foreground-focused ViTs. We discuss limitations and future directions in Appendix H. 9898 References 
+
+[1] Alexander A Alemi, Ian Fischer, Joshua V Dillon, and Kevin Murphy. Deep variational information bottleneck. arXiv preprint arXiv:1612.00410 , 2016. 3 [2] Saeed Ranjbar Alvar, Gursimran Singh, Mohammad Akbari, and Yong Zhang. DivPrune: Diversity-based visual token pruning for large multimodal models. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 9392–9401, 2025. 2, 3, 6 [3] Md Rifat Arefin, Yan Zhang, Aristide Baratin, Francesco Lo-catello, Irina Rish, Dianbo Liu, and Kenji Kawaguchi. Unsu-pervised concept discovery mitigates spurious correlations. In Proceedings of the 41st International Conference on Ma-chine Learning , pages 1672–1688, 2024. 1, 6 [4] Zhe Chen, Weiyun Wang, Hao Tian, Shenglong Ye, Zhang-wei Gao, Erfei Cui, Wenwen Tong, Kongzhi Hu, Jiapeng Luo, Zheng Ma, et al. How far are we to GPT-4V? closing the gap to commercial multimodal models with open-source suites. Science China Information Sciences , 67(12):220101, 2024. 1 [5] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, et al. InternVL: Scaling up vision foundation models and aligning for generic visual-linguistic tasks. In 
+
+Proceedings of the IEEE/CVF Conference on Computer Vi-sion and Pattern Recognition , pages 24185–24198, 2024. 2, 6[6] Ruth Fong, Mandela Patrick, and Andrea Vedaldi. Un-derstanding deep networks via extremal perturbations and smooth masks. In Proceedings of the IEEE/CVF Interna-tional Conference on Computer Vision (ICCV) , 2019. 3 [7] Ruth C Fong and Andrea Vedaldi. Interpretable explanations of black boxes by meaningful perturbation. In Proceedings of the IEEE International Conference on Computer Vision ,pages 3429–3437, 2017. 3, 4 [8] Jiaxian Guo, Junnan Li, Dongxu Li, Anthony Meng Huat Tiong, Boyang Li, Dacheng Tao, and Steven Hoi. From im-ages to textual prompts: Zero-shot visual question answer-ing with frozen large language models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 10867–10877, 2023. 1 [9] Alex Krizhevsky and Geoffrey Hinton. Learning multiple layers of features from tiny images. Technical Report 0, Uni-versity of Toronto, Toronto, Ontario, 2009. 6 [10] Ya Le and Xuan Yang. Tiny imagenet visual recognition challenge. CS231n Course Project, Stanford University, 2015. 6 [11] Youwei Liang, Chongjian Ge, Zhan Tong, Yibing Song, Jue Wang, and Pengtao Xie. Not all patches are what you need: Expediting vision transformers via token reorganiza-tions. arXiv preprint arXiv:2202.07800 , 2022. 3 [12] Yinan Liang, Ziwei Wang, Xiuwei Xu, Jie Zhou, and Jiwen Lu. EfficientLLaVA: Generalizable auto-pruning for large vision-language models. In Proceedings of the Computer Vi-sion and Pattern Recognition Conference , pages 9445–9454, 2025. 2, 3, 6 [13] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 26296–26306, 2024. 2, 6 [14] Haotian Liu, Chunyuan Li, Yuheng Li, Bo Li, Yuanhan Zhang, Sheng Shen, and Yong Jae Lee. LLaVA-NeXT: Im-proved reasoning, OCR, and world knowledge. https: //llava- vl.github.io/blog/2024- 01- 30-llava-next/ , 2024. 2, 6 [15] Ziwei Liu, Ping Luo, Xiaogang Wang, and Xiaoou Tang. Deep learning face attributes in the wild. In Proceedings of International Conference on Computer Vision (ICCV) , 2015. 8[16] Andrew Joohun Nam, Henry Conklin, Yukang Yang, Thomas L. Griffiths, Jonathan D. Cohen, and Sarah-Jane Leslie. Causal head gating: A framework for interpreting roles of attention heads in transformers. In The Thirty-ninth Annual Conference on Neural Information Processing Sys-tems , 2025. 6 [17] Yongming Rao, Wenliang Zhao, Benlin Liu, Jiwen Lu, Jie Zhou, and Cho-Jui Hsieh. DynamicViT: Efficient vision transformers with dynamic token sparsification. Advances in Neural Information Processing Systems , 34:13937–13949, 2021. 3 [18] Shiori Sagawa, Pang Wei Koh, Tatsunori B. Hashimoto, and Percy Liang. Distributionally robust neural networks. In In-ternational Conference on Learning Representations , 2020. 8[19] Zhenwei Shao, Zhou Yu, Meng Wang, and Jun Yu. Prompt-ing large language models with answer heuristics for knowledge-based visual question answering. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pat-tern Recognition , pages 14974–14983, 2023. 1 [20] Xinglong Sun, Barath Lakshmanan, Maying Shen, Shiyi Lan, Jingde Chen, and Jose M Alvarez. MDP: Multidi-mensional vision model pruning with latency constraint. In 
+
+Proceedings of the Computer Vision and Pattern Recognition Conference , pages 20113–20123, 2025. 2, 3, 6 [21] Maya Varma, Jean-Benoit Delbrouck, Zhihong Chen, Ak-shay Chaudhari, and Curtis Langlotz. RaVL: Discovering and mitigating spurious correlations in fine-tuned vision-language models. Advances in Neural Information Process-ing Systems , 37:82235–82264, 2024. 1, 6 [22] Elena Voita, David Talbot, Fedor Moiseev, Rico Sennrich, and Ivan Titov. Analyzing multi-head self-attention: Spe-cialized heads do the heavy lifting, the rest can be pruned. In 
+
+Proceedings of the 57th Annual Meeting of the Association for Computational Linguistics , pages 5797–5808, Florence, Italy, 2019. Association for Computational Linguistics. 3 [23] Cheng Yang, Yang Sui, Jinqi Xiao, Lingyi Huang, Yu Gong, Chendi Li, Jinghua Yan, Yu Bai, Ponnuswamy Sadayappan, Xia Hu, et al. TopV: Compatible token pruning with infer-ence time optimization for fast and low-memory multimodal vision language model. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 19803– 19813, 2025. 2, 6 [24] Xubing Ye, Yukang Gan, Yixiao Ge, Xiao-Ping Zhang, and Yansong Tang. ATP-LLaVA: Adaptive token pruning for 9899 large vision language models. In Proceedings of the Com-puter Vision and Pattern Recognition Conference , pages 24972–24982, 2025. 2, 6 9900

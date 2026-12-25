@@ -1,0 +1,314 @@
+Title: Token Warping Helps MLLMs Look from Nearby Viewpoints
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Lee_Token_Warping_Helps_MLLMs_Look_from_Nearby_Viewpoints_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:46:34 GMT
+
+Number of Pages: 13
+
+Markdown Content:
+# Token Warping Helps MLLMs Look from Nearby Viewpoints 
+
+# Phillip Y. Lee ∗ Chanho Park ∗ Mingue Park Seungwoo Yoo Juil Koo Minhyuk Sung KAIST View Change 
+
+View A View B View Change via Token Warping  
+
+> View A View B
+
+A: According to the provided image, the cup appears on the right side of the book. 
+
+Q: Imagine how View A would look if you rotate 45 degrees to the right to View B. What would be the spatial relationship between the cup and the book?     
+
+> Figure 1. Viewpoint Change via Token Warping. We explore token warping as a means of enabling viewpoint changes for MLLMs and find that backward token warping can reliably transfer source image content to novel viewpoints without synthesizing new pixels.
+
+# Abstract 
+
+Can warping tokens, rather than pixels, help multimodal large language models (MLLMs) understand how a scene ap-pears from a nearby viewpoint? While MLLMs perform well on visual reasoning, they remain fragile to viewpoint changes, as pixel-wise warping is highly sensitive to small depth errors and often introduces geometric distortions. Drawing on the-ories of mental imagery that posit part-level structural repre-sentations as the basis for human perspective transformation, we examine whether image tokens in ViT-based MLLMs serve as an effective substrate for viewpoint changes. We compare forward and backward warping, finding that backward token warping, which defines a dense grid on the target view and retrieves a corresponding source-view token for each grid point, achieves greater stability and better preserves semantic coherence under viewpoint shifts. Experiments on our pro-posed ViewBench benchmark demonstrate that token-level warping enables MLLMs to reason reliably from nearby view-points, consistently outperforming all baselines including   
+
+> *Equal contribution. Correspondence: Phillip Y. Lee (phillip0701@kaist.ac.kr)
+> and Minhyuk Sung (mhsung@kaist.ac.kr)
+
+pixel-wise warping approaches, spatially fine-tuned MLLMs, and a generative warping method. Our project page is at 
+
+https://token-warping-mllm.github.io/ .
+
+# 1. Introduction 
+
+A core aspect of spatial reasoning from images is understand-ing the scene’s three-dimensional structure. Although depth estimation has achieved near-perfect accuracy [5, 96], incor-porating predicted depth into MLLMs does not yield genuine 3D understanding. Even for simple tasks such as describing the same scene from a different viewpoint (Fig. 1), MLLMs fine-tuned with explicit 3D supervision [52] show little im-provement. Similar limitations arise in models [20, 112] that incorporate 3D-aware features [86, 88], which still struggle to reason about viewpoint transformations. Recent studies [10, 41, 71, 100, 110] inspired by mental imagery [22, 27, 37, 60, 64, 77, 81] suggest that perspective reasoning requires generating a virtual internal representation through explicit transformation. For instance, Lee et al . [41] model a scene using object-centric abstract representations and apply geometric transformations to them. While effec-tive for object-level relational reasoning, such approaches This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 3476 often fail to capture fine-grained details and overall spatial coherence of the scene. Classical research on mental imagery, from Shepard [77] to Minsky [58], Pylyshyn [66], and Hinton [27], proposes that mental images rely on structural descriptions defined at the part level rather than at the holistic object level. From this perspective, the evolution of computer vision can be interpreted as the pursuit of machine-perceivable, part-level representations, which have recently converged in the form of image tokens used by Transformer architectures [18, 83]. It is therefore natural to extend the concept of mental imagery to these perceptual atomic units rather than to object-level abstractions. Motivated by this insight, we investigate whether trans-formations applied to image tokens can generate consistent internal representations of scenes under viewpoint changes, thereby improving spatial reasoning. We find that this is indeed the case. Unlike pixel-level warping, which amplifies even small depth errors into severe distortions, token-level transformations remain robust to geometric noise and yield more coherent viewpoint reasoning. To systematically verify our hypothesis that image tokens form a robust substrate for viewpoint transformation, we first examine how sensitive recent MLLMs are to noise introduced during local patch retrieval. For each image token, we begin with the regular grid centers but intentionally fetch the corresponding image patch from a slightly perturbed center position. By gradually increasing the perturbation magnitude, even to the point where the offset approaches the size of the patch, we observe that MLLMs remain surprisingly stable in their ability to recognize the underlying image content. This suggests that MLLMs are inherently tolerant to spatial noise during patch formation, providing strong evidence that when constructing image tokens from a different viewpoint using a predicted (and potentially imperfect) depth map, the geometric noise introduced during warping does not significantly undermine the model’s visual understanding. Next, we investigate how to best implement token-level warping under viewpoint changes. Given an input image with its depth map and a target camera pose, there are two possible transformation strategies: forward warping and backward 
+
+warping. In the forward approach, we first construct the image tokens from the input view and then map each token to the target viewpoint. In contrast, the backward approach begins by taking the regular grid centers of the target view and mapping each center back to the input image. Within backward warping, we consider two variants. The first, 
+
+nearest fetching , constructs all image tokens only once on the input view and then assigns to each mapped target location the nearest precomputed token. The second, adaptive fetching ,directly re-patchifies the input image at each mapped location by treating it as the patch center, rather than assigning the nearest precomputed token. (     
+
+> (A) Image
+> ViT
+> …
+> …
+> ,𝑝 !
+> ,𝑝 "
+> ,𝑝 #$"
+> ,𝑝 #$!
+> ,𝑝 #
+
+(((()))))   
+
+> (B) Patches (C) Tokens
+> Figure 2. Image Tokenization in MLLMs (Sec. 3.1). MLLMs process images by dividing them into fixed-size patches, embedding each patch, and passing them through a vision encoder ( e.g ., ViT) to obtain image tokens.
+
+Through our experiments on ViewBench , designed to evaluate MLLMs on spatial reasoning tasks involving view-point changes, we systematically explore the aforementioned axes of pipeline design. The results show that both the choice of representation to warp and the specific warping mecha-nism have substantial effects on performance. In particular, we find that backward token warping, which preserves dense and regularly spaced grids in the target view, outperforms all other variants. Remarkably, this approach, which in-curs only minimal inference-time computation for warping, surpasses state-of-the-art specialist MLLMs fine-tuned on spatial reasoning datasets, as well as a generative warping technique that employs a camera-conditioned diffusion model to directly synthesize the target-view image. 
+
+# 2. Related Work 
+
+2.1. Spatial Understanding in MLLMs 
+
+The potential of multimodal LLMs (MLLMs) on real-world embodied tasks have sparked research interest on their spa-tial reasoning abilities [19, 29, 30, 59, 107]. Rich line of benchmarks and evaluation protocols pointed out that MLLMs often struggle at even basic spatial understand-ing [15, 24, 51, 70, 71, 79, 85, 103], and showed that their spatial cognition can be improved by well-curated data [7, 16, 33, 42, 49, 78], introducing novel architec-ture designs [53, 82] and carefully designed training frame-works [44, 52, 63, 84]. Another line of work suggest that integrating rich structural priors ( e.g ., depth maps [6], seg-mentation masks [11], point clouds [9, 17, 28], or rich features from foundation models [20, 32, 90, 112]) can assist MLLM’s spatial reasoning on image, video and 3D inputs. This can be implemented in either by training auxiliary encoders to project new modalities into the model [31, 101, 104], or by designing novel prompting mechanisms [45, 68, 105, 115]. Multiple works integrate 3D-aware features or positional embeddings into 2D MLLMs to enhance their 3D understand-ing [12, 23, 80, 113, 114]. Moreover, other works focus on the LLM’s reasoning skills, building agentic frameworks that tackle spatial tasks via program-like decomposition [50, 56] or test-time scaling algorithms [99]. 3477 2.2. Viewpoint-Aware Reasoning 
+
+As MLLMs increasingly serve as the brains of autonomous agents in open environments [21, 61, 67, 87, 97, 107], re-cent research has begun to examine their ability to handle 
+
+viewpoint-aware perception and cognition [41, 55, 78, 111]. Notably, COMFORT [111] draws on cognitive studies about 
+
+frame of reference for perspective-taking and shows that MLLMs are largely confined to the input camera’s viewpoint. They struggle to adopt another person’s or object’s vantage point within the same scene, considered a core human cog-nitive skill. Related works further propose finer-grained evaluation criteria [26, 43, 47, 51, 108, 110] and suggest plug-in strategies inspired by human cognitive process to scaffold viewpoint reasoning [41]. When provided denser observations, either as multi-view images [10, 93, 98, 106] or videos [1, 54, 95, 109], it is also essential to interpret the scene from a specific viewpoint ( e.g ., one of the frames). For this, Mindcube [100] generates a simple cognitive map to grasp the holistic structure of the scene, while ViLaSR [91] uses drawing as a tool for reasoning in space. We ask a new question: given a single image, can an MLLM look from a nearby viewpoint? We investigate this by warping tokens, rather than synthesizing pixels or auxiliary data, to simulate viewpoint shifts efficiently and robustly. 
+
+2.3. Image as Tokens 
+
+Since the introduction of Vision Transformers (ViT) [18, 83], it has become standard to divide images into patch-wise 
+
+tokens as inputs to transformer-based vision models. Tokens serve as semantic primitives that support both local detail and global context understanding, driving strong performance across computer vision tasks including classification [62], detection [34, 57], segmentation [35, 73], 3D reconstruc-tion [86, 89], multimodal understanding [48], and genera-tion [38, 65, 74]. Building on this foundation, recent work explores deformable [92] and adaptive [8, 13, 72, 75, 92] tokenization techniques for improving semantic alignment and efficiency. Others leverage tokens for image/video Source         
+
+> Warped View Zoom-in
+> Warped View Zoom-in
+> Figure 3. Limitations of Pixel-Wise Warping. Pixel-wise warping to a target viewpoint often introduces local distortions and semantic degradation. In both forward (top) and backward (bottom) warping, the book from the source view appears significantly distorted after transformation (in the red box).
+
+generation [3, 40, 46, 69], editing [25, 36, 94], or percep-tion [4, 20, 39, 102] by introducing richer token types or directly manipulating tokens to steer model behavior. In this work, we focus on the role of tokens as primary semantic units in MLLMs, and propose token warping as a lightweight and robust strategy to enable viewpoint-aware perception .
+
+# 3. Token Warping for Viewpoint Changes 
+
+Modern ViT-based MLLMs represent an image as a se-quence of tokens obtained by dividing it into patches and embedding each into a latent vector. These image tokens function as perceptual atoms of the MLLM: localized, se-mantically meaningful units processed jointly with positional embeddings. Inspired by cognitive theories of mental im-agery [27, 58, 66, 77], we investigate whether image tokens provide the appropriate part-level granularity for performing viewpoint transformations. Object-level representations [41] are too coarse, sacrificing important spatial and appearance details, while pixel-level representations are too fine-grained and sensitive to even small depth or geometric noise dur-ing warping (see Fig. 3). Image tokens lie between these extremes, retaining rich visual detail while remaining robust to local perturbations. We therefore posit that image tokens serve as an effective perceptual substrate for neural mental imagery and viewpoint transformation. A key requirement for enabling such viewpoint transfor-mations is robustness to positional perturbations introduced during patch retrieval, since even state-of-the-art depth es-timation contains small errors that can cause significant distortion when pixels are warped directly. To assess this, in Sec. 3.2, we evaluate MLLM’s sensitivity to retrieval-position noise by perturbing the regular grid center points used to fetch local patches. Specifically, we retrieve each patch from a slightly shifted center position, introducing a controlled offset during patch extraction. This experiment reveals that image tokens are robust to positional noise, mak-ing them well suited for reliable geometric transformation under viewpoint changes. Building on this insight, we search for the best token-level warping strategy in Sec. 3.3 by exploring several warping functions and analyzing how well each preserves structural coherence and semantic consistency under viewpoint shifts. 
+
+3.1. Image Tokenization in MLLMs 
+
+In MLLMs, an image I is partitioned into a fixed, non-overlapping grid of patches {u𝑖 }𝑀 𝑖 =1 (Fig. 2). Each patch 
+
+u𝑖 ∈ R𝑙 ×𝑙 ×3 corresponds to a square region of I asso-ciated with a grid-center coordinate c𝑖 = (𝑥 𝑖 , 𝑦 𝑖 ) on I’s lattice. A shallow encoder E maps each patch to an em-bedding e𝑖 = E ( u𝑖 ). These embeddings, together with their grid-center coordinates, are processed by a vision encoder V (e.g ., ViT [18, 83]) to produce image tokens 
+
+{v𝑖 }𝑀 𝑖 =1 = V  {( e𝑖 , c𝑖 )} 𝑀 𝑖 =1
+
+, which are then projected into 3478 …      
+
+> Source Target Source Target
+> (A) Pixel-Wise Warping (B) Token Warping
+> LLM
+> ViT
+> ……
+> I cannot recognize the object.
+> LLM
+> ViT
+> ……
+> There is a teddy bear!
+
+Figure 4. Pixel-Wise vs. Token Warping. Comparison of inverse warping strategies (Sec. 3.3). (A) Pixel-wise warping retrieves pixels for each target coordinate, but patchifying the warped image introduces local distortions, resulting in degraded MLLM understanding. (B) Token warping directly retrieves intact tokens (or patches) from the source view, preserving semantics and improving viewpoint-aware perception. 
+
+the LLM’s latent space and processed alongside text tokens. Notably, each token carries not only semantic information encoded from its pixel values but also positional information defined at the patch level as a whole. We hypothesize that transferring tokens rather than individual pixels is there-fore more robust to noise in positional information, as we empirically demonstrate below. 
+
+3.2. Fetching Position Noise Sensitivity Test 
+
+As hypothesized earlier, image tokens serve as perceptual atoms in MLLMs well suited for simulating viewpoint changes through warping: they naturally encode locality-aware features and propagate as coherent units during the warping operation. To demonstrate this, we begin with a simple proof-of-concept experiment that perturbs the positional information of MLLM tokens via jittering. Further comparisons against pixel-based representations in actual viewpoint change sce-narios are presented in Sec. 5. Specifically, consider each 
+
+Figure 5. Fetching Position Noise Sensitivity (Sec. 3.2). Through a toy experiment on CV-Bench-2D [82], where we emulate local positional perturbations and degradation introduced by warping, we find that token representations in MLLMs are highly robust to noise in the image positions from which tokens are fetched. This suggests that tokens are well suited for representing viewpoint changes. 
+
+token v𝑖 from image I together with its grid-center coordinate 
+
+c𝑖 , which determines its positional embedding. For each token, we sample a displacement vector u𝑖 = (Δ𝑥 𝑖 , Δ𝑦 𝑖 )
+
+from standard Gaussian distribution and apply mean-filter smoothing over neighboring cells. We then normalize all 
+
+u𝑖 by the global maximum magnitude and scale by a hyper-parameter, the maximum displacement value . We vary this value from 0.0 to 20.0 and fix the smoothing neighborhood to 9 grid cells. This procedure is designed to emulate the noisy positional perturbations introduced during warping. As a pixel-level baseline, we apply the same jittering pro-cess and add slight pixel-wise perturbation ( i.e ., 10% of each maximum displacement value) to emulate pixel-level perturbations in pixel-wise warping. Fig. 5 shows Qwen2.5-VL’s [2] accuracy on CV-Bench-2D [82] VQA tasks under varying maximum displacement values for token position perturbations (green plot). The model maintains consistent performance across perturbation levels from 0 to 20.0. Notably, it exhibits only mild degrada-tion in the large-perturbation regime (19.0-20.0 pixels), where the perturbation artifacts become visually apparent (top-right example in Fig. 5). Compared with the pixel-level base-line (orange), token-level representations are clearly more robust under similar level of perturbations. This result high-lights the importance of preserving localized, semantically meaningful visual elements in perceptual tasks, consistent with classical discussions on part-level structures in mental imagery [27, 58, 66, 77]. Motivated by this finding, we adopt tokens as the units during warping, as detailed in the following section. 
+
+3.3. Designing Token Warping Functions 
+
+Building on our observation regarding the robustness of tokens, we now turn to a spatial reasoning task involving two viewpoints. In this setting, the model is given an ob-served source viewpoint and an unobserved target viewpoint, together with a question that requires imagining how the scene would appear from the target viewpoint in order to answer. Formally, let I ∈ R𝐻 ×𝑊 ×3 denote the RGB image captured from the source viewpoint with camera pose matrix 3479 A : … heavily distorted, … areas of pixelation … a white surface, possibly a fabric …             
+
+> A: ... leather or fabric, reclining chair with a
+> headrest and armrests …
+> A
+> B
+> A: It is on the right.
+> Q: Is the A point on the left or right of the B point?
+> A: It is on the left.
+> A
+> B
+> Source Target
+> A: It is on the left.
+> Q: Is the star shape on the left or right of the triangle shape?
+> A: It is on the right.
+> Source Target
+> Q: Can you describe the object or feature at the red point?
+> ViewBench-Text ViewBench-Shape ViewBench-Object
+
+View-Conditioned Spatial Reasoning  Target-View Object Description  
+
+> Pixel Token
+
+Figure 6. ViewBench . Example source-target image pairs with corresponding questions and answers from our ViewBench benchmark. The tasks evaluate MLLM’s ability to infer spatial relationships from nearby viewpoints ( Text , Shape ), while also measuring robustness to view changes by asking to describe object properties visible in the warped target view ( Object ). 
+
+Π𝑆 ∈ R4×4, representing the world-to-camera transformation. The question 𝑄 is a natural language query about the scene depicted in I, but posed from the perspective of a target 
+
+viewpoint with camera pose Π𝑇 ∈ R4×4. We further assume that a depth map D ∈ R𝐻 ×𝑊 ×1 corresponding to I is avail-able, either as ground truth or estimated via monocular depth estimation [96], along with the intrinsic matrix K ∈ R4×4.Given the above, the most direct strategy for answering 𝑄 
+
+is to warp the source image I, along with the tokens encoded from it, into the target viewpoint using the depth map D, the intrinsic matrix K, and the relative pose Π𝑆 →𝑇 = Π 𝑇 Π−1 
+
+> 𝑆
+
+.Let c ∈ R(𝐻𝑊 ) × 2 denote the grid-center coordinates of I.The corresponding coordinates after warping, c∗ ∈ R(𝐻𝑊 ) × 2,are computed as: 
+
+c∗ = 𝑓 𝑆 →𝑇 (c, Π𝑆 →𝑇 , K, D), (3.1) where 𝑓 𝑆 →𝑇 : R(𝐻𝑊 ) × 2 → R(𝐻𝑊 ) × 2 denotes the forward-warping function that projects token positions from the source to the target viewpoint. Conversely, we can define the back-ward mapping 𝑓 𝑇 →𝑆 , which takes grid-center coordinates at the target viewpoint and computes their corresponding coordinates on the source image plane. In this work, we explore both as candidates for token warping: either through direct forward projection ( 𝑓 𝑆 →𝑇 )or by fetching corresponding source tokens via backward projection ( 𝑓 𝑇 →𝑆 ). Beyond these two approaches for deter-mining which coordinates to fetch, we further investigate how 
+
+to fetch them, considering both nearest and adaptive fetching strategies. 
+
+Forward vs. Backward Warping. Forward warping 
+
+projects tokens from I into the target viewpoint via 𝑓 𝑆 →𝑇 and computes their positional embeddings accordingly. Despite its simplicity, this approach often yields irregular, sparse token distributions with large holes across the target image plane. As we later show in Sec. 5, such irregular and sparsely placed tokens are out-of-distribution inputs for an MLLM trained on dense, regularly spaced token grids, leading to sub-stantial performance degradation. Backward warping takes the opposite strategy: we first define a dense, regular grid in the target view and retrieve the corresponding tokens from I
+
+via the mapping 𝑓 𝑇 →𝑆 . For this, we build a lightweight 3D proxy mesh from the source image’s depth map and compute the mapping from each target grid to the source via ray casting. Implementation details are provided in the supple-mentary material . Unlike forward warping, this approach produces tokens that are, by construction, regularly placed on the target image plane. We thus adopt backward warping as our primary strategy, which consistently outperforms forward warping in our experiments (Sec. 5). 
+
+Nearest vs. Adaptive Fetching. A further design consider-ation is how to fetch tokens from the coordinates produced by 𝑓 𝑇 →𝑆 , as these coordinates often fall between token grid centers on the source image plane. Recall that each token originates from a fixed-grid patch (Sec. 3.1). We explore two strategies to address this gap: nearest and adaptive fetch-ing. In nearest fetching , given a mapped coordinate c∗ 
+
+> 𝑖
+
+from Eq. 3.1, we retrieve the token associated with the nearest grid-center point in Euclidean distance (Fig. 7-(A)). In adap-tive fetching , the source image I is re-patchified according to the warped coordinates: for each c∗ 
+
+> 𝑖
+
+, a patch centered at 
+
+c∗ 
+
+> 𝑖
+
+is cropped and encoded through the same token encoding (A) Nearest Fetching (B) Adaptive Fetching      
+
+> 𝑐 !∗𝑐 !∗
+> Source Target Source Target
+> 𝑐 #∗𝑐 #∗
+
+Figure 7. Token Fetching Strategies. (A) Nearest fetching selects the closest existing token from the source image grid. (B) Adaptive fetching dynamically crops a patch centered at the mapped coordi-nate to derive a token precisely centered at the target location. 3480 ViewBench-Text (%) ViewBench-Shape (%) ViewBench-Object (1-10)                                                                                                                                                                                                                                  
+
+> View Overlap (%) 5–15 15–25 25–35 5–15 15–25 25–35 5–15 15–25 25–35 Depth GT Pred. GT Pred. GT Pred. GT Pred. GT Pred. GT Pred. GT Pred. GT Pred. GT Pred. Target View (Oracle) 100.00 –100.00 –100.00 -100.00 –100.00 –100.00 -6.64 –7.31 –7.43 –
+> Specialist MLLMs
+> SpatialReasoner [52] 46.73 –53.30 –53.71 –33.72 –38.27 –48.15 –––––––VLM-3R [20] 63.82 –70.56 –60.57 –49.22 –49.79 –50.21 –––––––ViLaSR [91] 44.22 –52.28 –48.00 –22.87 –23.05 –34.57 –––––––Qwen2.5-VL [2] 46.23 –59.39 –52.00 –24.42 –25.10 –37.86 –––––––
+> Novel View Synthesis
+> GenWarp [76] 69.35 –71.07 –66.29 –53.10 –47.33 –55.14 –4.32 –4.81 –4.34 –
+> Pixel-Wise Warping
+> Forward 70.85 69.35 73.60 73.10 62.86 67.43 56.20 56.20 56.79 56.79 60.49 60.08 3.22 3.22 4.04 3.87 4.78 4.54 Backward 71.86 67.84 75.63 74.62 68.57 68.57 62.40 58.14 58.02 56.79 66.67 64.20 4.53 4.45 5.52 5.48 5.94 5.89
+> Token Warping
+> Forward 60.30 66.83 64.47 65.48 54.86 60.57 55.04 56.98 55.14 60.91 53.09 56.38 4.09 4.20 4.27 4.37 4.07 3.78 Backward-Nearest 74.87 75.38 80.71 81.73 74.86 76.00 67.44 63.95 62.96 62.55 73.25 75.31 4.80 4.86 5.39 5.57 6.19 5.97 Backward-Adaptive 77.89 73.37 79.70 80.71 78.86 74.29 67.44 66.28 66.26 61.32 75.72 70.37 4.97 5.18 5.76 6.29 6.11 6.14
+
+Table 1. Quantitative Comparisons on ViewBench . The prediction accuracies of the models on the spatial reasoning tasks (ViewBench-Text and ViewBench-Shape ) are reported in columns 2–13. The performance scores for the target-view object description task ( ViewBench-Object ), evaluated by Qwen2.5-VL 14B [2] on a 1–10 scale, are summarized in columns 14–19. Across all tasks and setups, backward token-wise warping achieves the best performance. 
+
+process shown in Fig. 2. This allows tokens to be centered at arbitrary locations beyond the constraints of a fixed patch grid. Fig. 7 provides a visual comparison of the two fetch-ing strategies, and algorithmic details are provided in the supplementary material . In our experiments (Sec. 5), we find that nearest fetching performs comparably to adaptive fetching, despite the latter requiring additional computation for re-patchification. 
+
+# 4. ViewBench 
+
+In this section, we introduce ViewBench , a benchmark designed to assess MLLMs’ ability to perform spatial rea-soning tasks that require imagining a scene from alternative viewpoints while accurately transferring fine-grained details from the observed viewpoint. 
+
+Data. To construct source–target viewpoint pairs for gener-ating VQAs, we collect image pairs captured from adjacent viewpoints with overlapping fields of view, drawn from real-world scans in ScanNet [14]. The collected pairs are divided into difficulty levels based on their overlap ratios [93], which reflect the amount of shared content between the two views. For each pair, one viewpoint is designated as the source, with image I𝑆 and pose Π𝑆 , and the other as the target, with image 
+
+I𝑇 and pose Π𝑇 . We then generate a question 𝑄 answerable only from the target viewpoint, using information available in the source view together with an instruction describing the relative pose change between the two viewpoints. Impor-tantly, we ensure that 𝑄 refers only to regions visible in both views, avoiding content that is occluded or unseen from the target view. 
+
+Tasks. The form of 𝑄 depends on the specific task. We design two tasks, both tailored to evaluate an MLLM’s ability to simulate viewpoint changes for spatial reasoning: (1) view-conditioned spatial reasoning and (2) target-view object description. 
+
+• View-Conditioned Spatial Reasoning. This task eval-uates whether an MLLM can reason about spatial rela-tionships from a transformed viewpoint. To construct 𝑄 ,we identify two points visible in both I𝑆 and I𝑇 whose left-right spatial relationship is reversed after the view-point change. These points are annotated using either text labels ( ViewBench-Text ) or simple geometric shapes (ViewBench-Shape ), and 𝑄 asks whether one point appears to the left or right of the other when viewed from the target viewpoint. 
+
+• Target-View Object Description. This task assesses whether an MLLM can accurately describe an object from the source image as it would appear from the target viewpoint, testing its ability to preserve semantic fidelity and fine-grained visual details—a capability that is often challenging to achieve with pixel-wise warping. As in the previous task, we identify two points visible in both I𝑆 and 
+
+I𝑇 to construct 𝑄 , which asks the MLLM to describe an object, or a specific visual attribute of it, at the annotated position. Examples from our ViewBench are shown in Fig. 6. Ad-ditional details on the benchmark construction are provided in the supplementary material .3481 GT Pixel-Wise Warping Token Warping NVS GT 
+
+Source †( I𝑆 ) Forward Backward Forward Backward-Nearest Backward-Adaptive GenWarp [76] Target ( 𝐼 𝑇 )
+
+[ViewBench-Text] Question: “ Is the A point on the right or left of the B point? ” Answer: “ left ”
+
+Response: “ left ” Response: “ right ” Response: “ right ” Response: “ right ” Response: “ left ” Response: “ left ” Response: “ right ” Response: “ left ”
+
+[ViewBench-Text] Question: “ Is the A point on the right or left of the B point? ” Answer: “ right ”
+
+Response: “ left ” Response: “ left ” Response: “ left ” Response: “ left ” Response: “ right ” Response: “ right ” Response: “ left ” Response: “ right ”
+
+[ViewBench-Text] Question: “ Is the A point on the right or left of the B point? ” Answer: “ right ”
+
+Response: “ right ” Response: “ left ” Response: “ left ” Response: “ left ” Response: “ right ” Response: “ right ” Response: “ left ” Response: “ right ”
+
+[ViewBench-Shape] Question: “ Is the star shape on the right or left of the triangle shape? ” Answer: “ left ”
+
+Response: “ right ” Response: “ right ” Response: “ right ” Response: “ right ” Response: “ right ” Response: “ left ” Response: “ right ” Response: “ left ”
+
+[ViewBench-Shape] Question: “ Is the star shape on the right or left of the triangle shape? ” Answer: “ left ”
+
+Response: “ right ” Response: “ right ” Response: “ right ” Response: “ right ” Response: “ left ” Response: “ left ” Response: “ None ” Response: “ left ”
+
+[ViewBench-Shape] Question: “ Is the star shape on the left or right of the triangle shape? ” Answer: “ right ”
+
+Response: “ left ” Response: “ left ” Response: “ left ” Response: “ left ” Response: “ left ” Response: “ right ” Response: “ left ” Response: “ right ”
+
+Figure 8. Warping Visualizations. We compare the warped results of pixel-wise warping, token warping, and the generative NVS output [76]. The rightmost image shows the ground-truth target viewpoint. For token warping, we visualize the RGB image patches corresponding to each token for illustration only. Above each row, we provide the question 𝑄 from ViewBench , and below each image we show the response from Qwen2.5-VL [2] when given the corresponding warped result. †The camera motion from the source view to the target view is additionally supplied as part of the prompt. 
+
+Metrics. For quantitative evaluation in the view-conditioned spatial reasoning task with binary labels—left or right—we report accuracy (%), defined as the proportion of correctly answered VQA queries. For the target-view object description task, we employ Qwen2.5-14B [2] as an evaluator and ask it to rate the generated responses on a scale from 1 to 10. We compute the score for each example in our benchmark suite and report the average score as the performance metric. As a barometer for the reported metrics, we additionally compute and report an oracle performance metric obtained by using the ground-truth target-view image when answering the VQA queries. Specifically, for the Text 
+
+and Shape subsets, we retained only those data pairs on which the oracle was correct, yielding 571 and 744 pairs, respectively, for evaluation. We used 300 pairs for Object .3482 5. Evaluation 
+
+We evaluate the token warping techniques from Sec. 3 on ViewBench , with baselines summarized in Sec. 5.1. Results for view-conditioned spatial reasoning and target-view object description are presented in Sec. 5.2 and Sec. 5.3, respectively. 
+
+5.1. Baselines 
+
+We compare token warping against pixel-wise warping vari-ants and external baselines. For our framework, its variants, and the generative warping baseline, we use Qwen2.5-VL-7B [2] as the base MLLM. We implement both forward and backward pixel-wise warping, along with three variants of token warping, denoted Forward , Backward-Nearest , and 
+
+Backward-Adaptive , respectively. These methods introduce minimal inference-time overhead for warping during infer-ence without requiring extra fine-tuning. In addition, we include specialized MLLMs fine-tuned on spatial reasoning datasets, such as SpatialReasoner [52], ViLaSR [91], and VLM-3R [20]. For these models, we provide the original source view together with an additional text prompt that ex-plicitly describes the relative camera motion from the source to the target view. Lastly, we employ GenWarp [76], a camera-conditioned diffusion model that uses implicit warping for novel view synthesis, to directly generate an RGB image at the target viewpoint and then pass it to Qwen2.5-VL [2] for querying. We provide comparisons against additional baselines in the supplementary material .
+
+5.2. View-Conditioned Spatial Reasoning 
+
+The quantitative results for the view-conditioned spa-tial reasoning task, including ViewBench-Text 
+
+and ViewBench-Shape , are presented in columns 2–13 of Tab. 1. As shown in the rows highlighted in gray, back-ward token warping, regardless of the fetching strategy (near-est or adaptive), consistently outperforms forward token warping across all overlapping ratios. For example, in the most challenging settings, ViewBench-Text (5–15) and ViewBench-Shape (5–15), where the source and target viewpoints share only minimal overlap, the Backward-Nearest variant improves accuracy by 14.57%p and 12.4%p, respectively, when ground-truth depth maps are used for warping. Similar trends are observed across all other con-figurations, highlighting that providing dense and regular positional embeddings to MLLMs is crucial for maintaining high performance under viewpoint changes, consistent with our analysis in Sec. 3.3. In addition, we observe that the simple nearest-fetching strategy performs on par with the adaptive variant—an effect we attribute to the robustness of token-level representations, which naturally preserve local semantics by treating groups of pixels as coherent units. When compared against the pixel-wise warping variants (rows highlighted in red), the specialized MLLMs (rows highlighted in blue), and the generative warping baseline (row highlighted in green), our token-wise warping approach consistently outperforms all of them. Notably, VLM-3R [20], which incorporates features from CUT3R [88], still remains behind backward token warping, indicating that rich features alone do not equip models with the capacity to mentally shift viewpoints. Qualitative examples in rows 1–4 of Fig. 8 provide a visual explanation of this trend. Note that the pixelated images in the Token Warping columns are displayed solely for visualization; our framework operates entirely on token embeddings. In contrast, pixel-wise warping baselines feed the warped images, such as those illustrated in the figure, into the MLLM’s vision encoder. As shown in row 2 of Fig. 8, pixel-wise warping introduces severe visual artifacts during both forward and backward warping, yielding incorrect predictions ( e.g ., “left”). Even a generative approach [76] does not fully resolve these issues, as it may hallucinate non-existent objects or lose existing ones. For instance, Fig. 8 row 5 shows that the simple shapes in the input image are omitted in the output of GenWarp, therefore leading to the response “none”. In contrast, backward token-warping–based approaches consistently produce the correct answer. We provide qualitative results for the warped images as well as the descriptions generated by MLLMs in the supplementary material .
+
+5.3. Target-View Object Description 
+
+We summarize the quantitative results for the target-view object description task ( ViewBench-Object ) in columns 14–19 of Tab. 1. Consistent with our analysis in Sec. 5.2, among the token-warping methods highlighted in gray rows, backward warping approaches outperform their forward-warping counterpart, as reflected in higher scores from the MLLM evaluator. The same trend holds when comparing token-warping approaches against the pixel-wise warping baselines (shown in red) and the generative warping baseline (shown in green). We report qualitative results for warped images, and the descriptions generated by MLLMs in the supplementary material .
+
+# 6. Conclusion 
+
+In this work, inspired by classic discussions on part-based rep-resentations for mental imagery [27, 58, 66, 77], we explored token warping as a simple yet effective strategy for transfer-ring source view observations to nearby novel viewpoints. By comparing different token warping directions ( forward vs. 
+
+backward ) and backward token fetching techniques ( adaptive 
+
+vs. nearest ), we found that constructing a regular, dense grid of tokens via backward warping is crucial for robust MLLM performance. Notably, simple nearest fetching performs com-parably to the more sophisticated adaptive fetching, offering a practical and efficient solution. 3483 Acknowledgements 
+
+We thank Daehyeon Choi and Sangwoo Youn for their valu-able discussions. This work was supported by the National Research Foundation of Korea (NRF) (RS-2026-25486000); the Institute of Information & Communications Technology Planning & Evaluation (IITP) grants (RS-2019-II190075, RS-2022-00156435, RS-2024-00399817, RS-2025-25441313, RS-2025-25443318), funded by the Korean government (MSIT); the Industrial Technology Innovation Program (RS-2025-02317326), funded by the Korean government (MOTIE); the National Supercomputing Center (KSC-2025-CRE-0475); and the DRB-KAIST SketchTheFuture Research Center. 3484 References 
+
+[1] Daichi Azuma, Taiki Miyanishi, Shuhei Kurita, and Motoaki Kawanabe. Scanqa: 3d question answering for spatial scene understanding. In CVPR , 2022. 3 [2] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2.5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 4, 6, 7, 8 [3] Yunpeng Bai, Haoxiang Li, and Qixing Huang. Positional encoding field. In ICLR , 2026. 3 [4] Mahtab Bigverdi, Zelun Luo, Cheng-Yu Hsieh, Ethan Shen, Dongping Chen, Linda G Shapiro, and Ranjay Krishna. Perception tokens enhance visual reasoning in multimodal language models. In CVPR , 2025. 3 [5] Aleksei Bochkovskii, AmaÃG , l Delaunoy, Hugo Germain, Marcel Santos, Yichao Zhou, Stephan R Richter, and Vladlen Koltun. Depth pro: Sharp monocular metric depth in less than a second. In ICLR , 2025. 1 [6] Wenxiao Cai, Iaroslav Ponomarenko, Jianhao Yuan, Xiaoqi Li, Wankou Yang, Hao Dong, and Bo Zhao. Spatialbot: Precise spatial understanding with vision language models. In ICRA , 2025. 2 [7] Boyuan Chen, Zhuo Xu, Sean Kirmani, Brain Ichter, Dorsa Sadigh, Leonidas Guibas, and Fei Xia. Spatialvlm: Endow-ing vision-language models with spatial reasoning capabili-ties. In CVPR , 2024. 2 [8] Delong Chen, Samuel Cahyawijaya, Jianfeng Liu, Baoyuan Wang, and Pascale Fung. Subobject-level image tokenization. In ICML , 2025. 3 [9] Sijin Chen, Xin Chen, Chi Zhang, Mingsheng Li, Gang Yu, Hao Fei, Hongyuan Zhu, Jiayuan Fan, and Tao Chen. Ll3da: Visual interactive instruction tuning for omni-3d understanding reasoning and planning. In CVPR , 2024. 2 [10] Zhangquan Chen, Manyuan Zhang, Xinlei Yu, Xufang Luo, Mingze Sun, Zihao Pan, Yan Feng, Peng Pei, Xunliang Cai, and Ruqi Huang. Think with 3d: Geometric imagina-tion grounded spatial reasoning from limited views. arXiv preprint arXiv:2510.18632 , 2025. 1, 3 [11] An-Chieh Cheng, Hongxu Yin, Yang Fu, Qiushan Guo, Ruihan Yang, Jan Kautz, Xiaolong Wang, and Sifei Liu. Spatialrgpt: Grounded spatial reasoning in vision-language models. In NeurIPS , 2024. 2 [12] An-Chieh Cheng, Yang Fu, Yukang Chen, Zhijian Liu, Xiaolong Li, Subhashree Radhakrishnan, Song Han, Yao Lu, Jan Kautz, Pavlo Molchanov, et al. 3d aware region prompted vision language model. In ICLR , 2026. 2 [13] Rohan Choudhury, JungEun Kim, Jinhyung Park, Eunho Yang, László A Jeni, and Kris M Kitani. Accelerating vision transformers with adaptive patch sizes. arXiv preprint arXiv:2510.18091 , 2025. 3 [14] Angela Dai, Angel X. Chang, Manolis Savva, Maciej Halber, Thomas Funkhouser, and Matthias Nießner. Scannet: Richly-annotated 3d reconstructions of indoor scenes. In CVPR ,2017. 6 [15] Erik Daxberger, Nina Wenzel, David Griffiths, Haiming Gang, Justin Lazarow, Gefen Kohavi, Kai Kang, Marcin Eichner, Yinfei Yang, Afshin Dehghan, et al. Mm-spatial: Exploring 3d spatial understanding in multimodal llms. In 
+
+ICCV , 2025. 2 [16] Matt Deitke, Christopher Clark, Sangho Lee, Rohun Tripathi, Yue Yang, Jae Sung Park, Mohammadreza Salehi, Niklas Muennighoff, Kyle Lo, Luca Soldaini, et al. Molmo and pixmo: Open weights and open data for state-of-the-art vision-language models. In CVPR , 2025. 2 [17] Jiajun Deng, Tianyu He, Li Jiang, Tianyu Wang, Feras Dayoub, and Ian Reid. 3d-llava: Towards generalist 3d lmms with omni superpoint transformer. In CVPR , 2025. 2 [18] Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov, Dirk Weissenborn, Xiaohua Zhai, Thomas Unterthiner, Mostafa Dehghani, Matthias Minderer, Georg Heigold, Syl-vain Gelly, Jakob Uszkoreit, and Neil Houlsby. An image is worth 16x16 words: Transformers for image recognition at scale. In ICLR , 2021. 2, 3 [19] Danny Driess, Fei Xia, Mehdi SM Sajjadi, Corey Lynch, Aakanksha Chowdhery, Brian Ichter, Ayzaan Wahid, Jonathan Tompson, Quan Vuong, Tianhe Yu, et al. Palm-e: an embodied multimodal language model. In ICML , 2023. 2 [20] Zhiwen Fan, Jian Zhang, Renjie Li, Junge Zhang, Runjin Chen, Hezhen Hu, Kevin Wang, Huaizhi Qu, Dilin Wang, Zhicheng Yan, et al. Vlm-3r: Vision-language models augmented with instruction-aligned 3d reconstruction. arXiv preprint arXiv:2505.20279 , 2025. 1, 2, 3, 6, 8 [21] Mohamed Amine Ferrag, Norbert Tihanyi, and Merouane Debbah. From llm reasoning to autonomous ai agents: A comprehensive review. arXiv preprint arXiv:2504.19678 ,2025. 3 [22] RA Finke. Principles of mental imagery, 1989. 1 [23] Rao Fu, Jingyu Liu, Xilun Chen, Yixin Nie, and Wenhan Xiong. Scene-llm: Extending language model for 3d visual reasoning. In WACV , 2025. 2 [24] Xingyu Fu, Yushi Hu, Bangzheng Li, Yu Feng, Haoyu Wang, Xudong Lin, Dan Roth, Noah A Smith, Wei-Chiu Ma, and Ranjay Krishna. Blink: Multimodal large language models can see but not perceive. In ECCV , 2024. 2 [25] Michal Geyer, Omer Bar-Tal, Shai Bagon, and Tali Dekel. Tokenflow: Consistent diffusion features for consistent video editing. arXiv preprint arXiv:2307.10373 , 2023. 3 [26] Gracjan Góral, Alicja Ziarko, Michal Nauman, and Maciej Wołczyk. Seeing through their eyes: Evaluating visual perspective taking in vision language models. arXiv preprint arXiv:2409.12969 , 2024. 3 [27] Geoffrey Hinton. Some demonstrations of the effects of structural descriptions in mental imagery. Cognitive Science ,3(3):231–250, 1979. 1, 2, 3, 4, 8 [28] Yining Hong, Haoyu Zhen, Peihao Chen, Shuhong Zheng, Yilun Du, Zhenfang Chen, and Chuang Gan. 3d-llm: Inject-ing the 3d world into large language models. In NeurIPS ,2023. 2 [29] Wenbo Hu, Yining Hong, Yanjun Wang, Leison Gao, Zibu Wei, Xingcheng Yao, Nanyun Peng, Yonatan Bitton, Idan Szpektor, and Kai-Wei Chang. 3dllm-mem: Long-term spatial-temporal memory for embodied 3d large language model. In NeurIPS , 2025. 2 3485 [30] Jiangyong Huang, Silong Yong, Xiaojian Ma, Xiongkun Linghu, Puhao Li, Yan Wang, Qing Li, Song-Chun Zhu, Baoxiong Jia, and Siyuan Huang. An embodied generalist agent in 3d world. In ICML , 2024. 2 [31] Ting Huang, Zeyu Zhang, and Hao Tang. 3d-r1: Enhancing reasoning in 3d vlms for unified scene understanding. arXiv preprint arXiv:2507.23478 , 2025. 2 [32] Xiaohu Huang, Jingjing Wu, Qunyi Xie, and Kai Han. Mllms need 3d-aware representation supervision for scene understanding. In NeurIPS , 2025. 2 [33] Yuheng Ji, Huajie Tan, Jiayu Shi, Xiaoshuai Hao, Yuan Zhang, Hengyuan Zhang, Pengwei Wang, Mengdi Zhao, Yao Mu, Pengju An, et al. Robobrain: A unified brain model for robotic manipulation from abstract to concrete. In CVPR ,2025. 2 [34] Dahun Kim, Anelia Angelova, and Weicheng Kuo. Region-aware pretraining for open-vocabulary object detection with vision transformers. In CVPR , 2023. 3 [35] Alexander Kirillov, Eric Mintun, Nikhila Ravi, Hanzi Mao, Chloe Rolland, Laura Gustafson, Tete Xiao, Spencer White-head, Alexander C Berg, Wan-Yen Lo, et al. Segment anything. In ICCV , 2023. 3 [36] Juil Koo, Paul Guerrero, Chun-Hao P Huang, Duygu Ceylan, and Minhyuk Sung. Videohandles: Editing 3d object com-positions in videos using video generative priors. In CVPR ,2025. 3 [37] S. M. Kosslyn, T. M. Ball, and B. J. Reiser. Visual images preserve metric spatial information: Evidence from studies of image scanning. Journal of Experimental Psychology: Human Perception and Performance , 1978. 1 [38] Black Forest Labs. Flux. https://github.com/ black-forest-labs/flux , 2024. 3 [39] Jason Lee, Jiafei Duan, Haoquan Fang, Yuquan Deng, Shuo Liu, Boyang Li, Bohan Fang, Jieyu Zhang, Yi Ru Wang, Sangho Lee, et al. Molmoact: Action reasoning models that can reason in space. arXiv preprint arXiv:2508.07917 , 2025. 3[40] Phillip Y. Lee, Taehoon Yoon, and Minhyuk Sung. Groundit: Grounding diffusion transformers via noisy patch transplan-tation. In NeurIPS , 2024. 3 [41] Phillip Y. Lee, Jihyeon Je, Chanho Park, Mikaela Angelina Uy, Leonidas Guibas, and Minhyuk Sung. Perspective-aware reasoning in vision-language models via mental imagery simulation. In ICCV , 2025. 1, 3 [42] Bo Li, Yuanhan Zhang, Dong Guo, Renrui Zhang, Feng Li, Hao Zhang, Kaichen Zhang, Peiyuan Zhang, Yanwei Li, Ziwei Liu, et al. Llava-onevision: Easy visual task transfer. 
+
+TMLR , 2025. 2 [43] Dingming Li, Hongxing Li, Zixuan Wang, Yuchen Yan, Hang Zhang, Siqi Chen, Guiyang Hou, Shengpei Jiang, Wenqi Zhang, Yongliang Shen, et al. Viewspatial-bench: Evaluating multi-perspective spatial localization in vision-language models. arXiv preprint arXiv:2505.21500 , 2025. 3[44] Hongxing Li, Dingming Li, Zixuan Wang, Yuchen Yan, Hang Wu, Wenqi Zhang, Yongliang Shen, Weiming Lu, Jun Xiao, and Yueting Zhuang. Spatialladder: Progressive training for spatial reasoning in vision-language models. In 
+
+ICLR , 2025. 2 [45] Pengteng Li, Pinhao Song, Wuyang Li, Weiyu Guo, Huizai Yao, Yijie Xu, Dugang Liu, and Hui Xiong. See&trek: Training-free spatial prompting for multimodal large lan-guage model. In NeurIPS , 2025. 2 [46] Yuheng Li, Haotian Liu, Qingyang Wu, Fangzhou Mu, Jianwei Yang, Jianfeng Gao, Chunyuan Li, and Yong Jae Lee. Gligen: Open-set grounded text-to-image generation. In CVPR , 2023. 3 [47] Drew Linsley, Peisen Zhou, Alekh Karkada Ashok, Akash Nagaraj, Gaurav Gaonkar, Francis E Lewis, Zygmunt Pizlo, and Thomas Serre. The 3d-pc: a benchmark for visual perspective taking in humans and machines. In ICLR , 2025. 3[48] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. In NeurIPS , 2023. 3 [49] Yuecheng Liu, Dafeng Chi, Shiguang Wu, Zhanguang Zhang, Yaochen Hu, Lingfeng Zhang, Yingxue Zhang, Shuang Wu, Tongtong Cao, Guowei Huang, et al. Spatialcot: Advancing spatial reasoning through coordinate alignment and chain-of-thought for embodied task planning. arXiv preprint arXiv:2501.10074 , 2025. 2 [50] Chenyang Ma, Kai Lu, Ta-Ying Cheng, Niki Trigoni, and Andrew Markham. Spatialpin: Enhancing spatial reasoning capabilities of vision-language models through prompting and interacting 3d priors. In NeurIPS , 2024. 2 [51] Wufei Ma, Haoyu Chen, Guofeng Zhang, Yu-Cheng Chou, Jieneng Chen, Celso de Melo, and Alan Yuille. 3dsrbench: A comprehensive 3d spatial reasoning benchmark. In ICCV ,2025. 2, 3 [52] Wufei Ma, Yu-Cheng Chou, Qihao Liu, Xingrui Wang, Celso de Melo, Jianwen Xie, and Alan Yuille. Spatialreasoner: Towards explicit and generalizable 3d spatial reasoning. In 
+
+NeurIPS , 2025. 1, 2, 6, 8 [53] Wufei Ma, Luoxin Ye, Celso M de Melo, Alan Yuille, and Jieneng Chen. Spatialllm: A compound 3d-informed design towards spatially-intelligent large multimodal models. In 
+
+CVPR , 2025. 2 [54] Xiaojian Ma, Silong Yong, Zilong Zheng, Qing Li, Yitao Liang, Song-Chun Zhu, and Siyuan Huang. Sqa3d: Situated question answering in 3d scenes. In ICLR , 2022. 3 [55] Bui Duc Manh, Soumyaratna Debnath, Zetong Zhang, Shri-ram Damodaran, Arvind Kumar, Yueyi Zhang, Lu Mi, Erik Cambria, and Lin Wang. Mind meets space: Rethinking agentic spatial intelligence from a neuroscience-inspired perspective. arXiv preprint arXiv:2509.09154 , 2025. 3 [56] Damiano Marsili, Rohun Agrawal, Yisong Yue, and Georgia Gkioxari. Visual agentic ai for spatial reasoning with a dynamic api. In CVPR , 2025. 2 [57] Matthias Minderer, Alexey Gritsenko, Austin Stone, Maxim Neumann, Dirk Weissenborn, Alexey Dosovitskiy, Aravindh Mahendran, Anurag Arnab, Mostafa Dehghani, Zhuoran Shen, et al. Simple open-vocabulary object detection. In 
+
+ECCV , 2022. 3 [58] Marvin Minsky et al. A framework for representing knowl-edge, 1974. 2, 3, 4, 8 3486 [59] Yao Mu, Qinglong Zhang, Mengkang Hu, Wenhai Wang, Mingyu Ding, Jun Jin, Bin Wang, Jifeng Dai, Yu Qiao, and Ping Luo. Embodiedgpt: Vision-language pre-training via embodied chain of thought. In NeurIPS , 2023. 2 [60] Bence Nanay. Mental imagery. The Stanford Encyclopedia of Philosophy , 2021. 1 [61] Fei Ni, Min Zhang, Pengyi Li, Yifu Yuan, Lingfeng Zhang, Yuecheng Liu, Peilong Han, Longxin Kou, Shaojin Ma, Jinbin Qiao, et al. Embodied arena: A comprehensive, unified, and evolving evaluation platform for embodied ai. 
+
+arXiv preprint arXiv:2509.15273 , 2025. 3 [62] Maxime Oquab, Timothée Darcet, Théo Moutakanni, Huy Vo, Marc Szafraniec, Vasil Khalidov, Pierre Fernandez, Daniel Haziza, Francisco Massa, Alaaeldin El-Nouby, et al. Dinov2: Learning robust visual features without supervision. 
+
+TMLR , 2023. 3 [63] Kun Ouyang, Yuanxin Liu, Haoning Wu, Yi Liu, Hao Zhou, Jie Zhou, Fandong Meng, and Xu Sun. Spacer: Reinforcing mllms in video spatial reasoning. arXiv preprint arXiv:2504.01805 , 2025. 2 [64] A. Paivio. Imagery and Verbal Processes (1st ed.) . Psychol-ogy Press, 1979. 1 [65] William Peebles and Saining Xie. Scalable diffusion models with transformers. In ICCV , 2023. 3 [66] Zenon W Pylyshyn. What the mind’s eye tells the mind’s brain: A critique of mental imagery. Psychological bulletin ,1973. 2, 3, 4, 8 [67] Zhangyang Qi, Zhixiong Zhang, Yizhou Yu, Jiaqi Wang, and Hengshuang Zhao. Vln-r1: Vision-language navigation via reinforcement fine-tuning. arXiv preprint arXiv:2506.17221 ,2025. 3 [68] Zhangyang Qi, Zhixiong Zhang, Ye Fang, Jiaqi Wang, and Hengshuang Zhao. Gpt4scene: Understand 3d scenes from videos with vision-language models. In ICLR , 2026. 2 [69] Liao Qu, Huichao Zhang, Yiheng Liu, Xu Wang, Yi Jiang, Yiming Gao, Hu Ye, Daniel K Du, Zehuan Yuan, and Xinglong Wu. Tokenflow: Unified image tokenizer for multimodal understanding and generation. In CVPR , 2025. 3[70] Pooyan Rahmanzadehgervi, Logan Bolton, Mohammad Reza Taesiri, and Anh Totti Nguyen. Vision language models are blind. In ACCV , 2024. 2 [71] Santhosh Kumar Ramakrishnan, Erik Wijmans, Philipp Kraehenbuehl, and Vladlen Koltun. Does spatial cognition emerge in frontier models? In ICLR , 2025. 1, 2 [72] Yongming Rao, Wenliang Zhao, Benlin Liu, Jiwen Lu, Jie Zhou, and Cho-Jui Hsieh. Dynamicvit: Efficient vision transformers with dynamic token sparsification. In NeurIPS ,2021. 3 [73] Nikhila Ravi, Valentin Gabeur, Yuan-Ting Hu, Ronghang Hu, Chaitanya Ryali, Tengyu Ma, Haitham Khedr, Roman Rädle, Chloe Rolland, Laura Gustafson, et al. Sam 2: Segment anything in images and videos. In ICLR , 2025. 3 [74] Robin Rombach, Andreas Blattmann, Dominik Lorenz, Patrick Esser, and Björn Ommer. High-resolution image synthesis with latent diffusion models. In CVPR , 2022. 3 [75] Tomer Ronen, Omer Levy, and Avram Golbert. Vision transformers with mixed-resolution tokenization. In CVPR ,2023. 3 [76] Junyoung Seo, Kazumi Fukuda, Takashi Shibuya, Takuya Narihira, Naoki Murata, Shoukang Hu, Chieh-Hsin Lai, Seungryong Kim, and Yuki Mitsufuji. Genwarp: Single image to novel views with semantic-preserving generative warping. In NeurIPS , 2024. 6, 7, 8 [77] Roger N Shepard and Jacqueline Metzler. Mental rotation of three-dimensional objects. Science , 171(3972):701–703, 1971. 1, 2, 3, 4, 8 [78] Chan Hee Song, Valts Blukis, Jonathan Tremblay, Stephen Tyree, Yu Su, and Stan Birchfield. Robospatial: Teaching spatial understanding to 2d and 3d vision-language models for robotics. In CVPR , 2025. 2, 3 [79] Yihong Tang, Ao Qu, Zhaokai Wang, Dingyi Zhuang, Zhaofeng Wu, Wei Ma, Shenhao Wang, Yunhan Zheng, Zhan Zhao, and Jinhua Zhao. Sparkle: Mastering basic spatial capabilities in vision language models elicits gener-alization to composite spatial reasoning. In EMNLP , 2025. 2[80] Anh Thai, Songyou Peng, Kyle Genova, Leonidas Guibas, and Thomas Funkhouser. Splattalk: 3d vqa with gaussian splatting. In ICCV , 2025. 2 [81] Edward Chace Tolman. Cognitive maps in rats and men. 
+
+Psychological review , 55 4:189–208, 1948. 1 [82] Peter Tong, Ellis Brown, Penghao Wu, Sanghyun Woo, Adithya Jairam Vedagiri IYER, Sai Charitha Akula, Shusheng Yang, Jihan Yang, Manoj Middepogu, Ziteng Wang, et al. Cambrian-1: A fully open, vision-centric exploration of multimodal llms. In NeurIPS , 2024. 2, 4 [83] Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkor-eit, Llion Jones, Aidan N Gomez, Łukasz Kaiser, and Illia Polosukhin. Attention is all you need. In NeurIPS , 2017. 2, 3[84] Haochen Wang, Yucheng Zhao, Tiancai Wang, Haoqiang Fan, Xiangyu Zhang, and Zhaoxiang Zhang. Ross3d: Re-constructive visual instruction tuning with 3d-awareness. In 
+
+ICCV , 2025. 2 [85] Jiayu Wang, Yifei Ming, Zhenmei Shi, Vibhav Vineet, Xin Wang, Sharon Li, and Neel Joshi. Is a picture worth a thousand words? delving into spatial reasoning for vision language models. In NeurIPS , 2024. 2 [86] Jianyuan Wang, Minghao Chen, Nikita Karaev, Andrea Vedaldi, Christian Rupprecht, and David Novotny. Vggt: Visual geometry grounded transformer. In CVPR , 2025. 1, 3 [87] Kangrui Wang, Pingyue Zhang, Zihan Wang, Yaning Gao, Linjie Li, Qineng Wang, Hanyang Chen, Chi Wan, Yiping Lu, Zhengyuan Yang, et al. Vagen: Reinforcing world model reasoning for multi-turn vlm agents. In NeurIPS , 2025. 3 [88] Qianqian Wang, Yifei Zhang, Aleksander Holynski, Alexei A Efros, and Angjoo Kanazawa. Continuous 3d perception model with persistent state. In CVPR , 2025. 1, 8 [89] Shuzhe Wang, Vincent Leroy, Yohann Cabon, Boris Chidlovskii, and Jerome Revaud. Dust3r: Geometric 3d vision made easy. In CVPR , 2024. 3 3487 [90] Diankun Wu, Fangfu Liu, Yi-Hsin Hung, and Yueqi Duan. Spatial-mllm: Boosting mllm capabilities in visual-based spatial intelligence. In NeurIPS , 2025. 2 [91] Junfei Wu, Jian Guan, Kaituo Feng, Qiang Liu, Shu Wu, Liang Wang, Wei Wu, and Tieniu Tan. Reinforcing spa-tial reasoning in vision-language models with interwoven thinking and visual drawing. In NeurIPS , 2025. 3, 6, 8 [92] Zhuofan Xia, Xuran Pan, Shiji Song, Li Erran Li, and Gao Huang. Vision transformer with deformable attention. In 
+
+CVPR , 2022. 3 [93] Runsen Xu, Weiyao Wang, Hao Tang, Xingyu Chen, Xi-aodong Wang, Fu-Jen Chu, Dahua Lin, Matt Feiszli, and Kevin J Liang. Multi-spatialmllm: Multi-frame spatial un-derstanding with multi-modal large language models. arXiv preprint arXiv:2505.17015 , 2025. 3, 6 [94] Yu Xu, Fan Tang, Juan Cao, Xiaoyu Kong, Yuxin Zhang, Jintao Li, Oliver Deussen, and Tong-Yee Lee. Headrouter: A training-free image editing framework for mm-dits by adaptively routing attention heads. ACM TOG , 2024. 3 [95] Jihan Yang, Shusheng Yang, Anjali W Gupta, Rilyn Han, Li Fei-Fei, and Saining Xie. Thinking in space: How multimodal large language models see, remember, and recall spaces. In CVPR , 2025. 3 [96] Lihe Yang, Bingyi Kang, Zilong Huang, Zhen Zhao, Xiao-gang Xu, Jiashi Feng, and Hengshuang Zhao. Depth anything v2. In NeurIPS , 2024. 1, 5 [97] Rui Yang, Hanyang Chen, Junyu Zhang, Mark Zhao, Cheng Qian, Kangrui Wang, Qineng Wang, Teja Venkat Koripella, Marziyeh Movahedi, Manling Li, et al. Embodiedbench: Comprehensive benchmarking multi-modal large language models for vision-driven embodied agents. In ICML , 2025. 3[98] Sihan Yang, Runsen Xu, Yiman Xie, Sizhe Yang, Mo Li, Jingli Lin, Chenming Zhu, Xiaochen Chen, Haodong Duan, Xiangyu Yue, et al. Mmsi-bench: A benchmark for multi-image spatial intelligence. In ICLR , 2026. 3 [99] Yuncong Yang, Jiageng Liu, Zheyuan Zhang, Siyuan Zhou, Reuben Tan, Jianwei Yang, Yilun Du, and Chuang Gan. Mindjourney: Test-time scaling with world models for spatial reasoning. In NeurIPS , 2025. 2 [100] Baiqiao Yin, Qineng Wang, Pingyue Zhang, Jianshu Zhang, Kangrui Wang, Zihan Wang, Jieyu Zhang, Keshigeyan Chan-drasegaran, Han Liu, Ranjay Krishna, et al. Spatial mental modeling from limited views. In ICLR , 2026. 1, 3 [101] Hanxun Yu, Wentong Li, Song Wang, Junbo Chen, and Jianke Zhu. Inst3d-lmm: Instance-aware 3d scene understanding with multi-modal instruction tuning. In CVPR , 2025. 2 [102] Runpeng Yu, Xinyin Ma, and Xinchao Wang. Introducing vi-sual perception token into multimodal large language model. 
+
+arXiv preprint arXiv:2502.17425 , 2025. 3 [103] Songsong Yu, Yuxin Chen, Hao Ju, Lianjie Jia, Fuxi Zhang, Shaofei Huang, Yuhan Wu, Rundi Cui, Binghao Ran, Zaibin Zhang, et al. How far are vlms from visual spatial intel-ligence? a benchmark-driven perspective. arXiv preprint arXiv:2509.18905 , 2025. 2 [104] Zhihao Yuan, Shuyi Jiang, Chun-Mei Feng, Yaolun Zhang, Shuguang Cui, Zhen Li, and Na Zhao. Scene-r1: Video-grounded large language models for 3d scene reasoning without 3d annotations. arXiv preprint arXiv:2506.17545 ,2025. 2 [105] Haoyu Zhang, Meng Liu, Zaijing Li, Haokun Wen, Weili Guan, Yaowei Wang, and Liqiang Nie. Spatial understanding from videos: Structured prompts meet simulation data. In 
+
+NeurIPS , 2025. 2 [106] Jiahui Zhang, Yurui Chen, Yanpeng Zhou, Yueming Xu, Ze Huang, Jilin Mei, Junhui Chen, Yu-Jie Yuan, Xinyue Cai, Guowei Huang, et al. From flatland to space: Teaching vision-language models to perceive and reason in 3d. In 
+
+NeurIPS , 2025. 3 [107] Jiazhao Zhang, Anqi Li, Yunpeng Qi, Minghan Li, Jiahang Liu, Shaoan Wang, Haoran Liu, Gengze Zhou, Yuze Wu, Xingxing Li, et al. Embodied navigation foundation model. In ICLR , 2026. 2, 3 [108] Wenyu Zhang, Wei En Ng, Lixin Ma, Yuwen Wang, Junqi Zhao, Allison Koenecke, Boyang Li, and Wanglu Wanglu. Sphere: Unveiling spatial blind spots in vision-language models through hierarchical evaluation. In ACL , 2025. 3 [109] Yuanhan Zhang, Bo Li, haotian Liu, Yong jae Lee, Liangke Gui, Di Fu, Jiashi Feng, Ziwei Liu, and Chunyuan Li. Llava-next: A strong zero-shot video understanding model, 2024. 3[110] Yuyou Zhang, Radu Corcodel, Chiori Hori, Anoop Cherian, and Ding Zhao. Spinbench: Perspective and rotation as a lens on spatial reasoning in vlms. In ICLR , 2026. 1, 3 [111] Zheyuan Zhang, Fengyuan Hu, Jayjun Lee, Freda Shi, Parisa Kordjamshidi, Joyce Chai, and Ziqiao Ma. Do vision-language models represent space and how? evaluating spatial frame of reference under ambiguities. In ICLR , 2025. 3[112] Duo Zheng, Shijia Huang, Yanyang Li, and Liwei Wang. Learning from videos for 3d world: Enhancing mllms with 3d vision geometry priors. In NeurIPS , 2025. 1, 2 [113] Duo Zheng, Shijia Huang, and Liwei Wang. Video-3d llm: Learning position-aware video representation for 3d scene understanding. In CVPR , 2025. 2 [114] Chenming Zhu, Tai Wang, Wenwei Zhang, Jiangmiao Pang, and Xihui Liu. Llava-3d: A simple yet effective pathway to empowering lmms with 3d-awareness. In ICCV , 2025. 2 [115] Fangrui Zhu, Hanhui Wang, Yiming Xie, Jing Gu, Tianye Ding, Jianwei Yang, and Huaizu Jiang. Struct2d: Aperception-guided framework for spatial reasoning in large multimodal models. In NeurIPS , 2025. 2 3488

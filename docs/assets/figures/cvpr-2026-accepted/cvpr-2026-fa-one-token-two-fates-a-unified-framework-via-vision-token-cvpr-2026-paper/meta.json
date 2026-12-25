@@ -1,0 +1,86 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-fa-one-token-two-fates-a-unified-framework-via-vision-token-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 1,
+      "index": 1,
+      "width": 5112,
+      "height": 2444
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-fa-one-token-two-fates-a-unified-framework-via-vision-token-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 2,
+      "index": 2,
+      "width": 8140,
+      "height": 1952
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-fa-one-token-two-fates-a-unified-framework-via-vision-token-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 4,
+      "index": 3,
+      "width": 7624,
+      "height": 1928
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-fa-one-token-two-fates-a-unified-framework-via-vision-token-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 4,
+      "index": 4,
+      "width": 2096,
+      "height": 1356
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-fa-one-token-two-fates-a-unified-framework-via-vision-token-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 5,
+      "index": 5,
+      "width": 1224,
+      "height": 636
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-fa-one-token-two-fates-a-unified-framework-via-vision-token-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 7,
+      "index": 6,
+      "width": 10764,
+      "height": 2374
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-fa-one-token-two-fates-a-unified-framework-via-vision-token-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 7,
+      "index": 7,
+      "width": 5652,
+      "height": 2352
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-fa-one-token-two-fates-a-unified-framework-via-vision-token-cvpr-2026-paper/fig-008.webp",
+      "caption": "",
+      "page": 7,
+      "index": 8,
+      "width": 5308,
+      "height": 3976
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-fa-one-token-two-fates-a-unified-framework-via-vision-token-cvpr-2026-paper/fig-009.webp",
+      "caption": "",
+      "page": 8,
+      "index": 9,
+      "width": 3828,
+      "height": 2444
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-fa-one-token-two-fates-a-unified-framework-via-vision-token-cvpr-2026-paper/fig-010.webp",
+      "caption": "",
+      "page": 8,
+      "index": 10,
+      "width": 5261,
+      "height": 2091
+    }
+  ]
+}

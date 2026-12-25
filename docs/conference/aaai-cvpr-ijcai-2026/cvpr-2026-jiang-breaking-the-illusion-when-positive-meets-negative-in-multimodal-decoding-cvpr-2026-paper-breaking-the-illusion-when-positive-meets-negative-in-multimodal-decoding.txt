@@ -1,0 +1,350 @@
+Title: Breaking the Illusion: When Positive Meets Negative in Multimodal Decoding
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Jiang_Breaking_the_Illusion_When_Positive_Meets_Negative_in_Multimodal_Decoding_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:46:40 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Breaking the Illusion: When Positive Meets Negative in Multimodal Decoding 
+
+# Yubo Jiang 1,2 Yitong An 1 Xin Yang 2 Abudukelimu Wuerkaixi 2 Xuxin Cheng 2 Fengying Xie 1,3
+
+# Zhiguo Jiang 3 Cao Liu 2 Ke Zeng 2 † Haopeng Zhang 1,3 †
+
+> 1
+
+# School of Astronautics, Beihang University, Beijing 102206, China 
+
+> 2
+
+# Longcat Interaction Team, Meituan, Beijing 100102, China 
+
+> 3
+
+# Tianmushan Laboratory, Beihang University, Hangzhou 311115, China    
+
+> {jbond0409, zhanghaopeng }@buaa.edu.cn (Y.J., H.Z.)
+
+# Abstract 
+
+Vision-Language Models (VLMs) are frequently under-mined by object hallucination—generating content that contradicts visual reality—due to an over-reliance on lin-guistic priors. We introduce Positive-and-Negative Decod-ing (PND), a training-free inference framework that in-tervenes directly in the decoding process to enforce vi-sual fidelity. PND is motivated by our key finding of a critical attention deficit in VLMs, where visual features are empirically under-weighted. Our framework corrects this via a dual-path contrast: The positive path ampli-fies salient visual evidence using multi-layer attention to encourage faithful descriptions, directly counteracting the attention deficit. Simultaneously, the negative path iden-tifies and degrades the core object’s features to create a strong counterfactual, which penalizes ungrounded, prior-dominant generation. By contrasting the model’s outputs from these two perspectives at each step, PND steers gen-eration towards text that is not just linguistically proba-ble, but visually factual. Extensive experiments on bench-marks like POPE, MME, and CHAIR show that PND achieves state-of-the-art performance with up to 6.5% ac-curacy improvement, substantially reducing object halluci-nation while also enhancing descriptive detail—all with-out requiring any model retraining. The method gener-alizes effectively across diverse VLM architectures includ-ing LLaVA, InstructBLIP, InternVL, and Qwen-VL. Project Page: https://github.com/JiangYubo4399/PND. 
+
+# 1. Introduction 
+
+Large-scale vision language models (VLMs) have achieved remarkable success in multimodal tasks [7, 43, 45]. How-ever, a critical failure mode persists: these models fre- 
+
+> †indicates the corresponding authors.
+
+quently hallucinate, generating plausible but factually in-correct content that contradicts the visual input [11, 14, 20]. We argue this failure is, in essence, a Bayesian reason-ing imbalance [4, 38]. From a Bayesian perspective, a VLM’s generative process is determined by two competing forces: a language prior, referring to the model’s learned co-occurrence biases from pre-training that encode how words and visual concepts are statistically aligned; and a visual likelihood, referring to the image-grounded evidence that directly constrains what objects and attributes are actually present. Hallucination occurs when this balance fails and the generation becomes ”prior-dominant” [22, 33]. This im-balance manifests in two primary ways: • Object Confabulation (Positive Hallucination). Pos-itive hallucination refers to the model inventing objects that are not present, typically when a dominant language prior overrules visual evidence. Existing perturbation-only approaches, such as VCD-style negative-pair con-struction, attempt to suppress this behavior but often de-grade the image too heavily, removing crucial semantics needed for reliable grounding. • Object Omission (Negative Hallucination). In contrast, omission occurs when a real object receives insufficient grounding. As shown in Fig. 1(b), the frisbee is clearly visible, yet the model answers “No” to the question “Is there a frisbee in the image?” . Perturbation-only con-trastive methods further suppress the already weak frisbee region, and—because they operate in a single destructive path—VCD-style methods cannot recover from such loss of evidence, again causing the model to deny its presence. Overcoming this phenomenon requires a mechanism that can dynamically and reliably intervene during decoding. Such an approach must continually steer the model toward visually grounded predictions and prevent it from revert-ing to descriptions dominated by an incorrect language prior [40, 46]. As illustrated in Fig. 1(c), our method effectively This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 4210 Figure 1. PND suppresses object hallucination via dual-path con-trast . (a) A standard VLM fails to identify the frisbee due to weak linguistic priors. (b) Existing negative-only methods are insuffi-cient. (c) Our PND’s dual pathways overcome this: the positive path reinforces the object’s presence, while the negative path cre-ates a counterfactual, leading to correct identification. 
+
+resolves this imbalance. To truly break the illusion of un-derstanding, we introduce Positive-and-Negative Decod-ing (PND) , a training-free, plug-and-play framework that performs real-time Bayesian belief adjustment during in-ference. PND achieves this by injecting a carefully de-signed dual-path contrast mechanism [6] that dynamically re-balances the prior and likelihood. 
+
+1. The Positive Pathway (Amplifying the Likelihood): 
+
+This pathway uses multi-layer cross-modal attention to gather relevant visual evidence and amplify it. By strengthening high-salience visual features, it boosts the 
+
+visual likelihood and steers the model toward grounded, faithful descriptions. 
+
+2. The Negative Pathway (Isolating the Prior): This pathway builds a targeted counterfactual by identify-ing the core evidence regions and selectively degrading them. By removing only the minimal visual cues the model still relies on, it induces an “evidence-blind” state while preserving useful prior information, leading the model to rely more heavily on its language prior . The resulting output reveals the model’s underlying, prior-driven hallucination tendencies. The ”meeting” of these pathways is orchestrated by our decoding objective. By contrasting the model’s outputs from the enhanced-likelihood (Positive) path against the prior-dominant (Negative) path, PND applies symmetrical pressure. It steers the generation trajectory towards object-level truth (high visual likelihood) and away from mislead-ing contextual beliefs (dominant language prior), thus re-solving the Bayesian imbalance that leads to hallucinations [8, 46]. Our contributions can be summarized as follows: • We present PND, a training-free, plug-and-play decoding framework that uses a dual-path contrastive mechanism 
+
+to suppress hallucinations during inference. • Our method uniquely leverages multi-layer attention to dynamically generate positive (likelihood-amplifying) and negative (prior-isolating) guidance, implementing a robust Bayesian belief adjustment at inference time. • Extensive experiments across multiple VLMs and bench-mark datasets demonstrate that PND achieves state-of-the-art performance in suppressing object hallucinations, significantly outperforming existing methods. 
+
+# 2. Related Work 
+
+## 2.1. Vision-Language Models (VLMs) 
+
+The current paradigm of Large Multimodal Models (LMMs) enhances powerful LLMs with visual understand-ing. This is typically achieved by connecting a pre-trained vision encoder [9] to the LLM via a lightweight adapter [24, 25]. This architecture, particularly when refined with large-scale visual instruction tuning [24], has proven highly effective. It has produced a wave of influential open-source models —such as LLaVA-1.5 [25], Qwen-VL [2], and Deepseek-VL [27]—as well as cutting-edge proprietary systems like OpenAI’s GPT models and Google’s Gemini [36]. These models demonstrate unprecedented conversa-tional skills and performance [13]. While this design enables powerful fluency, it also causes the models to inherit the vast parametric knowledge of their underlying LLM. This reliance substantially contributes to the Bayesian imbalance we address: their strong language priors can easily override factual visual evidence, leading to the pervasive problem of hallucination [11, 17, 26, 46]. 
+
+## 2.2. Hallucination in Vision-Language Models 
+
+Hallucination in VLMs denotes generated content incon-sistent with visual input [44]. Object hallucination—false positives (describing non-existent objects) or false negatives (omitting present ones)—is the most studied and practically significant form [3, 11]. These errors are closely linked to strong language priors [29] and attention misalignment, where models rely on contextual cues instead of object-level evidence [34]. Existing mitigation strategies fall into two categories. Training-based methods modify parame-ters through RLHF [15, 28], curated datasets [3], or archi-tectural changes [1]. Although effective, they are compu-tationally costly and often degrade other multimodal abil-ities. Inference-time methods provide a practical alterna-tive. Recent approaches such as Visual Contrastive Decod-ing (VCD) [17], AGLA [1]), and VAF [41] contrast predic-tions under perturbed visual inputs to detect prior-dominant tokens. From a Bayesian perspective, these techniques per-form single-path perturbation control: they weaken visual likelihood and down-weight tokens that remain unchanged. 4211 Despite their effectiveness, this mechanism is inherently one-sided; it neither amplifies evidence-bearing regions nor separates the influence of the language prior. Our approach offers a complementary, structured per-spective. Rather than relying on a single perturbed view, PND introduces a dual-path formulation probing both be-lief sources. The negative path builds a controlled counter-factual removing multi-layer consensus evidence to approx-imate the prior, while the positive path reinforces salient re-gions via attention-guided enhancement. This design treats CAM as a differentiable, architecture-agnostic proxy sep-arating likelihood- and prior-dominant regions, enabling principled, model-agnostic belief-adjusted decoding. The symmetric formulation provides a clearer approximation of Bayesian decomposition than perturbation-only methods. 
+
+# 3. Method 
+
+This section introduces PND, our inference-time framework guided by Bayesian belief adjustment. Rather than assum-ing a fully parametric Bayesian model, we use this view-point to describe an empirically observed imbalance: mod-ern VLMs rely heavily on linguistic self-consistency while progressively under-utilizing visual evidence in deeper de-coding layers (see Fig. 3). Under this imbalance, PND aims to dynamically re-weight the language prior and visual like-lihood during token generation. To achieve this, PND contrasts the model’s behavior un-der two visual representations. A positive representation 
+
+Vpos amplifies salient visual evidence, while a negative representation Vneg attenuates or removes such evidence to isolate the model’s language prior. The premise is sim-ple: tokens dominated by the prior remain insensitive to vi-sual perturbations, whereas likelihood-driven tokens exhibit strong shifts. As illustrated in Fig. 2, our framework con-sists of two components: attention-derived salience maps for constructing Vpos and Vneg , and a belief-adjusted de-coding objective that integrates logits from all three paths into a single next-token distribution. 
+
+## 3.1. Disentangling Evidence and Context via Atten-tion 
+
+We revisit multimodal decoding through a conceptual Bayesian lens, where the next-token distribution is jointly influenced by linguistic expectations and dynamically evolving image-derived evidence: 
+
+p(y | xv , x t) ∝ p(y | xt)
+
+| {z }
+
+> language prior
+
+· p(xv | y)
+
+| {z }
+
+> visual likelihood
+
+. (1) While this factorization usefully interprets hallucination, explicitly decomposing a VLM’s hidden features into these components is intractable. Instead, we seek a practical proxy aligning with observable model behavior [4, 19]. 
+
+Cross-modal attention as an empirical proxy. We inter-pret visual embedding V as comprising evidence-bearing 
+
+Vevidence (object features supporting likelihood) and con-textual Vcontext (semantics reinforcing language priors). Hallucinations emerge when models overweight Vcontext 
+
+and underweight Vevidence during decoding. Despite the early-aggregation hypothesis (visual evidence integrating early for indirect later access), deeper layers increasingly favor language priors over direct visual evidence. Thus, ob-served attention decline empirically indicates reduced direct visual grounding rather than definitive information loss. To approximate this decomposition, we extract cross-modal attention maps from an external vision–language model (BLIP-ITM [18]). These maps quantify relevance between textual queries Qtext and visual patches Kvis , esti-mating where visual evidence resides. Given textual queries and visual keys in layer i, attention map Ai is 
+
+Ai = softmax 
+
+
+
+Qtext 
+
+
+
+K(i)
+
+> vis
+
+⊤
+
+/pdk
+
+
+
+. (2) 
+
+Layerwise distinction between likelihood and prior. 
+
+CAMs across layers exhibit systematic behavior: early lay-ers emphasize fine-grained object regions, whereas deeper layers shift toward global semantics. Empirically (Fig. 3), visual patches receive substantially less attention in deeper layers, dominated by user instructions and system prompts. This trend aligns with our Bayesian interpretation: visual likelihood fades with depth, while language priors accu-mulate. Motivated by this, we fuse multi-layer CAMs 
+
+{A1, . . . , AL} into salience maps that highlight evidence-bearing regions while suppressing context-driven ones. These fused maps provide a differentiable, architecture-agnostic proxy for separating likelihood-dominant and prior-dominant regions, forming the foundation of the pos-itive and negative visual pathways. Supplementary Mate-rial IV details individual layer contributions. 
+
+## 3.2. Positive and Negative Visual Augmentation 
+
+With cross-modal attention maps providing a practical proxy for disentangling evidence-bearing and contextual re-gions (Sec. 3.1), we now describe how these signals are op-erationalized to construct the two visual pathways used for belief adjustment. As illustrated in Fig. 2, PND generates two complementary visual representations: a positive view 
+
+Vpos that explicitly amplifies the visual likelihood , and a 
+
+negative view Vneg that strategically suppresses evidence to expose the language prior .The goal of these augmentations is not to alter the seman-tics of the image, but to selectively modulate the strength of the model’s visual cues. When the model processes 
+
+Vpos , regions identified as high-evidence receive propor-tionally greater emphasis, increasing the model’s sensitivity 4212 Figure 2. Overview of the PND framework for belief-adjusted decoding. Given an input image, we first extract multi-layer cross-modal attention maps to estimate query-aligned visual evidence. These maps guide the construction of two perturbed visual representations: a 
+
+positive view Vpos that amplifies evidence, and a negative view Vneg that suppresses it. Passing each view through the VLM yields three logits (original, positive, and negative), whose contrast reveals whether a token is driven by visual likelihood or by the language prior. The final next-token probability is obtained by a belief-adjusted combination of these logits, enabling the model to recover visually grounded predictions and reduce hallucination. 
+
+Figure 3. Empirical evidence for Bayesian imbalance in multi-modal decoding. We plot the layer-wise allocation of cross-modal attention in a representative VLM. Early layers attend to visual evidence, but deeper layers shift attentional most entirely toward textual context, reflecting the accumulation of a strong language prior. This progressive decline in visual contribution indicates that 
+
+p(xv | y) is underweighted relative to p(y | xt) during token generation, providing a direct motivation for our Bayesian belief adjustment design in PND. 
+
+to grounded signals. Conversely, Vneg reduces or removes these same regions—via attention-guided degradation—to approximate a counterfactual setting in which visual evi-dence is attenuated. Tokens that genuinely rely on p(xv | y)
+
+exhibit strong shifts across the two views, whereas halluci-nated (prior-dominant) tokens remain comparatively stable. These augmented representations form the foundation for our dual-path decoding strategy, enabling PND to con-trast likelihood-sensitive and prior-sensitive behavior at in-ference time. Details of the specific construction procedures for Vpos and Vneg follow in the next sections. 
+
+3.2.1. Positive Enhancement: Amplifying the visual like-lihood 
+
+The positive pathway is designed to counteract the empiri-cal Bayesian imbalance revealed in our attention analysis (Fig. 3). Across layers, cross-modal attention assigns only a small portion of its budget to visual patches (13.7% in early layers, decreasing to 6.2% and 4.9% in middle and late lay-ers), while textual context—such as User Instructions and 
+
+System Prompts —dominates. This attenuation of visually grounded cues indicates that the visual likelihood p(xv | y)
+
+is systematically underweighted, motivating an intervention that selectively strengthens evidence-bearing regions. We compute a token-level evidence weight from multi-layer cross-modal attention, following the detailed formulation provided in the Supplementary Material VII. To implement this correction, we construct a salience map by aggregat-ing multi-layer cross-modal attention, following attention-fusion strategies explored in prior work [21, 35]: 
+
+Mfused = 1
+
+L
+
+> L
+
+X
+
+> i=1
+
+ˆAi, (3) where ˆAi is the normalized attention map at layer i. This fused map highlights the regions the model implicitly as-sociates with the query and thus approximates the evidence 
+
+component in our Bayesian interpretation. We then amplify these regions using a multiplicative modulation inspired by feature-boosting mechanisms in prior work [30]: 
+
+Vpos = Vorig ⊙ (1 + λ · Mfused ) , (4) 4213 where λ controls the strength of amplification and ⊙ de-notes element-wise scaling. This operation does not al-ter the semantics of the image; instead, it gradually in-creases the relative prominence of evidence-bearing fea-tures, thereby encouraging the model to more faithfully re-flect the visual likelihood during decoding. 
+
+3.2.2. Negative Degradation: Isolating the language prior 
+
+The negative pathway constructs a counterfactual visual in-put that carefully isolates the language prior without de-stroying the useful parts of it. As shown in Fig. 3, mod-ern VLMs already allocate very little deep-layer attention to visual patches (e.g., 4.9%), making global perturba-tions wasteful and prone to erasing helpful priors. Instead, we remove only the minimal evidence identified by multi-layer CAM consensus—preserving most visual information while still inducing strongly maximal hallucination. This subtle intervention forces decoding to rely almost entirely on p(y | xt) and reveals the model’s prior-driven bias. 
+
+Identifying minimal evidence via attention consensus. 
+
+Following insights from evidence localization [33], we compute a consensus map that highlights visual regions consistently attended to across layers. Specifically, we take the pixel-wise minimum over normalized attention maps: 
+
+Mconsensus = min( ˆA1, . . . , ˆAL). (5) This soft intersection yields a conservative estimate of the evidence-bearing regions that contribute to the visual like-lihood. A binary mask is then produced via thresholding: 
+
+Mmask = I[Mconsensus ≥ τ ]. (6) 
+
+Semantic degradation through DDPM forward process. 
+
+To meaningfully degrade these regions without introduc-ing artifacts, we employ the forward noising process of a DDPM [12], which produces corrupted features that remain structurally coherent. Unlike Gaussian noise, DDPM cor-ruption yields distributionally plausible and semantically aligned patterns, avoiding the out-of-distribution artifacts that models tend to ignore. For noise level T , the corrupted representation is sampled as: 
+
+Vnoise = √¯αT Vorig + √1 − ¯αT ϵ, ϵ ∼ N (0 , I), (7) where ¯αT controls the resulting signal-to-noise ratio. 
+
+Constructing the negative counterfactual. The final negative input is assembled by carefully replacing only the masked evidence-bearing regions with the corresponding DDPM-corrupted features. 
+
+Vneg = Vorig ⊙ (1 − Mmask ) + Vnoise ⊙ Mmask . (8) This targeted degradation removes the model’s remaining access to visual likelihood while preserving overall image statistics, yielding a prior-isolating counterfactual. Such counterfactual inputs have been shown to expose halluci-nation tendencies in VLMs [5, 10], and here they form the negative component of our dual-path decoding framework. 
+
+## 3.3. PND: Decoding as Bayesian Belief Adjustment 
+
+With Vorig , Vpos , and Vneg prepared, we now describe the decoding step of PND in detail. This stage performs a lightweight, inference-only Bayesian belief adjustment ,dynamically re-balancing the relative influence of the lan-guage prior and visual likelihood at every token. We run three parallel forward passes to obtain logits 
+
+lorig , lpos (likelihood-amplified), and lneg (prior-isolated). PND combines these signals through a contrastive update: 
+
+lPND = lorig + α lpos − γ lneg , (9) where α, γ ≥ 0 are balancing coefficients. The posi-tive term boosts visually grounded candidates, while the negative term suppresses prior-driven tokens that persist without visual support, consistent with findings in prior hallucination-control work [10, 35]. To avoid introducing implausible candidates, we retain only tokens that are cred-ible under the model’s original distribution: 
+
+lfinal = lPND ⊙ I[lorig ≥ log( β) + max( lorig )] , (10) where β is a confidence threshold. The final probability distribution is obtained by applying softmax to lfinal .
+
+# 4. Experiments 
+
+## 4.1. Experiments Settings 
+
+Datasets To avoid benchmark-driven evaluation, we adopt a structured, multi-level protocol that examines hal-lucination from complementary perspectives rather than re-lying on a single metric. • POPE [20]. Probes object-level hallucination via a Yes/No formulation. We evaluate on MSCOCO [23], A-OKVQA [32], and GQA [16], which cover random, pop-ular, and adversarial sampling strategies. • MME [42]. Measures perceptual and attribute-level ca-pabilities across more than ten dimensions. We use MME primarily to assess whether PND reduces hallucination 
+
+without harming standard multimodal competence. • CHAIR [31]. Evaluates hallucination in open-ended cap-tioning by comparing object nouns in generated captions to ground-truth sets. We report CHAIR s and CHAIR i.4214 Table 1. Performance comparison on the POPE benchmark, evaluated on LLaVA1.5-7B, InstructBLIP-7B, and other models. Our PND framework shows state-of-the-art performance , with superior Accuracy and F1-scores across most settings compared to the baseline and competing methods (VCD [17], VAF [41], AGLA [1]). 
+
+Model Category Methods Accuracy Precision Recall F1 
+
+regular 78.53 82.77 72.06 77.04 VCD 81.13 84.52 76.72 80.43 VAF 80.88 86.84 76.58 81.39 AGLA 83.13 86.97 77.95 82.21 adversarial 
+
+PND(ours) 84.03 90.55 77.43 83.48 
+
+regular 81.56 94.14 77.25 84.87 VCD 84.89 93.86 77.92 85.16 VAF 84.50 95.76 78.85 86.49 AGLA 85.21 94.92 80.87 87.34 popular 
+
+PND(ours) 86.10 98.41 80.87 88.79 
+
+regular 83.00 96.23 82.99 89.12 VCD 86.81 96.11 85.38 90.43 VAF 85.68 95.33 88.65 91.87 AGLA 87.12 96.42 88.78 92.44 
+
+LLaVA1.5-7B [25] 
+
+random 
+
+PND(ours) 87.33 98.29 88.99 93.41 
+
+regular 75.66 74.09 78.93 76.43 VCD 78.43 79.04 79.92 79.48 VAF 78.84 78.49 79.47 78.98 AGLA 81.13 82.35 80.74 81.54 adversarial 
+
+PND(ours) 82.20 82.99 81.00 81.98 
+
+regular 78.00 77.30 79.26 78.27 VCD 82.24 82.56 81.02 81.79 VAF 81.72 82.54 80.20 81.36 AGLA 83.21 85.96 80.47 83.12 popular 
+
+PND(ours) 84.83 87.83 80.86 84.20 
+
+regular 81.10 82.41 79.06 80.70 VCD 85.12 88.57 80.20 84.18 VAF 84.89 88.74 79.71 83.98 AGLA 86.31 92.32 79.72 85.56 
+
+InstructBLIP-7B [7] 
+
+random 
+
+PND(ours) 87.63 93.52 80.86 86.73 
+
+Other Models 
+
+LLAVA1.5-13B [25] adversarial regular 79.80 83.60 74.13 78.58 
+
+PND(ours) 84.96 91.99 76.60 83.59 InstructBLIP-13B [7] adversarial regular 76.03 76.22 75.66 75.94 
+
+PND(ours) 82.83 84.75 80.06 82.34 QwenVL-7B [2] adversarial regular 80.96 91.06 68.66 78.29 
+
+PND(ours) 82.46 93.55 69.73 79.90 Qwen3VL-2B [39] adversarial regular 86.53 86.29 86.86 86.57 
+
+PND(ours) 87.26 88.02 86.26 87.13 InternVL2-2B [37] adversarial regular 81.06 85.35 75.00 79.84 
+
+PND(ours) 83.33 88.22 76.93 82.19 
+
+• GCCCE (ours). Targets high-level semantic and com-monsense consistency. Using GPT-4.1 as a judge, GC-CCE scores responses on Relevancy, Accuracy, Common Sense, and Fine-grained Precision. Together, these four benchmarks form a concise evalua-tion suite covering object grounding, perceptual attributes, open-ended generation, and semantic coherence. They en-able multi-perspective hallucination assessment across per-ception and reasoning. 
+
+MLLM Backbones To demonstrate PND’s general-ity, we evaluate it on four widely used open-source MLLMs— LLaVA , InstructBLIP , InternVL , and Qwen-VL . These models span vision–language fusion designs from projection-based alignment to query-driven trans-former architectures. Consistent gains across heteroge-neous systems suggest PND acts as a model-agnostic de-coding enhancement rather than an architecture-specific trick. Our method trades modest inference overhead for improved visual grounding, mainly from BLIP-based atten-tion extraction. PND adds small decoding-time overhead, 4215 Table 2. Performance comparison of different hallucination mitigation methods on the MME benchmark 
+
+Model Method Object-level Attribute-level Total Score 
+
+Existence Count Position Color 
+
+LLaVA1.5-7B 
+
+regular 160.00 121.67 105.00 145.00 531.67 VCD 185.00 125.33 105.00 150.00 565.33 AGLA 195.00 138.33 120.33 155.00 608.67 VAF 195.00 133.67 105.00 150.00 583.67 
+
+PND(ours) 195.00 143.33 123.33 160.00 621.67 InstructBLIP-7B 
+
+regular 170.00 50.00 53.33 113.33 386.66 VCD 170.00 50.00 53.33 114.33 387.67 AGLA 175.00 55.00 58.33 118.33 406.67 VAF 175.00 51.67 57.33 113.33 397.33 
+
+PND(ours) 180.00 60.00 63.33 120.00 423.33 
+
+Other Models 
+
+QwenVL-7B regular 150.00 145.00 113.33 160.00 568.33 
+
+PND(ours) 170.00 150.00 123.33 173.33 616.67 Qwen3VL-2B regular 190.00 155.00 143.33 150.00 638.33 
+
+PND(ours) 190.00 160.00 158.33 160.00 668.33 InternVL2-2B regular 168.33 88.33 103.33 90.00 450.00 
+
+PND(ours) 185.00 93.33 141.67 110.00 530.00 
+
+> Table 3. Performance comparison of different hallucination miti-gation methods on the CHAIR benchmark
+
+Model Methods Cs ↓ C i ↓ Recall ↑
+
+LLaVA1.5-7B 
+
+regular 51.0 17.6 74.4 VCD 51.0 16.7 77.2 AGLA 47.0 14.2 77.8 VAF 53.0 16.5 76.9 
+
+PND(ours) 46.0 14.0 78.1 InstructBLIP-7B 
+
+regular 58.0 16.3 71.1 VCD 59.0 14.8 72.0 AGLA 46.0 12.3 71.5 VAF 56.0 15.1 70.4 
+
+PND(ours) 42.0 11.2 72.1 
+
+far lighter than training-based mitigation, and can be en-abled when higher reliability is needed. Detailed efficiency analysis appears in Supplementary Material VI. 
+
+## 4.2. Experiments Results 
+
+Results on POPE Our primary evaluation on the POPE benchmark (Tab. 1) confirms PND’s efficacy in suppress-ing object hallucination. Our framework yields substan-tial gains across LLaVA-1.5, InstructBLIP, and Qwen-VL, achieving an average improvement of 6.4% in Accuracy and 5.5% in F1-score over the greedy decoding baseline. Crucially, the performance gains are most pronounced on the challenging popular and adversarial subsets. This di-rectly validates our Bayesian hypothesis: these subsets are specifically designed to trigger hallucinations via power-ful, yet fallacious, linguistic priors. PND’s success here indicates it effectively counteracts this over-weighted lan-guage prior , forcing the model to rely on the visual likeli-
+
+> Figure 4. Performance comparison of different hallucination miti-gation methods on the GCCCE benchmark.
+
+hood . Detailed robustness and scalability analyses, includ-ing 7B/13B variants, are in Supplementary Material II. 
+
+Results on MME To assess PND’s impact on broader multimodal capabilities, we evaluated its performance on the comprehensive MME benchmark (Tab. 2). Our frame-work establishes a new state-of-the-art (SOTA) across the evaluated perception sub-tasks. Substantial improvements are observed not only in object-level perception ( Existence ,
+
+Count ) but also, crucially, in fine-grained attribute ground-ing ( Position , Color ). This demonstrates that PND func-tions as a holistic enhancement for visual fidelity, improv-ing a wide spectrum of perception skills rather than being a narrow fix with potential side effects. Complete MME results are in Supplementary Material III. 
+
+Results on CHAIR To validate PND beyond discrimi-native, polling-based tasks, we evaluated its performance on open-ended caption generation using the CHAIR bench-mark (Tab. 3). Our method significantly reduces object hal-4216 Figure 5. Qualitative comparison for ”describe the scene captured in the image”. The baseline model ([regular]) produces a description with significant factual errors (inventing an ’ottoman’), which are highlighted in red. In contrast, our PND-enhanced model successfully suppresses these errors and generates a visually faithful and accurate description. 
+
+lucination, evidenced by the sharp drop in both CHAIR s
+
+and CHAIR i scores for tested backbones. This result di-rectly validates the efficacy of our negative pathway in pe-nalizing object tokens that lack sufficient visual grounding. 
+
+Results on GCCCE To assess higher-level cognitive ef-fects, we apply GCCCE to InstructBLIP , LLaVA-1.5 , and 
+
+Qwen-VL . As shown in the radar plot (Fig. 4), PND consis-tently improves performance across all dimensions. Gains in accuracy and fine-grained precision indicate reduced hal-lucinations (see Fig. 5), with further improvements in rel-evancy and commonsense plausibility. These results sug-gest stronger visual grounding not only suppresses errors but also yields more coherent, on-topic responses. Full GC-CCE results appear in Supplementary Material V. 
+
+Ablation Study To dissect our dual pathways, we con-ducted an ablation study on the POPE benchmark (Tab. 4). We compared our PND (Full) framework against the Base-line and two variants: P-only (amplifying the visual like-lihood) and N-only (penalizing the language prior). The results show that both single-pathway variants outperform the baseline, validating their individual effectiveness. More importantly, the full PND model markedly surpasses both, demonstrating that the two pathways are not redundant but strongly synergistic. This synergy supports our hypothe-sis: the positive pathway acts as an enhancer, enriching visually grounded details, while the negative pathway acts as a suppressor, constraining ungrounded prior-driven hal-lucinations. Their interplay—simultaneously encouraging evidence-backed detail and discouraging unsupported con-tent—confirms dual-pathway belief adjustment as essential for achieving both fidelity and descriptive richness. 
+
+Hyperparameter Analysis Supplementary Material IV reports a full hyperparameter study. We examine decod-ing strategies (temperature, top-p, top-k) and key belief-adjustment parameters α, γ, and β. Results show determin-
+
+> Table 4. Ablation Study on Positive and Negative Components
+
+Original Positive Negative Accuracy F1 
+
+✓ 78.53 77.04 
+
+✓ ✓ 83.14 82.21 
+
+✓ ✓ 82.23 80.67 
+
+✓ ✓ 83.60 82.35 
+
+✓ ✓ ✓ 84.03 83.48 
+
+istic or near-deterministic decoding yields strongest visual grounding. Performance is most sensitive to the α–γ trade-off controlling Bayesian adjustment, while β has milder im-pact. All main experiments use fixed hyperparameters. 
+
+# 5. Conclusion 
+
+In this work, we addressed object hallucination in MLLMs by identifying it as a Bayesian reasoning imbalance .We introduced Positive-and-Negative Decoding (PND) , a training-free framework that performs real-time Bayesian belief adjustment during generation. PND’s core mecha-nism establishes a dynamic contrast: a positive pathway amplifies the visual likelihood by reinforcing evidence-bearing regions, while a negative pathway isolates the lan-guage prior through a controlled, evidence-blind counter-factual. This symmetric design effectively suppresses prior-dominant hallucinations and steers generation toward visu-ally grounded outputs. Extensive experiments on POPE, MME, and CHAIR demonstrate strong hallucination re-duction, while GCCCE results show that PND improves not only grounding but also factual accuracy and common-sense plausibility. Importantly, although PND introduces modest inference overhead due to attention extraction, the gains in visual fidelity and reliability substantially outweigh this cost. Overall, this work demonstrates that dual-path Bayesian adjustment is a principled and practical strategy for improving the robustness of modern MLLMs. 4217 6. Acknowledgement 
+
+This work is sponsored by Beijing Nova Pro-gram. 
+
+# References 
+
+[1] Wenbin An, Feng Tian, Sicong Leng, Jiahao Nie, Haonan Lin, QianYing Wang, Ping Chen, Xiaoqin Zhang, and Shi-jian Lu. Mitigating object hallucinations in large vision-language models with assembly of global and local attention. In Proceedings of the Computer Vision and Pattern Recogni-tion Conference , pages 29915–29926, 2025. 2, 6 [2] Jinze Bai, Shuai Bai, Shusheng Yang, Shijie Wang, Sinan Tan, Peng Wang, Junyang Lin, Chang Zhou, and Jingren Zhou. Qwen-vl: A versatile vision-language model for un-derstanding, localization, text reading, and beyond, 2023. 2, 6[3] Zechen Bai, Pichao Wang, Tianjun Xiao, Tong He, Zongbo Han, Zheng Zhang, and Mike Zheng Shou. Hallucination of multimodal large language models: A survey. arXiv e-prints ,pages arXiv–2404, 2024. 2 [4] T Tony Cai. Comment: Microarrays, empirical bayes and the two-group model. Statist. Sci. , 23(1):29–33, 2008. 1, 3 [5] Xuweiyi Chen, Ziqiao Ma, Xuejun Zhang, Sihan Xu, Shengyi Qian, Jianing Yang, David Fouhey, and Joyce Chai. Multi-object hallucination in vision language mod-els. Advances in Neural Information Processing Systems ,37:44393–44418, 2024. 5 [6] Nicolas Chopin, S´ ebastien Gadat, Benjamin Guedj, Arnaud Guyader, and Elodie Vernet. On some recent advances on high dimensional bayesian statistics. ESAIM: Proceedings and Surveys , 51:293–319, 2015. 2 [7] Wenliang Dai, Junnan Li, Dongxu Li, Anthony Tiong, Junqi Zhao, Weisheng Wang, Boyang Li, Pascale N Fung, and Steven Hoi. Instructblip: Towards general-purpose vision-language models with instruction tuning. Advances in neural information processing systems , 36:49250–49267, 2023. 1, 6[8] Sumanth Dathathri, Andrea Madotto, Janice Lan, Jane Hung, Eric Frank, Piero Molino, Jason Yosinski, and Rosanne Liu. Plug and play language models: A simple approach to controlled text generation. In International Conference on Learning Representations , 2020. 2 [9] Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov, Dirk Weissenborn, Xiaohua Zhai, Thomas Unterthiner, Mostafa Dehghani, Matthias Minderer, G Heigold, S Gelly, et al. An image is worth 16x16 words: Transformers for image recognition at scale. In International Conference on Learning Representations , 2020. 2 [10] Tianrui Guan, Fuxiao Liu, Xiyang Wu, Ruiqi Xian, Zongxia Li, Xiaoyu Liu, Xijun Wang, Lichang Chen, Furong Huang, Yaser Yacoob, et al. Hallusionbench: an advanced diagnos-tic suite for entangled language hallucination and visual il-lusion in large vision-language models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 14375–14385, 2024. 5 [11] Anisha Gunjal, Jihan Yin, and Erhan Bas. Detecting and preventing hallucinations in large vision language models. In Proceedings of the AAAI Conference on Artificial Intelli-gence , pages 18135–18143, 2024. 1, 2 [12] Jonathan Ho, Ajay Jain, and Pieter Abbeel. Denoising dif-fusion probabilistic models. Advances in neural information processing systems , 33:6840–6851, 2020. 5 [13] Wenbo Hu, Yifan Xu, Yi Li, Weiyue Li, Zeyuan Chen, and Zhuowen Tu. Bliva: A simple multimodal llm for better handling of text-rich visual questions. In Proceedings of the AAAI Conference on Artificial Intelligence , pages 2256– 2264, 2024. 2 [14] Lei Huang, Weijiang Yu, Weitao Ma, Weihong Zhong, Zhangyin Feng, Haotian Wang, Qianglong Chen, Weihua Peng, Xiaocheng Feng, Bing Qin, et al. A survey on hal-lucination in large language models: Principles, taxonomy, challenges, and open questions. ACM Transactions on Infor-mation Systems , 43(2):1–55, 2025. 1 [15] Qidong Huang, Xiaoyi Dong, Pan Zhang, Bin Wang, Con-ghui He, Jiaqi Wang, Dahua Lin, Weiming Zhang, and Nenghai Yu. Opera: Alleviating hallucination in multi-modal large language models via over-trust penalty and retrospection-allocation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 13418–13427, 2024. 2 [16] Drew A Hudson and Christopher D Manning. Gqa: A new dataset for real-world visual reasoning and compositional question answering. In Proceedings of the IEEE/CVF con-ference on computer vision and pattern recognition , pages 6700–6709, 2019. 5 [17] Sicong Leng, Hang Zhang, Guanzheng Chen, Xin Li, Shi-jian Lu, Chunyan Miao, and Lidong Bing. Mitigating object hallucinations in large vision-language models through vi-sual contrastive decoding. arXiv preprint arXiv:2311.16922 ,2023. 2, 6 [18] Junnan Li, Dongxu Li, Caiming Xiong, and Steven Hoi. Blip: Bootstrapping language-image pre-training for unified vision-language understanding and generation. In Interna-tional conference on machine learning , pages 12888–12900. PMLR, 2022. 3 [19] Rui Li, Marcus Klasson, Arno Solin, and Martin Trapp. Streamlining prediction in bayesian deep learning. In The Thirteenth International Conference on Learning Represen-tations . 3 [20] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucination in large vision-language models. In Proceedings of the 2023 Conference on Empirical Methods in Natural Language Pro-cessing , pages 292–305, 2023. 1, 5 [21] Zhenwei Li, Mengying Xu, Xiaoli Yang, Yanqi Han, and Ji-awen Wang. A multi-label detection deep learning model with attention-guided image enhancement for retinal images. 
+
+Micromachines , 14(3):705, 2023. 4 [22] Victor Weixin Liang, Yuhui Zhang, Yongchan Kwon, Ser-ena Yeung, and James Y Zou. Mind the gap: Understanding the modality gap in multi-modal contrastive representation learning. Advances in Neural Information Processing Sys-tems , 35:17612–17625, 2022. 1 4218 [23] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ ar, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In 
+
+European conference on computer vision , pages 740–755. Springer, 2014. 5 [24] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. Advances in neural information processing systems , 36:34892–34916, 2023. 2 [25] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In Pro-ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 26296–26306, 2024. 2, 6 [26] Sheng Liu, Haotian Ye, and James Zou. Reducing hallucina-tions in large vision-language models via latent space steer-ing. In The Thirteenth International Conference on Learning Representations , 2025. 2 [27] Haoyu Lu, Wen Liu, Bo Zhang, Bingxuan Wang, Kai Dong, Bo Liu, Jingxiang Sun, Tongzheng Ren, Zhuoshu Li, Hao Yang, et al. Deepseek-vl: towards real-world vision-language understanding. arXiv preprint arXiv:2403.05525 ,2024. 2 [28] Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida, Car-roll Wainwright, Pamela Mishkin, Chong Zhang, Sandhini Agarwal, Katarina Slama, Alex Ray, et al. Training language models to follow instructions with human feedback. Ad-vances in neural information processing systems , 35:27730– 27744, 2022. 2 [29] Jiaren Peng, Wenzhong Yang, Fuyuan Wei, Liang He, Long Yao, and Hongzhen Lv. Event co-occurrences for prompt-based generative event argument extraction. Scientific Re-ports , 14(1):31377, 2024. 2 [30] Sahadev Poudel and Sang-Woong Lee. Deep multi-scale at-tentional features for medical image segmentation. Applied Soft Computing , 109:107445, 2021. 4 [31] Anna Rohrbach, Lisa Anne Hendricks, Kaylee Burns, Trevor Darrell, and Kate Saenko. Object hallucination in image cap-tioning. In Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing , pages 4035–4045, 2018. 5 [32] Dustin Schwenk, Apoorv Khandelwal, Christopher Clark, Kenneth Marino, and Roozbeh Mottaghi. A-okvqa: Abenchmark for visual question answering using world knowl-edge. In European conference on computer vision , pages 146–162. Springer, 2022. 5 [33] Peiyang Shi, Michael C Welle, M˚ arten Bj¨ orkman, and Dan-ica Kragic. Towards understanding the modality gap in clip. In ICLR 2023 workshop on multimodal representation learn-ing: perks and pitfalls , 2023. 1, 5 [34] Dong Shu, Haiyan Zhao, Jingyu Hu, Weiru Liu, Ali Payani, Lu Cheng, and Mengnan Du. Large vision-language model alignment and misalignment: A survey through the lens of explainability. arXiv preprint arXiv:2501.01346 , 2025. 2 [35] Shuyuan Tang, Yiqing Zhou, Jintao Li, Chang Liu, and Jinglin Shi. Attention-guided sample-based feature enhance-ment network for crowded pedestrian detection using vision sensors. Sensors , 24(19):6350, 2024. 4, 5 [36] Gemini Team, Rohan Anil, Sebastian Borgeaud, Jean-Baptiste Alayrac, Jiahui Yu, Radu Soricut, Johan Schalkwyk, Andrew M Dai, Anja Hauth, Katie Millican, et al. Gemini: a family of highly capable multimodal models. arXiv preprint arXiv:2312.11805 , 2023. 2 [37] Weiyun Wang, Zhe Chen, Wenhai Wang, Yue Cao, Yangzhou Liu, Zhangwei Gao, Jinguo Zhu, Xizhou Zhu, Lewei Lu, Yu Qiao, et al. Enhancing the reasoning ability of multimodal large language models via mixed preference optimization. arXiv preprint arXiv:2411.10442 , 2024. 6 [38] Sumio Watanabe. Recent advances in algebraic geometry and bayesian statistics. Information Geometry , 7(Suppl 1): 187–209, 2024. 1 [39] An Yang, Anfeng Li, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu, Chang Gao, Chengen Huang, Chenxu Lv, Chujie Zheng, Dayiheng Liu, Fan Zhou, Fei Huang, Feng Hu, Hao Ge, Haoran Wei, Huan Lin, Jia-long Tang, Jian Yang, Jianhong Tu, Jianwei Zhang, Jianxin Yang, Jiaxi Yang, Jing Zhou, Jingren Zhou, Junyang Lin, Kai Dang, Keqin Bao, Kexin Yang, Le Yu, Lianghao Deng, Mei Li, Mingfeng Xue, Mingze Li, Pei Zhang, Peng Wang, Qin Zhu, Rui Men, Ruize Gao, Shixuan Liu, Shuang Luo, Tian-hao Li, Tianyi Tang, Wenbiao Yin, Xingzhang Ren, Xinyu Wang, Xinyu Zhang, Xuancheng Ren, Yang Fan, Yang Su, Yichang Zhang, Yinger Zhang, Yu Wan, Yuqiong Liu, Zekun Wang, Zeyu Cui, Zhenru Zhang, Zhipeng Zhou, and Zihan Qiu. Qwen3 technical report, 2025. 6 [40] Tianyun Yang, Ziniu Li, Juan Cao, and Chang Xu. Mitigat-ing hallucination in large vision-language models via mod-ular attribution and intervention. In Adaptive Foundation Models: Evolving AI for Personalized and Efficient Learn-ing , 2025. 1 [41] Hao Yin, Guangzong Si, and Zilei Wang. Clearsight: Vi-sual signal enhancement for object hallucination mitigation in multimodal large language models. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 14625–14634, 2025. 2, 6 [42] Shukang Yin, Chaoyou Fu, Sirui Zhao, Ke Li, Xing Sun, Tong Xu, and Enhong Chen. A survey on multimodal large language models. National Science Review , 11(12): nwae403, 2024. 5 [43] Jingyi Zhang, Jiaxing Huang, Sheng Jin, and Shijian Lu. Vision-language models for vision tasks: A survey. IEEE transactions on pattern analysis and machine intelligence ,46(8):5625–5644, 2024. 1 [44] Weihong Zhong, Xiaocheng Feng, Liang Zhao, Qiming Li, Lei Huang, Yuxuan Gu, Weitao Ma, Yuan Xu, and Bing Qin. Investigating and mitigating the multimodal halluci-nation snowballing in large vision-language models. In Pro-ceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) , pages 11991–12011, 2024. 2 [45] Kaiyang Zhou, Jingkang Yang, Chen Change Loy, and Ziwei Liu. Learning to prompt for vision-language models. In-ternational Journal of Computer Vision , 130(9):2337–2348, 2022. 1 [46] Lanyun Zhu, Deyi Ji, Tianrun Chen, Peng Xu, Jieping Ye, and Jun Liu. Ibd: Alleviating hallucinations in large vision-language models via image-biased decoding. In Proceedings 4219 of the Computer Vision and Pattern Recognition Conference ,pages 1624–1633, 2025. 1, 2 4220

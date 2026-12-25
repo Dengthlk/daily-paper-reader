@@ -1,0 +1,86 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-bulat-vision-on-request-enhanced-vllm-efficiency-with-sparse-dynamically-selected-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 2,
+      "index": 1,
+      "width": 2925,
+      "height": 3137
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-bulat-vision-on-request-enhanced-vllm-efficiency-with-sparse-dynamically-selected-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 3,
+      "index": 2,
+      "width": 690,
+      "height": 490
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-bulat-vision-on-request-enhanced-vllm-efficiency-with-sparse-dynamically-selected-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 3,
+      "index": 3,
+      "width": 690,
+      "height": 490
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-bulat-vision-on-request-enhanced-vllm-efficiency-with-sparse-dynamically-selected-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 3,
+      "index": 4,
+      "width": 690,
+      "height": 490
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-bulat-vision-on-request-enhanced-vllm-efficiency-with-sparse-dynamically-selected-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 3,
+      "index": 5,
+      "width": 536,
+      "height": 422
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-bulat-vision-on-request-enhanced-vllm-efficiency-with-sparse-dynamically-selected-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 3,
+      "index": 6,
+      "width": 528,
+      "height": 422
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-bulat-vision-on-request-enhanced-vllm-efficiency-with-sparse-dynamically-selected-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 3,
+      "index": 7,
+      "width": 528,
+      "height": 422
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-bulat-vision-on-request-enhanced-vllm-efficiency-with-sparse-dynamically-selected-cvpr-2026-paper/fig-008.webp",
+      "caption": "",
+      "page": 4,
+      "index": 8,
+      "width": 1228,
+      "height": 720
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-bulat-vision-on-request-enhanced-vllm-efficiency-with-sparse-dynamically-selected-cvpr-2026-paper/fig-009.webp",
+      "caption": "",
+      "page": 4,
+      "index": 9,
+      "width": 846,
+      "height": 748
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-bulat-vision-on-request-enhanced-vllm-efficiency-with-sparse-dynamically-selected-cvpr-2026-paper/fig-010.webp",
+      "caption": "",
+      "page": 5,
+      "index": 10,
+      "width": 1024,
+      "height": 768
+    }
+  ]
+}

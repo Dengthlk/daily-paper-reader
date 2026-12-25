@@ -1,0 +1,286 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 1,
+      "index": 1,
+      "width": 479,
+      "height": 377
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 1,
+      "index": 2,
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 1,
+      "index": 3,
+      "width": 411,
+      "height": 411
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 1,
+      "index": 4,
+      "width": 411,
+      "height": 410
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 1,
+      "index": 5,
+      "width": 411,
+      "height": 411
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 1,
+      "index": 6,
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 1,
+      "index": 7,
+      "width": 451,
+      "height": 450
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-008.webp",
+      "caption": "",
+      "page": 1,
+      "index": 8,
+      "width": 410,
+      "height": 411
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-009.webp",
+      "caption": "",
+      "page": 1,
+      "index": 9,
+      "width": 451,
+      "height": 451
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-010.webp",
+      "caption": "",
+      "page": 1,
+      "index": 10,
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-011.webp",
+      "caption": "",
+      "page": 1,
+      "index": 11,
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-012.webp",
+      "caption": "",
+      "page": 1,
+      "index": 12,
+      "width": 451,
+      "height": 451
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-013.webp",
+      "caption": "",
+      "page": 3,
+      "index": 13,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-014.webp",
+      "caption": "",
+      "page": 4,
+      "index": 14,
+      "width": 988,
+      "height": 992
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-015.webp",
+      "caption": "",
+      "page": 4,
+      "index": 15,
+      "width": 667,
+      "height": 331
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-016.webp",
+      "caption": "",
+      "page": 4,
+      "index": 16,
+      "width": 678,
+      "height": 199
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-017.webp",
+      "caption": "",
+      "page": 4,
+      "index": 17,
+      "width": 680,
+      "height": 259
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-018.webp",
+      "caption": "",
+      "page": 4,
+      "index": 18,
+      "width": 1947,
+      "height": 684
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-019.webp",
+      "caption": "",
+      "page": 4,
+      "index": 19,
+      "width": 680,
+      "height": 274
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-020.webp",
+      "caption": "",
+      "page": 4,
+      "index": 20,
+      "width": 989,
+      "height": 992
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-021.webp",
+      "caption": "",
+      "page": 4,
+      "index": 21,
+      "width": 680,
+      "height": 189
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-022.webp",
+      "caption": "",
+      "page": 4,
+      "index": 22,
+      "width": 680,
+      "height": 210
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-023.webp",
+      "caption": "",
+      "page": 4,
+      "index": 23,
+      "width": 717,
+      "height": 325
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-024.webp",
+      "caption": "",
+      "page": 7,
+      "index": 24,
+      "width": 613,
+      "height": 612
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-025.webp",
+      "caption": "",
+      "page": 7,
+      "index": 25,
+      "width": 500,
+      "height": 500
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-026.webp",
+      "caption": "",
+      "page": 7,
+      "index": 26,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-027.webp",
+      "caption": "",
+      "page": 7,
+      "index": 27,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-028.webp",
+      "caption": "",
+      "page": 7,
+      "index": 28,
+      "width": 664,
+      "height": 664
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-029.webp",
+      "caption": "",
+      "page": 7,
+      "index": 29,
+      "width": 613,
+      "height": 612
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-030.webp",
+      "caption": "",
+      "page": 7,
+      "index": 30,
+      "width": 512,
+      "height": 513
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-031.webp",
+      "caption": "",
+      "page": 7,
+      "index": 31,
+      "width": 512,
+      "height": 513
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-032.webp",
+      "caption": "",
+      "page": 7,
+      "index": 32,
+      "width": 512,
+      "height": 513
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-033.webp",
+      "caption": "",
+      "page": 7,
+      "index": 33,
+      "width": 612,
+      "height": 613
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-034.webp",
+      "caption": "",
+      "page": 7,
+      "index": 34,
+      "width": 612,
+      "height": 613
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhu-textpecker-rewarding-structural-anomaly-quantification-for-enhancing-visual-text-rendering-cvpr-2026-paper/fig-035.webp",
+      "caption": "",
+      "page": 7,
+      "index": 35,
+      "width": 500,
+      "height": 501
+    }
+  ]
+}

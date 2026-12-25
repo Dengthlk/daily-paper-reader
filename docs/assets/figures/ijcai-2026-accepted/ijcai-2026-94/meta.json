@@ -1,0 +1,78 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/ijcai-2026-accepted/ijcai-2026-94/fig-001.webp",
+      "caption": "",
+      "page": 1,
+      "index": 1,
+      "width": 6069,
+      "height": 2469
+    },
+    {
+      "url": "assets/figures/ijcai-2026-accepted/ijcai-2026-94/fig-002.webp",
+      "caption": "",
+      "page": 1,
+      "index": 2,
+      "width": 500,
+      "height": 375
+    },
+    {
+      "url": "assets/figures/ijcai-2026-accepted/ijcai-2026-94/fig-003.webp",
+      "caption": "",
+      "page": 4,
+      "index": 3,
+      "width": 1256,
+      "height": 389
+    },
+    {
+      "url": "assets/figures/ijcai-2026-accepted/ijcai-2026-94/fig-004.webp",
+      "caption": "",
+      "page": 4,
+      "index": 4,
+      "width": 500,
+      "height": 333
+    },
+    {
+      "url": "assets/figures/ijcai-2026-accepted/ijcai-2026-94/fig-005.webp",
+      "caption": "",
+      "page": 4,
+      "index": 5,
+      "width": 1256,
+      "height": 390
+    },
+    {
+      "url": "assets/figures/ijcai-2026-accepted/ijcai-2026-94/fig-006.webp",
+      "caption": "",
+      "page": 4,
+      "index": 6,
+      "width": 1259,
+      "height": 394
+    },
+    {
+      "url": "assets/figures/ijcai-2026-accepted/ijcai-2026-94/fig-007.webp",
+      "caption": "",
+      "page": 4,
+      "index": 7,
+      "width": 314,
+      "height": 436
+    },
+    {
+      "url": "assets/figures/ijcai-2026-accepted/ijcai-2026-94/fig-008.webp",
+      "caption": "",
+      "page": 4,
+      "index": 8,
+      "width": 314,
+      "height": 431
+    },
+    {
+      "url": "assets/figures/ijcai-2026-accepted/ijcai-2026-94/fig-009.webp",
+      "caption": "",
+      "page": 4,
+      "index": 9,
+      "width": 314,
+      "height": 431
+    }
+  ]
+}

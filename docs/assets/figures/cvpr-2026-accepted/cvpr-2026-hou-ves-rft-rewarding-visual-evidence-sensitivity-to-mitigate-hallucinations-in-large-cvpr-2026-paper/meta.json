@@ -1,0 +1,70 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-hou-ves-rft-rewarding-visual-evidence-sensitivity-to-mitigate-hallucinations-in-large-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 1,
+      "index": 1,
+      "width": 728,
+      "height": 446
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-hou-ves-rft-rewarding-visual-evidence-sensitivity-to-mitigate-hallucinations-in-large-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 1,
+      "index": 2,
+      "width": 1083,
+      "height": 720
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-hou-ves-rft-rewarding-visual-evidence-sensitivity-to-mitigate-hallucinations-in-large-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 4,
+      "index": 3,
+      "width": 500,
+      "height": 309
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-hou-ves-rft-rewarding-visual-evidence-sensitivity-to-mitigate-hallucinations-in-large-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 4,
+      "index": 4,
+      "width": 475,
+      "height": 272
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-hou-ves-rft-rewarding-visual-evidence-sensitivity-to-mitigate-hallucinations-in-large-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 4,
+      "index": 5,
+      "width": 960,
+      "height": 274
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-hou-ves-rft-rewarding-visual-evidence-sensitivity-to-mitigate-hallucinations-in-large-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 4,
+      "index": 6,
+      "width": 700,
+      "height": 400
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-hou-ves-rft-rewarding-visual-evidence-sensitivity-to-mitigate-hallucinations-in-large-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 4,
+      "index": 7,
+      "width": 640,
+      "height": 426
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-hou-ves-rft-rewarding-visual-evidence-sensitivity-to-mitigate-hallucinations-in-large-cvpr-2026-paper/fig-008.webp",
+      "caption": "",
+      "page": 8,
+      "index": 8,
+      "width": 960,
+      "height": 640
+    }
+  ]
+}

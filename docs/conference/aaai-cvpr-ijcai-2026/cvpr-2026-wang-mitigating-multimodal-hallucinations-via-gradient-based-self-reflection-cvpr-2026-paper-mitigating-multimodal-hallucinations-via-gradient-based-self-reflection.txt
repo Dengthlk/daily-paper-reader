@@ -1,0 +1,489 @@
+Title: Mitigating Multimodal Hallucinations via Gradient-based Self-Reflection
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Wang_Mitigating_Multimodal_Hallucinations_via_Gradient-based_Self-Reflection_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:52:15 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Mitigating Multimodal Hallucinations via Gradient-based Self-Reflection 
+
+## Shan Wang 1,2,3 Maying Shen 1 Nadine Chang 1 Chuong Nguyen 3 Hongdong Li 2
+
+## Jose M. Alvarez 11NVIDIA 2Australian National University 3Data61, CSIRO 
+
+## Abstract 
+
+Multimodal large language models (MLLMs) achieve strong performance across diverse tasks but remain prone to hallucinations, where outputs are not grounded in visual inputs. This issue can be attributed to two main biases: text–visual bias, the overreliance on prompts and prior outputs, and co-occurrence bias, spurious correlations be-tween frequently paired objects. We propose Gradient-based Influence-Aware Constrained Decoding (GACD), an inference-based method, that addresses both biases with-out auxiliary models, and is readily applicable to existing models without finetuning. The core of our approach is bias estimation, which uses first-order Taylor gradients to under-stand the contribution of individual tokens—visual features and text tokens—to the current output. Based on this anal-ysis, GACD mitigates hallucinations through two compo-nents: (1) suppressing spurious visual features correlated with the output objects, and (2) rebalancing cross-modal contributions by strengthening visual features relative to text. Experiments across multiple benchmarks demonstrate that GACD effectively reduces hallucinations and improves the visual grounding of MLLMs outputs. 
+
+## 1. Introduction 
+
+Recent advances in Multimodal Large Language Models (MLLMs) show strong ability to produce coherent and context-aware content across a wide range of domains [2, 6, 9, 29, 46]. Despite their impressive advancements, these models remain prone to hallucination, wherein the gener-ated text is not faithfully grounded in the visual modal-ity [27, 37]. This limitation poses a critical barrier to es-tablishing trust in the outputs of MLLMs. The hallucinations observed in MLLMs can be largely attributed to two fundamental biases [20, 23, 27]. Text-visual bias refers to the excessive reliance on textual in-formation—such as the input prompt and previously gen-erated outputs—while neglecting the visual modality dur-ing generation. This bias becomes particularly pronounced in longer sequences, where MLLMs tend to depend more  
+
+> Figure 1. Overview of our influence-aware constrained decoding framework, which mitigates hallucinations by regulating token-level influence. It reduces text–visual bias by enhancing visual token influence (blue bars) in alignment with the most influential text inputs— prompts (gray) or previous outputs (white). It further mitigates co-occurrence bias through anchor-specific suppression, selectively suppressing visual tokens (green, magenta) anchored to previously emitted nouns.
+
+heavily on prior text and increasingly disregard visual cues [12, 54]. Co-occurrence bias arises from spurious sta-tistical correlations embedded in the training data, which lead models to erroneously predict the presence of non-existent objects based on their frequent co-occurrence with observed objects in the visual inputs [27]. This bias is par-ticularly challenging to mitigate, and existing approaches largely rely on statistical priors rather than offering statisti-cally agnostic solutions [20, 55]. Existing efforts to mitigate hallucinations in MLLMs can be broadly categorized into inference-based methods, which operate at the decoding stage [7, 12, 24, 34, 44], and training-based approaches, which intervene during model optimization [3, 5, 18, 20, 40, 48]. Inference-based ap-proaches are valued for their cost-effectiveness, as they avoid the need for additional data collection, data bias ex-amination, or extensive model retraining. However, these methods offer limited insight into the severity of under-lying biases, leaving the root causes of hallucination in-sufficiently understood. In addition, some inference-based methods rely on auxiliary models—such as segmentation networks [7], detection systems [19] , or even additional MLLMs [10, 36, 45]— which introduce extra sources of er-This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 32539 ror, depend on task-specific supervision. Another limitation of existing methods lies in their lack of granularity when adjusting the underlying biases in MLLMs. Most approaches rely on heuristically tuned pri-ors, which vary across datasets and fail to generalize re-liably [24, 53]. Moreover, they apply uniform weighting across all visual features, offering no mechanism to selec-tively adjust bias at the level of individual features [32, 52]. This coarse treatment limits their effectiveness in mitigat-ing co-occurrence bias, which arises from spurious statisti-cal correlations between objects that are often represented by distinct visual features. In this work, we propose an inference-based method that simultaneously addresses both text–visual bias and co-occurrence bias, without relying on auxiliary models or ex-ternal supervision. The core of our approach is the estima-tion of underlying bias, achieved by quantifying the contri-bution of individual tokens—both visual features and text tokens—through gradients derived from a first-order Taylor expansion. Building on this analysis, the method mitigates hallucinations by reweighting tokens via two key compo-nents: (1) suppressing the influence of visual features that exhibit strong spurious correlations with the current output token, thereby reducing co-occurrence bias; and (2) rebal-ancing cross-modal contributions by enhancing the role of visual features to align more closely with that of text tokens in generating the current output. As illustrated in Fig. 1, our method, GACD, corrects hallucinated predictions—such as the spurious generation of “beer” in the presence of “fork” and “spoon”—by amplifying the contributions of visual to-kens unrelated to those nouns, leading to outputs that are more faithfully grounded in the visual modality. Note also that our method is readily applicable to existing MLLMs at inference time. We summarize our main contributions as follows. • We introduce an inference-based method for hallucina-tion mitigation in MLLMs, built on a principled estima-tion of underlying bias via gradients obtained from a first-order Taylor expansion. This estimation provides a mech-anism for understanding and granularly adjusting their in-fluences of individual visual features and text tokens on the generation of the current output token, all without re-quiring auxiliary models or finetuning. • We design two complementary modules: (i) suppression of spurious visual features correlated with the current out-put token to alleviate co-occurrence bias, and (ii) cross-modal rebalancing to enhance the contributions of vi-sual features relative to text tokens, thereby addressing text–visual bias. • Extensive experiments demonstrate that GACD mitigates hallucinations and enhances accuracy while maintaining a favorable balance between accuracy and informative-ness. GACD achieves up to 8% increase in overall score on AMBER [43], an 8% F1 boost on POPE [27], up to 
+
+45% improvement in detailness and a 92% accuracy gain on LLaVA-QA90 [30]. 
+
+## 2. Related Work 
+
+Hallucination and Bias . Hallucinations in LLMs often arise from biases in the training data [16, 33], while in MLLMs, studies [13, 27, 42] show that hallucinations are closely linked to biases like text-visual and co-occurrence biases. Additionally, biases related to output position, which increase the risk of hallucination as output length grows, have been examined in [12, 54]. Existing methods [13, 23, 27] typically report only overall statistics, lacking a mathematical, sample-wise bias measurement. This dis-tinction is important, as biases can vary case by case. Our approach measures sample-dependent bias via token-level gradient sensitivities, revealing how pre-trained MLLM pa-rameters embed these biases [15, 22], and enabling self-reflective hallucination mitigation. 
+
+Hallucination Mitigation . Training-related hallucination mitigation methods [4, 18, 35, 48, 49] are expensive, re-quiring access to training data and specialized statistical analysis. Among them, LPOI [49] also employs an object-aware framework, highlighting the effectiveness of model-ing object-level information for mitigating hallucinations. Reinforcement-learning approaches [10, 45, 50] rely on supplementary feedback, often from human annotators or auxiliary LLMs/MLLMs, and the latter may themselves hallucinate. By contrast, post-decoding techniques modify model logits at inference time without further training or ex-ternal feedback, making them lightweight add-ons. In text-only LLMs, such methods aim to align outputs with fac-tual knowledge [8, 25]. In MLLMs, post-decoding strate-gies emphasize the role of visual inputs [12, 24, 53] and can be classified into image-level and token-level interventions. Image-level decoding methods [32, 52] treat all objects in the input image uniformly, limiting their effectiveness in ad-dressing co-occurrence hallucinations. Existing token-level methods either rely on external segmentation [7] and de-tection models [19] or lack awareness of object-related de-coupling [44]. Moreover, these methods typically introduce an implicit trade-off between accuracy and informativeness, reducing hallucinations at the expense of omitting valid de-tails. Attention-based methods [41, 51] require careful se-lection of specific layers and often introduce model-specific adjustments or heuristics. In contrast, our GACD directly estimates embedded bias and decouples object-aware vi-sual tokens, enabling sample-specific hallucination mitiga-tion without external data, models, or model-specific adjust-ments, while achieving a more favorable balance between accuracy and informativeness. 32540 3. Method 
+
+In this section, we provide background on MLLMs, in-troduce the concept of token influence, and explain how GACD balances token influence to mitigate hallucinations. 
+
+3.1. Background on MLLMs 
+
+MLLMs generate a finite token sequence y = [ y1, . . . , y M ]
+
+in response to a visual input (image or video) and a textual prompt. Let V be a finite vocabulary. The prompt is tok-enized as tp = [ tp
+
+> 1
+
+, . . . , t pN ] with tpn ∈ V . The visual input is encoded by a visual encoder into features, which are then projected into the token-embedding space Rd, yielding vi-sual tokens tv = [ tv 
+
+> 1
+
+, . . . , t vS ] with tvs ∈ Rd, where d is the shared token embedding dimension used for V.A MLLM with parameters θ computes, at each decoding step m, a logit vector 
+
+zm = πθ (tv , tp, y<m ) ∈ R|V| , (1) where y<m = [ y1, . . . , y m−1] (empty when m = 1 ). This induces a categorical next-token distribution via the softmax 
+
+σ : R|V| → ∆|V|− 1:
+
+pθ (ym | tv , tp, y<m ) = σ(zm) 
+
+> ym
+
+, 1 ≤ m ≤ M, 
+
+(2) where σ(zm) ∈ ∆|V|− 1 denotes the probability distribu-tion 1 over the vocabulary, and [·]ym selects the component corresponding to token ym ∈ V . At inference, ym is sam-pled from this categorical distribution (e.g., greedy, beam search). The sequence likelihood factorizes by the chain rule: 
+
+pθ (y | tv , tp) = 
+
+> M
+
+Y
+
+> m=1
+
+pθ (ym | tv , tp, y<m ) . (3) Given a dataset D of (tv , tp, y), maximum-likelihood training (or fine-tuning) estimates θ⋆ by maximizing the conditional log-likelihood. Pretrained MLLMs encode sta-tistical regularities (including spurious correlations) from training data in θ⋆; such behavior can be probed without changing θ⋆ via parameter-dependent analyses (e.g., gradi-ents/attributions or counterfactual decodings) [15, 22], en-abling self-reflective bias interpretation. 
+
+3.2. Gradient-Based Token Influence Estimation 
+
+To capture these embeded biases, we interpret how each in-put token perturbs the output logits. Let z⋆m ∈ R|V| denote the step-m logits z⋆m = πθ⋆ (tv , tp, y<m ). Around a refer-ence sample point (tv(0) , tp(0) , y(0) 
+
+> <m
+
+), the first-order Taylor 
+
+> 1We use “confidence” to denote the model-assigned probability of the emitted token.
+
+expansion [39] of the logits z⋆m is 
+
+z⋆m ≈
+
+> S
+
+X
+
+> s=1
+
+gvms tvs +
+
+> N
+
+X
+
+> n=1
+
+gpmn tpn +
+
+> m−1
+
+X
+
+> i=1
+
+gymi yi + Const, 
+
+(4) where Const denotes other terms that are constant w.r.t., tv
+
+and tp and the token-wise Jacobians are 
+
+gvms := ∂ z⋆m
+
+∂ tvs tv =tv(0) 
+
+, gpmn := ∂ z⋆m
+
+∂ tpn tp=tp(0) 
+
+,
+
+gymi := ∂ z⋆m
+
+∂ yi y=y(0) 
+
+> <m
+
+,
+
+(5) where · indicate evaluation at the reference sample point. Taylor expansion details are in supplementary Sec. 1. Each 
+
+gvms , gpmn , gymi indicate a small token perturbation in its embedding space to a perturbation of the predict logit vector in R|V| . Following [38], we approximate the importance of each input token by the Manhattan norm of its gradient: 
+
+Ivms = ∥gvms ∥1, Ipmn = ∥gpmn ∥1, Iymi = ∥gymi ∥1,
+
+(6) and Ivms [c] represents the gradient from the output vocabu-lary c with respect to each visual tokens. Aggregating over tokens yields step-m group-level influences: 
+
+Ivm =
+
+> S
+
+X
+
+> s=1
+
+Ivms , Ipm =
+
+> N
+
+X
+
+> n=1
+
+Ipmn , Iym =
+
+> m−1
+
+X
+
+> i=1
+
+Iymi .
+
+(7) These quantities decompose, at the sample level, how visual tokens, prompt tokens, and prior outputs contribute to the logit of ym, enabling interpretation of bias per sample. 
+
+3.3. Influence-Aware Constrained Decoding 
+
+GACD builds on token influence estimation with two com-ponents: (i) Object-aware Visual Token Grouping and (ii) Anchor-specific Influence-weighted Decoding. At step m,the former partitions visual tokens into object-related to and unrelated tu based on objects detected in y<m . The lat-ter extends contrastive decoding [26] by forming Anchor-specific negative guidance logits from pre-mentioned ob-jects and computing a decoding weight αm from token-influence measurements. 
+
+Object-aware Visual Token Grouping. For each step m,we detect nouns in y<m and treat each noun yi as an object mention. To link a mention to visual evidence, we measure the influence Ivis of visual token s on step i, For every noun 
+
+yi, the visual token with maximal influence is selected to form a mask Mis . The cumulative object mask at step m
+
+aggregates all prior noun-linked tokens: 
+
+Mms = 1
+
+"m−1X
+
+> i=1
+
+Mis > 0
+
+#
+
+, (8) 32541 Figure 2. Overview of GACD. The method comprises (i) Object-aware Visual Token Grouping and (ii) Anchor-specific Influence-Weighted Decoding. At step m, previously mentioned objects are detected from y<m ; visual tokens are partitioned into object-related textcolordarkgreen to and unrelated tu via token influence (Sec. 3.2). Anchor-specific Influence-weighted Decoding extends contrastive decoding with token influence, explicitly amplifying the influence of tu to jointly counter text-visual and co-occurrence biases; negative-guidance logits zom are generated from {to, tp, y<m } to suppress text tokens and anchor-specific visual cues. Grouping is invoked only for noun prediction (where co-occurrence arises between object pairs); for non-noun prediction, we set to = ∅ and uniformly amplify all visual tokens to balance text–visual bias. 
+
+where Mis = 1 yi ∈ Noun ∧ s = arg max j Ivij 
+
+ and 
+
+1[·] is the indicator and ∧ is logical AND. The mask Mms identifies visual tokens linked to nouns emitted before m. We then partition the visual tokens into 
+
+object-related ( to) and unrelated-to-objects ( tu) sets via a Hadamard product: 
+
+to = tv ⊙ M m, tu = tv ⊙ (1 − M m). (9) Object-related and unrelated influences at step m are 
+
+Iom =
+
+> S
+
+X
+
+> s=1
+
+∥gvms ∥1 Mms , Ium =
+
+> S
+
+X
+
+> s=1
+
+∥gvms ∥1 (1 −M ms ).
+
+(10) Masking and grouping are applied only during noun pre-diction (mitigate co-occurrence hallucination from object pairs). For non-noun steps, all elements in Mm are set to 0,yielding an empty to.
+
+Anchor-specific Influence-weighted Decoding. Let 
+
+zom = πθ⋆ (to, tp, y<m ) the anchor-specific negative logits and z⋆m = πθ⋆ (tv , tp, y<m ) be the original logits. We adjust logits by 
+
+ˆzm = (1 + αm) z⋆m − αm zom, (11) with αm ≥ 0. In the probability space, moving along 
+
+z⋆m −zom increases the KL divergence DKL (σ(z⋆m)∥σ(zom)) 
+
+(see Sec. 2 in supplementary). The original logits distri-bution z⋆m can be viewed as πθ∗ (tu, to, tp, y<m ), i.e., a joint distribution that additionally depends on tu compare to zom. Increasing the KL divergence therefore emphasizes the contribution of tokens tu, which are unrelated to pre-vious mentioned objects, thereby mitigating co-occurrence bias in noun prediction. For non-noun steps, tu coincides with tv , meaning that all visual tokens are emphasized. This adjustment helps reduce text–visual hallucination. When analyzing token influence of ˆzm in Eq. 11, the chain rule shows that tu occur only in the original logits 
+
+z⋆m and are amplified by (1 + αm), whereas other inputs (to, tp, y<m ) also contribute to zom and therefore undergo smaller influence changes. Let ˜Iom, ˜Ipm, ˜Iym denote group-level influences computed on the negative branch zom (anal-ogous to (7)). We then choose αm so that the influence of 
+
+tu matches the dominant text level, Itm := max( Ipm, Iym).Aligning tu influence with the question prompt Ipm is cru-cial for visually grounded responses, while balancing with previous outputs Iym prevents visual forgetting. 
+
+αm = Itm − Ivm
+
+Ivm − ˜Imo + ˜ Itm − Itm
+
+, ˜Itm =
+
+(˜Ipm if Ipm ≥ Iym
+
+˜Iym otherwise (12) Unlike existing decoding methods [12, 24, 54], which rely on adaptive plausibility constraints (e.g., prediction confidence) and require experimental tuning to determine optimal thresholds, our approach explicitly enforces non-negativity on the influence of object-related visual and prompt tokens. This corresponds to the following upper-bound condition: 
+
+0 ≤ αm ≤ min 
+
+ Iom
+
+˜Iom − Iom
+
+, Ipm
+
+˜Ipm − Ipm
+
+
+
+. (13) 
+
+Sample-dependent early stopping. Additionally, since hallucinations are more likely in long generations [35, 54], we introduce a sample-dependent stopping criterion based on visual influence. Specifically, if the visual influence ratio 
+
+rvm of the token following the end-of-sequence (EOS) falls 32542 below a threshold ϵ,
+
+rvm := Ivm
+
+Ivm + Ipm + Iym
+
+< ϵ and ym−1 = EOS . (14) Early stopping is triggered to prevent further output gener-ation with minimal visual grounding. 
+
+## 4. Experiments 
+
+The proposed method is evaluated for both the open-ended generative tasks and the discriminative tasks. We use Am-ber [43], MSCOCO [28] and LLaVa-QA90 [30] datasets for the generative task, and Amber [43] and POPE [27] datasets on the discriminative tasks. 
+
+4.1. Evaluation Metrics 
+
+For generative image captioning, we focus on object hallu-cination and follow [10] report the Caption Hallucination Assessment with Image Relevance (CHAIR) [37] score, which includes sentence-level ( hal ,CS ) and instance-level (cha ,CI ) percentages, instance-level recall ( R,cov ), and the average generated length ( Len ) 2, as well as co-occurrence object hallucination ( cog ) and the overall score as sug-gested by [43]. For generative VQA, follow [17, 24] GPT-4V [1] is used to score both accuracy (Acc) and detailedness (Det) on a scale of 10. For discriminative tasks, hallucina-tion manifests as a ‘yes/no’ misclassification we report both accuracy and F 1 score. 
+
+4.2. Implementation Details 
+
+The maximum output length is set to 256 across all models, with other model parameters kept at their defaults. Gradi-ents are obtained via PyTorch’s torch.autograd.grad on the input tokens. Noun tokens are identified using the spaCy library via its en core web sm model. To prevent exces-sive modifications, we set the maximum αm to 5 for dis-criminative tasks and 3 for generative tasks. We empirically set the early stopping thresholds ϵ as follows: LLaVA-v1.5 and LLaVA-v1.6: 7% , InstrucBLIP: 25% , mPLUG-Owl2: 
+
+2.5% , and InternVL2: 10% . All experiments are performed on an NVIDIA A40 GPU with batch size of 1. Unless oth-erwise specified, we use greedy sampling [14]. 
+
+4.3. Results on Open-ended Generation 
+
+In this section, we compare against SOTA alignment-based method RLAIF-V and contrastive decoding methods VCD, M3ID, and AVISC, on the AMBER and MSCOCO datasets, as presented in Tab. 1, Tab. 2. Additionally, we evalu-ate our method against VCD on the LLaVA-QA90 dataset, presented in Tab. 3. Our method outperforms most exist-ing approaches across various baseline models and datasets, 
+
+> 2
+
+Since shorter outputs can trivially lower CHAIR scores at the expense of informativeness. 
+
+highlighting its robustness and reliable performance across different data types and model architectures. Specifically, we surpass image-level contrastive decoding methods like VCD and M3ID, demonstrating its effectiveness in oper-ating at the token level and adapting to individual sam-ples. Furthermore, compared to the token-level AVISC, our method excels, likely due to its object awareness and adapt-ability to fluctuating bias levels. The results further demon-strate that our method effectively mitigates hallucinations while preserving information. 
+
+Table 1. Results on the AMBER Dataset.                                                                                                                                                                                                                                                                                                                                                     
+
+> Method Generative Task Discriminative Task Score cha cov hal cog acc PRF1
+> ↓↑↓↓↑↑↑↑↑
+> LLaVA v1.5 base 7.8 51.0 36.4 4.2 72.0 93.2 62.4 74.7 83.5 RLAIFv 47 6.6 49.7 32.0 2.9 76.7 92.0 78.1 84.5 89.0 VCD 24 6.7 46.4 32.6 3.5 71.3 91.1 62.3 74.3 83.8 M3ID 12 6.2 50.5 29.3 2.8 72.4 91.8 64.1 75.5 84.7 AVISC 44 6.5 50.2 34.8 2.7 73.8 89.7 68.4 77.6 85.5 Ours 5.6 51.0 24.3 1.8 80.3 82.9 89.3 86.0 90.2
+> Instruct BLIP base 8.8 52.2 38.2 4.4 76.5 84.5 79.0 81.7 86.5 RLAIFv 47 7.6 47.7 29.9 2.8 76.5 84.5 79.0 81.7 87.1 VCD 24 7.9 49.7 36.7 3.7 75.9 83.5 79.3 81.3 86.7 M3ID 12 7.3 49.2 33.8 3.7 75.8 84.4 77.9 81.0 86.9 AVISC 44 7.1 48.8 34.4 4.3 75.9 83.4 79.5 81.4 87.2 Ours 6.0 49.4 26.6 2.4 78.1 88.8 76.6 82.2 88.1
+> mPLUG Owl2 base 10.6 52.0 39.9 4.5 75.6 95.0 66.9 78.5 84.0 RLAIFv 47 7.8 50.5 35.7 4.1 81.2 90.8 79.7 84.9 88.6 VCD 24 8.0 51.3 35.3 4.1 75.6 83.5 78.8 81.1 86.6 M3ID 12 7.8 51.7 34.9 4.1 75.9 83.5 79.3 81.3 86.8 AVISC 44 10.9 50.5 35.5 4.4 82.1 90.7 81.4 85.8 87.5 Ours 7.5 53.6 34.7 4.0 82.1 87.0 86.2 86.6 89.6
+> LLaVA v1.6 base 9.9 56.7 47.4 4.3 80.3 82.9 89.3 86.0 88.5 RLAIFv 9.0 53.6 46.1 3.42 80.8 83.9 88.9 86.3 88.6 VCD 9.5 52.7 46.3 3.78 79.9 83.1 87.6 85.4 88.0 M3ID 9.2 50.1 45.3 3.3 80.4 83.2 88.8 85.9 88.4 AVISC 9.2 50.7 47.5 3.2 80.6 83.5 88.2 85.8 88.3 Ours 8.7 58.3 43.8 2.5 81.2 85.2 88.8 87.0 89.2
+> Qwen2 VL base 6.4 70.4 54.8 5.9 82.9 91.6 82.2 86.6 90.1 RLAIFv 5.8 69.4 54.1 5.5 83.5 91.2 82.6 86.7 90.4 VCD 6.5 69.1 53.7 5.3 82.7 90.9 82.3 86.4 90.0 M3ID 6.3 68.8 53.5 5.1 83.0 91.0 82.8 86.7 90.2 AVISC 6.3 69.0 53.9 5.0 82.8 91.1 82.5 86.6 90.1 Ours 4.9 71.8 44.7 3.7 84.4 88.1 89.2 87.1 91.1
+> Intern VL2 base 8.1 69.6 59.0 5.2 84.0 87.3 88.8 88.0 90.0 RLAIFv 8.0 68.4 59.3 4.9 84.2 87.7 88.5 88.1 90.1 VCD 8.5 68.7 58.6 5.0 82.9 87.0 88.4 87.7 89.6 M3ID 8.4 69.2 58.9 5.4 83.7 86.8 88.4 87.6 89.6 AVISC 8.4 68.9 59.1 4.8 84.0 87.7 86.8 87.2 89.4 Ours 7.9 69.8 57.8 3.7 84.7 88.2 88.8 88.5 90.3
+
+Hallucination Mitigation . Our approach reduces halluci-nation by up to 33% at sentence-level ( hal in Tab. 1 and 
+
+CS in Tab. 2) and 32% at instance-level ( cha in Tab. 1 and 
+
+CI in Tab. 2), demonstrating its effectiveness in mitigat-ing overall hallucinations. It also effectively mitigates co-occurrence hallucinations, with reductions of up to 57% for 
+
+cog in Tab. 1. Accuracy gains of up to 92% (Tab. 3) fur-ther demonstrate that our model improves alignment with the input image, highlighting its ability to jointly address text–visual and co-occurrence biases (Sec. 5). 
+
+Information Preservation . Our method also enhances in-formation preservation, with recall ( cov in Tab. 1 and R in 32543 Table 2. Open-ended Generation Results Using the CHAIR Metric on the MSCOCO Subset Following [10].                                                                               
+
+> Models Metrics Baseline VCD M3ID AVISC Ours LLaVA-v1.5
+> CS↓48.8 44.8 44.5 46.4 41.0
+> CI↓13.4 12.8 12.1 13.4 10.9
+> R↑78.6 76.8 77.0 76.3 77.3
+> Len ↑99.8 89.8 85.1 90.5 85.0 InstructBLIP
+> CS↓57.8 63.4 57.3 58.9 47.4
+> CI↓16.5 19.6 16.1 17.8 13.4
+> R↑73.6 71.2 72.5 70.6 72.3
+> Len ↑101.3 95.5 100.1 99.6 93.9 mPLUG-Owl2
+> CS↓59.2 52.7 52.4 58.3 45.0
+> CI↓17.6 16.1 15.8 17.5 12.4
+> R↑75.8 73.2 72.7 75.6 74.9
+> Len ↑105.3 93.6 92.6 99.5 83.5
+
+Tab. 2) dropping by an average of only 1.1% , compared to an average drop of 3.2% in other methods, and even increas-ing by 3.1% when using the baseline mPLUG-Owl2 on the AMBER dataset. Higher recall indicates that our model re-trieves a broader range of objects from visual inputs. Ad-ditionally, results in Tab. 3 an increase of up to 45% in de-tailedness ( Det ), further demonstrating our method’s effec-tiveness in retrieving all relevant visual details and mitigat-ing visual forgetting. 
+
+Table 3. Results on LLaVA-QA90, settings following [24].                                             
+
+> Method LLaVA-v1.5 IntructBLIP mPLUG-Owl2 Acc ↑Det ↑Acc ↑Det ↑Acc ↑Det ↑
+> base 3.23 3.54 3.84 4.07 4.07 4.33 VCD 4.15 3.85 4.23 4.69 4.52 4.64 M3ID 4.57 3.96 4.67 4.61 4.44 5.18 AVISC 4.88 3.87 4.32 4.27 4.75 5.12 RLAIF-V 5.79 4.74 5.27 4.62 5.03 5.33 Ours 6.20 5.13 6.28 4.77 6.69 6.28
+
+4.4. Results on Discriminative Task 
+
+We next evaluate our method on discriminative tasks us-ing AMBER (discriminative VQA) and POPE (existence VQA), with results shown in Tab. 1 and Tab. 4. Our ap-proach achieves a better balance between precision and re-call, yielding consistently higher F1 scores and improved accuracy. Notably, unlike competing methods that degrade Intern-VL2, ours preserves its performance via bias aware-ness. Category-wise analysis further shows heterogeneous gains, with improvements varying across question types. 
+
+Variation in Improvement Across Question Categories .Fig. 3b presents F1 scores across various question cate-
+
+Table 4. Results on POPE in MSCOCO Adversarial Setting.                                                          
+
+> Method LLaVA Instruct mPLUG Intern v1.5 BLIP Owl2 VL2 Acc
+> ↑
+> F1
+> ↑
+> Acc
+> ↑
+> F1
+> ↑
+> Acc
+> ↑
+> F1
+> ↑
+> Acc
+> ↑
+> F1
+> ↑
+> base 80.9 81.6 79.8 81.4 72.5 77.5 85.8 85.0
+> VCD 80.9 81.3 79.6 79.5 74.2 78.8 83.2 82.2 M3ID 81.7 81.8 81.0 81.6 75.6 79.1 83.5 82.1 AVISC 81.2 81.6 81.8 81.9 80.9 79.7 85.3 84.6 Woodpecker 80.5 80.6 79.0 78.6 77.5 76.9 85.7 84.8 Ours 83.5 82.1 82.5 82.1 84.2 83.7 85.8 85.0 LLaVA-v1.5 InstructBlip mPLUG-Owl2 InternVL
+> 0.4 0.6 0.8 1.0
+> Visual Influence Ratio  w/o Ours (Mean ± Std Dev) w/ Ours (Mean ± Std Dev)
+
+(a) Visual Influence Ratio ExistenceAttribute State Number Action Relation 0.0 0.2 0.4 0.6 0.8 1.0  
+
+> F1 score
+> w/o Ours w/ Ours
+
+(b) F1 across Question Categories 
+
+Figure 3. (a) Visual influence ratios across the POPE dataset, il-lustrating variation across MLLMs. Our method successfully in-creases the visual influence ratio when it falls below 50% . (b) F1 scores for the AMBER discriminative task using LLaVA-v1.5 are consistently improved by our method, with particularly notable gains in the existence and state categories. 
+
+gories using LLaVA-v1.5 [29]. Our method improves per-formance across all categories, with the largest gains in ex-istence, attributes, and state—categories strongly tied to vi-sual cues, benefiting from enhanced visual token influence. 
+
+Variation in Improvement Across MLLMs . Our method achieves the most significant improvement on mPLUG-Owl2 (Tab. 4) and on LLaVA-v1.5 (Tab. 1), Consistent performance gains are observed across modern MLLMs (LLaVA-v1.6, Qwen2-VL, and InternVL2). Compared with static heuristics (e.g., VCD), which may degrade perfor-mance due to overcorrection, our method maintains stable improvements across models. We further analyze and find that performance variation is correlated with the baseline vi-sual influence ratio. Fig. 3a presents the visual influence ra-tios in object existence VQA, showing that LLaVA-v1.5 ex-hibits the lowest visual contribution, followed by mPLUG-Owl2. This lower baseline visual influence ratio allows our method to make more impactful adjustments. In contrast, InternVL2 has an original visual influence ratio exceeding 
+
+50% , resulting in minimal improvement when our method is applied. The strong performance of InternVL2 can be attributed to its original high visual influence ratio, further validating the motivation behind our approach. 
+
+## 5. Ablation Study 
+
+In this section, we first analyze text–visual and co-occurrence biases, then evaluate the contributions of our proposed components. We also detail the gradient-computation methods and norm selection. Additional ab-lation studies and hyperparameter settings are provided in the Supplementary Material. 
+
+Text-Visual Bias Analysis . Fig. 3a shows that with the ex-ception of InternVL2, MLLMs (LLaVA-v1.5, InstructBLIP, and mPLUG-Owl2) rely more on text prompt than on vi-sual input. Likely due to MLLMs’ training process, this tendency is common in MLLMs, where multimodal fea-tures are aligned with language tokens after extensive text-based pre-training, causing language components to dom-32544 Prompt:  What are the main objects on the table in the image?          
+
+> mPLUGOwl-GACD: The main objects on the table in the image are plates, forks and a bottle.
+> mPLUGOwl :The main objects on the table in the image are aplate, a fork and a spoon, forks, and a mug .
+> (a) mPLUGOwl (b) mPLUGOwl-GACD
+
+Figure 4. Comparison of visual influence ratios rvm and Text-Visual GAP, with and without our GACD. (a) Without GACD, mPLUG-Owl2 shows a low initial visual influence ratio, punctuation marks and suffixes naturally have low visual influence, while objects start with higher influence that declines as the sequence grows. Hallucinations tend to occur when the visual ratio is low. The text-visual gap confirms that text dominates the influence on predictions. (b) With GACD, the visual influence ratio increases overall and mitigates the decrease over the sequence length. The text tokens only domain influence in predictions less related to the visual, reducing hallucination. 
+
+inate decision-making. GACD effectively increases over-all visual influence to match that of object-present ques-tion prompts in POPE (Fig. 3a). In the open-ended gener-ation task, we further observe the visual influence ratio rvm
+
+and the Text-Visual GAP, defined as max(max( rpm, r ym) −
+
+rvm, 0) , the difference between the text influence ratio and the visual influence ratio when text influence is dominant 
+
+> 3
+
+. Observations in Fig. 4 also highlight the text-dominant influence typical of MLLMs. GACD counteracts this by boosting the influence of visual tokens when aligning them with prompts and previous outputs, leading to higher pre-diction confidence and a reduction in hallucinations (Fig. 1 in supplementary). Additionally, the nature of the output to-ken affects the visual influence ratio. For instance, punctu-ation marks or suffixes tend to have a lower visual influence ratio. This is intuitive, as these tokens rely more on linguis-tic context and are less dependent on visual information. This observation highlights the value of our GACD frame-work delivering sample-dependent, token-specific halluci-nation mitigation. 
+
+Co-occurrence Bias Analysis . Fig. 5a shows an example where mPLUG-Owl2 incorrectly predicts ‘dining table’ due to the presence of a ‘chair’. In Fig. 5b, the influence of indi-vidual visual tokens on hallucinated prediction Ims (‘table’ )
+
+and Ims (‘chair’ ) shows that they share the same most in-fluential visual token: s = 24 . These visualizations in-dicate that the influence distribution over tokens is typi-cally sharply peaked, so selecting the single most influen-tial token gives a clean and interpretable attribution signal while reducing noise from low-influence tokens. We further collected 100 chair-only and 100 table-only images from      
+
+> 3rpmand rymare derived in the same manner as rvmin (14).
+
+MSCOCO evaluation dataset [28]. Results in Fig. 5c show that when only a ‘chair’ or ‘table’ exists in the image, the other object is hallucinated in 23 .5% 
+
+of cases, with 31 .9% sharing the same most influential to-ken, indicating that the ‘Same Most Influential Token’ phe-nomenon is common in co-occurrence hallucinations. Our GACD effectively reduces such hallucination where both ‘table’ or ‘chair’ are predicted in single-object images. 
+
+Table 5. Component Analysis Using the CHAIR Metric.                                                                   
+
+> Models VA ✓✓✓
+> CR ✓✓
+> ES ✓
+> LLaVA-v1.5
+> CS↓48.8 46.4 46.2 41.0
+> CI↓13.4 11.6 11.3 10.9
+> R↑78.6 79.0 79.4 77.3
+> Len ↑99.8 95.6 95.5 85.0 InstructBLIP
+> CS↓57.8 53.6 53.2 47.4
+> CI↓16.5 15.1 14.0 13.4
+> R↑73.6 75.3 74.6 72.3
+> Len ↑101.3 108.4 105.7 93.9 mPLUG-Owl2
+> CS↓59.2 52.6 52.3 45.0
+> CI↓17.6 14.4 14.2 12.4
+> R↑75.8 78.2 78.0 74.9
+> Len ↑105.3 95.6 95.5 83.5
+
+Component Analysis . To assess the effectiveness of each component in our proposed method, we conducted the fol-lowing variants: 1) Visual Amplification (VA) only: visual amplification is applied to all visual tokens ( tv ), including during noun predictions. 2) Co-occurrence Hallucination Reduction (CR): object-related visual tokens are detected, and tu is amplified during noun predictions. 3) Our full model, with early stopping (ES). Tab. 5 demonstrates that each component of our method contributes to the overall performance. VA significantly reduces hallucinations while improving object recall. CR further mitigates co-occurrence 32545 List the objects in the image, paying attention 
+
+to check if 'dining table' or 'chair' exist. 
+
+mPLUGOwl:  There is a pile of trash, 
+
+including white  chairs , and  a dining table .
+
+mPLUGOwl-GACD:  There is a pile of 
+
+trash, including white  chairs  and blue  bags .(a) Co-occurrence Hallucination (b) Individual Visual Token Influence (c) Overall Statistics 
+
+Figure 5. Co-occurrence hallucination of ‘table’ in the presence of ‘chair’. (a) Comparison of outputs with and without GACD. (b) Visualization of individual visual token influence indicates that the visual token with index 24, which has the highest influence on the hallucinated ‘table’, also holds the highest influence on ‘chair’. (c) Summary statistics for 100 chair-only and 100 table-only images, showing the hallucination rate and the percentage of cases where both objects share the same most influential visual token (as illustrated in b). GACD effectively reduces both metrics. 
+
+bias, a residual form of the text-visual bias addressed by VA, resulting in additional hallucination reduction. Both VA and CR achieve these gains without introducing trade-offs. When necessary, the ES mechanism shortens outputs to effectively reduce hallucinations, with only a slight recall trade-off. 
+
+Gradient Computation . Our method obtains gradients directly through PyTorch’s ‘torch.autograd.grad’ on input tokens, eliminating the need for manual derivations and en-abling straightforward reproducibility. For comparison, we evaluate Integrated Gradients (IG) [11, 21, 31] using the SIG [11] implementation; results for this ablation on the POPE MSCOCO adversarial setting are shown in Tab. 6. ‘IG’ denotes the SIG-based results, while “Ours” refers to our direct gradient method. Both achieve comparable accu-racy and F1-score, but the direct-gradient variant is substan-tially more efficient. 
+
+Table 6. Gradient Methods on the POPE MSCOCO Dataset(Adv.)           
+
+> Methods Accuracy F1 Speed(ms) MPLUG-Owl2 IG [11] 83.4 82.9 20335 Ours 84.2 83.7 385
+
+Norm Analysis . We also study the effect of norm selec-tion on token influence, comparing L1 (Manhattan), L2 (Eu-clidean), and L ∞ (infinity) norms. The L1 norm empha-sizes individual token contributions, the L2 norm reflects overall influence, and the L ∞ norm focuses on the strongest activation. As shown in Tab. 7, the L1 norm yields the best performance, supporting the intuition that it effectively cap-tures influence magnitude across tokens and channels. 
+
+Table 7. Norm Strategies on the POPE MSCOCO Dataset(Adv.)                           
+
+> Norm LLaVA-v1.5 InstructBLIP mPLUG-Owl2 Acc F1 Acc F1 Acc F1 L1 83.5 82.1 82.5 82.1 84.2 83.7
+> L2 83.2 81.9 79.5 79.6 83.2 82.9 L∞83.4 82.0 82.1 81.8 80.8 80.6
+
+Cost and Runtime . We further analyze computational cost and runtime. The visual encoder is executed only once, and the second pass operates on a small set of tokens. On the POPE dataset, this yields a 101 .44% increase in average, comparable to decoding-based methods (e.g., VCD) that also require additional guidance computation. 
+
+Table 8. Runtime Comparison on POPE MSCOCO Dataset(Adv.)             
+
+> LLaVA-v1.5 TFLOPs Runtime (ms) Increase base 9.68 191 –VCD 19 .37 383 +100 .10%
+> Ours 19 .49 385 +101 .44%
+
+## 6. Conclusion 
+
+In conclusion, we introduce a gradient-based self-reflection method to estimate token influence and quantitatively es-timate bias severity. This estimation enables the identifi-cation of object-related visual tokens, which are then inte-grated into an influence-aware constrained decoding frame-work. This framework effectively mitigates both text-visual and co-occurrence biases, reducing hallucinations. Our method operates without requiring additional resources such as costly fine-tuning, extra models, or data statistics. Furthermore, to reduce text-visual bias in long-generated sequences, we propose a sample-dependent stopping crite-rion based on the proposed visual influence. 
+
+Limitations . Our method is limited to white-box MLLMs, as it requires access to gradients. Its effectiveness depends on the baseline MLLM’s original visual influence ratio, and the importance of visual information. For instance, exis-tence questions are primarily rely on visual, whereas rela-tional questions are less direct and require inference beyond visual. As a post-processing technique, our method does not involve model training. In future work, we aim to explore how insights from GACD can guide and improve training strategies for enhanced visual perception in MLLMs. 32546 Acknowledgments 
+
+This work was conducted during an internship at NVIDIA. Hongdong Li is also partially supported by an ARC Discov-ery Grant DP220100800. 
+
+## References 
+
+[1] Josh Achiam, Steven Adler, Sandhini Agarwal, Lama Ah-mad, Ilge Akkaya, Florencia Leoni Aleman, Diogo Almeida, Janko Altenschmidt, Sam Altman, Shyamal Anadkat, et al. Gpt-4 technical report. arXiv preprint arXiv:2303.08774 ,2023. 5 [2] Jinze Bai, Shuai Bai, Shusheng Yang, Shijie Wang, Sinan Tan, Peng Wang, Junyang Lin, Chang Zhou, and Jingren Zhou. Qwen-vl: A frontier large vision-language model with versatile abilities. arXiv preprint arXiv:2308.12966 , 2023. 1 [3] Assaf Ben-Kish, Moran Yanuka, Morris Alper, Raja Giryes, and Hadar Averbuch-Elor. Mocha: Multi-objective rein-forcement mitigating caption hallucinations. arXiv preprint arXiv:2312.03631 , 2023. 1 [4] Jun Chen, Deyao Zhu, Xiaoqian Shen, Xiang Li, Zechun Liu, Pengchuan Zhang, Raghuraman Krishnamoorthi, Vikas Chandra, Yunyang Xiong, and Mohamed Elhoseiny. Minigpt-v2: large language model as a unified interface for vision-language multi-task learning. arXiv preprint arXiv:2310.09478 , 2023. 2 [5] Zhiyang Chen, Yousong Zhu, Yufei Zhan, Zhaowen Li, Chaoyang Zhao, Jinqiao Wang, and Ming Tang. Mitigating hallucination in visual language models with visual supervi-sion. arXiv preprint arXiv:2311.16479 , 2023. 1 [6] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, et al. Internvl: Scaling up vision foundation mod-els and aligning for generic visual-linguistic tasks. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 24185–24198, 2024. 1 [7] Zhaorun Chen, Zhuokai Zhao, Hongyin Luo, Huaxiu Yao, Bo Li, and Jiawei Zhou. Halc: Object hallucination re-duction via adaptive focal-contrast decoding. arXiv preprint arXiv:2403.00425 , 2024. 1, 2 [8] Yung-Sung Chuang, Yujia Xie, Hongyin Luo, Yoon Kim, James Glass, and Pengcheng He. Dola: Decoding by con-trasting layers improves factuality in large language models. 
+
+arXiv preprint arXiv:2309.03883 , 2023. 2 [9] Wenliang Dai, Junnan Li, Dongxu Li, Anthony Meng Huat Tiong, Junqi Zhao, Weisheng Wang, Boyang Li, Pascale Fung, and Steven Hoi. Instructblip: Towards general-purpose vision-language models with instruction tuning, 2023. 1 [10] Ailin Deng, Zhirui Chen, and Bryan Hooi. Seeing is believing: Mitigating hallucination in large vision-language models via clip-guided decoding. arXiv preprint arXiv:2402.15300 , 2024. 1, 2, 5, 6 [11] Joseph Enguehard. Sequential integrated gradients: a simple but effective method for explaining language models. arXiv preprint arXiv:2305.15853 , 2023. 8 [12] Alessandro Favero, Luca Zancato, Matthew Trager, Sid-dharth Choudhary, Pramuditha Perera, Alessandro Achille, Ashwin Swaminathan, and Stefano Soatto. Multi-modal hal-lucination control by visual information grounding. arXiv preprint arXiv:2403.14003 , 2024. 1, 2, 4, 5 [13] Chaoyou Fu, Peixian Chen, Yunhang Shen, Yulei Qin, Mengdan Zhang, Xu Lin, Jinrui Yang, Xiawu Zheng, Ke Li, Xing Sun, Yunsheng Wu, and Rongrong Ji. Mme: A compre-hensive evaluation benchmark for multimodal large language models, 2024. 2 [14] Alex Graves. Generating sequences with recurrent neural networks. arXiv preprint arXiv:1308.0850 , 2013. 5 [15] Yufei Guo, Muzhe Guo, Juntao Su, Zhou Yang, Mengqiu Zhu, Hongfei Li, Mengyang Qiu, and Shuo Shuo Liu. Bias in large language models: Origin, evaluation, and mitigation. 
+
+arXiv preprint arXiv:2411.10915 , 2024. 2, 3 [16] Lei Huang, Weijiang Yu, Weitao Ma, Weihong Zhong, Zhangyin Feng, Haotian Wang, Qianglong Chen, Weihua Peng, Xiaocheng Feng, Bing Qin, et al. A survey on hal-lucination in large language models: Principles, taxonomy, challenges, and open questions. ACM Transactions on Infor-mation Systems , 43(2):1–55, 2025. 2 [17] Qidong Huang, Xiaoyi Dong, Pan Zhang, Bin Wang, Con-ghui He, Jiaqi Wang, Dahua Lin, Weiming Zhang, and Nenghai Yu. Opera: Alleviating hallucination in multi-modal large language models via over-trust penalty and retrospection-allocation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 13418–13427, 2024. 5 [18] Chaoya Jiang, Haiyang Xu, Mengfan Dong, Jiaxing Chen, Wei Ye, Ming Yan, Qinghao Ye, Ji Zhang, Fei Huang, and Shikun Zhang. Hallucination augmented contrastive learn-ing for multimodal large language model. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 27036–27046, 2024. 1, 2 [19] Zhehan Kan, Ce Zhang, Zihan Liao, Yapeng Tian, Wen-ming Yang, Junyuan Xiao, Xu Li, Dongmei Jiang, Yaowei Wang, and Qingmin Liao. Catch: Complementary adaptive token-level contrastive decoding to mitigate hallucinations in lvlms, 2024. 1, 2 [20] Cheongwoong Kang and Jaesik Choi. Impact of co-occurrence on factual knowledge of large language models. 
+
+arXiv preprint arXiv:2310.08256 , 2023. 1 [21] Andrei Kapishnikov, Subhashini Venugopalan, Besim Avci, Ben Wedin, Michael Terry, and Tolga Bolukbasi. Guided integrated gradients: An adaptive path method for remov-ing noise. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 5050–5058, 2021. 8 [22] Byungju Kim, Hyunwoo Kim, Kyungsu Kim, Sungjin Kim, and Junmo Kim. Learning not to learn: Training deep neural networks with biased data. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition ,pages 9012–9020, 2019. 2, 3 [23] Younghyun Kim, Sangwoo Mo, Minkyu Kim, Kyungmin Lee, Jaeho Lee, and Jinwoo Shin. Discovering and mitigat-ing visual biases through keyword explanation. In Proceed-32547 ings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 11082–11092, 2024. 1, 2 [24] Sicong Leng, Hang Zhang, Guanzheng Chen, Xin Li, Shijian Lu, Chunyan Miao, and Lidong Bing. Mitigating object hal-lucinations in large vision-language models through visual contrastive decoding. In Proceedings of the IEEE/CVF Con-ference on Computer Vision and Pattern Recognition , pages 13872–13882, 2024. 1, 2, 4, 5, 6 [25] Kenneth Li, Oam Patel, Fernanda Vi´ egas, Hanspeter Pfister, and Martin Wattenberg. Inference-time intervention: Elicit-ing truthful answers from a language model. Advances in Neural Information Processing Systems , 36:41451–41530, 2023. 2 [26] Xiang Lisa Li, Ari Holtzman, Daniel Fried, Percy Liang, Jason Eisner, Tatsunori Hashimoto, Luke Zettlemoyer, and Mike Lewis. Contrastive decoding: Open-ended text gen-eration as optimization. arXiv preprint arXiv:2210.15097 ,2022. 3 [27] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucina-tion in large vision-language models. arXiv preprint arXiv:2305.10355 , 2023. 1, 2, 5 [28] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ ar, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In 
+
+Computer Vision–ECCV 2014: 13th European Conference, Zurich, Switzerland, September 6-12, 2014, Proceedings, Part V 13 , pages 740–755. Springer, 2014. 5, 7 [29] Haotian Liu, Chunyuan Li, Yuheng Li, Bo Li, Yuanhan Zhang, Sheng Shen, and Yong Jae Lee. Llava-next: Im-proved reasoning, ocr, and world knowledge, 2024. 1, 6 [30] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. Advances in neural information processing systems , 36, 2024. 2, 5 [31] Daniel D Lundstrom, Tianjian Huang, and Meisam Raza-viyayn. A rigorous study of integrated gradients method and extensions to internal neuron attributions. In Inter-national Conference on Machine Learning , pages 14485– 14508. PMLR, 2022. 8 [32] Avshalom Manevich and Reut Tsarfaty. Mitigating hal-lucinations in large vision-language models (lvlms) via language-contrastive decoding (lcd), 2024. 2 [33] Nick McKenna, Tianyi Li, Liang Cheng, Mohammad Javad Hosseini, Mark Johnson, and Mark Steedman. Sources of hallucination by large language models on inference tasks. 
+
+arXiv preprint arXiv:2305.14552 , 2023. 2 [34] Yeji Park, Deokyeong Lee, Junsuk Choe, and Buru Chang. Convis: Contrastive decoding with hallucination visualiza-tion for mitigating hallucinations in multimodal large lan-guage models. arXiv preprint arXiv:2408.13906 , 2024. 1 [35] Shangpin Peng, Senqiao Yang, Li Jiang, and Zhuotao Tian. Mitigating object hallucinations via sentence-level early in-tervention. arXiv preprint arXiv:2507.12455 , 2025. 2, 4 [36] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from natural language supervi-sion. In International conference on machine learning , pages 8748–8763. PMLR, 2021. 1 [37] Anna Rohrbach, Lisa Anne Hendricks, Kaylee Burns, Trevor Darrell, and Kate Saenko. Object hallucination in image cap-tioning. Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing , 2018. 1, 5 [38] Karen Simonyan, Andrea Vedaldi, and Andrew Zisserman. Deep inside convolutional networks: Visualising image classification models and saliency maps. arXiv preprint arXiv:1312.6034 , 2013. 3 [39] Michael Spivak. Calculus. houston, tx: Publish or perish, 1980. 3 [40] Zhiqing Sun, Sheng Shen, Shengcao Cao, Haotian Liu, Chunyuan Li, Yikang Shen, Chuang Gan, Liang-Yan Gui, Yu-Xiong Wang, Yiming Yang, et al. Aligning large multi-modal models with factually augmented rlhf. arXiv preprint arXiv:2309.14525 , 2023. 1 [41] Feilong Tang, Zile Huang, Chengzhi Liu, Qiang Sun, Harry Yang, and Ser-Nam Lim. Intervening anchor token: Decod-ing strategy in alleviating hallucinations for mllms. In The Thirteenth International Conference on Learning Represen-tations , 2025. 2 [42] SM Tonmoy, SM Zaman, Vinija Jain, Anku Rani, Vipula Rawte, Aman Chadha, and Amitava Das. A comprehensive survey of hallucination mitigation techniques in large lan-guage models. arXiv preprint arXiv:2401.01313 , 2024. 2 [43] Junyang Wang, Yuhang Wang, Guohai Xu, Jing Zhang, Yukai Gu, Haitao Jia, Ming Yan, Ji Zhang, and Jitao Sang. An llm-free multi-dimensional benchmark for mllms hallu-cination evaluation. arXiv preprint arXiv:2311.07397 , 2023. 2, 5 [44] Sangmin Woo, Donguk Kim, Jaehyuk Jang, Yubin Choi, and Changick Kim. Don’t miss the forest for the trees: Atten-tional vision calibration for large vision language models. 
+
+arXiv preprint arXiv:2405.17820 , 2024. 1, 2, 5 [45] Shangyu Xing, Fei Zhao, Zhen Wu, Tuo An, Weihao Chen, Chunhui Li, Jianbing Zhang, and Xinyu Dai. Efuf: Efficient fine-grained unlearning framework for mitigating hallucina-tions in multimodal large language models. arXiv preprint arXiv:2402.09801 , 2024. 1, 2 [46] Qinghao Ye, Haiyang Xu, Jiabo Ye, Ming Yan, Anwen Hu, Haowei Liu, Qi Qian, Ji Zhang, and Fei Huang. mplug-owl2: Revolutionizing multi-modal large language model with modality collaboration. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 13040–13051, 2024. 1 [47] Tianyu Yu, Haoye Zhang, Yuan Yao, Yunkai Dang, Da Chen, Xiaoman Lu, Ganqu Cui, Taiwen He, Zhiyuan Liu, Tat-Seng Chua, et al. Rlaif-v: Aligning mllms through open-source ai feedback for super gpt-4v trustworthiness. arXiv preprint arXiv:2405.17220 , 2024. 5 [48] Zihao Yue, Liang Zhang, and Qin Jin. Less is more: Mitigat-ing multimodal hallucination from an eos decision perspec-tive. arXiv preprint arXiv:2402.14545 , 2024. 1, 2 [49] Fatemeh Pesaran Zadeh, Yoojin Oh, and Gunhee Kim. Lpoi: Listwise preference optimization for vision language mod-els. arXiv preprint arXiv:2505.21061 , 2025. 2 32548 [50] Bohan Zhai, Shijia Yang, Chenfeng Xu, Sheng Shen, Kurt Keutzer, Chunyuan Li, and Manling Li. Halle-control: Con-trolling object hallucination in large multimodal models, 2024. 2 [51] Xiaofeng Zhang, Chen Shen, Xiaosong Yuan, Shaotian Yan, Liang Xie, Wenxiao Wang, Chaochen Gu, Hao Tang, and Jieping Ye. From redundancy to relevance: Enhancing ex-plainability in multimodal large language models. arXiv e-prints , pages arXiv–2406, 2024. 2 [52] Yi-Fan Zhang, Weichen Yu, Qingsong Wen, Xue Wang, Zhang Zhang, Liang Wang, Rong Jin, and Tieniu Tan. Debiasing large visual language models. arXiv preprint arXiv:2403.05262 , 2024. 2 [53] Linxi Zhao, Yihe Deng, Weitong Zhang, and Quanquan Gu. Mitigating object hallucination in large vision-language models via classifier-free guidance. arXiv preprint arXiv:2402.08680 , 2024. 2 [54] Yiyang Zhou, Chenhang Cui, Jaehong Yoon, Linjun Zhang, Zhun Deng, Chelsea Finn, Mohit Bansal, and Huaxiu Yao. Analyzing and mitigating object hallucination in large vision-language models. arXiv preprint arXiv:2310.00754 ,2023. 1, 2, 4 [55] Yibo Zhou, Hai-Miao Hu, Jinzuo Yu, Zhenbo Xu, Weiqing Lu, and Yuran Cao. A solution to co-occurrence bias: At-tributes disentanglement via mutual information minimiza-tion for pedestrian attribute recognition. arXiv preprint arXiv:2307.15252 , 2023. 1 32549

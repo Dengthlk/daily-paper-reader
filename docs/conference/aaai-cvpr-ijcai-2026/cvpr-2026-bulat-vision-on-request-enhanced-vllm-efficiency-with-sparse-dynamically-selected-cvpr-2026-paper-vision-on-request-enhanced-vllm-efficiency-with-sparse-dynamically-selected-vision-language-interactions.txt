@@ -1,0 +1,264 @@
+Title: VISion On Request: Enhanced VLLM efficiency with sparse, dynamically selected, vision-language interactions
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Bulat_VISion_On_Request_Enhanced_VLLM_efficiency_with_sparse_dynamically_selected_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:52:06 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# VISion On Request: Enhanced VLLM efficiency with sparse, dynamically selected, vision-language interactions 
+
+# Adrian Bulat 1,2* Alberto Baldrati 1∗ Ioannis Maniadis Metaxas 1∗
+
+# Yassine Ouali 1 Georgios Tzimiropoulos 1,31Samsung AI Cambridge 2Technical University of Iasi 3Queen Mary University of London 
+
+# Abstract 
+
+Existing approaches for improving the efficiency of Large Vision-Language Models (LVLMs) are largely based on the concept of visual token reduction. This approach, however, creates an information bottleneck that impairs performance, especially on challenging tasks that require fine-grained understanding and reasoning. In this work, we challenge this paradigm by introducing VISion On Request (VISOR), a method that reduces inference cost without dis-carding visual information. Instead of compressing the im-age, VISOR improves efficiency by sparsifying the interac-tion between image and text tokens. Specifically, the lan-guage model attends to the full set of high-resolution visual tokens through a small, strategically placed set of atten-tion layers: general visual context is provided by efficient cross-attention between text-image, while a few well-placed and dynamically selected self-attention layers refine the vi-sual representations themselves, enabling complex, high-resolution reasoning when needed. Based on this princi-ple, we first train a single universal network on a range of computational budgets by varying the number of self-attention layers, and then introduce a lightweight policy mechanism that dynamically allocates visual computation based on per-sample complexity. Extensive experiments show that VISOR drastically reduces computational cost while matching or exceeding state-of-the-art results across a diverse suite of benchmarks, and excels in challenging tasks that require detailed visual understanding. 
+
+# 1. Introduction 
+
+Large Vision-Language Models (LVLMs) have demon-strated remarkable capabilities in multimodal understand-ing [8, 22, 45]. These systems typically pair a vision encoder (e.g., CLIP [35]) with a large language model (LLM) [16, 42, 45]. The vision encoder maps an input image to dense visual tokens, which are passed through a 
+
+> *Equal contribution
+
+connector module and fed to the LLM alongside the tex-tual prompt/query. Most of LVLM’s computations are due to the large number of visual tokens, a cost that increases sharply with image resolution [22]. To mitigate this, a large volume of work has been proposed that explores the idea of 
+
+token reduction/compression. These works reduce the num-ber of visual tokens by dynamically pruning and/or merging redundant tokens at test-time [1, 7, 44, 47, 53] or by train-ing specialised compressors [4, 10, 14]. While they per-form well on tasks requiring coarse visual understanding, we show that they often incur substantial information loss on complex, high-resolution tasks that require fine-grained visual understanding. See accuracy on “easy” vs “hard” in Fig. 1. This is not surprising as such approaches, by shrink-ing the set of visual tokens, inevitably, create an information bottleneck. In this work, we propose a completely different and or-thogonal path to token compression methods for increas-ing the efficiency of LVLMs. Unlike prior token reduc-tion/compression methods that aim to reduce the number of visual tokens processed by the LVLM, our approach aims to reduce/sparsify the number of computational layers exe-cuted within the LVLM. Specifically, our method strategi-cally executes a limited number of cross-attention and self-attention layers within the LVLM, allowing it to attend and update the full set of visual tokens only at a few selected points during the forward pass. Owing to this property, we coin our method - VISOR, Vision on Request. Our idea builds upon the observation that the query and answer to-kens sparsely interact with the visual tokens [17] on a select few critical layers. A phenomenon that we show to be heav-ily task-dependent, with the location and number of layers and the degree of sparsity varying significantly across tasks, depending on those tasks’ complexity. Overall, we make the following contributions :• Firstly , we decompose the LVLM layer into image-image and text-image (cross-modal) interactions, and show that executing a fairly small number of cheap cross-attention layers for text-image, which operate on the same vision representations , suffices for tasks requiring coarse visual This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 31920 understanding. This alone surpasses prior state-of-the-art methods on a range of vision-language benchmarks in terms of accuracy and speed. • Secondly , we demonstrate that for complex tasks, both prior works and our cross-attention only variant strug-gle to perform fine-grained visual understanding. We at-tribute this to the fact that cross-attention layers enable language tokens to attend to image information, but do not update/modify the visual tokens themselves. To al-leviate this, we introduce and execute a small number of self-attention layers that perform the update of the vi-sual tokens , enabling a gradual refinement from lower to higher-level visual features. • Thirdly , as different tasks and samples require different amounts of visual detail, we first train a single universal network on a range of computational budgets by varying the number of self-attention layers. Then, we propose an 
+
+adaptive inference approach that automatically selects the self-attention layers to be executed on a per-sample basis using a lightweight policy mechanism trained via offline pseudo-labelling. • Fourth , we show that VISOR can be combined with exist-ing token reduction methods to further improve efficiency without compromising performance. • Fifth , we set a new state-of-the-art on a range of vision language benchmarks, excelling in challenging tasks that require detailed visual understanding. See Fig. 1. 
+
+# 2. Closely related work 
+
+Efficient LVLMs via Token Reduction: To address the computational challenges posed by the large number of visual tokens in LVLMs, several approaches have been proposed to reduce the number of tokens processed by the LLM. These methods can be broadly grouped into two categories: dynamic token pruning and merging tech-niques [1, 38, 44, 50, 53], and learned token compression strategies [2, 4, 10, 14, 47]. The former category focuses on dynamically identifying the most important tokens, reduc-ing redundancy by pruning or merging the less relevant to-kens prior to the LLM [38, 47, 50], layer-by-layer within the LLM [7, 41, 44, 46], or both [49], using heuristic criteria. Examples of criteria include: selecting top-k attended to-kens [7], assessing the correlation between patches [52], us-ing the attention score between image tokens and [CLS] to-ken [50], rating the vision tokens using the text tokens [53], or by analysing the information quantity in the attention ma-trix [41]. The latter category either replaces the connector module with a learned compressor [10], or introduces a new module before the LLM [47] or as part of the vision en-coder [4, 14]. These methods finetune the LVLM, either fully or partially. While showing promising results, most of these ap-proaches focus on coarser understanding and lower-  
+
+> Figure 1. Efficiency comparison: FLOPs reduction vs acc. No-tice that our approach is significantly more efficient while also re-taining the performance on the harder datasets. See Sects. 3 and 5.1 for “easy”-“hard” definition.
+
+resolution tasks, often using a LLaVA-1.5 model [2, 4, 47]. Very few works (e.g., [1, 21]) consider more challenging and fine-grained tasks that require higher resolution, with those that do either suffering from a large accuracy drop [1] or exhibiting little to no speed-ups on these datasets [21]. In this work, we further evaluate existing methods under a unified setting and architecture, and highlight this as a gen-eral trend in existing token reduction works. We argue that this performance degradation stems primarily from the in-formation bottleneck inherent in token reduction. To alleviate this, VISOR sidesteps the token reduction paradigm altogether. Instead of reducing cost by discarding tokens, VISOR strategically limits the number of layers where the language model interacts with and updates visual information, thereby maintaining access to the full, high-resolution visual context throughout the model. This en-sures that critical visual details are never permanently lost and can be accessed by the model when needed for fine-grained reasoning, while still achieving significant compu-tational savings. Furthermore, our approach is orthogonal to existing token compression methods and can be combined with them for further efficiency gains. 
+
+# 3. Motivation: Image processing within LVLMs 
+
+To motivate our design, herein, we focus on the internal workings of a standard LVLM (LLaVA-OV) to understand how it utilizes and processes visual information. We ana-31921 (a) SQA (b) GQA (c) DocVQA      
+
+> Figure 2. Cross-modality attention patterns across layers. We plot the proportion of attention scores allocated to three interaction types: text queries attending to image tokens (Query-to-Image), answer tokens attending to image tokens (Answer-to-Image), and answer tokens attending to query tokens (Answer-to-Query). For easy tasks like SQA, interaction is sparse and dominated by text-to-text attention. For hard tasks like DocVQA, the model attends to the image across the whole network.
+> (a) SQA (b) GQA (c) DocVQA
+> Figure 3. Evolution of visual representations across layers , measured by pairwise CKA similarity. For easy tasks (e.g., SQA), visual features remain largely static (high similarity across layers). For harder tasks (e.g., DocVQA), features are progressively refined.
+
+lyze the attention patterns of image-image and text-image (cross-modal) interactions and investigate three key ques-tions: 
+
+How often, and when, does the model look at the image? We distinguish between three types of interac-tions: Query-to-Image, Answer-To-Image, and Answer-To-Query. Fig. 2 shows the layer-wise distribution of these interactions for three representative datasets. The re-sults reveal that image-text interactions are task-dependent. For tasks requiring coarse vision understanding (e.g., Sci-enceQA), the model relies heavily on textual context (Answer-to-Query), with only limited interaction with the image, primarily in the initial and final layers. In contrast, for fine-grained tasks (e.g., DocVQA), the model exhibits sustained attention to the image across the whole network, indicating a continuous need for visual grounding. More-over, we can observe that critical text-image interactions also occur in the middle layers in addition to the first and last layers. Interestingly, the saw-tooth patterns (for both GQA and DocVQA) suggest that not all cross-attention lay-ers are necessary. 
+
+How do visual representations evolve? To analyze how vision features evolve across layers within the LLM transformer of the LVLM, we adopt the Centered Kernel Alignment (CKA) [11] similarity metric following Korn-blith et al. [20] and Raghu et al. [36] (see also supplemen-tary material). We compute the pairwise CKA similarity between vi-sion features from all layers of LLaVA-OV transformer on three representative datasets. As shown in Fig. 3, for easy tasks like ScienceQA, the visual features remain largely un-changed throughout the model (CKA > 0.9), implying that the initial representations are sufficient. However, for hard tasks like DocVQA, the features evolve significantly (CKA drops to 0.6), indicating that the model actively refines vi-sual representations to solve the task. This highlights that while coarse tasks can rely on static visual features, com-plex tasks benefit from the refinement of visual information within the LLM. From the figure, we also observe a series of clusters emerging, indicating that the model refines visual features in stages. The number of stages is task-dependent, and we posit that it indicates the minimum number of self-attention layers that need to be executed to achieve optimal performance. 
+
+What is the impact of reducing image-text interac-tions? To this end, we drop all the vision tokens from ran-dom subsets of LLM layers during inference and measure the performance degradation. Fig. 4 shows that datasets cluster into two groups. “Easy” tasks (e.g., SQA, POPE) are robust to this dropout, maintaining high performance. “Hard” tasks (e.g., DocVQA, ChartQA, InfoVQA) are highly sensitive, with performance dropping sharply as vi-sual processing is reduced. We use this as a basis for dataset categorization in the rest of the paper. This confirms that 31922 (a) Accuracy distribution per dataset. (b) Dataset accuracy correlation.   
+
+> Figure 4. Accuracy sensitivity by dropping all vision tokens for different subsets of LLM layers. Left: Accuracy distribution on a dataset-by-dataset basis. Certain datasets (e.g., DocVQA, ChartQA) are particularly sensitive to reduced vision-language interactions. Right: we show how the layer-drop config. & accuracy correlate among datasets. Two clusters emerge: vision-sensitive (“hard”) (e.g., InfoVQA, OCRBench, etc.) and coarse vision (“easy”) (e.g., POPE, SQA, GQA, etc.) datasets.
+
+a one-size-fits-all approach to visual processing is subopti-mal; the computational budget should adapt to the sample/-task at hand. 
+
+Key takeaways that inform the design of our proposed method: (1) Image-text interactions are sparse, exhibit saw-tooth patterns, and the degree of interaction is highly task-dependent. (2) While coarse tasks can rely on static visual features, complex tasks benefit from dynamic refinement of visual information within the LLM. (3) A one-size-fits-all approach to visual processing is suboptimal; the computa-tional budget should adapt to sample/task demands. 
+
+# 4. Method 
+
+4.1. Preliminaries: Large Vision-Language Models 
+
+Let V ∈ RNv ×d and T ∈ RNt×d be the sequences of visual and text tokens, respectively, processed by an LVLM. In a standard LVLM, each transformer layer (TL) 
+
+l consists of a self-attention layer followed by a feed-forward network (FFN) applied to the concatenated se-quence [V(l−1) ; T(l−1) ]:
+
+[V(l); T(l)] = TL l([ V(l−1) ; T(l−1) ]) . (1) It is straightforward to observe that the self-attention op-erating on the concatenated sequence captures all possi-ble image-image, image-text, and text-text interactions. Its computational cost is quadratic in the total sequence length, 
+
+O(( Nv + Nt)2 · d). Since Nv ≥ Nt, especially for high-resolution images, the image-image interactions dominate the inference cost. 
+
+4.2. Vision on Request (VISOR) 
+
+To reduce the computational cost without performing token reduction, we propose VISOR that modifies the LVLM ar-chitecture to process visual information sparsely. The core idea is to decouple the processing of text and vision tokens. Most LLM layers operate only on text tokens. Only a few selected layers additionally integrate text-image and image-image interactions by strategically inserting a small number of cross-attention and self-attention layers, as illustrated in Fig. 5 1. Crucially, the inserted layers depend on sample/-task complexity. 
+
+4.2.1. Efficient Visual Context via Cross-Attention 
+
+For many tasks, the LLM only needs to query visual fea-tures without needing to update them. Cross-attention lay-ers provide an efficient mechanism for this, as they integrate visual information into the text processing stream without modifying the visual tokens themselves. We leverage this by having most transformer layers operate solely on text tokens. We then designate a small, uniformly distributed subset of layers, indexed by a set LCA , to perform cross-attention, allowing the text stream to efficiently query the static visual features at selected points. Let V(0) be the initial visual tokens from the vision en-coder. For a layer l, the update rule is: 
+
+V(l) = V(l−1) ,
+
+T(l) =
+
+(
+
+TL l(CrossAttn (T(l−1) , V(l−1) )) , if l ∈ L CA 
+
+TL l(T(l−1) ), otherwise. (2) The CrossAttn module uses text tokens as queries and vi-sual tokens as keys and values, and its output is added resid-ually to the text stream. Crucially, in this cross-attention-only variant, visual tokens V(l−1) are never updated (i.e., 
+
+V(l−1) = V(0) , ∀l), making the process highly efficient. 
+
+> 1More precisely, self-attention models all possible interactions, includ-ing the image-image ones.
+
+31923 Vision
+Tokens  VISion On Request (VISOR)  
+
+> Describe the image
+> in details
+> Query
+> Input Image
+> Vision Encoder Word Embedding
+> Text
+> Tokens Text-Text Interactions
+> Self Attention Self Attention
+> Feed Forward Feed Forward
+> Vision Tokens
+> Image-to-Text & Text-Text Interactions
+> Cross Attention Self Attention
+> Self Attention Feed Forward
+> Feed Forward Feed Forward
+> Full Image-Text Interactions
+> Self Attention Self Attention
+> Feed Forward Feed Forward
+> Self Attention
+> Feed Forward
+> Updated Vision
+> Tokens
+> Self Attention
+> Feed Forward
+> Feed Forward
+> Self Attention
+> Feed Forward
+
+Figure 5. Conceptual architecture of VISOR. Visual information is sparsely injected into the language stream via a few cross-attention and self-attention layers modelling text-image and image-image interactions. Cross-attention efficiently provides visual context to the text tokens without altering the visual representations. Self-attention, while more costly, refines the visual tokens, enabling subsequent cross-attention layers to access higher-level visual features. This design strikes a balance between efficiency and representational power. 
+
+Finally, to ensure the vision tokens retain positional in-formation, which is essential for spatial reasoning, inspired by Chu et al. [9], we adapt the idea of conditional positional embeddings to 1D sequences and implement them using a 1D depth-wise convolutional layer (with kernel size 7 and a padding of 3). This approach effectively captures both local and global positional information without the slower convergence issues associated with absolute or rotary posi-tional embeddings. 
+
+4.2.2. Refining Visual Features with Selective Self-Attention 
+
+The cross-attention only model described in Eq. 2 is ef-ficient and performs well on tasks requiring coarse visual understanding, often surpassing prior state-of-the-art meth-ods. However, the visual tokens remain unchanged, which limits performance on tasks requiring fine-grained reason-ing. To address this, we introduce a small number of full self-attention layers on the visual tokens at specific layers, indexed by a set LSA . These layers allow the model to build hierarchical visual representations. Let us define Z = CrossAttn (T(l−1) , V(l−1) ). Then the complete update rule for a layer l becomes: 
+
+(V(l), T(l)) = 
+
+
+
+TL l([ V(l−1) ; T(l−1) ]) , if l ∈ L SA 
+
+(V(l−1) , TL l(Z)) , if l ∈ L CA 
+
+(V(l−1) , TL l(T(l−1) )) , otherwise. (3) When l ∈ L SA , a standard transformer layer processes both visual and text tokens, updating V(l−1) to V(l). Subse-quent cross-attention layers ( l′ > l, l ′ ∈ L CA ) will then use these refined visual tokens V(l), enabling more effec-tive context integration. In practice, we find that distribut-ing a few cross-attention and self-attention layers uniformly across the model yields strong performance. 
+
+4.2.3. Training a Universal Model for Adaptive Compu-tation 
+
+A key insight from our analysis in Sec. 3 is that differ-ent tasks require varying amounts of visual processing. To accommodate this without training and storing multiple models, we train a single, universal VISOR model capa-ble of operating at various computational budgets. This is achieved by making the model robust to executing different subsets of its self-attention layers, which we refer to as con-figurations . To this end, we propose the following training strategy: 
+
+1. Bounding the configurations space. Given a model with L total layers, we first determine the maximum number of cross-attention ( |LCA |) and self-attention ( |LSA |) lay-ers needed to match the performance of the original dense model. Empirically, we find that setting |LCA | = |LSA | =
+
+L/ 3 provides a strong upper bound (see Sec. 6, Table 3). We then pre-train a VISOR model with this maximal con-figuration to establish a reference network. 
+
+2. Identifying viable sub-networks. As the space of pos-sible sub-networks is vast, with many configurations lead-ing to catastrophic performance degradation due to skipping critical layers needed for certain tasks, we propose to sys-tematically evaluate subsets from the pre-trained model to identify a set of viable configurations - those that maintain high accuracy at least in certain cases. Moreover, as the cross-attention layers are computationally inexpensive 2 and provide essential visual context, we opt to always execute them, only varying the number and location of self-attention 
+
+> 2
+
+The FLOPs for a full self-attention layer are approx. O(( Nt +
+
+Nv )2d), whereas for a cross-attention layer, they are only O(NtNv d).31924 layers to create different computational budgets. Hence, we evaluate the model’s performance by systematically varying the number of self-attention layers from 0 to |LSA |, testing various subsets of the |LSA | layers. See Sec. 6 for ablation results and supplementary material for more details and vi-sualizations. 
+
+3. Universal fine-tuning. Finally, inspired by [3], we fine-tune the model by randomly selecting at each optimization step one of these viable configurations. This results in a universal model that works robustly for any of the configu-rations used during training, and hence, across a wide range of computational budgets. 
+
+4.3. Adaptive Inference 
+
+As highlighted in Sec. 3, the amount of visual processing required varies significantly depending on the task and even across individual samples within the same benchmark. This observation indicates that a single, fixed configuration may not be optimal for all scenarios. To address this, we uti-lize our universal model of Sec. 4.2.3 (designed to operate across a range of pre-defined computational budgets) and introduce a lightweight policy network that dynamically de-cides how many self-attention layers to execute for each in-put, enabling per-sample adaptation. We implement this with an internal routing mechanism. A special routing token is appended after the question, and we place an MLP layer at the block prior to the first self-attention block that is a candidate for being skipped. That MLP processes the routing token and predicts the optimal configuration for the subsequent self-attention layers. If multiple questions are present, the model conservatively se-lects the configuration with the highest computational cost among the individual predictions to ensure sufficient pro-cessing capacity. Since training a routing mechanism can be unstable [12], we adopt an offline pseudo-labeling approach. First, we run our universal model on a training subset, logging the correctness and token-level losses for each potential layer configuration. We then generate a pseudo-label for the sub-set by identifying the most efficient configuration. To do this, we first filter for configurations that achieve at least 99% of the full model’s accuracy. From this group, we se-lect the one with the fewest layers and the lowest aggregate loss. This chosen configuration becomes the target label for training the policy network using a standard cross-entropy loss. 
+
+4.4. Combining Vision-on-Request with Token Re-duction 
+
+Our approach is orthogonal to existing token reduction methods and can be combined with them for further ef-ficiency gains. To this end, we explore two strategies: (i) combining VISOR with top-performing token pruning methods [47, 51], and (ii) designing a simple token packing strategy that works with arbitrary token compression ratios. The latter method is coined VISOR-TR. Additional details can be found in the supplementary material. 
+
+# 5. Experiments 
+
+We compare our method against state-of-the-art ap-proaches on a wide range of vision-language benchmarks, covering tasks that require both coarse and fine-grained visual understanding. We show that prior methods are competitive on easy tasks, but struggle on harder tasks that require detailed visual reasoning. In contrast, our method consistently outperforms prior works across all benchmarks, particularly excelling on the challenging tasks. 
+
+5.1. Experimental setup 
+
+Model architecture and training details: We build upon the open-sourced LLaVA-OV model [22], which uses a SigLIP-400M [48] vision encoder, a Qwen2 [45] LLM, and a 2-layer MLP connector. The vision encoder op-erates on 384 × 384 image patches, each patch resulting in 729 visual tokens. We insert cross-attention and self-attention layers uniformly across the LLM, at a maximum of 1/3 of the total layers each. We train our model on the same datasets as LLaVA-OV, i.e., (1) the 4M pretraining knowledge data formed by combining synthetically labeled parts of CC3M [39], COCO118K [25], BLIP558K [26], SynthDog [19] and Evol-Instruct [5] and (2) the LLaVA-OV Single-Image 3.2M dataset [22], a high-quality mixture formed by combining over 80 datasets. We note that some of the partitions were not made available, hence, in prac-tice, we train on a smaller set (as defined in the LLaVA-OV GitHub repository). Our training follows a similar two-stage procedure. First, we finetune the new attention layers on the 4M knowledge dataset while freezing the rest of the model. Then, we finetune the entire model on the 3.2M high-quality dataset. Training spans 3 epochs across these stages, using the AdamW [29] optimizer with no weight decay, a batch size of 128, and learning rates of 1e − 4 and 1e − 5 for the first and second stages, respectively. We train on 16 MI300X GPUs using PyTorch [34] and DeepSpeed [37]. This pro-cess applies to both universal and independent variants, ex-cept that the universal model also samples configurations during training (Sec. 4.2.3, and supplementary material for details). 
+
+Vision-language benchmarks: We evaluate our mod-els on a comprehensive set of vision-language benchmarks designed to assess diverse aspects of visual understand-ing. Specifically, we include the following datasets: Re-alWorldQA [43], ScienceQA [30], GQA [15], MME [54], 31925 MMSTAR [6], MMBench [27], POPE [23], AI2D [18], ChartQA [31], TextVQA [40], InfoVQA [33], OCR-Bench [28], and DocVQA [32]. To better analyze the model’s performance, based on the observations from Sec. 3, we categorize these datasets into two: easy , which involve limited text-to-image interactions, and hard tasks, requiring extensive text-to-image and image-to-image inter-actions. 
+
+State-of-the-art baselines: We compare our method against several training-free and training-aware approaches. Since many existing token reduction methods are designed for different architectures (e.g., LLaVA-1.5 [26]) and fo-cus on lower-resolution tasks, we re-implement and evalu-ate them under a unified setting using the same LLaVA-OV architecture and, where applicable, training data. Details of the re-implementations are provided in the supplemenatary material. 
+
+5.2. Comparison with the state-of-the-art 
+
+We compare our method against state-of-the-art approaches using a shared LLaVA-OV (0.5B) backbone. In addition to the numerical accuracy, we also report average FLOP sav-ings relative to the baseline LLaVA-OV model. Note that we do not take into consideration the vision encoder FLOPs as they are common to all methods. For our method, we al-ways use a single universal VISOR model with routing that ensures adaptability across different tasks. Table 1 summa-rizes the results. VISOR achieves significant improvements in both ac-curacy and computational efficiency. On tasks requiring coarse visual context, VISOR matches or exceeds the per-formance of prior methods while achieving up to 8.6×
+
+FLOP savings. For tasks demanding fine-grained visual reasoning, VISOR outperforms all baselines, including to-ken reduction methods like VisionZip [47], HiRED [1], and M3[4], which struggle with information bottlenecks. When combined with token reduction techniques (VISOR-TR) in Sec. 4.4, our method achieves even greater efficiency (up to 18 × FLOP savings), while maintaining state-of-the-art accuracy. See the supplementary material for more results, includ-ing comparisons using larger backbones (LLaVA-OV 1.5B). 
+
+# 6. Ablation studies and analysis 
+
+Unless otherwise specified, all ablations are performed us-ing the LLaVA-OV (0.5B) backbone, trained on the same datasets as the main experiments. The results reported are aggregated across the two task categories for brevity. 
+
+Effect of cross-attention and self-attention layers: 
+
+Herein, we analyze the impact of varying the number of cross-attention (CA) and self-attention (SA) layers on ac-curacy. To avoid a potential sampling bias, each configura-tion corresponds to an independently trained model. From Table 3, we can observe that: (1) cross-attention alone suf-fices for tasks requiring coarse visual context, with perfor-mance saturating around 8 layers; (2) Cross-attention alone is insufficient for tasks demanding fine-grained reasoning, significantly lagging behind the full model; (3) adding self-attention layers substantially boosts performance on fine-grained tasks, with a 7 layer configuration nearly matching the full model. This underscores the need for visual feature refinement in complex tasks. 
+
+Combining VISOR with token reduction methods: Our method is orthogonal to token reduction techniques and can complement them for greater efficiency. We evaluate the impact of combining VISOR with token reduction methods like VisionZip [47], VisPruner [51], and our token packing strategy (VISOR-TR) from Sec. 4.4, under varying reduc-tion rates. As Table 2 shows, our approach can benefit from token reduction, achieving up to 35 × FLOPs savings with only a minor drop in accuracy. Notably, more aggressive to-ken reduction rates (e.g., 4× >) lead to larger performance drops on hard tasks, as the information bottleneck becomes more pronounced. 
+
+Independent vs universal model training: Our final model is trained to support multiple configurations, en-abling dynamic adjustment of computational cost during inference. Herein, we analyze the performance trade-offs of this universal training approach compared to indepen-dently training models at a few selected budgets. As Ta-ble 4 indicates, the universal model matches and, surpris-ingly, surpasses the performance of independently trained models across different budgets, while providing the flexi-bility of adaptive inference. This suggests that the universal training approach also acts as a form of regularization, im-proving generalization across configurations. 
+
+Efficiency analysis: We analyze the computational effi-ciency of VISOR by measuring the number of floating-point operations (FLOPs) required for inference. The primary source of savings in our method comes from replacing the expensive full self-attention over all tokens with either text-only self-attention or a cheaper cross-attention mechanism in most layers. The cost of a standard transformer layer is quadratic in the total sequence length, O(( Nt + Nv )2d +(Nt + Nv )d2), which is dominated by the large number of visual tokens Nv . In contrast, our cross-attention layers have a cost of only O(NtNv d), and text-only layers are in-dependent of Nv . The full, expensive self-attention is com-puted only in a small, selective subset of layers. Fig. 1 illustrates the computational cost - accuracy trade-off. Our approach significantly reduces the FLOPs com-pared to the baseline LLaVA-OV model while offering a better accuracy-efficiency trade-off compared to all prior methods. Note that the FLOPs measured here only account for the transformer layers, excluding the vision encoder, which is common to all methods. 31926 Table 1. Comparison with state-of-the-art methods on various vision-language benchmarks. The metric used is accuracy for all datasets, except for MME where we report a score (higher is better; MME values are divided by 20 for normalization purposes).                                                                                                                                                                           
+
+> Method
+> Easy Hard
+> Avg. FLOPs Savings
+> RWorldQA SQA GQA MME MSTAR POPE TextVQA AI2D
+> Avg. (Easy)
+> ChartQA OCRBench InfoVQA DocVQA
+> Avg. (Hard)
+> LLaVA-OV [22] 54.0 67.2 58.3 60.6 40.6 88.4 66.0 56.7 61.5 60.9 58.8 40.0 68.7 57.1 1.0×
+> Downsample [24] 52.8 67.4 57.4 62.4 40.0 86.1 58.4 56.7 60.2 49.3 47.9 27.3 49.5 43.5 4.0×
+> VisionZip [47] 51.9 67.0 53.0 62.1 38.9 85.5 46.5 53.2 57.3 44.0 27.0 23.9 36.7 32.9 5.7×
+> VisionZip †[47] 54.7 65.8 55.7 61.9 39.3 86.9 55.7 54.8 59.3 51.2 45.0 27.2 48.8 43.1 5.7×
+> VisPruner [51] 53.3 65.7 53.2 60.1 38.1 85.9 47.8 53.7 57.2 44.0 28.3 25.4 42.7 35.1 5.7×
+> SparseVLM [53] 51.0 66.7 48.7 57.2 38.5 77.6 62.7 53.9 57.0 57.2 43.9 33.1 62.3 49.1 4.5×
+> PyramidDrop [44] 53.1 66.7 53.5 59.4 40.1 86.0 45.5 54.3 57.3 51.1 42.2 30.4 48.0 42.9 4.2×
+> M3[4] 54.0 75.1 59.7 63.8 40.9 88.6 67.0 62.5 64.0 64.7 58.0 38.3 65.4 56.6 8.0×
+> HiRED [1] 52.6 66.3 55.4 61.9 39.2 86.6 56.8 55.3 59.3 47.5 33.9 26.1 48.4 39.0 5.0×
+> VISOR (Ours) 54.6 75.3 61.8 60.5 40.1 87.6 67.8 61.5 63.6 65.2 61.8 37.6 68.9 58.4 8.6×
+> VISOR-TR (Ours) 55.4 75.4 60.7 59.5 38.5 87.7 67.4 61.9 63.3 65.3 60.7 37.4 67.7 57.8 18 ×
+> Table 2. Accuracy comparison when combining VISOR with to-ken reduction methods.
+
+Method FLOPs sav. Easy Hard 
+
+VISOR 8.9× 63.6 58.4 VISOR-TR [2x] 17 .8× 63.3 57.8 approx. 4x token reduction VISOR-TR [4x] 35 .0× 63.1 56.2 VISOR+ VisionZip 37 .0× 63.3 55.3 VISOR+ VisPruner 39 .0× 63.5 55.9 
+
+> Table 3. Acc. comparison across configurations and categories.
+
+SA CA Easy Hard SA CA Easy Hard 
+
+0 6 63.3 51.8 2 8 63.2 55.1 0 8 63.4 52.0 4 8 63.3 56.9 0 10 63.5 52.1 7 8 63.9 58.3  
+
+> Table 4. Accuracy comparison between independently trained models and a universally trained model supporting multiple con-figurations. Both model variants use the same fixed configuration for all samples.
+
+SA CA Universal Easy Hard 
+
+2 8 × 63.1 55.1 
+
+✓ 63.8 56.3 7 8 × 63.6 58.3 
+
+✓ 64.2 59.1 We also measure actual inference speedups on real hard-ware (MI300X GPUs). As our approach is compatible to existing efficient attention implementations (e.g., flash at-tention [13]), we observe a good correlation between actual speedup and FLOP savings: A full LLaVA-OV model takes 
+
+0.0738 sec/sample, a token pruning solution (i.e., VisionZip, VisPruner) at 8x reduction factor - 0.0274 sec/sample, while VISOR takes 0.0384 sec/sample at a 8CA-7SA configura-tion and 0.0261 sec/sample at a 8CA-2SA. The numbers are reported at the max batch size that allows all methods to fit in memory. See supplementary material for additional anal-ysis. Finally, in terms of model size, the CA layers from VISOR introduces a small overhead (less than 7.5%) com-pared to the baseline LLaVA-OV model, concentrated in the linear projection layers. 
+
+# 7. Conclusion 
+
+In this work, we proposed Vision-on-Request (VISOR), a method that reduces the inference cost in LVLMs by sparsifying the image-text and image-image interactions without discarding visual information (as in previous to-ken reduction methods). VISOR uses efficient cross-attention to model text-image interactions and few selec-tive self-attention layers for visual feature refinement nec-essary for fine-grained visual understanding and reason-ing. VISOR trains a single universal network on a range of computational budgets and then, during inference, utilizes lightweight policies that dynamically allocate visual com-putation based on per-task or per-sample complexity. We show that VISOR drastically improves efficiency, and out-performs state-of-the-art token compression methods across a wide range of benchmarks, especially for challenging tasks that require detailed visual understanding. 31927 References 
+
+[1] Kazi Hasan Ibn Arif, JinYi Yoon, Dimitrios S Nikolopou-los, Hans Vandierendonck, Deepu John, and Bo Ji. Hired: Attention-guided token dropping for efficient inference of high-resolution vision-language models. In Proceedings of the AAAI Conference on Artificial Intelligence , pages 1773– 1781, 2025. 1, 2, 7, 8 [2] Adrian Bulat, Yassine Ouali, and Georgios Tzimiropoulos. Compress & cache: Vision token compression for efficient generation and retrieval. In The Thirty-ninth Annual Confer-ence on Neural Information Processing Systems , 2025. 2 [3] Han Cai, Chuang Gan, Tianzhe Wang, Zhekai Zhang, and Song Han. Once-for-all: Train one network and specialize it for efficient deployment. arXiv preprint arXiv:1908.09791 ,2019. 6 [4] Mu Cai, Jianwei Yang, Jianfeng Gao, and Yong Jae Lee. Ma-tryoshka multimodal models. In ICLR , 2025. 1, 2, 7, 8 [5] Guiming Hardy Chen, Shunian Chen, Ruifei Zhang, Juny-ing Chen, Xiangbo Wu, Zhiyi Zhang, Zhihong Chen, Jian-quan Li, Xiang Wan, and Benyou Wang. Allava: Harness-ing gpt4v-synthesized data for lite vision-language models. 
+
+arXiv preprint arXiv:2402.11684 , 2024. 6 [6] Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Yuhang Zang, Zehui Chen, Haodong Duan, Jiaqi Wang, Yu Qiao, Dahua Lin, et al. Are we on the right way for evaluating large vision-language models? Advances in Neural Informa-tion Processing Systems , 37:27056–27087, 2024. 7 [7] Liang Chen, Haozhe Zhao, Tianyu Liu, Shuai Bai, Junyang Lin, Chang Zhou, and Baobao Chang. An image is worth 1/2 tokens after layer 2: Plug-and-play inference acceleration for large vision-language models. In European Conference on Computer Vision , pages 19–35. Springer, 2024. 1, 2 [8] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, et al. Internvl: Scaling up vision foundation mod-els and aligning for generic visual-linguistic tasks. In Pro-ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 24185–24198, 2024. 1 [9] Xiangxiang Chu, Zhi Tian, Bo Zhang, Xinlong Wang, and Chunhua Shen. Conditional positional encodings for vision transformers. arXiv preprint arXiv:2102.10882 , 2021. 5 [10] Xiangxiang Chu, Limeng Qiao, Xinyu Zhang, Shuang Xu, Fei Wei, Yang Yang, Xiaofei Sun, Yiming Hu, Xinyang Lin, Bo Zhang, et al. Mobilevlm v2: Faster and stronger baseline for vision language model. arXiv preprint arXiv:2402.03766 , 2024. 1, 2 [11] Corinna Cortes, Mehryar Mohri, and Afshin Rostamizadeh. Algorithms for learning kernels based on centered alignment. 
+
+The Journal of Machine Learning Research , 13(1):795–828, 2012. 3 [12] Damai Dai, Li Dong, Shuming Ma, Bo Zheng, Zhifang Sui, Baobao Chang, and Furu Wei. Stablemoe: Stable routing strategy for mixture of experts. arXiv preprint arXiv:2204.08396 , 2022. 6 [13] Tri Dao, Dan Fu, Stefano Ermon, Atri Rudra, and Christo-pher R´ e. Flashattention: Fast and memory-efficient exact attention with io-awareness. Advances in neural information processing systems , 35:16344–16359, 2022. 8 [14] Wenbo Hu, Zi-Yi Dou, Liunian Harold Li, Amita Kamath, Nanyun Peng, and Kai-Wei Chang. Matryoshka query trans-former for large vision-language models. arXiv preprint arXiv:2405.19315 , 2024. 1, 2 [15] Drew A Hudson and Christopher D Manning. Gqa: A new dataset for real-world visual reasoning and compositional question answering. In Proceedings of the IEEE/CVF con-ference on computer vision and pattern recognition , pages 6700–6709, 2019. 6 [16] Albert Q Jiang, Alexandre Sablayrolles, Arthur Mensch, Chris Bamford, Devendra Singh Chaplot, Diego de las Casas, Florian Bressand, Gianna Lengyel, Guillaume Lam-ple, Lucile Saulnier, et al. Mistral 7b. arXiv preprint arXiv:2310.06825 , 2023. 1 [17] Omri Kaduri, Shai Bagon, and Tali Dekel. What’s in the im-age? a deep-dive into the vision of vision language models. In Proceedings of the Computer Vision and Pattern Recogni-tion Conference , pages 14549–14558, 2025. 1 [18] Aniruddha Kembhavi, Mike Salvato, Eric Kolve, Minjoon Seo, Hannaneh Hajishirzi, and Ali Farhadi. A diagram is worth a dozen images. In European conference on computer vision , pages 235–251. Springer, 2016. 7 [19] Geewook Kim, Teakgyu Hong, Moonbin Yim, JeongYeon Nam, Jinyoung Park, Jinyeong Yim, Wonseok Hwang, Sang-doo Yun, Dongyoon Han, and Seunghyun Park. Ocr-free document understanding transformer. In European Confer-ence on Computer Vision (ECCV) , 2022. 6 [20] Simon Kornblith, Mohammad Norouzi, Honglak Lee, and Geoffrey Hinton. Similarity of neural network represen-tations revisited. In International conference on machine learning , pages 3519–3529. PMlR, 2019. 3 [21] Zhibin Lan, Liqiang Niu, Fandong Meng, Wenbo Li, Jie Zhou, and Jinsong Su. Avg-llava: An efficient large mul-timodal model with adaptive visual granularity. In Findings of the Association for Computational Linguistics: ACL 2025 ,pages 16852–16869, 2025. 2 [22] Bo Li, Yuanhan Zhang, Dong Guo, Renrui Zhang, Feng Li, Hao Zhang, Kaichen Zhang, Peiyuan Zhang, Yanwei Li, Zi-wei Liu, et al. Llava-onevision: Easy visual task transfer. 
+
+arXiv preprint arXiv:2408.03326 , 2024. 1, 6, 8 [23] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucina-tion in large vision-language models. arXiv preprint arXiv:2305.10355 , 2023. 7 [24] Chenfei Liao, Wensong Wang, Zichen Wen, Xu Zheng, Yiyu Wang, Haocong He, Yuanhuiyi Lyu, Lutao Jiang, Xin Zou, Yuqian Fu, et al. Are we using the right benchmark: An evaluation framework for visual token compression methods. 
+
+arXiv preprint arXiv:2510.07143 , 2025. 8 [25] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ ar, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In 
+
+Computer Vision–ECCV 2014: 13th European Conference, Zurich, Switzerland, September 6-12, 2014, Proceedings, Part V 13 , pages 740–755. Springer, 2014. 6 31928 [26] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 26296–26306, 2024. 6, 7 [27] Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang, Conghui He, Ziwei Liu, et al. Mmbench: Is your multi-modal model an all-around player? In European conference on computer vi-sion , pages 216–233. Springer, 2024. 7 [28] Yuliang Liu, Zhang Li, Mingxin Huang, Biao Yang, Wenwen Yu, Chunyuan Li, Xu-Cheng Yin, Cheng-Lin Liu, Lianwen Jin, and Xiang Bai. Ocrbench: on the hidden mystery of ocr in large multimodal models. Science China Information Sciences , 67(12):220102, 2024. 7 [29] I Loshchilov. Decoupled weight decay regularization. arXiv preprint arXiv:1711.05101 , 2017. 6 [30] Pan Lu, Swaroop Mishra, Tanglin Xia, Liang Qiu, Kai-Wei Chang, Song-Chun Zhu, Oyvind Tafjord, Peter Clark, and Ashwin Kalyan. Learn to explain: Multimodal reasoning via thought chains for science question answering. Advances in Neural Information Processing Systems , 35:2507–2521, 2022. 6 [31] Ahmed Masry, Do Xuan Long, Jia Qing Tan, Shafiq Joty, and Enamul Hoque. Chartqa: A benchmark for question an-swering about charts with visual and logical reasoning. arXiv preprint arXiv:2203.10244 , 2022. 7 [32] Minesh Mathew, Dimosthenis Karatzas, and CV Jawahar. Docvqa: A dataset for vqa on document images. In Proceed-ings of the IEEE/CVF winter conference on applications of computer vision , pages 2200–2209, 2021. 7 [33] Minesh Mathew, Viraj Bagal, Rub` en Tito, Dimosthenis Karatzas, Ernest Valveny, and CV Jawahar. Infographicvqa. In Proceedings of the IEEE/CVF Winter Conference on Ap-plications of Computer Vision , pages 1697–1706, 2022. 7 [34] Adam Paszke, Sam Gross, Francisco Massa, Adam Lerer, James Bradbury, Gregory Chanan, Trevor Killeen, Zeming Lin, Natalia Gimelshein, Luca Antiga, et al. Pytorch: An im-perative style, high-performance deep learning library. Ad-vances in neural information processing systems , 32, 2019. 6[35] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from natural language supervi-sion. In International conference on machine learning , pages 8748–8763. PMLR, 2021. 1 [36] Maithra Raghu, Thomas Unterthiner, Simon Kornblith, Chiyuan Zhang, and Alexey Dosovitskiy. Do vision trans-formers see like convolutional neural networks? Advances in neural information processing systems , 34:12116–12128, 2021. 3 [37] Jeff Rasley, Samyam Rajbhandari, Olatunji Ruwase, and Yuxiong He. Deepspeed: System optimizations enable train-ing deep learning models with over 100 billion parame-ters. In Proceedings of the 26th ACM SIGKDD International Conference on Knowledge Discovery & Data Mining , pages 3505–3506, 2020. 6 [38] Yuzhang Shang, Mu Cai, Bingxin Xu, Yong Jae Lee, and Yan Yan. Llava-prumerge: Adaptive token reduction for efficient large multimodal models. arXiv preprint arXiv:2403.15388 ,2024. 2 [39] Piyush Sharma, Nan Ding, Sebastian Goodman, and Radu Soricut. Conceptual captions: A cleaned, hypernymed, im-age alt-text dataset for automatic image captioning. In Pro-ceedings of the 56th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) , pages 2556–2565, 2018. 6 [40] Amanpreet Singh, Vivek Natarajan, Meet Shah, Yu Jiang, Xinlei Chen, Dhruv Batra, Devi Parikh, and Marcus Rohrbach. Towards vqa models that can read. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 8317–8326, 2019. 7 [41] Xudong Tan, Peng Ye, Chongjun Tu, Jianjian Cao, Yaoxin Yang, Lin Zhang, Dongzhan Zhou, and Tao Chen. To-kencarve: Information-preserving visual token compres-sion in multimodal large language models. arXiv preprint arXiv:2503.10501 , 2025. 2 [42] Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier Martinet, Marie-Anne Lachaux, Timoth´ ee Lacroix, Baptiste Rozi` ere, Naman Goyal, Eric Hambro, Faisal Azhar, et al. Llama: Open and efficient foundation language models. 
+
+arXiv preprint arXiv:2302.13971 , 2023. 1 [43] xAI. Grok-1.5 vision preview. https://x.ai/news/ grok-1.5v , 2024. Accessed: 2024-04-12. 6 [44] Long Xing, Qidong Huang, Xiaoyi Dong, Jiajie Lu, Pan Zhang, Yuhang Zang, Yuhang Cao, Conghui He, Jiaqi Wang, Feng Wu, et al. Pyramiddrop: Accelerating your large vision-language models via pyramid visual redundancy re-duction. CVPR , 2025. 1, 2, 8 [45] An Yang, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu, Chengyuan Li, Dayiheng Liu, Fei Huang, Haoran Wei, et al. Qwen2. 5 technical report. arXiv preprint arXiv:2412.15115 , 2024. 1, 6 [46] Cheng Yang, Yang Sui, Jinqi Xiao, Lingyi Huang, Yu Gong, Chendi Li, Jinghua Yan, Yu Bai, Ponnuswamy Sadayappan, Xia Hu, et al. Topv: Compatible token pruning with infer-ence time optimization for fast and low-memory multimodal vision language model. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 19803– 19813, 2025. 2 [47] Senqiao Yang, Yukang Chen, Zhuotao Tian, Chengyao Wang, Jingyao Li, Bei Yu, and Jiaya Jia. Visionzip: Longer is better but not necessary in vision language models. In 
+
+Proceedings of the Computer Vision and Pattern Recognition Conference , pages 19792–19802, 2025. 1, 2, 6, 7, 8 [48] Xiaohua Zhai, Basil Mustafa, Alexander Kolesnikov, and Lucas Beyer. Sigmoid loss for language image pre-training. In Proceedings of the IEEE/CVF International Conference on Computer Vision , pages 11975–11986, 2023. 6 [49] Ce Zhang, Kaixin Ma, Tianqing Fang, Wenhao Yu, Hong-ming Zhang, Zhisong Zhang, Yaqi Xie, Katia Sycara, Haitao Mi, and Dong Yu. Vscan: Rethinking visual token reduction for efficient large vision-language models. arXiv preprint arXiv:2505.22654 , 2025. 2 31929 [50] Qizhe Zhang, Aosong Cheng, Ming Lu, Zhiyong Zhuo, Minqi Wang, Jiajun Cao, Shaobo Guo, Qi She, and Shang-hang Zhang. [cls] attention is all you need for training-free visual token pruning: Make vlm inference faster. arXiv e-prints , pages arXiv–2412, 2024. 2 [51] Qizhe Zhang, Aosong Cheng, Ming Lu, Renrui Zhang, Zhiy-ong Zhuo, Jiajun Cao, Shaobo Guo, Qi She, and Shanghang Zhang. Beyond text-visual attention: Exploiting visual cues for effective token pruning in vlms. ICCV , 2025. 6, 7, 8 [52] Renshan Zhang, Yibo Lyu, Rui Shao, Gongwei Chen, Weili Guan, and Liqiang Nie. Token-level correlation-guided com-pression for efficient multimodal document understanding. 
+
+arXiv preprint arXiv:2407.14439 , 2024. 2 [53] Yuan Zhang, Chun-Kai Fan, Junpeng Ma, Wenzhao Zheng, Tao Huang, Kuan Cheng, Denis Gudovskiy, Tomoyuki Okuno, Yohei Nakata, Kurt Keutzer, et al. Sparsevlm: Vi-sual token sparsification for efficient vision-language model inference. arXiv preprint arXiv:2410.04417 , 2024. 1, 2, 8 [54] Yunhang Shen Yulei Qin Mengdan Zhang, Xu Lin Jinrui Yang Xiawu Zheng, Ke Li Xing Sun Yunsheng Wu, Ron-grong Ji Chaoyou Fu, and Peixian Chen. Mme: A compre-hensive evaluation benchmark for multimodal large language models. arXiv preprint arXiv:2306.13394 , 2021. 6 31930

@@ -1,0 +1,614 @@
+Title: Reallocating Attention Across Layers to Reduce Multimodal Hallucination
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Lu_Reallocating_Attention_Across_Layers_to_Reduce_Multimodal_Hallucination_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:46:39 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Reallocating Attention Across Layers to Reduce Multimodal Hallucination 
+
+## Haolang Lu 1* Bolun Chu 1* WeiYe Fu 1 Guoshun Nan 1† Junning Liu 1
+
+## Minghui Pan 1 Qiankun Li 2 Yi Yu 2 Hua Wang 3 Kun Wang 21Beijing University of Posts and Telecommunications, China 
+
+> 2
+
+## Nanyang Technological University, Singapore 
+
+> 3
+
+## Guangxi Transportation Science and Technology Group, China {lhl_2507, chubolun, nanguo2021} @bupt.edu.cn 
+
+## Abstract 
+
+Multimodal large reasoning models (MLRMs) often suffer from hallucinations that stem not only from insufficient vi-sual grounding but also from imbalanced allocation between perception and reasoning processes. Building upon recent interpretability findings suggesting a staged division of atten-tion across layers, we analyze how this functional misalign-ment leads to two complementary failure modes: perceptual bias in shallow layers and reasoning drift in deeper layers. To alleviate these issues, we propose Functional Head Iden-tification and Class-Conditioned Rescaling , a lightweight, training-free plugin that identifies perception- and reasoning-oriented heads and adaptively rebalances their layerwise contributions. Our method improves reasoning consistency and visual faithfulness without retraining or any architec-tural modification. Evaluations across three representative MLRMs and five multimodal reasoning benchmarks show an average 4.2-percentage-point gain, with less than 1% addi-tional computation and only 9% baseline latency. Beyond empirical improvements, our study provides an interpretable perspective on regulating cross-layer functional dynamics to enhance the reliability of multimodal reasoning. 
+
+## 1. Introduction 
+
+Large language models (LLMs) [14, 44, 53] have rapidly transformed natural language processing, and more recently multimodal large reasoning models (MLRMs) [2, 35, 51] are extending this revolution to vision–language tasks. By inte-grating powerful language reasoning with visual understand-ing, MLRMs are becoming a cornerstone for cross-modal intelligence [17], with broad potential for advancing both research [45] and real-world applications [55]. Despite these 
+
+> *Equal contribution.
+> †Corresponding author.
+
+advances, hallucinations [30, 49] continue to pose a funda-mental barrier to reliable multimodal reasoning. Existing models frequently generate conclusions that either conflict with the visual evidence or contradict their own reasoning chains [3]. Such failures not only diminish the reliability of individual predictions but also erode trust in the reasoning process itself [11], posing serious obstacles for deploying MLRMs in high-stakes [42] domains where accountability and interpretability are crucial. For LLMs, hallucination phenomena are often attributed to limited knowledge coverage [15] or decoding bias [18, 39], and mitigation methods include retrieval-based correc-tion [25], contrastive decoding [9], and self-consistency [32]. In multimodal settings, the causes of hallucinations are more complex. The prevailing view is that they mainly stem from 
+
+limited use of visual evidence : MLRMs may overlook details during encoding or lose critical information during cross-modal alignment [13, 28]. As a result, most existing designs attempt to “compensate for vision” through stronger supervi-sion [29, 43, 50], finer-grained alignment [6, 38], or the use of external visual priors [23, 61]. While these approaches reduce hallucinations to some extent, they share a common assumption: the root cause lies mainly in under-utilized visual information .Building on this assumption, recent work [16, 21, 52] reveals that hallucinations also involve deeper allocation dynamics inside the model. Interpretability studies [5, 27] show that MLRMs exhibit a staged division of attention: shallow layers rely on visual signals to extract evidence, while deeper layers increasingly shift toward symbolic rea-soning over text. This staged allocation suggests that failures may arise not only from limited perception but also from misaligned usage, reflecting an imbalance in how vision and language are allocated and utilized across layers. Naturally, this raises a key research question: under off-the-shelf ar-chitectures, how can we effectively identify and regulate the use of visual and textual information at different stages to This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 4157 mitigate hallucinations in MLRM’s reasoning? 
+
+To tackle this issue, we first decompose hallucinations in MLRMs into two primary failure causes. The first is 
+
+Perceptual Bias [37, 60], which occurs in shallow layers 
+
+when attention over visual tokens becomes diffuse and criti-cal evidence is diluted. The second is Reasoning Drift [4], which arises in deeper layers when attention fails to preserve intermediate steps, causing conclusions to deviate from es-tablished premises. To address these two causes, we proceed from the premise that models may already contain attention heads with the potential to support perception and reason-ing [20], but in their current form, these heads do not play a dominant role [12, 58]. Consequently, mitigating halluci-nations requires identifying such heads and amplifying their contributions, so that perception and reasoning can be more effectively regulated across stages. In this paper, we propose a lightweight and interpretable two-step plugin: Functional Head Identification and Class-Conditioned Rescaling . ✤ Functional Head Identifica-tion isolates heads that naturally specialize in perception or reasoning, so that they can be explicitly leveraged rather than treated uniformly. To this end, we materialize atten-tion weights, compute modality-specific attention ratios, and apply depth-aware boundaries to categorize heads into perception-oriented or reasoning-oriented groups. ✤ Class-Conditioned Rescaling amplifies the contributions of these functional heads, thereby counteracting perceptual bias and reasoning drift without altering the underlying attention mechanism. This is achieved by assigning targeted mul-tiplicative gains to the identified heads and rescaling their outputs in a minimally invasive manner. 
+
+Experimental Takeaways. We conduct systematic experiments on three real-world MLRMs (Kimi-VL, Ocean-R1, R1-Onevision ), applying Identification 
+
+and Rescaling to analyze their impact on perception and reasoning performance. In the ✤ Identification Step , we evaluate over 150 boundary configurations across perception and reasoning stages, finding a 27 .4% ↑ between the best and worst settings, an observation that validates the necessity of stage-wise reasoning and highlights clear functional bound-aries. During the ✤ Rescaling Step , we evaluate over 24 scaling strategies and observe that a moderate factor of 1.14 consistently achieved the best trade-off, underscoring that virtually all attention heads may carry latent contributions. 
+
+✤ Overall Performance indicates that across 5 benchmarks spanning three domains and against 4 baseline methods, our approach delivered an average 4.2% accuracy improvement over the original MLRM, with gains reaching up to 7% in the most challenging tasks. Moreover, our scheme is plug-and-play without retraining, reaching SOTA performance with only ∼ 1% extra computation, while introducing merely 9% 
+
+of the latency compared to the best performance baseline. 
+
+## 2. Motivation 
+
+2.1. Modality-Indexed Attention in Transformers 
+
+We begin by formalizing how Transformer attention dis-tributes across modalities. Consider a sequence of N to-kens indexed by {1, . . . , N }, partitioned into disjoint sets 
+
+Tv (vision) and Tt (text), with Tv ∪ T t = {1, . . . , N } and 
+
+Tv ∩ T t = ∅. Unless otherwise noted, we use the entire sequence as the query set, i.e., Tq = {1, . . . , N }.
+
+A(h,ℓ ) = Softmax row 
+
+(X(ℓ)W (h,ℓ ) 
+
+> Q
+
+)( X(ℓ)W (h,ℓ ) 
+
+> K
+
+)⊤
+
+√dk
+
+!
+
+,
+
+(1) For layer ℓ and head h, the above expression gives the at-tention weights in the standard multi-head attention module. Here, X(ℓ) denotes the input hidden states at layer ℓ (N to-kens, each of dimension d), and W (h,ℓ ) 
+
+> Q
+
+, W (h,ℓ ) 
+
+> K
+
+are the query and key projection matrices; dk is the key dimension used for scaling. The value projection is V (h,ℓ ) = X(ℓ)W (h,ℓ ) 
+
+> V
+
+,and the per-head output is O(h,ℓ ) = A(h,ℓ )V (h,ℓ ). These outputs are concatenated across heads and projected to form the layer output Y (ℓ).
+
+2.2. Perception and Reasoning of LMMs 
+
+Most large multimodal models (LMMs; e.g., Qwen, LLaVA ) and their long-reasoning extensions (MLRMs; e.g., 
+
+Ocean-R1, Kimi ) are architecturally composed of a vi-sion encoder coupled with a language model. This design naturally suggests a division of labor: the encoder perceives 
+
+by compressing raw images into visual tokens, while the LM 
+
+reasons by integrating those tokens with linguistic knowl-edge to produce answers. If this intuition is mirrored in inter-nal computation, attention dynamics should follow the same workflow: early layers emphasize visual tokens, whereas deeper layers progressively shift focus toward textual tokens .Many empirical studies support this view. An early analy-sis [22, 59] shows that pruning heads with high visual alloca-tion leads to larger performance drops in vision-conditioned tasks than pruning random heads, with such “visual heads” especially common in shallow and middle layers. Com-plementarily, a subsequent study [5] reports a consistent layerwise trajectory: early layers show a high visual ratio with low concentration (broad scanning), middle layers keep a high ratio while concentration rises (focusing and cross-modal alignment), and late layers reduce the visual ratio as linguistic cues dominate. Together, the results indicate a stratified perceive–then–reason pipeline. Motivated by these findings, we introduce a layerwise abstraction with two boundaries: ℓperc denotes the last layer where perception dominates, ℓreas denotes the first layer where reasoning dominates. 
+
+Lperc = {1, . . . , ℓ perc }, Lreas = {ℓreas , . . . , L },
+
+1 ≤ ℓperc , ℓ reas ≤ L, ℓperc ≶ ℓreas . (2) 4158 Does the vehicle in the picture usually have its windows closed during fast driving?  Please answer  yes  or no. 
+
+Dominating Head 
+
+Hallucination Case I: Perceptual Bias 
+
+Head-level Contribution 
+
+Head Index Layer Index 
+
+User Input 
+
+There is a sign at the intersection, can I turn left? Please answer yes  or no. 
+
+Visual Attention 
+
+Generating Hallucination Token Layer Index Head Index 
+
+Textual Attention 
+
+Generating Hallucination Token 
+
+left                     
+
+> that left turns are prohibited at the intersection. Therefore ,based on the sign, you cannot turn left
+> 0.000 0.193 0.003 0.043 0.006 0.003 0.004 0.150 0.010
+
+More Visual Attention Less Visual Attention Less Visual Attention More Visual Attention  
+
+> <answer>
+
+no <\answer> communication closed flight for safety and ... during <answer> no <\answer>     
+
+> 0.000 0.000 0.000 0.000 0.002 0.000 0.000 0.000 0.000 0.002
+> 0.167
+
+not 0.009 0.277 0.038 0.003 0.011 0.000     
+
+> 0.167 0.167 0.000 0.000 0.000 0.000
+> be
+
+Better Textual Attention! (For Reasoning) 
+
+Hallucination Case  II  : Reasoning Drift                
+
+> 0.002 0.003 0.091 0.002 0.002 0.055 0.016 0.002 0.004 0.007 0.006 0.001 0.000 0.000 0.000 0.000 0.001 0.000 0.000 0.868
+> circular red ashows image The >\n think <Visual tokens circular red ashows image The >\n think <Visual tokens black asign with diagonal crossing line athrough black asign with diagonal crossing line athrough This type of .sign is used to indicate arrow
+
+Head 
+
+Reference: Yes                                                                                            
+
+> 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
+> Visual tokens <think >\n The image shows asmall airplane flying Visual tokens <think >\n The image shows asmall airplane flying
+> 0.017 0.000 0.000 0.001 0.003 0.029 0.003 0.008 0.003 0.001 0.005
+> in the sky .Airplanes ,especially private jets or small
+> 0.006 0.005 0.001 0.015 0.002 0.016 0.106 0.017 0.002 0.007 0.006
+> in the sky .Airplanes ,especially private jets or small
+> 0.000 0.000 0.000 0.000 0.000 0.167 0.000 0.000 0.000 0.000 0.167
+> aircraft ,typically have windows that can aircraft ,typically have windows that can
+
+Reference: Yes 
+
+Low Contribution   
+
+> (Better Reasoning Head)
+
+Layer 0 Head 13 Layer 3 Head 8 Layer 27 Head 26 
+
+High Contribution  
+
+> (Dominating Head)
+
+Low Contribution   
+
+> (Better Perception Head)
+
+High Contribution  
+
+> (Dominating Head)
+
+Better Perception Head 
+
+Dominating Head 
+
+Better Reasoning Head 
+
+Layer 27 Head 21 
+
+Better  Visual  Attention!  (For Perception) Figure 1. Two hallucination examples corresponding to perception layers (Cause I) and reasoning layers (Cause II). The figure highlights attention patterns over text and image tokens, and the contribution of tokens at the first position where hallucination emerges. 
+
+In Lperc (perception layers ), attention is biased toward visual tokens and gradually sharpens its focus, enabling the extraction and structuring of visual evidence. In Lreas 
+
+(reasoning layers ), attention shifts toward textual tokens, allowing linguistic context to dominate inference and gen-eration. Notably, ℓperc and ℓreas need not coincide: the two sets may overlap (if some layers support both perception and reasoning) or leave a gap (if neither dominates in the intermediate depth). This flexible abstraction captures the empirical transition from perception to reasoning. It also provides the basis for our hallucination analysis in Section 2.3. 
+
+2.3. Hallucination in Perception and Reasoning 
+
+Given the perception–reasoning pipeline established in Sec-tion 2.2, hallucination can be interpreted as a deviation of the internal information flow across these two stages. Fig-ure 1 illustrates how failures in perception and reasoning layers give rise to two distinct yet complementary forms of hallucination, summarized as follows. 
+
+✤ Cause I (Perceptual Bias). Perception layers fail to capture sufficient visual evidence, causing the ex-tracted representation to deviate from the ground truth of the observed scene. Let z(ℓ)perc denote the perceptual representation derived at layer ℓ. Ideally, it should approximate the ground-truth feature z⋆
+
+vis . The deviation of perception can be written as 
+
+E(ℓ)perc = z(ℓ)perc − z⋆
+
+vis 
+
+22, (3) which quantifies the loss of fidelity in perception; a larger 
+
+E(ℓ)perc indicates incomplete or distorted visual grounding. 
+
+✤ Cause II (Reasoning Drift). Reasoning layers fail to maintain consistency with prior evidence, leading to logically incoherent or unsupported conclusions. Let z(ℓ)reas denote the reasoning representation at layer ℓ,and z⋆
+
+logic denote the latent variable corresponding to the correct reasoning chain. The deviation of reasoning is for-mulated as 
+
+E(ℓ)reas = z(ℓ)reas − z⋆
+
+logic 
+
+22, (4) measuring the degree to which reasoning drifts away from the ideal inferential trajectory. A manual inspection of 200 hallucination cases reveals that perceptual bias accounts for roughly 16%, reasoning drift for 20%, and their co-occurrence for about 10%. Taken together, these deviations interact in a compounding manner: inaccurate perception undermines the premises for reasoning, while unstable reasoning amplifies residual perceptual errors. We define the overall hallucination intensity as 
+
+I = λ1 Eℓ∈L perc [E(ℓ)perc ] + λ2 Eℓ∈L reas [E(ℓ)reas ], (5) 4159 where λ1 and λ2 control the relative contributions of per-ception and reasoning errors. A higher I indicates stronger cross-stage accumulation of deviations, leading to hallucina-tions that contradict the model’s own intermediate evidence. 
+
+## 3. Method 
+
+Building on the analysis in Section 2.3, our goal is to minimize the hallucination intensity I by reducing the accumulated perceptual and reasoning deviations. We therefore seek a lightweight intervention ∆Θ that satisfies 
+
+min ∆Θ I(Θ + ∆Θ) while keeping ∥∆Θ ∥ as small as possi-ble, reflecting a minimal-editing principle. To realize this objective, we require a mechanism whose modification directly reshapes cross-layer information flow yet remains localized and compatible with the pretrained architecture. Attention naturally meets this criterion: ad-justing head-wise contributions induces controlled updates to intermediate representations z(ℓ+1) ← z(ℓ+1) + ∆ z(ℓ),allowing us to correct representational biases with minimal disruption. Guided by this view, we perform depth-aware head reweighting to counteract the deviations characterized in Section 2.3, while leaving the underlying attention computa-tion intact. The procedure is summarized in Figure 2. 
+
+3.1. Functional Head Identification 
+
+The first step of our method is to identify attention heads that function primarily as perception heads or reasoning heads ,following the perceive–then–reason pipeline outlined in Sec-tion 2.2. This categorization enables targeted reweighting rather than treating all heads uniformly. For each layer ℓ and head h, we denote the attention matrix by A(h,ℓ ) ∈ RN ×N .Its (i, j )-th entry is written as 
+
+a(h,ℓ ) 
+
+> ij
+
+= A(h,ℓ ) 
+
+> ij
+
+,
+
+> N
+
+X
+
+> j=1
+
+a(h,ℓ ) 
+
+> ij
+
+= 1 , ∀i. (6) Here, a(h,ℓ ) 
+
+> ij
+
+is the normalized attention weight from query token i to key token j. In other words, each row of A(h,ℓ )
+
+forms a probability distribution over all keys, and a(h,ℓ )
+
+> ij
+
+quantifies how much information query i draws from j.To measure how head h distributes attention across modal-ities, we compute the modality attention ratio . Using Tv and 
+
+Tt to denote the sets of visual and textual tokens, and Tq as the set of query positions, we define: 
+
+S(ℓ) 
+
+> m
+
+(h) = X
+
+> j∈Tm
+
+a(h,ℓ ) 
+
+> i∗j
+
+, i∗ ∈ Tq , m ∈ { v, t }. (7) where m = v corresponds to visual and m = t to textual tokens. Intuitively, S(ℓ) 
+
+> v
+
+(h) measures the fraction of attention mass allocated to visual tokens, averaged over all queries, while S(ℓ) 
+
+> t
+
+(h) does the same for textual tokens. Since Tv and 
+
+Tt partition the sequence, we have S(ℓ) 
+
+> v
+
+(h) + S(ℓ) 
+
+> t
+
+(h) = 1 .A larger S(ℓ) 
+
+> v
+
+(h) indicates stronger visual focus , while a smaller value indicates stronger textual focus .We then combine these attention ratios with depth infor-mation to stratify heads. Specifically, we adopt two ratio thresholds, τperc and τreas with τreas < τ perc , which dis-tinguish heads that strongly attend to visual tokens (above 
+
+τperc ) from those that focus on text (below τreas ). In addi-tion, we use the perception and reasoning layer boundaries 
+
+ℓperc , ℓ reas introduced in Section 2.2 to restrict these two head types to shallow and deep layers, respectively. For-mally, for each layer ℓ we define 
+
+H(ℓ)perc =  h : ℓ ≤ ℓperc ∧ S(ℓ) 
+
+> v
+
+(h) ≥ τperc ,
+
+H(ℓ)reas =  h : ℓ ≥ ℓreas ∧ S(ℓ) 
+
+> v
+
+(h) ≤ τreas . (8) Heads that fall between thresholds or outside two-layer boundaries remain unlabeled. Concretely, H(ℓ)perc denotes shallow heads focusing on visual tokens, while H(ℓ)reas represents deeper heads attending to textual tokens. At the layer level, the former strengthens visual grounding in perception layers ( ℓ ≤ ℓperc ), and the latter reinforces inference consistency in reasoning layers (ℓ ≥ ℓreas ). Thus, enhancing perception heads mitigates 
+
+perceptual bias , and enhancing reasoning heads counters 
+
+reasoning drift , motivating our targeted rescaling strategy. 
+
+3.2. Class-Conditioned Rescaling 
+
+Building on Section 3.1, we target perception-oriented heads in shallow layers and reasoning-oriented heads in deep layers , denoted by H(ℓ)perc and H(ℓ)reas .Our guiding principle is to intervene on as few heads as possible while maximizing impact on the final outcome. Prior work [34, 36], as well as our case analysis in Figure 2, shows that only a small number of dominating heads exert decisive influence on reasoning, while the majority have limited effect. Consequently, the most effective strategy is to increase the likelihood that members of H(ℓ)perc and H(ℓ)reas 
+
+enter this dominating subset. Details in Section B of the supplementary. Based on this insight, we introduce two global gains 
+
+gperc ≥ 1 and greas ≥ 1 for perception and reasoning heads, respectively, while leaving all other heads neutral with a factor of 1. Formally, for each layer ℓ and head h, we define 
+
+g(h,ℓ ) =gperc · 1
+
+h
+
+h ∈ H (ℓ)perc 
+
+i
+
++ greas · 1
+
+h
+
+h ∈ H (ℓ)reas 
+
+i
+
++ 1 · 1
+
+h
+
+h / ∈ H (ℓ)perc ∪ H (ℓ)reas 
+
+i
+
+,
+
+(9) where 1[·] is the indicator function , which returns 1 if true and 0 otherwise. Thus, g(h,ℓ ) equals gperc for perception heads, greas for reasoning heads, and 1 for all other heads. This compact formulation makes explicit that each head 4160 ⋮ 
+
+> Flollwing  Standard Procedures
+> Layer
+> ⋮
+> Image Token Text Token
+> Text Response
+> Scaling
+> Layer
+
+Multi-Head Attention Block 
+
+> YES
+> NO
+
+MLLM Architecture  Overall Gain  from Our Method        
+
+> YES
+> Head
+> Most Dominating
+> AttnHeads
+> Misallocated
+> Most Dominating
+> AttnHeads
+> Well allocated
+> Perception Layers
+> Reasoning Layers
+> Improved
+> ⋮
+> YES
+> NO
+> YES
+> Head
+> Standard MHA
+> ⋮⋮
+> Reasoning Layer
+> Perception Layer
+> Visual Attention Ratio
+> ...
+> Perception Layers
+> .. .Reasoning Layers
+> Feed-Forward
+> Network
+> Norm
+> Positional
+> Encoding
+> ⋮
+> Well-allocated Dominating AttnHeads
+> Better
+> Reasoning Heads
+> Misallocated
+> Dominating AttnHeads
+> Better
+> Perception Heads
+> Multi-Head
+> Attention
+> Norm
+> ⋮
+> Nx Layers
+> Hallucinated
+> Final Answer
+> Correct
+> Final Answer
+> Scaling
+
+Figure 2. Overall architecture. The attention module is edited by computing the Visual Attention Ratio, which determines the rescaling of specific heads. This process promotes more effective heads to become dominating heads, guiding the output toward correct perception and reasoning. The softmax function is not explicitly shown in the figure. 
+
+is either amplified according to its functional role or left unchanged. For each layer ℓ, we apply gains after the per-head outputs are computed but before the output projection. Let Y (ℓ) =Concat( O(1 ,ℓ ), . . . , O (H,ℓ )) W (ℓ) 
+
+> O
+
+denote the standard layer output; the rescaled output becomes 
+
+Y (ℓ)out = Concat  g(1 ,ℓ )O(1 ,ℓ ), . . . , g (H,ℓ )O(H,ℓ ) W (ℓ) 
+
+> O
+
+,
+
+(10) which replaces Y (ℓ) in the residual pathway and determines the next-layer representation z(ℓ+1) .Conceptually, class-conditioned rescaling modifies the up-date z(ℓ+1) = z(ℓ) + Y (ℓ)out + ∆ z(ℓ), where ∆z(ℓ) reflects the effect of selective amplification. By construction, shallow-layer gains reduce perceptual deviation E(ℓ)perc , while deeper-layer gains reduce reasoning deviation E(ℓ)reas , thereby acting directly on the components of the hallucination intensity I.Because Y (ℓ)out is injected into the residual stream and then normalized, these adjustments do not remain local; their influence compounds across layers. Hence, amplifying the screened functional heads reshapes the model’s global reasoning trajectory in a manner that progressively decreases the accumulated deviations defining I.Finally, the design remains intentionally minimal: both gains are amplifying and layer-agnostic , introducing only small perturbations to z(ℓ) without altering attention weights or value projections. “This ensures that the intervention remains minimal while directly reducing the deviations. 
+
+## 4. Experiments 
+
+In this section, we conduct experiments to address the fol-lowing research questions. Before presenting results, we note that the hyperparameters in our method are structurally motivated by the perception–reasoning decomposition of the model, and our experiments indicate that their effects are stable within a broad operating region, reducing concerns about sensitivity to fine-grained tuning. 
+
+✤ RQ1: Can the proposed method consistently reduce hallucinations across multimodal reasoning tasks and bench-marks, demonstrating gains over baselines? ✤ RQ2: How do the amplification of perception and reasoning heads con-tribute to overall effectiveness? ✤ RQ3: How do different configurations of layer boundaries ( ℓperc and ℓreas ) affect the overall performance of the model? ✤ RQ4: How do the visual-attention ratio thresholds ( τperc and τreas ) and the global gains( gperc and greas ) impact the head screening process and the method’s overall performance? 
+
+4.1. Experimental Setup 
+
+We adopt diverse long reasoning benchmarks and strong inference-time baselines appropriate for this setting. 
+
+Environment. Experiments with Ocean-R1 use a 24-core Xeon CPU and an A40 GPU, while R1-Onevision 
+
+and Kimi-VL use a 16-core Xeon CPU and an A800 GPU. Details in Section D of the supplementary. 
+
+Datasets. We evaluate on 5 benchmarks: ❶ Mathemat-ics Reasoning : MathVista mini [31], MathVision mini [46]; ❷
+
+Visual Reasoning : HallusionBench [13]; ❸ Multimodal 4161 Table 1. Overall results. Performance across five benchmarks covering mathematics, visual reasoning, and multimodal integration. Bold indicate the best results, and underlined numbers indicate the second best. 
+
+Mathematics Reasoning Visual Reasoning Multimodal Integration Method Model MathVista mini MathVision mini HallusionBench MMStar SEED-Bench Acc Acc Acc F1 Acc F1 Acc F1 Vanilla Kimi-VL A3B-Thinking  63.48 ±0.91 56.24 ±1.42 64.76 ±0.52 64.97 ±0.98 59.76 ±0.49 42.75 ±1.08 66.26 ±0.41 49.54 ±1.12 
+
+VCD 63.51 ±0.82 56.14 ±0.79 65.68 ±0.62 67.91 ±0.54 59.48 ±0.61 42.61 ±1.12 66.52 ±1.53 49.69 ±0.82 
+
+CGD 53.18 ±1.55 49.3 ±0.80 52.13 ±0.81 55.73 ±1.06 48.73 ±1.15 31.09 ±0.75 43.98 ±1.59 34.88 ±1.38 
+
+AGLA 67.32 ±1.11 58.88 ±1.47 61.36 ±1.11 63.51 ±1.23 63.76 ±0.85 47.06 ±1.01 69.27 ±1.39 51.48 ±0.99 
+
+Ours 69.78 ±0.82 60.54 ±0.98 68.19 ±1.07 68.32 ±0.80 66.49 ±1.32 49.78 ±0.63 69.74 ±1.18 53.62 ±1.22 
+
+Vanilla Ocean-R1 7B-Instruct  54.58 ±0.87 20.05 ±0.80 49.41 ±0.61 49.45 ±1.60 45.24 ±0.41 29.38 ±1.12 59.76 ±0.92 42.61 ±0.96 
+
+VCD 54.51 ±1.44 19.92 ±1.34 50.57 ±0.52 50.66 ±0.88 45.48 ±0.96 29.23 ±0.43 59.98 ±1.30 42.87 ±1.01 
+
+CGD 46.81 ±0.88 10.4 ±0.96 33.72 ±0.56 33.34 ±1.06 36.24 ±1.45 21.51 ±1.25 37.76 ±0.59 17.55 ±1.29 
+
+AGLA 57.49 ±1.09 23.69 ±0.73 45.2 ±0.92 45.07 ±0.78 48.48 ±0.53 32.27 ±0.76 63.01 ±1.04 45.95 ±0.61 
+
+Ours 59.32 ±0.88 26.01 ±0.50 53.64 ±1.58 53.77 ±0.49 50.77 ±1.14 34.11 ±0.99 66.51 ±1.07 49.66 ±1.33 
+
+Vanilla R1-Onevision 7B 59.92 ±1.13 33.54 ±0.72 58.26 ±1.59 58.49 ±1.55 56.26 ±0.53 39.11 ±0.61 68.48 ±1.53 52.06 ±0.67 
+
+VCD 59.69 ±1.34 33.44 ±1.37 58.96 ±0.53 59.03 ±0.54 56.74 ±0.62 39.61 ±1.25 68.76 ±0.78 52.31 ±1.36 
+
+CGD 52.58 ±1.56 28.12 ±1.19 48.89 ±1.47 48.82 ±1.16 43.48 ±1.28 26.87 ±1.53 63.23 ±0.60 46.58 ±0.87 
+
+AGLA 60.21 ±1.48 37.03 ±1.58 55.69 ±0.76 55.75 ±0.44 54.49 ±0.49 37.86 ±1.42 68.11 ±1.17 51.65 ±1.48 
+
+Ours 60.09 ±1.48 39.12 ±0.44 60.77 ±0.98 60.88 ±0.54 58.02 ±0.83 40.94 ±0.49 69.52 ±1.52 53.01 ±1.46 
+
+Integration : MMStar [8], SEED-Bench [26]. Details in Section D of the supplementary. 
+
+Baselines. We compare with 3 inference-time baselines: VCD [24] contrasts original vs. counterfactual image views; AGLA [1] fuses global and local views to improve ground-ing; CGD [10] applies CLIP-guided priors during decoding. Details in Section F of the supplementary. 
+
+4.2. Effectiveness (RQ1) 
+
+To evaluate the effectiveness of our proposed plugin for MLRMs, we compare it against three state-of-the-art hallu-cination mitigation baselines as well as the vanilla backbone models. The results, summarized in Table 1, cover five benchmarks spanning mathematics reasoning, visual rea-soning, and multimodal integration. In Obs. 1 and Obs. 2 ,we further analyze accuracy and efficiency, confirming that our plug-and-play design delivers performance gains with 
+
+near-zero inference overhead. 
+
+✤ Obs. 1: Jointly optimizing perception and reasoning yields broad improvements. Our method achieves best per-formance on nearly 95% of the tasks, with an average gain of 4.2% over the vanilla baseline. Unlike prior approaches, which often trade improvements between reasoning (mathe-matics) and perception (visual) tasks, our patch consistently enhances both sides. For example, VCD yields clear gains on visual benchmarks such as HallusionBench but shows limited benefits on mathematics reasoning tasks, whereas our method provides more balanced improvements across both categories. Cases in Section H of the supplementary. 
+
+✤ Obs. 2: Dual-stage gains come with negligible effi-ciency cost. As illustrated in Figure 3, our patch introduces 0 1 2 3 4 5      
+
+> Efficiency (×1e-5)
+> 0.525 0.550 0.575 0.600 0.625 0.650 0.675 0.700
+> Accuracy Ours Vanilla AGLA VCD CGD
+> Ours Vanilla AGLA VCD CGD 0123456
+> Efficiency (×1e-5)
+> 0.25 0.30 0.35 0.40 0.45 0.50 0.55
+> Accuracy Ours Vanilla AGLA VCD CGD
+> Ours Vanilla AGLA VCD CGD
+
+Figure 3. Efficiency comparison. Our method achieves the best efficiency while simultaneously improving accuracy. The x-axis reports (Acc /AvgBatchTime )2 computed over 200 samples from HallusionBench with Kimi-VL (left) and Ocean-R1 (right). 
+
+only marginal overhead: on HallusionBench (200 samples), vanilla models take ∼101s on average, while our method adds merely ∼2s (103s total). In contrast, baseline methods (VCD, CGD, AGLA) incur 1.2×– 6.6× total inference time. This makes our approach highly pluggable and cost-efficient, substantially improving reliability without sacrificing deploy-ability. A theoretical analysis and more results are provided in Section C of the supplementary. 
+
+4.3. Ablation on Head Amplification (RQ2) 
+
+To isolate the effect of rescaling each functional group, we conduct ablations as summarized in Table 2. Concretely, we evaluate: (i) w/o reasoning , which identifies and enhances only perception heads; and (ii) w/o perception , which iden-tifies and enhances only reasoning heads. 
+
+✤ Obs. 3: Perception-only vs. reasoning-only effects are task-skewed and non-additive. In most settings, w/o reasoning (enhancing only perception heads) impacts visual tasks more, while w/o perception (enhancing only reason-ing heads) drives the gains in mathematics. However, we also observe counterexamples: on R1-OneVision with 4162 Table 2. Ablation of perception- and reasoning-head rescaling. We compare the full plugin with variants that disable either perception or reasoning rescaling, alongside the vanilla model. 
+
+Mathematics Reasoning Visual Reasoning Multimodal Integration Method Model MathVista mini MathVision mini HallusionBench MMStar SEED-Bench Acc Acc Acc F1 Acc F1 Acc F1 Vanilla Kimi-VL A3B-Thinking  63.48 ±0.91 56.24 ±1.42 64.76 ±0.52 64.97 ±0.98 59.76 ±0.49 42.75 ±1.08 66.26 ±0.41 49.54 ±1.12 
+
+w/o Reason 69.2 ±0.59 58.54 ±0.77 65.78 ±0.90 65.94 ±1.15 66.47 ±1.44 49.76 ±0.58 68.49 ±1.46 52.45 ±0.78 
+
+w/o Percept 69.37 ±0.62 62.84 ±0.61 65.32 ±0.42 65.49 ±0.66 63.23 ±0.78 46.31 ±0.61 69.49 ±1.14 53.62 ±0.85 
+
+Ours 69.78 ±0.82 60.54 ±0.98 68.19 ±1.07 68.32 ±0.80 66.49 ±1.32 49.78 ±0.63 69.74 ±1.18 53.64 ±1.22 
+
+Vanilla Ocean-R1 7B-Instruct  54.58 ±0.87 20.05 ±0.80 49.41 ±0.61 49.45 ±1.60 45.24 ±0.41 29.38 ±1.12 59.76 ±0.92 42.61 ±0.96 
+
+w/o Reason 55.11 ±0.71 26.01 ±0.58 48.15 ±1.14 48.16 ±1.55 43.73 ±1.51 28.18 ±1.43 60.52 ±0.70 43.31 ±0.75 
+
+w/o Percept 58.22 ±0.66 24.35 ±1.60 54.37 ±1.34 54.47 ±0.67 50.48 ±0.73 33.93 ±1.15 61.99 ±0.98 44.83 ±1.26 
+
+Ours 59.32 ±0.88 25.68 ±0.50 53.64 ±1.58 53.77 ±0.49 50.77 ±1.14 34.11 ±0.99 66.51 ±1.07 49.66 ±1.33 
+
+Vanilla R1-Onevision 7B 59.92 ±1.13 33.54 ±0.72 58.26 ±1.59 58.49 ±1.55 56.26 ±0.53 39.11 ±0.61 68.48 ±1.53 52.06 ±0.67 
+
+w/o Reason 59.19 ±1.18 33.9 ±1.53 60.66 ±0.62 60.83 ±1.23 57.77 ±1.07 40.67 ±1.38 71.23 ±0.50 55.41 ±1.30 
+
+w/o Percept 59.29 ±1.38 29.63 ±1.12 59.42 ±0.70 59.51 ±0.64 53.73 ±0.48 36.82 ±1.47 68.51 ±0.93 52.21 ±0.71 
+
+Ours 60.09 ±1.48 39.12 ±0.44 60.77 ±0.98 60.88 ±0.54 58.02 ±0.83 40.94 ±0.49 69.52 ±1.52 53.01 ±1.46 Max: 27.40%  Max: 53.64%  Max: 66.50% 
+
+SEED-Bench MathVision  HallusionBench  Selected Hyperparameter 
+
+Figure 4. Boundary sweep on Ocean-R1 . We fix four hyperparameters ( greas =1 .3, τreas =0 .01 , gperc =1 .16 , τperc =0 .22 ) and vary the layer boundaries to assess performance sensitivity. 
+
+MathVision mini , strengthening a single group alone leads to a −3.91 % drop, whereas combining both groups yields a 
+
++5 .58 % gain. This aligns with our claim in Sec. 2.3 that hal-lucination is not a single-capability failure but emerges from the interaction between perception and reasoning stages. 
+
+✤ Obs. 4: Model-specific reliance on perception vs. reasoning. On multimodal integration tasks, we observe het-erogeneous behaviors across architectures. For instance, on 
+
+Kimi-VL with MMStar , w/o reasoning yields an +6 .71% 
+
+improvement, whereas on Ocean-R1 the same setting causes a −1.51% drop. This suggests that different MLRM architectures may emphasize distinct functional capacities, highlighting the importance of model-specific balancing be-tween perception and reasoning. 
+
+4.4. Impact of Boundary Configurations (RQ3) 
+
+Our plugin first identifies perception and reasoning heads, followed by rescaling. A key factor is the choice of layer boundaries (ℓperc , ℓ reas ), which determines which heads are classified as perception- or reasoning-oriented. Figure 4 reports results on three representative datasets, each drawn from one of the evaluation categories, showing how perfor-mance varies under different boundary configurations. Based on these results, we adopt ℓperc = 7 and ℓreas = 3 as our final configuration. 
+
+✤ Obs. 5: Task-dependent boundary bands rather than a single split. For visual-dominant tasks (SEED-Bench), the best scores concentrate in the lower-left of the boundary grid, pointing to ℓperc ≈ 5–9 and ℓreas ≈ 2–5. Op-erationally, layers 0–5 act as perception, and ≳ 5 as reason-ing. By contrast, the reasoning-dominant task (MathVision) peaks when ℓreas ≈ 10 , forming a high-performance region that does not overlap with the visual-task region. We hy-pothesize that this band marks a perception-to-reasoning transition zone , where control shifts from visual evidence aggregation to symbolic inference. Hence, the boundaries be-have like task-dependent bands , with a mid-depth transition zone rather than a single crisp threshold. 4163 Figure 5. Analysis of multiplicative gains and ratio thresholds. On Ocean-R1 with fixed boundaries ℓreas =3 , ℓperc =7 :           
+
+> Left —performance on three datasets under varying multiplicative gains (greas , g perc );Middle —impact of ratio thresholds (τreas , τ perc )on performance; Right —number of identified heads as a function of (τreas , τ perc )(small horizontal jitters are added for visual clarity). Default settings are greas =1 .30 ,τreas =0 .01 ,gperc =1 .16 ,τperc =0 .22 .
+
+✤ Obs. 6: Deep-layer reasoning exists but is interaction-sensitive. Strengthening reasoning at deeper layers (e.g., ℓreas ≈ 24 ; right-side region) also yields strong performance, suggesting the presence of reasoning-related functional modules. However, their effect is coupled with perception ( ℓperc ) and task type, inducing ∼ 5% performance swings across settings. This supports our choice to keep 
+
+ℓperc and ℓreas in shallow ( ≤ 10 ) layers for more consistent performance across diverse tasks. Interestingly, the low Acc 
+
+observed in the intermediate range ( ℓ ∈ [10 , 17] ), when con-trasted with both shallow and deep high-Acc regions, reveals the existence of a transitional zone where perception and reasoning functions are more intricately intertwined rather than cleanly separated. 
+
+4.5. Effect of Attention Ratio Thresholds (RQ4) 
+
+We further investigate the influence of multiplicative gains 
+
+(greas , g perc ) and ratio thresholds (τreas , τ perc ) on model per-formance. As shown in Figure 5, we report results under the same evaluation setup as Table 1, with default hyperparame-ters specified in Figure 5. 
+
+✤ Obs. 7: Multiplicative gains show task-dependent yet partially transferable effects. Peaks appear at similar values (e.g., greas = 1 .30 , gperc = 1 .16 ) for MathVista mini 
+
+and MMStar, yielding ∼ 15% and ∼ 6% gains, respectively, and suggesting some cross-task generality. From the overall trend, greas shows a steady pattern, delivering ∼ 10% im-provement already at 1.10 , whereas gperc fluctuates more noticeably across datasets and settings. 
+
+✤ Obs. 8: Ratio thresholds control intervention spar-sity and quality. As shown in the right panel of Figure 5, varying the ratio thresholds directly changes the number of intervened heads (with token-dependent variability). For 
+
+τreas , strong performance concentrates when ∼ 50 –150 
+
+heads are selected on average (about 6.4% of all heads), indicating a sparse intervention. As the target set grows (ap-proximately 6% → 18% ), performance degrades gradually (e.g., error 0.59 → 5.7), consistent with dilution from less functional heads. 
+
+## 5. Related Work 
+
+Prior work improves interpretability by extending Chain-of-Thought to visual inputs through prompting or annotated reasoning traces [41, 48, 62], as well as by restructuring reasoning with modular agents or explanation-driven opti-mization [7, 57]. However, these approaches often require heavy supervision or handcrafted prompting. Meanwhile, multimodal hallucination is commonly attributed to strong language priors, weak cross-modal alignment, and train-ing or decoding artifacts [56], as observed on benchmarks such as CHAIR, POPE, and MMHal-Bench [28, 40, 43]. Existing mitigation strategies include contrastive decod-ing [24, 33, 47], alignment or preference learning [19, 54], and external validation or tool grounding [61]. These studies increasingly suggest that multimodal reasoning unfolds in stages of perception and symbolic reasoning, motivating the stage-aware perspective of our method [41, 62]. 
+
+## 6. Conclusion 
+
+We introduce a lightweight, interpretable plugin for MLRMs that identifies perception- and reasoning-oriented heads and selectively enhances them under a minimal-editing principle. Unlike prior decoding-time or training-based approaches, our method is plug-and-play , requiring no retraining or ar-chitectural changes. Furthermore, the method improves ac-curacy without introducing any discernible inference-time overhead . We believe this drop-in, cost-free intervention offers a practical path to more reliable and interpretable multimodal reasoning in the deployment stage. 4164 7. Acknowledge 
+
+This work was supported by the Guangxi Call-for-Bid Science and Technology Program under Grant No. JB2504240002, the Beijing Natural Science Founda-tion Program under Grant No. L232002, the National Natural Science Foundation of China under Grant No. 62471064, the Fundamental Research Funds for the Beijing University of Posts and Telecommunications under Grant No. 2025AI4S02, and the Open Fund of the State Key Laboratory of AI Safety under Grant No. 202507. Haolang Lu is supported by the China Scholarship Council under Grant No. 202406470113. 
+
+## References 
+
+[1] Wenbin An, Feng Tian, Sicong Leng, Jiahao Nie, Haonan Lin, QianYing Wang, Ping Chen, Xiaoqin Zhang, and Shijian Lu. Mitigating object hallucinations in large vision-language models with assembly of global and local attention. In Pro-ceedings of the Computer Vision and Pattern Recognition Conference , pages 29915–29926, 2025. 6 [2] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2. 5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 1 [3] Zechen Bai, Pichao Wang, Tianjun Xiao, Tong He, Zongbo Han, Zheng Zhang, and Mike Zheng Shou. Hallucination of multimodal large language models: A survey. arXiv e-prints ,pages arXiv–2404, 2024. 1 [4] Jonas Becker, Lars Benedikt Kaesberg, Andreas Stephan, Jan Philip Wahle, Terry Ruas, and Bela Gipp. Stay fo-cused: Problem drift in multi-agent debate. arXiv preprint arXiv:2502.19559 , 2025. 2 [5] Jing Bi, Junjia Guo, Yunlong Tang, Lianggong Bruce Wen, Zhang Liu, Bingjie Wang, and Chenliang Xu. Unveiling visual perception in language models: An attention head analysis approach. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 4135–4144, 2025. 1, 2 [6] Keqin Chen, Zhao Zhang, Weili Zeng, Richong Zhang, Feng Zhu, and Rui Zhao. Shikra: Unleashing multimodal llm’s referential dialogue magic. arXiv e-prints , pages arXiv–2306, 2023. 1 [7] Liangyu Chen, Bo Li, Sheng Shen, Jingkang Yang, Chunyuan Li, Kurt Keutzer, Trevor Darrell, and Ziwei Liu. Large lan-guage models are visual reasoning coordinators. Advances in Neural Information Processing Systems , 36:70115–70140, 2023. 8 [8] Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Yuhang Zang, Zehui Chen, Haodong Duan, Jiaqi Wang, Yu Qiao, Dahua Lin, et al. Are we on the right way for evaluating large vision-language models? Advances in Neural Information Processing Systems , 37:27056–27087, 2024. 6 [9] Yung-Sung Chuang, Yujia Xie, Hongyin Luo, Yoon Kim, James R Glass, and Pengcheng He. Dola: Decoding by con-trasting layers improves factuality in large language models. In The Twelfth International Conference on Learning Repre-sentations , 2023. 1 [10] Ailin Deng, Zhirui Chen, and Bryan Hooi. Seeing is believing: Mitigating hallucination in large vision-language models via clip-guided decoding. In ICLR 2024 Workshop on Reliable and Responsible Foundation Models , 2024. 6 [11] Yifan Ding, Matthew Facciani, Ellen Joyce, Amrit Poudel, Sanmitra Bhattacharya, Balaji Veeramani, Sal Aguinaga, and Tim Weninger. Citations and trust in llm generated responses. In Proceedings of the AAAI Conference on Artificial Intelli-gence , pages 23787–23795, 2025. 1 [12] Xuan Gong, Tianshi Ming, Xinpeng Wang, and Zhihua Wei. Damro: Dive into the attention mechanism of lvlm to reduce object hallucination. In Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing , pages 7696–7712, 2024. 2 [13] Tianrui Guan, Fuxiao Liu, Xiyang Wu, Ruiqi Xian, Zongxia Li, Xiaoyu Liu, Xijun Wang, Lichang Chen, Furong Huang, Yaser Yacoob, et al. Hallusionbench: an advanced diag-nostic suite for entangled language hallucination and visual illusion in large vision-language models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 14375–14385, 2024. 1, 5 [14] Daya Guo, Dejian Yang, Haowei Zhang, Junxiao Song, Ruoyu Zhang, Runxin Xu, Qihao Zhu, Shirong Ma, Peiyi Wang, Xiao Bi, et al. Deepseek-r1: Incentivizing reasoning capability in llms via reinforcement learning. arXiv preprint arXiv:2501.12948 , 2025. 1 [15] Lei Huang, Weijiang Yu, Weitao Ma, Weihong Zhong, Zhangyin Feng, Haotian Wang, Qianglong Chen, Weihua Peng, Xiaocheng Feng, Bing Qin, et al. A survey on hal-lucination in large language models: Principles, taxonomy, challenges, and open questions. ACM Transactions on Infor-mation Systems , 43(2):1–55, 2025. 1 [16] Qidong Huang, Xiaoyi Dong, Pan Zhang, Bin Wang, Conghui He, Jiaqi Wang, Dahua Lin, Weiming Zhang, and Nenghai Yu. Opera: Alleviating hallucination in multi-modal large language models via over-trust penalty and retrospection-allocation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 13418– 13427, 2024. 1 [17] Shaohan Huang, Li Dong, Wenhui Wang, Yaru Hao, Saksham Singhal, Shuming Ma, Tengchao Lv, Lei Cui, Owais Khan Mohammed, Barun Patra, et al. Language is not all you need: Aligning perception with language models. In Thirty-seventh Conference on Neural Information Processing Systems , 2023. 1[18] Ziwei Ji, Nayeon Lee, Rita Frieske, Tiezheng Yu, Dan Su, Yan Xu, Etsuko Ishii, Ye Jin Bang, Andrea Madotto, and Pascale Fung. Survey of hallucination in natural language generation. ACM computing surveys , 55(12):1–38, 2023. 1 [19] Chaoya Jiang, Haiyang Xu, Mengfan Dong, Jiaxing Chen, Wei Ye, Ming Yan, Qinghao Ye, Ji Zhang, Fei Huang, and Shikun Zhang. Hallucination augmented contrastive learning for multimodal large language model. In 2024 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 27026–27036. IEEE Computer Society, 2024. 84165 [20] Zhangqi Jiang, Junkai Chen, Beier Zhu, Tingjin Luo, Yankun Shen, and Xu Yang. Devils in middle layers of large vision-language models: Interpreting, detecting and mitigating ob-ject hallucinations via attention lens. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 25004–25014, 2025. 2 [21] Seil Kang, Jinyeong Kim, Junhyeok Kim, and Seong Jae Hwang. See what you are told: Visual attention sink in large multimodal models. In The Thirteenth International Conference on Learning Representations , 2025. 1 [22] Seil Kang, Jinyeong Kim, Junhyeok Kim, and Seong Jae Hwang. Your large vision-language model only needs a few attention heads for visual grounding. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 9339–9350, 2025. 2 [23] Minchan Kim, Minyeong Kim, Junik Bae, Suhwan Choi, Sungkyung Kim, and Buru Chang. Exploiting semantic re-construction to mitigate hallucinations in vision-language models. In European Conference on Computer Vision , pages 236–252. Springer, 2024. 1 [24] Sicong Leng, Hang Zhang, Guanzheng Chen, Xin Li, Shijian Lu, Chunyan Miao, and Lidong Bing. Mitigating object hal-lucinations in large vision-language models through visual contrastive decoding. In Proceedings of the IEEE/CVF Con-ference on Computer Vision and Pattern Recognition , pages 13872–13882, 2024. 6, 8 [25] Patrick Lewis, Ethan Perez, Aleksandra Piktus, Fabio Petroni, Vladimir Karpukhin, Naman Goyal, Heinrich Küttler, Mike Lewis, Wen-tau Yih, Tim Rocktäschel, et al. Retrieval-augmented generation for knowledge-intensive nlp tasks. Ad-vances in neural information processing systems , 33:9459– 9474, 2020. 1 [26] Bohao Li, Yuying Ge, Yixiao Ge, Guangzhi Wang, Rui Wang, Ruimao Zhang, and Ying Shan. Seed-bench: Benchmark-ing multimodal large language models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 13299–13308, 2024. 6 [27] Chong Li, Shaonan Wang, Yunhao Zhang, Jiajun Zhang, and Chengqing Zong. Interpreting and exploiting functional spe-cialization in multi-head attention under multi-task learning. In Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing , pages 16460–16476, 2023. 1[28] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucination in large vision-language models. In Proceedings of the 2023 Conference on Empirical Methods in Natural Language Pro-cessing , pages 292–305, 2023. 1, 8 [29] Fuxiao Liu, Kevin Lin, Linjie Li, Jianfeng Wang, Yaser Ya-coob, and Lijuan Wang. Mitigating hallucination in large multi-modal models via robust instruction tuning. In The Twelfth International Conference on Learning Representa-tions , 2023. 1 [30] Hanchao Liu, Wenyuan Xue, Yifei Chen, Dapeng Chen, Xiu-tian Zhao, Ke Wang, Liping Hou, Rongjun Li, and Wei Peng. A survey on hallucination in large vision-language models. 
+
+CoRR , 2024. 1 [31] Pan Lu, Hritik Bansal, Tony Xia, Jiacheng Liu, Chunyuan Li, Hannaneh Hajishirzi, Hao Cheng, Kai-Wei Chang, Michel Galley, and Jianfeng Gao. Mathvista: Evaluating mathemat-ical reasoning of foundation models in visual contexts. In 
+
+The Twelfth International Conference on Learning Represen-tations , 2023. 5 [32] Aman Madaan, Niket Tandon, Prakhar Gupta, Skyler Hal-linan, Luyu Gao, Sarah Wiegreffe, Uri Alon, Nouha Dziri, Shrimai Prabhumoye, Yiming Yang, et al. Self-refine: It-erative refinement with self-feedback. Advances in Neural Information Processing Systems , 36:46534–46594, 2023. 1 [33] Avshalom Manevich and Reut Tsarfaty. Mitigating hallucina-tions in large vision-language models (lvlms) via language-contrastive decoding (lcd). In Findings of the Association for Computational Linguistics ACL 2024 , pages 6008–6022, 2024. 8 [34] Paul Michel, Omer Levy, and Graham Neubig. Are sixteen heads really better than one? Advances in neural information processing systems , 32, 2019. 4 [35] Lingfeng Ming, Yadong Li, Song Chen, Jianhua Xu, Zenan Zhou, and Weipeng Chen. Ocean-r1: An open and generaliz-able large vision-language model enhanced by reinforcement learning. https://github.com/VLM- RL/Ocean-R1 , 2025. Accessed: 2025-04-03. 1 [36] Andrew Nam, Henry Conklin, Yukang Yang, Thomas Grif-fiths, Jonathan Cohen, and Sarah-Jane Leslie. Causal head gating: A framework for interpreting roles of attention heads in transformers. arXiv preprint arXiv:2505.13737 , 2025. 4 [37] Siyi Pan, Baoliang Chen, Danni Huang, Hanwei Zhu, Zhu Li, Xiangjie Sui, and Shiqi Wang. Mitigating perception bias: A training-free approach to enhance lmm for image quality assessment. CoRR , 2024. 2 [38] Zhiliang Peng, Wenhui Wang, Li Dong, Yaru Hao, Shaohan Huang, Shuming Ma, and Furu Wei. Kosmos-2: Ground-ing multimodal large language models to the world. arXiv preprint arXiv:2306.14824 , 2023. 1 [39] Vipula Rawte, Amit P Sheth, and Amitava Das. A survey of hallucination in large foundation models. CoRR , 2023. 1 [40] Anna Rohrbach, Lisa Anne Hendricks, Kaylee Burns, Trevor Darrell, and Kate Saenko. Object hallucination in image cap-tioning. In Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing , pages 4035–4045, 2018. 8 [41] Hao Shao, Shengju Qian, Han Xiao, Guanglu Song, Zhuofan Zong, Letian Wang, Yu Liu, and Hongsheng Li. Visual cot: Advancing multi-modal language models with a comprehen-sive dataset and benchmark for chain-of-thought reasoning. In The Thirty-eight Conference on Neural Information Pro-cessing Systems Datasets and Benchmarks Track , 2024. 8 [42] Kacper Sokol and Julia E Vogt. (un) reasonable allure of ante-hoc interpretability for high-stakes domains: Transparency is necessary but insufficient for comprehensibility. In ICML 3rd Workshop on Interpretable Machine Learning in Healthcare (IMLH) , 2023. 1 [43] Zhiqing Sun, Sheng Shen, Shengcao Cao, Haotian Liu, Chun-yuan Li, Yikang Shen, Chuang Gan, Liang-Yan Gui, Yu-Xiong Wang, Yiming Yang, et al. Aligning large multimodal 4166 models with factually augmented rlhf. In Annual Meeting of the Association for Computational Linguistics , 2024. 1, 8 [44] Kimi Team, Angang Du, Bohong Yin, Bowei Xing, Bowen Qu, Bowen Wang, Cheng Chen, Chenlin Zhang, Chenzhuang Du, Chu Wei, et al. Kimi-vl technical report. arXiv preprint arXiv:2504.07491 , 2025. 1 [45] Jiayu Wang, Yifei Ming, Zhenmei Shi, Vibhav Vineet, Xin Wang, Yixuan Li, and Neel Joshi. Is a picture worth a thou-sand words? delving into spatial reasoning for vision lan-guage models. In The Thirty-eighth Annual Conference on Neural Information Processing Systems , 2024. 1 [46] Ke Wang, Junting Pan, Weikang Shi, Zimu Lu, Houxing Ren, Aojun Zhou, Mingjie Zhan, and Hongsheng Li. Mea-suring multimodal mathematical reasoning with math-vision dataset. Advances in Neural Information Processing Systems ,37:95095–95169, 2024. 5 [47] Xintong Wang, Jingheng Pan, Liang Ding, and Chris Bie-mann. Mitigating hallucinations in large vision-language models with instruction contrastive decoding. In ACL (Find-ings) , 2024. 8 [48] Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten Bosma, Brian Ichter, Fei Xia, Ed H Chi, Quoc V Le, and Denny Zhou. Chain-of-thought prompting elicits reasoning in large language models. In Proceedings of the 36th International Conference on Neural Information Processing Systems , pages 24824–24837, 2022. 8 [49] Shengqiong Wu, Hao Fei, Liangming Pan, William Yang Wang, Shuicheng Yan, and Tat-Seng Chua. Combating multi-modal llm hallucination via bottom-up holistic reasoning. In 
+
+Proceedings of the AAAI Conference on Artificial Intelligence ,pages 8460–8468, 2025. 1 [50] Yuxi Xie, Guanzhen Li, Xiao Xu, and Min-Yen Kan. V-dpo: Mitigating hallucination in large vision language models via vision-guided direct preference optimization. CoRR , 2024. 1 [51] Guowei Xu, Peng Jin, Hao Li, Yibing Song, Lichao Sun, and Li Yuan. Llava-cot: Let vision language models reason step-by-step. CoRR , 2024. 1 [52] Zhongxing Xu, Chengzhi Liu, Qingyue Wei, Juncheng Wu, James Zou, Xin Eric Wang, Yuyin Zhou, and Sheng Liu. More thinking, less seeing? assessing amplified hallucination in multimodal reasoning models. In The Thirty-ninth Annual Conference on Neural Information Processing Systems , 2025. 1[53] An Yang, Baosong Yang, Binyuan Hui, Bo Zheng, Bowen Yu, Chang Zhou, Chengpeng Li, Chengyuan Li, Dayiheng Liu, Fei Huang, Guanting Dong, Haoran Wei, Huan Lin, Jialong Tang, Jialin Wang, Jian Yang, Jianhong Tu, Jianwei Zhang, Jianxin Ma, Jianxin Yang, Jin Xu, Jingren Zhou, Jinze Bai, Jinzheng He, Junyang Lin, Kai Dang, Keming Lu, Keqin Chen, Kexin Yang, Mei Li, Mingfeng Xue, Na Ni, Pei Zhang, Peng Wang, Ru Peng, Rui Men, Ruize Gao, Runji Lin, Shi-jie Wang, Shuai Bai, Sinan Tan, Tianhang Zhu, Tianhao Li, Tianyu Liu, Wenbin Ge, Xiaodong Deng, Xiaohuan Zhou, Xingzhang Ren, Xinyu Zhang, Xipin Wei, Xuancheng Ren, Xuejing Liu, Yang Fan, Yang Yao, Yichang Zhang, Yu Wan, Yunfei Chu, Yuqiong Liu, Zeyu Cui, Zhenru Zhang, Zhifang Guo, and Zhihao Fan. Qwen2 technical report, 2024. 1 [54] Zhihe Yang, Xufang Luo, Dongqi Han, Yunjian Xu, and Dongsheng Li. Mitigating hallucinations in large vision-language models via dpo: On-policy data hold the key. In 
+
+Proceedings of the Computer Vision and Pattern Recognition Conference , pages 10610–10620, 2025. 8 [55] Shukang Yin, Chaoyou Fu, Sirui Zhao, Ke Li, Xing Sun, Tong Xu, and Enhong Chen. A survey on multimodal large language models. National Science Review , 11(12):nwae403, 2024. 1 [56] Zihao Yue, Liang Zhang, and Qin Jin. Less is more: Mitigat-ing multimodal hallucination from an eos decision perspective. In Proceedings of the 62nd Annual Meeting of the Associa-tion for Computational Linguistics (Volume 1: Long Papers) ,pages 11766–11781, 2024. 8 [57] Xuan Zhang, Chao Dut, Tianyu Pang, Qian Liu, Wei Gao, and Min Lin. Chain of preference optimization: improving chain-of-thought reasoning in llms. In Proceedings of the 38th International Conference on Neural Information Processing Systems , pages 333–356, 2024. 8 [58] Xiaofeng Zhang, Yihao Quan, Chaochen Gu, Chen Shen, Xiaosong Yuan, Shaotian Yan, Hao Cheng, Kaijie Wu, and Jieping Ye. Seeing clearly by layer two: Enhancing attention heads to alleviate hallucination in lvlms. CoRR , 2024. 2 [59] Zeliang Zhang, Phu Pham, Wentian Zhao, Kun Wan, Yu-Jhe Li, Jianing Zhou, Daniel Miranda, Ajinkya Kale, and Chenliang Xu. Treat visual tokens as text? but your mllm only needs fewer efforts to see. arXiv preprint arXiv:2410.06169 ,2024. 2 [60] Junru Zhao, Tianqin Li, Dunhan Jiang, Shenghao Wu, Alan Ramirez, and Tai Sing Lee. Perceptual inductive bias is what you need before contrastive learning. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 9621–9630, 2025. 2 [61] Linxi Zhao, Yihe Deng, Weitong Zhang, and Quanquan Gu. Mitigating object hallucination in large vision-language mod-els via image-grounded guidance. In Forty-second Interna-tional Conference on Machine Learning , 2025. 1, 8 [62] Ge Zheng, Bin Yang, Jiajin Tang, Hong-Yu Zhou, and Sibei Yang. Ddcot: Duty-distinct chain-of-thought prompting for multimodal reasoning in language models. In Thirty-seventh Conference on Neural Information Processing Systems , 2023. 84167

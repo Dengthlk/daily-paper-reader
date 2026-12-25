@@ -1,0 +1,400 @@
+Title: Widget2Code: From Visual Widgets to UI Code via Multimodal LLMs
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Zhang_Widget2Code_From_Visual_Widgets_to_UI_Code_via_Multimodal_LLMs_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:49:16 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# Widget2Code: From Visual Widgets to UI Code via Multimodal LLMs 
+
+Houston H. Zhang 1, Tao Zhang 2, Baoze Lin 1, Yuanqi Xue 1, Yincheng Zhu 3, Huan Liu 1,Li Gu 4, Linfeng Ye 2, Ziqiang Wang 4, Xinxin Zuo 4, Yang Wang 4, Yuanhao Yu 1, Zhixiang Chi 2† 
+
+> 1
+
+McMaster University 2 University of Toronto 4 University of Waterloo 4 Concordia University Project page: https://djanghao.github.io/widget2code † Project Lead / Corresponding Author 
+
+Abstract 
+
+User interface to code (UI2Code) aims to generate ex-ecutable code that can faithfully reconstruct a given in-put UI. Prior work focuses largely on web pages and mo-bile screens, leaving app widgets underexplored. Unlike web or mobile UIs with rich hierarchical context, wid-gets are compact, context-free micro-interfaces that sum-marize key information through dense layouts and iconog-raphy under strict spatial constraints. Moreover, while (im-age, code) pairs are widely available for web or mobile UIs, widget designs are proprietary and lack accessible markup. We formalize this setting as the Widget-to-Code (Widget2Code) and introduce an image-only widget bench-mark with fine-grained, multi-dimensional evaluation met-rics. Benchmarking shows that although generalized mul-timodal large language models (MLLMs) outperform spe-cialized UI2Code methods, they still produce unreliable and visually inconsistent code. To address these limitations, we develop a baseline that jointly advances perceptual under-standing and structured code generation. At the percep-tual level, we follow widget design principles to assemble atomic components into complete layouts, equipped with icon retrieval and reusable visualization modules. At the system level, we design an end-to-end infrastructure, Wid-getFactory, which includes a framework-agnostic widget-tailored domain-specific language (WidgetDSL) and a com-piler that translates it into multiple front-end implementa-tions (e.g., React, HTML/CSS). An adaptive rendering mod-ule further refines spatial dimensions to satisfy compactness constraints. Together, these contributions substantially en-hance visual fidelity, establishing a strong baseline and uni-fied infrastructure for future Widget2Code research. 
+
+1. Introduction 
+
+The design of user interface (UI) typically follows a two-stage workflow involving designers and developers [3, 26]. Designers create visual mockups (layout, style, and in-    
+
+> (a) Web UI from Design2Code [27] (b) App UI from RICO [10]
+> (c) Samples of widgets from our dataset.
+> Figure 1. Comparison across interface modalities. Web and mo-bile UIs provide rich structural and textual context that supports rule-based code mapping, whereas widgets employ dense iconog-raphy, embedded graphs, and vivid color schemes within highly constrained layouts. These stylistic and structural compactness factors pose substantial challenges for UI-to-Code reconstruction.
+
+teraction intent) using tools such as Figma or Sketch, while developers manually translate these visuals into ex-ecutable front-end implementations across diverse tech stacks—HTML/CSS, React, Flutter, SwiftUI, and more. This translation requires careful reasoning over layout, hi-erarchy, and style to ensure visual fidelity across platforms, making it both time-consuming and error-prone [9, 26, 31]. Automating this process by generating structured, design-This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 20293 Seed1.6 GPT-4o Qwen3-VL Gemini2.5 ScreenCoder UI-UG Design2Code DCGen UICopilot  
+
+> 010 20 30 40 50
+> Average Style Scores  Generalized MLLMs Specialized models Figure 2. Style score comparison on our widget benchmark.
+> Generalized MLLMs outperform specialized UI2Code models, which are tuned for other UI formats instead of widgets.
+
+faithful code directly from visual designs offers a promis-ing direction to accelerate prototyping, reduce human effort, and improve design consistency [17, 39]. With the rapid progress of multimodal large language models (MLLMs) [2, 8, 14, 15, 41], UI2Code has shifted from rule-based or supervised pipelines to MLLM-driven generation, which excels at code-related tasks [12, 13, 17, 31, 35] such as generation [13, 17, 31] and repair [37]. Yet, most efforts focus on web and mobile UIs, where structured supervision is available—web pages naturally come with paired HTML/CSS code [11, 18, 27], and mobile UIs can expose view hierarchies, including bounding boxes, lay-out positions, and component attributes [10], via the An-droid Accessibility API. In contrast, widgets are compact, context-free micro-interfaces designed under strict spatial constraints (Fig. 1). They lack accessible source code or layout metadata, making faithful reconstruction difficult and leaving widget-to-code largely unexplored. We there-fore formalize Widget2Code as a distinct and more chal-lenging visual code generation task, further complicated by the absence of markup, structural annotations, publicly available (image, code) pairs, or even clean widget images. To investigate this new regime, we first construct the first image-only dataset for Widget2Code by curating and pro-cessing widget images from diverse sources. To benchmark existing approaches, we design fine-grained, visual-only evaluation metrics inspired by Apple’s widget design prin-ciples, covering five aspects—Layout, Legibility, Percep-tion, Style, and Geometry. Unlike conventional UI2Code metrics that assess generated code or coarse rendered out-puts, our metrics capture subtle visual and structural dis-crepancies that are critical for widgets. Benchmarking results show that UI2Code-specialized methods perform worse on widgets than general-purpose MLLMs (e.g., GPT-4o [15]; see Fig. 2), while the latter still produce visually inconsistent and structurally unreliable reconstructions. We attribute the visual inconsistencies to the intrinsic complexity of widgets, which combine rich iconography, data visualizations (e.g., bar plots, sparklines, pie charts), and artistic styling for visual impact. These elements are challenging to translate directly into UI implementations, often resulting in missing icons, distorted graphics, or a loss of stylistic fidelity. Moreover, existing methods tend to gen-erate verbose code and neglect the rendering stage, causing aspect ratio distortions, dimension mismatches, and occlu-sions where elements exceed widget boundaries. Together, these issues expose the gap between pixel-level perception and geometry-aware, interpretable code generation, moti-vating a unified framework that enhances both perceptual understanding and structural controllability. To establish a strong baseline for future Widget2Code research, we propose a modular framework that advances both perceptual analysis and code generation. We first in-troduce our Perceptual Agent, which follows widget de-sign principles to decompose the input into atomic com-ponents and reassemble them into complete layouts, sup-ported by reusable visualization modules. At the system level, we present WidgetFactory, an end-to-end infrastruc-ture built around a framework-agnostic domain-specific lan-guage (DSL) for widgets and a compiler that maps it to mul-tiple front-end platforms. An adaptive rendering module further adjusts spatial dimensions and aspect ratios to pre-serve compactness and prevent overflow. Together, these components form a unified baseline that links visual under-standing with widget reconstruction. In summary, our con-tributions are as follows: • We formalize the Widget-to-Code (Widget2Code) task and introduce the first image-only widget dataset with fine-grained, render-level evaluation metrics. • We benchmark existing UI2Code models and show that specialized methods underperform general-purpose MLLMs on widgets, exposing key challenges in visual grounding and structural reconstruction. • We propose a modular baseline that enhances perceptual understanding through component-level decomposition, icon retrieval, and reusable visualization modules. • We develop WidgetFactory , an end-to-end infrastructure with a widget-specific DSL, a multi-target compiler, and an adaptive rendering module for geometry-consistent re-construction and support future research. 
+
+2. Related Work 
+
+2.1. Multimodal Large Language Model 
+
+Open-source MLLMs commonly follow a three-module architecture: a visual encoder, an LLM, and a connec-tor that maps encoded visual features to LLM’s embed-ding space. With high quality datasets [4, 23], higher and dynamic resolution inputs [21, 24, 32], stronger con-nectors [1, 19, 23, 25, 42, 46], and token efficient tech-20294 niques [5, 6, 20, 22, 40, 44], MLLMs have achieved impres-sive general-purpose vision-language performance. Recent flagships further extend these capabilities, with multi-level feature fusion in Qwen3-VL [2], and native multimodality in Gemini 2.X series [8] and GPT-4o [15]. However, requir-ing precise visual grounding and high-fidelity code genera-tion of domain-specific elements such as components, UI to code generation task remains challenging [17, 45]. 
+
+2.2. UI to Code Generation 
+
+To reduce manual effort in GUI prototyping, various ap-proaches for converting visual designs to structured code have been explored. UI2Code methods shifted from com-puter vision-based element-level layout extraction [16, 26] and deep learning-based visual and text encoders [3, 28, 38] to MLLM-based pipelines. Recent strategies, such as divide-and-conquer prompting [31, 35], segmentation [7] and modeling inter-page relationships [45], test-driven re-finements [30], and model fine-tuning [17, 18, 39], aim to mitigate common issues in MLLMs, including element misclassification, layout misalignment and syntax errors in code synthesis [17, 45]. Despite satisfactory performance in web and phonescreen UIs, current methods either fall short or are not directly applicable to widget-level due to widget’s unique structure and the lack of widget UI-to-code data pairs. Our work follows the recent trend to utilize MLLM, but in distinction from all previous works, we propose an icon retrieval module, and a novel WidgetDSL specialized for widget-level UI structures. To our knowledge, this is the first work in widget-level UI to code generation. 
+
+3. The Widget2Code Benchmark 
+
+3.1. Dataset Curation 
+
+Collecting paired (image, code) data for widgets is nearly impossible because widget designs are proprietary and their source code is not publicly available. Clean widget images are also scarce, as no large-scale repositories exist. To ad-dress this, we build a crawler to collect widget-related im-ages from platforms such as Figma , Dribbble , and Refero ,and we additionally capture screenshots from diverse de-vices, operating systems, and UI versions. The collected images often contain multiple or rotated widgets, so we im-plement an image-processing pipeline (detailed in the Ap-pendix) to detect and extract individual widgets. In total, we gather 12,218 raw samples. After removing duplicates and visually similar items using CLIP features and manual ver-ification, we obtain 2,825 high-quality widgets, with 1,000 used for testing and the rest for development. Although the test set is modest in size, it is comparable to readily avail-able UI2Code benchmarks such as Design2Code [27] with 485 websites, DeclarUI [45] with 250 app pages, and DC-GEN [31] with 348 websites, while offering greater visual diversity and a unique focus on the widget domain. 
+
+3.2. Evaluation Metrics 
+
+Prior UI2Code benchmarks primarily evaluate models based on the generated code [28, 45], leveraging available ground-truth HTML structures, or rely on coarse global similarity metrics such as CLIP score on rendered screen-shots. However, these approaches overlook the fine-grained visual fidelity and compositional balance that are particu-larly critical in widget reconstruction. Design2Code [27] introduces low-level element matching metrics for general UIs, but its evaluation still depends on text bounding boxes parsed from code, making it unsuitable for purely visual widget comparisons. To address this limitation, we pro-pose a set of fine-grained, visual-only metrics that quan-titatively assess layout structure, color style, and legibil-ity—drawing inspiration from Apple’s Human Interface Guidelines for Widgets, which emphasize clarity, balance, and visual harmony. 
+
+Layout. We assess structural fidelity using three com-plementary metrics aligned with Apple’s widget design principles of balanced composition, proportional scaling, and consistent padding. (1) Margin Symmetry ( Margin )
+
+measures uneven spacing across margins, indicating mis-aligned or crowded layouts; (2) Content Aspect Ratio Similarity ( Content ) captures distortions in the content’s bounding-box proportions that disrupt visual balance; and (3) Area Ratio Similarity ( Area ) evaluates similarities in the relative area of internal components, reflecting consisten-cies in visual weight and spacing hierarchy. 
+
+Legibility. We evaluate textual clarity and readabil-ity through three metrics that reflect Apple’s guideline of maintaining clear, high-contrast typography. (1) Text Jac-card ( Text ) measures the overlap between OCR-extracted words, capturing semantic consistency in reproduced text; (2) Contrast Similarity ( Contrast ) quantifies global lumi-nance deviation, ensuring comparable overall readability; and (3) Local Contrast Similarity ( LocCon ) compares con-trast specifically within detected text regions, emphasizing faithful preservation of foreground–background separation. 
+
+Style. We measure visual and stylistic fidelity using three metrics that reflect Apple’s emphasis on color har-mony, vibrancy, and visual balance. (1) Palette Distance (Palette ) evaluates similarity in overall hue distribution, capturing consistency in color themes; (2) Vibrancy Con-sistency ( Vibrancy ) assesses alignment in saturation levels, ensuring comparable vividness and tonal intensity; and (3) 
+
+Polarity Consistency ( Polarity ) verifies that foreground and background luminance relationships are preserved, main-taining the intended light–dark composition. 
+
+Perceptual. We additionally report standard perceptual metrics, SSIM [33], LPIPS [43], and CLIP Score , to provide reference points for global visual similarity. While these 20295 Table 1. Benchmarking results of generalized MLLMs and specialized UI2Code methods on our widget test set using the proposed fine-grained evaluation metrics. Specialized UI2Code models perform poorly as they are optimized for web or mobile layouts rather than compact widget structures, while generalized MLLMs demonstrate stronger adaptability and overall performance. 
+
+Methods Layout Legibility Style Perceptual Geometry Margin Content Area Text Contrast LocCon Palette Vibrancy Polarity SSIM LPIPS ↓ CLIP 
+
+> Generalized
+
+Seed1.6-Thinking 65.02 59.19 74.88 62.82 62.10 55.87 47.06 44.38 55.52 0.644 0.341 0.834 94.24 Gemini2.5-Pro 65.35 62.74 79.66 59.48 62.64 60.52 48.99 47.77 62.54 0.701 0.309 0.844 90.25 GPT-4o 63.48 59.04 64.41 60.20 57.10 53.65 47.03 42.08 53.15 0.698 0.338 0.780 91.93 Qwen3-VL 64.75 60.15 69.53 61.17 60.87 61.12 47.44 44.50 54.85 0.703 0.334 0.800 95.15 Qwen3-VL-235b 66.10 60.25 69.93 61.94 60.34 61.73 47.97 45.33 54.06 0.694 0.336 0.803 96.28 Specialized  Design2Code 36.34 47.81 49.68 17.50 52.90 18.31 30.92 31.89 32.54 0.512 0.494 0.610 15.72 DCGen 43.17 40.14 64.55 50.36 52.13 35.02 35.56 26.21 54.03 0.598 0.400 0.753 31.59 LatCoder 41.25 43.39 76.35 48.75 56.73 34.90 41.61 36.26 49.97 0.595 0.381 0.764 28.22 UICopilot 59.20 6.95 33.94 40.94 55.19 42.56 39.22 35.08 40.51 0.709 0.354 0.691 28.40 WebSight-VLM-8B 32.99 22.46 54.50 1.37 54.24 28.45 31.92 31.78 35.04 0.536 0.478 0.536 27.56 ScreenCoder 22.19 11.46 31.04 13.77 25.35 24.66 32.15 33.62 3.99 0.101 0.512 0.582 44.56 UI-UG 52.97 47.90 72.93 12.89 55.66 31.47 38.67 32.36 49.83 0.594 0.403 0.577 23.35 Widget2Code (Ours) 72.15 66.08 82.24 70.60 66.20 64.06 58.09 51.38 63.28 0.721 0.335 0.838 100.00 Gemini2.5-Pro GPT-4o Qwen3-VL ScreenCoder UI-UG Widget2Code (Ours) Input / GT 
+
+# Failed 
+
+Figure 3. Qualitative comparison of existing methods on the Widget2Code benchmark. Specialized UI2Code models fail to reproduce the input appearance, while generalized MLLMs generate more coherent results. However, all models still exhibit issues such as content overflow, structural misalignment, and color inconsistencies, highlighting the challenges of faithful widget reconstruction. 
+
+measures effectively capture structural and semantic align-ment at the image level, they are less sensitive to the fine-grained geometric and stylistic details critical in widget re-construction. We thus include them primarily for complete-ness and comparability with prior UI2Code benchmarks. 
+
+Geometry. We evaluate geometric fidelity by compar-ing the overall aspect ratio and normalized image dimen-sions between the input and reconstructed widgets. This metric ensures that the generated widget preserves the in-tended size class and spatial proportions of the original de-sign, preventing visual distortions. Together, these metrics provide a holistic and quantita-tive assessment of widget reconstruction quality, comple-menting coarse global metrics and enabling fine-grained evaluation of multimodal models. We include detailed derivation and implementation in the Appendix. 
+
+3.3. Benchmark Results and Analysis 
+
+We benchmark the two groups of works: 1) generalized MLLMs like GPT-4o [15], Gemini2.5-Pro [8], Seed1.6-20296 Thinking [14], Qwen3-VL [2] and Qwen3-VL-235b. 2) specialized UI2Code methods built based upon MLLMs, e.g., ScreenCoder [17], UI-UG [39], DCGen [31], UICopi-lot [13], LatCoder [12], Design2Code [27], and WebSight-VLM-8B [18]. For the MLLMs, we prompt the input wid-get with the system prompt (provided in the Appendix), ask-ing the model to return the HTML code for reconstruction. 
+
+Quantitative results: Table 1 presents the benchmarking results on our widget test set. Specialized UI2Code mod-els, although effective on web and mobile datasets, exhibit pronounced performance degradation on widgets. In con-trast, general-purpose MLLMs such as GPT-4o and Gemini achieve higher visual fidelity, suggesting better perceptual grounding, yet they still struggle to preserve structural con-sistency and stylistic accuracy. Moreover, all methods fail to reproduce the exact widget dimensions, even when ex-plicitly prompted to match the input size . These results in-dicate that existing models lack the inductive bias and rep-resentation capacity required for compact and context-free widget reconstruction. 
+
+Qualitative results: Fig. 3 shows the qualitative illustra-tion. The specialized ones are unlikely to reconstruct the input image, while the generalized MLLMs are capable to produce reasonable and better results. Still, we find that they struggle with occlusion, where the content is shown beyond the widget; not able to reconstruct the input layouts and style and produce results with mismatched color, etc. 
+
+4. Widget2Code Baseline Framework 
+
+Motivation. Benchmarking results show that generalized MLLMs outperform specialized UI2Code models on wid-gets, as the latter are primarily designed for web or mobile interfaces. However, even the generalized models remain insufficient, often producing visual inconsistencies between the input and reconstructed widgets. Fig. 4 illustrates a chal-lenging example where these failures become evident. The root cause lies in the inherent complexity of widget design, which combines diverse iconography, compact data visual-izations, and stylistic embellishments for visual expressive-ness. These heterogeneous elements are difficult to translate into executable code from visual inputs alone. In addition, the generated code is often verbose and redundant, making the generation process unreliable and hard to control. 
+
+Baseline Overview. To address these challenges, we pro-pose a concise yet robust baseline that strengthens both perceptual understanding and system-level generation as (Fig. 5). At the perceptual level, the framework adheres to widget design principles and formulates a Perceptual agent 
+
+that incrementally assembles layouts from atomic compo-nents into complete structures. This process integrates icon retrieval, reusable visualization modules to preserve seman-tic consistency and stylistic fidelity. At the system level, we develop an infrastructure termed WidgetFactory , which de-GPT-4o Qwen3-VL Qwen3-VL + ours Input/GT   
+
+> Figure 4. A visual example of a challenging case. Failure cases in generalized MLLMs commonly arise from layout misinterpre-tation, content occlusion, missing components, and difficulty re-constructing complex graphs.
+
+fines a framework-agnostic domain-specific language (Wid-getDSL) tailored for widgets. A dedicated compiler con-verts this intermediate WidgetDSL into multiple front-end frameworks, including React and HTML. An adaptive ren-dering module further refines the output to maintain com-pactness and prevent boundary overflow according to exter-nal feedback from web engine [34, 36]. 
+
+4.1. Perceptual Agent for Atomic Analysis 
+
+The Perceptual Agent (PA) operates at the perceptual level to analyze the input widget image I. It follows Apple’s widget design principles to decompose I into atomic com-ponents, enabling subsequent MLLMs to better capture the global layout and design intent. The PA comprises several modules, each employing specific algorithms or external tools to perform its designated function. 
+
+Component Extraction. The input image I is processed by an MLLM to detect and categorize visual components, including icons and interface primitives such as buttons, check boxes, text, and charts (e.g., bar or line). The com-plete list of component types is provided in the Appendix, defined using only the development set to avoid test data leakage. Each detected component element e is represented as e = [ r, b, t, c ], where r denotes the cropped region, b the coordinates of its bounding box, t the textual description, and c the component category. 
+
+Icon Retrieval. Directly prompting MLLMs to generate icons is unreliable, often causing semantic hallucinations, 20297 Component 
+
+Extraction 
+
+Icons 
+
+Texts 
+
+Charts 
+
+Images 
+
+Detected 
+
+Icons 
+
+> SigLIP
+> Image
+> Encoder
+> SigLIP
+> Text
+> Encoder
+> Captioning
+
+Icon Retrieval 
+
+Text 
+
+Embedding 
+
+Image 
+
+Embedding 
+
+Similarity Search for 
+
+Icon Candidates 
+
+Perceptual Agent  WidgetFactory 
+
+K-means Color Clustering 
+
+36% 
+
+31% 
+
+14% 
+
+2% Color  Palette Color Pre-Processing 
+
+Reusable Component Templates 
+
+Non-icon Components  Component DSL 
+
+Color  Extraction 
+
+Template Retrieval 
+
+Data Curation 
+
+UI Screenshots 
+
+Data Collection 
+
+Web Scraping 
+
+Template Matching  Widgets 
+
+Layout Constraints 
+
+Color P alette 
+
+Component DSL 
+
+Icon Candidates 
+
+WidgetDSL Design  DSL Code Generation 
+
+Code Compilation 
+
+Abstract Syntax Tree 
+
+Rendered Result 
+
+Other Types 
+
+Data Processing 
+
+WidgetDSL Generation 
+
+Adaptive Rendering 
+
+Layout Optimization via Browser Feedback 
+
+Component Library   
+
+> “widget”: {
+> “backgroundColor”: "#fde1ff",
+> "borderRadius": 20,
+> "padding": 0,
+> "aspectRatio": 2.139,
+> "root": {
+> "type": "container",
+> "direction": "col",
+> "gap": 0,
+> "flex": 1,
+> "children": [
+> {
+> "type": "leaf",
+> "component": "Image",
+> "flex": "none",
+> "props": {
+> “widget”: {
+> “backgroundColor”: "#4a90e2",
+> "borderRadius": 20,
+> "padding": 20,
+> "aspectRatio": 2.139,
+> "root": {
+> "type": "container",
+> "direction": "col",
+> "gap": 0,
+> "flex": 1,
+> "children": [
+> {
+> "type": "leaf",
+> "component": "Text",
+> "flex": "none",
+> "props": {
+> "widget": {
+> "backgroundColor": "#1c1c1e",
+> "borderRadius": 32,
+> "padding": 20,
+> "aspectRatio": 1.75,
+> "root": {
+> "type": "container",
+> "direction": "col",
+> "gap": 16,
+> "flex": 1,
+> "children": [
+> {
+> "type": "container",
+> <div style={{
+> backgroundColor: "#fde1ff",
+> borderRadius: 20,
+> padding: 0,
+> aspectRatio: 2.139,
+> display: "flex",
+> flexDirection: "column",
+> gap: 0,
+> flex: 1,
+> overflow: "hidden"
+> }} >
+> ...
+> <div style="
+> background-color: #4a90e2;
+> border-radius: 20px;
+> padding: 20px;
+> width: fit-content;
+> height: fit-content;
+> ">
+> ...
+> </div>
+> </div>
+> </div>
+
+Target Code 
+
+> <WidgetShell
+> backgroundColor="#1c1c1e"
+> borderRadius={32} padding={20} >
+> <div style={{ display: 'flex',
+> flexDirection: 'column', gap: 16,
+> flex: 1 }}>
+> <div style={{ display: 'flex',
+> flexDirection: 'row', gap: 12, flex: 0,
+> justifyContent: 'space-between',
+> alignItems: 'center' }}>
+> ...
+
+Figure 5. Overview of our Widget2Code framework. The pipeline consists of three components: (1) data curation, which collects and processes widget images to construct our benchmark; (2) the Perceptual Agent, which decomposes the input into atomic components and extracts visual, semantic, and stylistic cues; and (3) WidgetFactory, an end-to-end infrastructure that generates, compiles, and adaptively renders WidgetDSL to reconstruct the input widget. 
+
+visual inconsistencies, and failures on small symbols with thin strokes or abstract shapes. To address this issue, we employ a retrieval-based strategy that substitutes direct gen-eration with deterministic retrieval to preserve semantic cor-rectness and visual fidelity. We built a collection of 50k icons in SVG format from public repositories. Each icon is first rendered into an image and then captioned by a VLM to obtain a text description, after which its visual and tex-tual embeddings, denoted as fv and ft, are extracted of-fline using the visual encoder Fv and textual encoder Ft of SigLIP [29]. Thus, each icon in the library is represented as 
+
+{SVG n, f nv , f nt }Nn=1 , where N is the library size. Given an icon element e = [ r, b, t, c ], we compute its visual embed-ding f ev = Fv (r) and textual feature f et = Ft(t). First, we conduct coarse retrieval using visual similarity by comput-ing cosine similarity between the query visual embedding 
+
+f ev and all library visual embeddings {f nv }Nn=1 to obtain the top-K (K=50 in our case) candidates: 
+
+Sv (f ev , f nv ) = ( f ev )⊤f nv , n = 1 , . . . , N. (1) Next, we re-rank the coarse candidates using text-based similarity, comparing the query caption embedding f et with the caption embeddings {f nt } of the candidate icons: 
+
+St(f et , f nt ) = ( f et )⊤f nt , n ∈ Top-K. (2) We retain the top-5 results after re-ranking. The retrieved set {SVG i}5
+
+i=1 represents the most visually and semanti-cally aligned icons, which are later provided to the model for contextual exploration and integration into the generated code. Visual similarity serves as a coarse filter to ensure ap-pearance consistency, while caption-based textual similarity re-ranks candidates to refine semantic correctness. 
+
+Reusable Component Templates. For non-icon compo-nents, we define a library of reusable templates T written in 
+
+Figure 6. Visualization of a single bar-plot template rendered diversely. Our component templates are flexible and can be in-stantiated with different plot types, layouts, and color palettes. 
+
+our DSL format. Each template encodes the structural and functional logic of common widgets such as buttons, charts, and text blocks, exposing configurable parameters for style, data binding, and runtime behavior . Given an extracted component with category c, cropped region r, and textual description t, the system retrieves the corresponding com-ponent template Tc in DSL format and prompts the MLLM with {r, t, Tc} to refine or populate the template T ∗
+
+c aiming to reconstruct the visual component in r. The model thus produces a customized DSL instance that preserves the pre-defined component structure while adapting its visual style and data semantics to the input widget. Fig. 6 shows an ex-ample of instantiating a single bar-plot template into various graphs with various styles. 
+
+Color Extraction. Color is a critical element of widget de-sign, conveying both visual hierarchy and stylistic identity. However, general-purpose MLLMs often fail to preserve the original color palette, resulting in noticeable deviations in tone and contrast. To address this limitation, we de-velop an image-processing module that analyzes the global color distribution of the input widget image I. The image 20298 123Figure 7. Illustration of the adaptive rendering process. 1) The occluded output is first enlarged to ensure all components are visible; 2) it is then shrunk to achieve a more compact layout, which reintroduces occlusion; 3) finally, it is enlarged again to satisfy the spatial constraints and produce the final result. 
+
+is converted to a perceptually uniform color space after pre-processing process including filtering out transparent col-ors, and its pixel distribution is clustered using K-means to obtain the top-K dominant colors and their relative pro-portions. The extracted color palette P = {(μk, w k)}Kk=1 ,where μk and wk denote the centroid and weight of each color cluster, is subsequently used to guide DSL generation and maintain stylistic consistency in the reconstructed wid-get. We provide more details in the Appendix. 
+
+4.2. WidgetFactory: An End-to-End Infrastructure 
+
+Previous UI2Code approaches primarily focus on code gen-eration while overlooking the overall process, particularly the rendering stage. This limitation often results in uncon-trollable and inconsistent code outputs. To address this is-sue, we introduce WidgetFactory , a system-level infrastruc-ture that unifies code generation, compilation, and render-ing within a single end-to-end pipeline. It bridges the gap between perceptual understanding and executable represen-tation, ensuring that the generated outputs are both struc-turally coherent and visually faithful to the input widget. Instead of producing lengthy and unstructured code directly from MLLMs, WidgetFactory employs a compact, inter-pretable, and controllable domain-specific language (Wid-getDSL) specifically designed for widget representation. This design mitigates hallucination and redundancy while enabling fine-grained control over layout and style. Beyond its use in our work, WidgetFactory is designed as an easy-to-use, extensible tool to support future research and de-velopment in the Widget2Code community. We show in Appendix, WidgetFactory can be used as a data engine to synthesize data for possible development and improvement. 
+
+WidgetDSL Design. The proposed WidgetDSL , encodes widget layouts, styles, and component hierarchies in a con-cise and human-readable format. Each widget is repre-sented as a tree of parameterized components, where nodes correspond to functional units (e.g., icon, chart, text block) and attributes specify geometry, color, and style properties. The DSL syntax is intentionally minimal to facilitate gen-eration by MLLMs while remaining expressive enough to describe diverse widget structures. 
+
+DSL Code Generation. The WidgetDSL is synthesized through a multi-stage constraint-composition process that incrementally enriches the base system prompt with struc-tured perceptual cues. Starting with a base prompt featur-ing the details of WidgetDSL grammar priors, the system in-crementally integrates constraints that anchor spatial, stylis-tic, and semantic structures in a grounded way. We inject: (1) the grounding layout constraints representing bounding boxes, textual captioning and categories from the percep-tual agent ( [b, t, c ] bounding boxes, textual descriptions and category); (2) the color palette as a ranked list of theme col-ors with percentages ( P = {(μk, w k)}Kk=1 ); (3) the com-ponent specifications that regularize quantitative structure (T ∗ 
+
+> c
+
+), preventing hallucination in chart data and styles; (4) icon candidate sets as per-region candidate lists; (5) other dynamically inferred component types. This constraint-guided prompt chaining organizes DSL generation into a structured reasoning process, leveraging MLLMs’ compo-sition strengths while mitigating code hallucination, data in-vention, and layout inconsistency. 
+
+Code Compilation. To bridge DSL descriptions and practi-cal deployment, we implement a compiler system that deter-ministically transforms WidgetDSL into plain web artifacts (e.g. HTML, CSS and Javascript) or framework-specific code (e.g. React). The compiler follows a two-phase DSL 
+
+→ AST (Abstract Syntax Tree, a hierarchical tree repre-sentation) → Target Code pipeline: (1) WidgetDSL schema validation and automatic error resolution to ensure struc-tural validity, constructing an AST of the widget struc-ture, and (2) recursive tree traversal to translate the abstract AST node hierarchy into its concrete code implementation. The compiler preserves hierarchical relationships and style parameters during translation, ensuring semantic equiva-lence between frameworks. This deterministic methodol-ogy guarantees reproducibility, and its platform-agnostic AST supports cross-platform and framework compilation. 
+
+Adaptive Rendering. To preserve aspect ratios and prevent occlusion (overflow) while maintaining spatial compactness and visual fidelity, we introduce an adaptive rendering mod-ule that searches for the closest feasible layout guided by browser feedback. We first calculate the aspect ratio of in-put widget r = wh , we optimize the width w, with height 
+
+h = w/r , to find a configuration where no overflow or oc-clusion occurs. Formally, we seek 
+
+w∗ = arg min  
+
+> w
+
+[ Ψ( w) ≤ 0 ] , h∗ = w∗/r, (3) where the violation function Ψ( w) aggregates layout feed-20299 Table 2. Ablation analysis on core modules of our baseline. Start from the baseline, and we integrate one module into the system.                                                                                               
+
+> Methods Layout Legibility Style Perceptual Geometry Margin Content Area Text Contrast LocCon Palette Vibrancy Polarity SSIM LPIPS ↓CLIP
+> Qwen3-VL (baseline) 64.75 60.15 69.53 61.17 60.87 61.12 47.44 44.50 54.85 0.703 0.334 0.800 95.15 + WidgetFactory 69.97 64.60 82.46 67.99 61.53 57.05 42.36 42.44 58.81 0.683 0.339 0.837 100 + Components 70.83 64.90 82.30 67.49 61.44 57.75 42.61 41.10 59.30 0.676 0.344 0.835 100 + Color analysis 71.29 65.43 83.03 68.62 63.25 64.16 57.56 50.71 62.67 0.705 0.338 0.845 100 + Layout 71.49 65.33 81.92 68.89 63.64 64.21 56.10 49.84 62.54 0.710 0.340 0.837 100 + Icon (Full) 72.15 66.08 82.24 70.60 66.20 64.06 58.09 51.38 63.28 0.721 0.335 0.838 100
+
+Baseline +WidgetFactory +Components +Layout +Color +Icon (Full) Input/GT 
+
+Figure 8. Ablation study with components adding to the system one-by-one. 
+
+back from the rendering engine: 
+
+Ψ( w) = max 
+
+ Cw (w)  
+
+> Vw(w)
+
+− 1, Ch(w) 
+
+> Vh(w)
+
+− 1, max  
+
+> i
+
+∆i(w)
+
+
+
+. (4) Here, Cw, C h denote the rendered content extents , and 
+
+Vw, V h denote the viewport extents of the container. ∆i(w)
+
+measures the boundary excess of each child element i be-yond the container padding, and Ψ( w) ≤ 0 indicates a fully contained layout. Starting from the natural layout size, w
+
+is iteratively updated via a feedback-guided binary search: each render pass reports Ψ( wt), and wt+1 expands or con-tracts until |Ψ( wt)| < ε . ε is a small constant ( ε = 1 /V w), defining the numerical tolerance for layout feasibility, typ-ically corresponding to roughly one pixel relative to the container width to account for sub-pixel rounding errors. This process converges to a stable configuration (w∗, h ∗)
+
+that satisfies the target aspect ratio while achieving maxi-mal content fit and pixel-level fidelity. To match the height and width of the original widget, we apply a simple re-sizing step to adjust the final rendering accordingly. This post-processing does not degrade visual fidelity, as it only rescales the completed layout without altering its structure or style. Fig. 7 shows an example of the rendering pro-cess. As shown in Tables 1 and 2, our method consistently achieves a perfect geometry score, demonstrating accurate reproduction of the original widget dimensions. 
+
+4.3. Widget2Code Baseline Results and Analysis 
+
+Main Comparison. We adopt Qwen3-VL as the base model and access it through its API throughout the entire pipeline. Table 1 and Fig. 3 present comparisons against both generalized MLLMs and specialized UI2Code meth-ods. Our framework effectively mitigates the identified limitations, yielding more accurate layouts, fewer missing components, and better alignment of icons, graphs, and col-ors. It outputs better visual fidelity and maintains aesthetic widget reconstruction. It also preserves the input dimen-sions without content loss or margin overflow. 
+
+Modular Ablation. Table 2 summarizes the contribution of each module. All proposed modules lead to measur-able improvements in the evaluation metrics. While a few combinations exhibit minor conflicts, the full integration consistently outperforms the baseline. Fig. 8 provides a visual example, showing how each module contributes as expected—for instance, the +components module im-proves graph reconstruction and the +color module aligns the overall color palette with the input. Overall, these re-sults demonstrate that our framework offers a strong and extensible baseline for future Widget2Code research. 
+
+5. Conclusion and Future Work 
+
+In this work, we presented Widget2Code, the first sys-tematic study of widget-focused UI2Code. Our work introduces an image-only widget dataset with fine-grained evaluation metrics, a comprehensive benchmarking analy-sis, and a modular baseline that integrates perceptual de-composition, icon retrieval, reusable visualization modules, and system-level generation through WidgetFactory. These contributions provide a strong foundation for reliable, interpretable, and geometry-consistent widget reconstruc-tion. Future work may explore stronger fine-grained visual grounding for dense layouts and micro-visualizations, im-proved intermediate representations to reduce hallucination, and extensions to interactive or dynamic widget behaviors. We hope that our dataset, baseline, and system infras-tructure will facilitate future progress in Widget2Code. 20300 References 
+
+[1] Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, Antoine Miech, Iain Barr, Yana Hasson, Karel Lenc, Arthur Men-sch, Katherine Millican, Malcolm Reynolds, et al. Flamingo: a visual language model for few-shot learning. Advances in neural information processing systems , 35:23716–23736, 2022. 2 [2] Shuai Bai, Yuxuan Cai, Ruizhe Chen, Keqin Chen, Xionghui Chen, Zesen Cheng, Lianghao Deng, Wei Ding, Chang Gao, Chunjiang Ge, et al. Qwen3-vl technical report. arXiv preprint arXiv:2511.21631 , 2025. 2, 3, 5 [3] Tony Beltramelli. pix2code: Generating code from a graph-ical user interface screenshot. In Proceedings of the ACM SIGCHI symposium on engineering interactive computing systems , pages 1–6, 2018. 1, 3 [4] Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Conghui He, Jiaqi Wang, Feng Zhao, and Dahua Lin. Sharegpt4v: Improving large multi-modal models with better captions. In 
+
+European Conference on Computer Vision , pages 370–387. Springer, 2024. 2 [5] Zhixiang Chi, Li Gu, Tao Zhong, Huan Liu, YUANHAO YU, Konstantinos N Plataniotis, and Yang Wang. Adapt-ing to distribution shift by visual domain prompt generation. In The Twelfth International Conference on Learning Repre-sentations , 2024. 3 [6] Zhixiang Chi, Li Gu, Huan Liu, Ziqiang Wang, Yanan Wu, Yang Wang, and Konstantinos N Plataniotis. Learning to adapt frozen clip for few-shot test-time domain adaptation. In The Thirteenth International Conference on Learning Representations , 2025. 3 [7] Zhixiang Chi, Yanan Wu, Li Gu, Huan Liu, Ziqiang Wang, Yang Zhang, Yang Wang, and Konstantinos Plataniotis. Plug-in feedback self-adaptive attention in clip for training-free open-vocabulary segmentation. In Proceedings of the IEEE/CVF International Conference on Computer Vision ,pages 22815–22825, 2025. 3 [8] Gheorghe Comanici, Eric Bieber, Mike Schaekermann, Ice Pasupat, Noveen Sachdeva, Inderjit Dhillon, Marcel Blis-tein, Ori Ram, Dan Zhang, Evan Rosen, et al. Gemini 2.5: Pushing the frontier with advanced reasoning, multimodality, long context, and next generation agentic capabilities. arXiv preprint arXiv:2507.06261 , 2025. 2, 3, 4 [9] Daniel de Souza Baul´ e, Christiane Gresse von Wangen-heim, Aldo von Wangenheim, and Jean CR Hauck. Recent progress in automated code generation from gui images us-ing machine learning techniques. J. Univers. Comput. Sci. ,26(9):1095–1127, 2020. 1 [10] Biplab Deka, Zifeng Huang, Chad Franzen, Joshua Hib-schman, Daniel Afergan, Yang Li, Jeffrey Nichols, and Ran-jitha Kumar. Rico: A mobile app dataset for building data-driven design applications. In Proceedings of the 30th annual ACM symposium on user interface software and technology ,pages 845–854, 2017. 1, 2 [11] Yi Gui, Zhen Li, Yao Wan, Yemin Shi, Hongyu Zhang, Bo-hua Chen, Yi Su, Dongping Chen, Siyuan Wu, Xing Zhou, et al. Webcode2m: A real-world dataset for code generation from webpage designs. In Proceedings of the ACM on Web Conference 2025 , pages 1834–1845, 2025. 2 [12] Yi Gui, Zhen Li, Zhongyi Zhang, Guohao Wang, Tian-peng Lv, Gaoyang Jiang, Yi Liu, Dongping Chen, Yao Wan, Hongyu Zhang, et al. Latcoder: Converting webpage de-sign to code with layout-as-thought. In Proceedings of the 31st ACM SIGKDD Conference on Knowledge Discovery and Data Mining V. 2 , pages 721–732, 2025. 2, 5 [13] Yi Gui, Yao Wan, Zhen Li, Zhongyi Zhang, Dongping Chen, Hongyu Zhang, Yi Su, Bohua Chen, Xing Zhou, Wenbin Jiang, et al. Uicopilot: Automating ui synthesis via hier-archical code generation from webpage designs. In Proceed-ings of the ACM on Web Conference 2025 , pages 1846–1855, 2025. 2, 5 [14] Dong Guo, Faming Wu, Feida Zhu, Fuxing Leng, Guang Shi, Haobin Chen, Haoqi Fan, Jian Wang, Jianyu Jiang, Jiawei Wang, et al. Seed1. 5-vl technical report. arXiv preprint arXiv:2505.07062 , 2025. 2, 5 [15] Aaron Hurst, Adam Lerer, Adam P Goucher, Adam Perel-man, Aditya Ramesh, Aidan Clark, AJ Ostrow, Akila Weli-hinda, Alan Hayes, Alec Radford, et al. Gpt-4o system card. 
+
+arXiv preprint arXiv:2410.21276 , 2024. 2, 3, 4 [16] Vanita Jain, Piyush Agrawal, Subham Banga, Rishabh Kapoor, and Shashwat Gulyani. Sketch2code: transforma-tion of sketches to ui in real-time using deep neural network. 
+
+arXiv preprint arXiv:1910.08930 , 2019. 3 [17] Yilei Jiang, Yaozhi Zheng, Yuxuan Wan, Jiaming Han, Qun-zhong Wang, Michael R Lyu, and Xiangyu Yue. Screen-coder: Advancing visual-to-code generation for front-end automation via modular multimodal agents. arXiv preprint arXiv:2507.22827 , 2025. 2, 3, 5 [18] Hugo Laurenc ¸on, L´ eo Tronchon, and Victor Sanh. Unlock-ing the conversion of web screenshots into html code with the websight dataset. arXiv preprint arXiv:2403.09029 , 2024. 2, 3, 5 [19] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi. Blip-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. In In-ternational conference on machine learning , pages 19730– 19742. PMLR, 2023. 2 [20] Yanwei Li, Chengyao Wang, and Jiaya Jia. Llama-vid: An image is worth 2 tokens in large language models. In 
+
+European Conference on Computer Vision , pages 323–340. Springer, 2024. 3 [21] Zhang Li, Biao Yang, Qiang Liu, Zhiyin Ma, Shuo Zhang, Jingxu Yang, Yabo Sun, Yuliang Liu, and Xiang Bai. Mon-key: Image resolution and text label are important things for large multi-modal models. In proceedings of the IEEE/CVF conference on computer vision and pattern recognition ,pages 26763–26773, 2024. 2 [22] Zhihang Lin, Mingbao Lin, Luxi Lin, and Rongrong Ji. Boosting multimodal large language models with visual to-kens withdrawal for rapid inference. In Proceedings of the AAAI Conference on Artificial Intelligence , pages 5334– 5342, 2025. 3 [23] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In Pro-20301 ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 26296–26306, 2024. 2 [24] Haotian Liu, Chunyuan Li, Yuheng Li, Bo Li, Yuanhan Zhang, Sheng Shen, and Yong Jae Lee. Llavanext: Improved reasoning, ocr, and world knowledge, 2024. 2 [25] Haogeng Liu, Quanzeng You, Yiqi Wang, Xiaotian Han, Bo-han Zhai, Yongfei Liu, Wentao Chen, Yiren Jian, Yunzhe Tao, Jianbo Yuan, et al. Infimm: Advancing multimodal un-derstanding with an open-sourced visual language model. In 
+
+Findings of the Association for Computational Linguistics: ACL 2024 , pages 485–492, 2024. 2 [26] Tuan Anh Nguyen and Christoph Csallner. Reverse engi-neering mobile application user interfaces with remaui (t). In 2015 30th IEEE/ACM international conference on auto-mated software engineering (ASE) , pages 248–259. IEEE, 2015. 1, 3 [27] Chenglei Si, Yanzhe Zhang, Ryan Li, Zhengyuan Yang, Ruibo Liu, and Diyi Yang. Design2code: Benchmarking multimodal code generation for automated front-end engi-neering. In Proceedings of the 2025 Conference of the Na-tions of the Americas Chapter of the Association for Com-putational Linguistics: Human Language Technologies (Vol-ume 1: Long Papers) , pages 3956–3974, 2025. 1, 2, 3, 5 [28] Davit Soselia, Khalid Saifullah, and Tianyi Zhou. Learning ui-to-code reverse generator using visual critic without ren-dering. arXiv preprint arXiv:2305.14637 , 2023. 3 [29] Michael Tschannen, Alexey Gritsenko, Xiao Wang, Muham-mad Ferjad Naeem, Ibrahim Alabdulmohsin, Nikhil Parthasarathy, Talfan Evans, Lucas Beyer, Ye Xia, Basil Mustafa, et al. Siglip 2: Multilingual vision-language en-coders with improved semantic understanding, localization, and dense features. arXiv preprint arXiv:2502.14786 , 2025. 6[30] Yuxuan Wan, Tingshuo Liang, Jiakai Xu, Jingyu Xiao, Yin-tong Huo, and Michael R Lyu. Automatically generating web applications from requirements via multi-agent test-driven development. arXiv preprint arXiv:2509.25297 , 2025. 3 [31] Yuxuan Wan, Chaozheng Wang, Yi Dong, Wenxuan Wang, Shuqing Li, Yintong Huo, and Michael Lyu. Divide-and-conquer: Generating ui code from screenshots. Proceedings of the ACM on Software Engineering , 2(FSE):2099–2122, 2025. 1, 2, 3, 5 [32] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, et al. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution. arXiv preprint arXiv:2409.12191 , 2024. 2 [33] Zhou Wang, Alan C Bovik, Hamid R Sheikh, and Eero P Si-moncelli. Image quality assessment: from error visibility to structural similarity. IEEE transactions on image processing ,13(4):600–612, 2004. 3 [34] Ziqiang Wang, Zhixiang Chi, Yanan Wu, Li Gu, Zhi Liu, Konstantinos Plataniotis, and Yang Wang. Distribution align-ment for fully test-time adaptation with dynamic online data streams. In European Conference on Computer Vision , pages 332–349. Springer, 2024. 5 [35] Fan Wu, Cuiyun Gao, Shuqing Li, Xin-Cheng Wen, and Qing Liao. Mllm-based ui2code automation guided by ui layout information. Proceedings of the ACM on Software Engineering , 2(ISSTA):1123–1145, 2025. 2, 3 [36] Yanan Wu, Zhixiang Chi, Yang Wang, Konstantinos N Pla-taniotis, and Songhe Feng. Test-time domain adaptation by learning domain-aware batch normalization. In Proceed-ings of the AAAI Conference on Artificial Intelligence , pages 15961–15969, 2024. 5 [37] Jingyu Xiao, Yuxuan Wan, Yintong Huo, Zixin Wang, Xinyi Xu, Wenxuan Wang, Zhiyao Xu, Yuhang Wang, and Michael R Lyu. Interaction2code: Benchmarking mllm-based interactive webpage code generation from interactive prototyping. In 2025 40th IEEE/ACM International Confer-ence on Automated Software Engineering (ASE) , pages 241– 253. IEEE, 2025. 2 [38] Yong Xu, Lili Bo, Xiaobing Sun, Bin Li, Jing Jiang, and Wei Zhou. image2emmet: Automatic code generation from web user interface image. Journal of Software: Evolution and Process , 33(8):e2369, 2021. 3 [39] Hao Yang, Weijie Qiu, Ru Zhang, Zhou Fang, Ruichao Mao, Xiaoyu Lin, Maji Huang, Zhaosong Huang, Teng Guo, Shuoyang Liu, et al. Ui-ug: A unified mllm for ui under-standing and generation. arXiv preprint arXiv:2509.24361 ,2025. 2, 3, 5 [40] Xubing Ye, Yukang Gan, Xiaoke Huang, Yixiao Ge, and Yansong Tang. Voco-llama: Towards vision compression with large language models. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 29836– 29846, 2025. 3 [41] Shukang Yin, Chaoyou Fu, Sirui Zhao, Ke Li, Xing Sun, Tong Xu, and Enhong Chen. A survey on multimodal large language models. National Science Review , 11(12): nwae403, 2024. 2 [42] Alex Young, Bei Chen, Chao Li, Chengen Huang, Ge Zhang, Guanwei Zhang, Guoyin Wang, Heng Li, Jiangcheng Zhu, Jianqun Chen, et al. Yi: Open foundation models by 01. ai. 
+
+arXiv preprint arXiv:2403.04652 , 2024. 2 [43] Richard Zhang, Phillip Isola, Alexei A Efros, Eli Shecht-man, and Oliver Wang. The unreasonable effectiveness of deep features as a perceptual metric. In Proceedings of the IEEE conference on computer vision and pattern recogni-tion , pages 586–595, 2018. 3 [44] Shiyu Zhao, Zhenting Wang, Felix Juefei-Xu, Xide Xia, Miao Liu, Xiaofang Wang, Mingfu Liang, Ning Zhang, Dim-itris N Metaxas, and Licheng Yu. Accelerating multimodal large language models by searching optimal vision token re-duction. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 29869–29879, 2025. 3 [45] Ting Zhou, Yanjie Zhao, Xinyi Hou, Xiaoyu Sun, Kai Chen, and Haoyu Wang. Declarui: Bridging design and develop-ment with automated declarative ui code generation. Pro-ceedings of the ACM on Software Engineering , 2(FSE):219– 241, 2025. 3 [46] Xun Zhu, Zheng Zhang, Xi Chen, Yiming Shi, Miao Li, and Ji Wu. Connector-s: A survey of connectors in multi-modal large language models. arXiv preprint arXiv:2502.11453 ,2025. 2 20302

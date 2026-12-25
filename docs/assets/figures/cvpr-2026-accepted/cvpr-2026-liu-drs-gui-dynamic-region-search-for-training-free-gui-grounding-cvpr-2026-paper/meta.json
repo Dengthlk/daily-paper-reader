@@ -1,0 +1,262 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 1,
+      "index": 1,
+      "width": 1448,
+      "height": 421
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 1,
+      "index": 2,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 1,
+      "index": 3,
+      "width": 441,
+      "height": 387
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 1,
+      "index": 4,
+      "width": 1024,
+      "height": 725
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 1,
+      "index": 5,
+      "width": 456,
+      "height": 264
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 4,
+      "index": 6,
+      "width": 1898,
+      "height": 1068
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 4,
+      "index": 7,
+      "width": 1769,
+      "height": 995
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-008.webp",
+      "caption": "",
+      "page": 4,
+      "index": 8,
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-009.webp",
+      "caption": "",
+      "page": 4,
+      "index": 9,
+      "width": 1630,
+      "height": 917
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-010.webp",
+      "caption": "",
+      "page": 4,
+      "index": 10,
+      "width": 1625,
+      "height": 914
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-011.webp",
+      "caption": "",
+      "page": 6,
+      "index": 11,
+      "width": 2850,
+      "height": 1850
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-012.webp",
+      "caption": "",
+      "page": 6,
+      "index": 12,
+      "width": 2850,
+      "height": 1850
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-013.webp",
+      "caption": "",
+      "page": 7,
+      "index": 13,
+      "width": 2329,
+      "height": 1310
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-014.webp",
+      "caption": "",
+      "page": 7,
+      "index": 14,
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-015.webp",
+      "caption": "",
+      "page": 7,
+      "index": 15,
+      "width": 2329,
+      "height": 1310
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-016.webp",
+      "caption": "",
+      "page": 7,
+      "index": 16,
+      "width": 2329,
+      "height": 1310
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-017.webp",
+      "caption": "",
+      "page": 7,
+      "index": 17,
+      "width": 2329,
+      "height": 1310
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-018.webp",
+      "caption": "",
+      "page": 7,
+      "index": 18,
+      "width": 2329,
+      "height": 1310
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-019.webp",
+      "caption": "",
+      "page": 7,
+      "index": 19,
+      "width": 2329,
+      "height": 1310
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-020.webp",
+      "caption": "",
+      "page": 7,
+      "index": 20,
+      "width": 2329,
+      "height": 1310
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-021.webp",
+      "caption": "",
+      "page": 7,
+      "index": 21,
+      "width": 2329,
+      "height": 1310
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-022.webp",
+      "caption": "",
+      "page": 7,
+      "index": 22,
+      "width": 2329,
+      "height": 1310
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-023.webp",
+      "caption": "",
+      "page": 7,
+      "index": 23,
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-024.webp",
+      "caption": "",
+      "page": 7,
+      "index": 24,
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-025.webp",
+      "caption": "",
+      "page": 7,
+      "index": 25,
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-026.webp",
+      "caption": "",
+      "page": 7,
+      "index": 26,
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-027.webp",
+      "caption": "",
+      "page": 7,
+      "index": 27,
+      "width": 457,
+      "height": 668
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-028.webp",
+      "caption": "",
+      "page": 8,
+      "index": 28,
+      "width": 2850,
+      "height": 1850
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-029.webp",
+      "caption": "",
+      "page": 8,
+      "index": 29,
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-030.webp",
+      "caption": "",
+      "page": 8,
+      "index": 30,
+      "width": 2288,
+      "height": 1590
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-031.webp",
+      "caption": "",
+      "page": 8,
+      "index": 31,
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-liu-drs-gui-dynamic-region-search-for-training-free-gui-grounding-cvpr-2026-paper/fig-032.webp",
+      "caption": "",
+      "page": 8,
+      "index": 32,
+      "width": 2880,
+      "height": 1800
+    }
+  ]
+}

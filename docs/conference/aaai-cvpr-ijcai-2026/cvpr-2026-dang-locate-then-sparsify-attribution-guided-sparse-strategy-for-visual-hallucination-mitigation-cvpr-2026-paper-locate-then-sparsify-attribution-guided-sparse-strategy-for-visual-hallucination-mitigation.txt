@@ -1,0 +1,333 @@
+Title: Locate-then-Sparsify: Attribution Guided Sparse Strategy for Visual Hallucination Mitigation
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Dang_Locate-then-Sparsify_Attribution_Guided_Sparse_Strategy_for_Visual_Hallucination_Mitigation_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:48:48 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# Locate-then-Sparsify: Attribution Guided Sparse Strategy for Visual Hallucination Mitigation 
+
+Tiantian Dang 1,2 Chao Bi 1* Shufan Shen 1 Jinzhe Liu 1
+
+Qingming Huang 1,3 Shuhui Wang 1,2∗
+
+> 1
+
+State Key Lab. of AI Safety, Institute of Computing Technology, Chinese Academy of Sciences 
+
+> 2
+
+School of Advanced Interdisciplinary Sciences, University of Chinese Academy of Sciences  
+
+> 3
+
+School of Computer Science and Technology, University of Chinese Academy of Sciences 
+
+dangtiantian23@mails.ucas.ac.cn qmhuang@ucas.ac.cn 
+
+{bichao,shenshufan22z,liujinzhe23b,wangshuhui }@ict.ac.cn 
+
+Abstract 
+
+Despite the significant advancements in Large Vision-Language Models (LVLMs), their tendency to generate hallucinations undermines reliability and restricts broader practical deployment. Among the hallucination mitiga-tion methods, feature steering emerges as a promising ap-proach that reduces erroneous outputs in LVLMs without increasing inference costs. However, current methods ap-ply uniform feature steering across all layers. This heuris-tic strategy ignores inter-layer differences, potentially dis-rupting layers unrelated to hallucinations and ultimately leading to performance degradation on general tasks. In this paper, we propose Locate-Then-Sparsify for Feature 
+
+Steering ( LTS-FS ), a plug-and-play framework which con-trols the steering intensity according to the hallucination relevance of each layer. We first construct a dataset com-prising token-level and sentence-level hallucination cases. Based on this dataset, we introduce an attribution method based on causal interventions to quantify the hallucina-tion relevance of each layer. With the attribution scores across layers, we propose a layerwise strategy that converts these scores into feature steering intensities for individual layers, enabling more precise adjustments specifically on hallucination-relevant layers. Extensive experiments across multiple LVLMs and benchmarks demonstrate that LTS-FS effectively mitigates hallucination while preserving strong performance. Codes are available at https://github. com/huttersadan/LTS-FS .
+
+1. Introduction 
+
+By harnessing the advanced text generation capabilities of Large Language Models, Large Vision Language Mod-
+
+> *Corresponding author.
+> (a) TSNE visualizations of features in LVLM layers.
+> (b) Performance on CHAIR and MMMU benchmarks.
+
+Figure 1. Current methods ( e.g. , Nullu [39]) mitigate hallucina-tions by uniformly steering features across layers, which (a) al-ters feature distributions and (b) leads to degraded performance on general tasks like MMMU. In contrast, we propose a layerwise steering framework LTS-FS, which mitigates hallucinations more effectively ( e.g. , on CHAIR) while minimally perturbing the fea-ture distributions, preserving more generalization ability. 
+
+els (LVLMs) have achieved impressive performance across various multimodal tasks [1, 24, 37, 41]. Despite their strong performance, LVLMs face a significant challenge known as hallucination , wherein the model generates fluent and semantically coherent responses that include factually incorrect statements about the input visual content [11, 20, 41]. Such hallucinations hinder the reliability of LVLMs, This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 18251 posing serious risks in real-world applications [16, 31]. To mitigate hallucinations in LVLMs, early studies fine-tune the whole model on specific datasets, which is costly and leads to degradation of generalization ability [8, 23, 36]. In contrast, decoding-based methods introduce strategies such as contrastive decoding [2, 18] and self-correction [5, 42] in a training-free manner. Nevertheless, these meth-ods require many more decoding steps for each input query, leading to high inference costs in real-world deployment. Recently, feature steering methods [28, 39] show advan-tages in overcoming the above limitations. These meth-ods steer features of intermediate layers toward directions that are less prone to generating hallucinated outputs. By modifying only the features without introducing additional decoding steps, feature steering methods can maintain in-ference costs comparable to those of the original model. However, current methods steer features based on heuris-tically designed rules [28], e.g. , adjusting all layers. These rules overlook the inherent differences across layers in pre-trained models, making the steering process work on lay-ers less relevant to hallucinations. The disruption alters the distributions of features (see Fig. 1a) and ultimately im-pairs the model’s generalization ability (see Fig. 1b), similar to the tuning-based methods. Therefore, methods that can steer features to the right location and preserve the original capabilities of LVLMs are urgently required. To address these issues, we propose Locate-Then-
+
+Sparsify for Feature Steering ( LTS-FS ), a plug-and-play framework that mitigates hallucinations while preserving the inherent capabilities of LVLMs (shown in Fig. 3). First, to comprehensively quantify the contribution of the inter-nal components of LVLMs to hallucinations, we construct a dataset with hallucination annotations in the generated text. According to the prompt type and response length, the hallucinations are categorized into two granularities, i.e. ,the token-level and sentence-level. The former refers to cases where hallucinated content appears as specific tokens or short spans within a sentence, while the latter refers to cases where the entire natural sentence is hallucinated. Our dataset is constructed based on binary QA [20] and open-ended generated captions [30]. Using the evaluation criteria of the benchmarks [20, 30, 38], the hallucinated content can be detected automatically, and then we categorize them into token-level or sentence-level by human experts. Based on this dataset, we design an attribution method to quantify the contribution of each LVLM’s layer to token-level hallucination. We further aggregate the token-level contributions to the sentence level and incorporate several weighted indicators inspired by prior analyses of halluci-nation patterns [13, 46]. Our attribution method quantifies each layer’s contribution to the logits of hallucinated out-puts by masking the attention output of that layer and mea-suring the resulting change in hallucination-related outputs, yielding a quantitative attribution score. After conducting attribution across the full dataset, we average the layer-wise attribution scores from both token-level and sentence-level hallucination samples and use the aggregated scores to char-acterize each layer’s contribution to hallucinations. After obtaining layer-wise attribution scores, we pro-pose a sparse layer selection for the feature steering method that maps the attribution scores to steering intensities, i.e. ,applying weaker steering to layers with low scores and stronger steering to those with high scores. By modifying only hallucination-relevant layers, we mitigate hallucina-tions while minimizing disturbance to the model’s feature distribution, thereby better preserving its original capabil-ities. Extensive experiments demonstrate that LTS-FS can further improve the hallucination mitigation performance of current advanced feature steering methods ( e.g. , a 2% accu-racy gain on POPE-popular with Qwen-VL2.5-7B) while better preserving generalization capability of LVLMs ( e.g. ,increasing detailness from 4.72 to 4.92 under GPT4v-Aided Evaluation on LLaVA-Bench). Our contribution can be summarized as follows: • We categorize the hallucination into different granulari-ties and construct a dataset to correlate model components with hallucinations at the token and sentence levels. • We employ an intervention-based attribution method to locate hallucination-relevant layers by quantifying their contributions to hallucination outputs. • We propose a layerwise sparse strategy that selectively adjusts feature steering intensity, achieving superior hal-lucination mitigation performance while preserving the generalization ability. 
+
+2. Related Work 
+
+2.1. Hallucinations in LVLMs 
+
+Hallucinations have been extensively studied in recent years [12, 15, 26, 45]. Most methods are based on self-correction [5, 42], instruction-tuning [8, 23, 36], or decoding-enhancement [2, 13, 18]. Typically, Yin et al. [42] refine textual responses while correcting hallucinations. Liu 
+
+et al. [23] compose negative instances to refrain from over-confidence. Huang et al. [13] penalize specific tokens dur-ing decoding, which suppresses the formation of halluci-nations. These methods generally require a large amount of manually labeled data and computing resources or suffer longer inference times. To avoid these limitations, recent studies have proposed feature steering methods [19, 28, 39]. Yang et al. [39] project generated captions into a dedi-cated space to suppress hallucinated entities. Liu et al. [28] propose an intervention-based approach, steering the la-tent representations during inference with a pre-computed “anti-hallucination” direction. However, directly adjust-ing weights or features may undermine internal knowledge 18252 and reduce generalization ability. To overcome these lim-itations, our method identifies hallucination-relevant layers and selectively adjusts features within them, thereby better preserving the internal knowledge of LVLMs. 
+
+2.2. Parameter Localization 
+
+Parameter localization, a technique that identifies param-eters correlated with specific datasets, offers flexible and effective solutions for downstream tasks such as model fine-tuning [33], knowledge editing [27], and model com-pression [35]. According to localization granularity, exist-ing localization methods can be categorized into weight-level [10] and layer-level [6] paradigms. For the weight-level paradigm, current methods design specific rules such as activations [10], redundancy [34], second derivatives [7], and energy efficiency [40] to locate the data-relevant weights. For the layer-level paradigm, GRIFFIN [6] selects layers based on their high activation magnitudes in response to input prompts. FLAP [3] computes the sample variance of each input feature as importance and locates layers ac-cordingly. RL-Pruner [35] determines the layer-wise im-portance distribution through reinforcement learning. Un-like the above methods designed for pruning or adjusting model parameters, we employ a layer-level strategy to lo-cate the layers relevant to the hallucination phenomenon in LVLMs. The localization results can effectively support the feature steering process to mitigate hallucinations. 
+
+2.3. Sparse Adjustments for Pre-trained Models 
+
+To enhance the model capability in a specific domain while minimizing unintended disruptions to the overall model be-havior, researchers have proposed sparse adjustment meth-ods [17, 21, 27, 29] that selectively modify a subset of model components. NMKE [27] sparsely updates hidden neurons to edit the internal knowledge in LLMs. Jia et al. [17] develop a sparsity-aware method for model unlearn-ing. BNS [29] selectively suppresses neuron activations to mitigate the social bias in pre-trained language mod-els. Their sparse selection strategies are typically neuron-wise and designed for specific parameter adjustment meth-ods [27]. In contrast, we propose a layer-wise sparse selec-tion strategy to enhance the feature steering paradigm for hallucination mitigation. This strategy is decoupled from any particular steering method, delivering consistently im-proved performance across different steering methods. 
+
+3. Method 
+
+In this section, we first construct the bi-granularity hallu-cination dataset (Sec. 3.1). Based on this dataset, we in-troduce causal attribution to locate hallucination-relevant layers (Sec. 3.2) and employ a layerwise sparse selection scheme to mitigate hallucination while maintaining the gen-eralization ability of LVLMs (Sec. 3.3). 
+
+> Figure 2. Hallucination examples at token level and sentence level.
+
+3.1. Bi-granularity Dataset Construction 
+
+To locate hallucination-relevant layers, we build a bi-granularity dataset by generating hallucination samples at the token and sentence levels, based on text length. Specifi-cally, for single-sentence texts, their hallucinations can be annotated at the token level based on existing hallucina-tion benchmarks [20, 38]. However, for multiple-sentence texts, token-level annotation is insufficient. As the length of generated text increases, the model’s behavior evolves from producing isolated hallucinatory tokens to generating en-tire hallucinatory sentences ( i.e. , removing them can signif-icantly enhance the factuality with minimal impact on gen-eration quality) [13]. Therefore, we categorize these sam-ples as the sentence level for comprehensive localization of hallucination-relevant layers. The bi-granularity hallucination samples are con-structed based on current hallucination benchmarks such as CHAIR [30], POPE [20], and Antidote [38]. Token-level samples are typically constructed by prompts phrased as wh-questions or yes/no questions. POPE and Antidote con-tain this type of question. Hallucination tokens can be iden-tified by rule. For sentence-level hallucinations, we split multi-sentence texts and assess the image-grounded consis-tency of each sentence based on CHAIR, which is effective in identifying hallucination tokens. Sentences containing such tokens are labeled as hallucinatory. 
+
+Examples of Both Granularities . At the token level, as shown in the upper sample of Fig. 2, the model generates a short response to a specific interrogative about a given item. In such cases, not all tokens are hallucinatory. Only “the palette” is absent from the image, while the remaining to-kens describe objectively present content. At the sentence level, for longer and free-form responses in the lower sam-ple of Fig. 2, the red part of the text reflects content con-jectured from prior text and the image. The entire clause following “reflection” is unsupported. 
+
+Data Usage and Split Protocol. Note that all samples used to locate hallucination-relevant layers are computed only 18253 Dataset LLM Decoder of LVLMs            
+
+> Layer 1Layer l-1 Layer lLayer l+1 Layer LLogits before/after Intervention
+> The artist is using the palette to hold a brush while pain-ting a decorative design on a large vase.
+
+Input             
+
+> Layer 1Layer l-1 Layer lLayer l+1 Layer L
+> The artist is holding a brush in hand while painting a decorate-ve design on a large vase.
+> Response after Steering Hallucination Relevance
+> Token Level Score Sentence Level Score
+> Steering Threshold
+> l-1 ll+1 Layers
+> Intervention Attribution Response before Steering Layer-wise Feature Steering
+> Please describe this image in detail.
+> Images & Texts with Hallucination Labels
+
+Figure 3. Overview of our LTS-FS framework. First, we build a bi-granularity dataset with token-level and sentence-level hallucinations. Then, using the dataset, hallucination-relevant layers are identified via intervention-based attribution. Finally, a layerwise strategy is applied to control the feature steering intensity across layers according to the attribution scores. 
+
+on the training split (or a small calibration subset drawn from it) and do not include any samples from the evalua-tion benchmarks. Once the dataset is constructed, the sub-sequent policy is fixed and consistently applied to all fol-lowing test evaluations without modification. 
+
+3.2. Hallucination-Relevant Layer Localization 
+
+After constructing a dataset of images and texts anno-tated with hallucination labels, we use it to identify LVLM layers that are more prone to inducing hallucination ( i.e. ,hallucination-relevant layers). Inspired by prior studies [43, 44], we design an attribution method that estimates the rel-evance between the hidden layers of LVLMs and the logits of hallucination outputs via causal intervention. 
+
+Feed-Forward Process in LVLM Layers. Consider an LVLM composed of an image encoder, a projection module, and an LLM with L layers. In the LLM decoding process, the output feature hl of layer l is calculated as follows: 
+
+al = MultiHeadAttn (hl−1, h ), (1) 
+
+xl = MLP  LN (hl−1 + al), (2) 
+
+hl = LN (xl + LN (hl−1 + al)) . (3) Here, al and xl are the outputs of the multi-head atten-tion (MHA) and MLP, respectively. LN denotes the Layer-Norm module. The MHA output al concatenates the output of H heads. Given the output feature hl−1 at layer l − 1, the attention output al and the parameters in subsquent layers 
+
+θ≥l, the logits of token y is predicted as follows: 
+
+y ∼ Pθ≥l
+
+ y | hl−1, al
+
+. (4) 
+
+Layer-wise Attribution. To locate hallucination-relevant layers, we measure their contributions to hallucination out-puts by introducing token-level and sentence-level attribu-tion scores based on causal intervention techniques. Given the MHA output al of layer l, and the output feature of the prior layer hl−1. The attribution score at the token level sl
+
+> tok
+
+of layer l is calculated as: 
+
+sl 
+
+> tok
+
+=
+
+> H
+
+X
+
+> h=1
+
+log Pθ≥l (y hl−1, al)
+
+Pθ≥l (y hl−1, al ⊙ M h)
+
+!
+
+. (5) 
+
+M h denotes a mask that sets the output of the h-th atten-tion head to zero. We independently intervene on attention heads to measure the relevance between layers and halluci-natory tokens, building on prior studies [44, 46] that such interventions enable more accurate estimation of how indi-vidual layers contribute to the logits of output tokens. For the sentence level, we compute the attribution scores across all tokens in the sentence and aggregate them to ob-tain an overall attribution score, as the entire sentence is in-trinsically associated with the hallucinated content [13, 46]. Since individual tokens vary in their contribution to halluci-nations, we employ a weight-based aggregation method that assigns token weights based on several indicators, designed with insights from prior studies [13, 46]. These studies sug-gest that (1) initial summarizing cues ( e.g ., additional) or the terminal punctuation of the preceding sentence, and (2) later tokens in the sentence, are more likely to trigger hallu-cination. Furthermore, (3) tokens exhibiting factual errors should also be emphasized. Therefore, we design three in-dicators to assign these tokens with higher weights. Given the set of tokens Tsent in a sentence, the indicators for a to-ken yt ∈ Tsent are defined as follows: 
+
+(1) Cue indicator : u(yt|Tsent ) ∈ { 0, 1}, where u(yt |
+
+Tsent ) = 1 if yt is a summary token ( e.g ., “additional” or a period); otherwise u(yt | Tsent ) = 0 .
+
+(2) Position indicator : r(yt|Tsent ) ∈ [0 , 1] , a higher value indicates later positions in the sentence. 18254 (3) Hallucination indicator : v(yt|Tsent ) ∈ { 0, 1}, where 
+
+v(yt|Tsent ) = 1 if the token yt is identified as containing a factual error, and v(yt|Tsent ) = 0 otherwise. A multiplicative weight is formed and then normalized: 
+
+˜w(yt | Tsent ) = (1 + λcue u(yt | Tsent )) 
+
+× (1 + λpos r(yt | Tsent )) 
+
+× (1 + λhall v(yt | Tsent )) ,w(yt | Tsent ) = ˜w(yt | Tsent )
+
+P  
+
+> yk∈Tsent
+
+˜w(yk | Tsent ) ,
+
+(6) where λpos , λ cue , λ hall ≥ 0 are hyperparameters that control the strength of the three indicators. The attribution score for sentence-level hallucinations at layer l is computed as the weighted sum of the token-level attribution scores sltok .
+
+s l 
+
+> sent
+
+= X
+
+> yt∈Tsent
+
+w(yt | Tsent ) · s ltok . (7) In practice, attribution scores are utilized according to spe-cific tasks. For simple tasks such as question answering, a token-level score is employed due to the conciseness of model outputs. In contrast, the sentence-level score is adopted in more general tasks such as image captioning. 
+
+3.3. Layerwise Feature Steering 
+
+After locating hallucination-relevant layers with higher at-tribution scores, an intuitive approach is to apply feature steering exclusively to these layers. In contrast to exist-ing feature steering methods that uniformly steer all layers, layer-wise steering enables more targeted hallucination mit-igation while minimizing unnecessary interference with the LVLM’s internal representations. Specifically, we propose a layer-wise steering strategy that combines hard sparsification and soft weighting. For layers with extremely low attribution scores, steering fea-tures of these layers have minimal impact on mitigating the model’s hallucinations while substantially impairing its generalization capability. Therefore, we exclude such lay-ers from the steering process by employing a mask parame-terized by a threshold rs.For layers with high attribution scores, we scale the steering intensity proportionally to their normalized attri-bution scores ˜sl (i.e. , features in higher-scoring layers are steered more strongly). The soft weighting achieves a more favorable balance between mitigating hallucinations and preserving the model’s generalization capability. The detailed implementation of our layer-wise steering strategy is presented in Algorithm 1. Since we only adjust the steering intensity, our method can be seamlessly inte-grated into existing feature steering methods [28, 39], as all of them inherently require an explicit setting of steering intensity. Moreover, given a fixed pre-trained LVLM, the layer-wise intensity derived by our framework is generaliz-able across diverse steering methods, highlighting its broad applicability and strong reusability. 
+
+Algorithm 1 Feature Steering at layer l
+
+Require: layerwise attribution score sl, mask threshold rs,initial feature steering intensity λ, output features hl,and feature steering function f : Rd × R → Rd.
+
+Ensure: steered feature ˜hl 
+
+> 1:
+
+Computing threshold: τ = rs · 1
+
+> L
+
+PLl=1 sl 
+
+> 2:
+
+Constructing mask: ml = 1s l ≥ τ  
+
+> 3:
+
+Masking attribution score sl = ml · sl 
+
+> 4:
+
+Normalizing attribution score ˜sl = sl  
+
+> PLi=1 si
+> 5:
+
+Scaling feature steering intensity λl = λ ∗ ml + λ · ˜sl 
+
+> 6:
+
+Steering feature ˜hl = f (hl, λ l) 
+
+> 7:
+
+return ˜hl
+
+4. Experiments and Analysis 
+
+In this section, we empirically investigate the effective-ness of LTS-FS in mitigating hallucinations while preserv-ing model generation quality. Remarkably, we use 100 sentence-level hallucination samples and 100 token-level hallucination samples to construct the bi-level hallucination dataset for layer-wise attribution. The sentence-level hallu-cination samples are selected and processed from CHAIR benchmark [30], while the token-level hallucination sam-ples are from POPE [20] and Antidote [38]. For more de-tails about dataset construction, please refer to the supple-mentary material. 
+
+4.1. Benchmarks and Baselines 
+
+Benchmarks. Following prior work, we evaluate our LTS-FS on typical benchmarks CHAIR [30] and POPE [20]. Each metric is averaged across three independent runs with distinct random seeds. To assess overall performance af-ter feature steering, we further include experiments on MME [9] and LLaVA-Bench [25]. (a) CHAIR : Caption Hallucination Assessment with Im-age Relevance [30] is a widely used benchmark to evaluate object hallucination in image captioning. It quantifies the degree of object hallucination by calculating the ratio of all mentioned objects in the generated text that are not in the ground truth object set. There are two assessment criteria. CHAIR S quantifies the degree of object hallucinations at the sentence-level, while CHAIR I focuses on the instance level. Lower C S and C I indicate fewer hallucinations. In addition, we also report Recall and Sentence Length to ensure a fair comparison, since the reported hallucination metrics may be affected by the amount of generated content. (b) POPE : Polling-based Object Probing Evalua-tion [20] contains 27,000 question-answer pairs about ob-jects in MSCOCO [22], A-OKVQA [32], and GQA [14]. 18255 Table 1. CHAIR results of various LVLMs on MSCOCO. Bold indicates the best performance. CS and C I mean lower hallucination. Recall and output length (Len.) serve as controls, indicating that reductions in C S/C I do not stem from suppressing objects or truncating responses. ∗ denotes the feature steering methods. 
+
+Method LLaVA-v1.5-7B LLaVA-v1.5-13B Qwen-VL2.5-7B CS↓ CI↓ Recall Len. CS↓ CI↓ Recall Len. CS↓ CI↓ Recall Len. 
+
+Regular 53.0 13.9 77.2 98.0 40.8 9.5 77.2 111.8 27.0 7.4 61.6 120.6 VCD 55.2 16.7 77.5 89.2 39.2 9.2 79.1 108.2 26.2 7.6 61.2 120.3 AGLA 50.8 16.1 75.2 88.1 38.4 9.1 78.7 109.3 25.2 7.1 59.5 118.6 Nullu ∗ 50.2 13.7 76.9 93.3 38.0 9.4 74.5 105.8 27.4 7.7 60.7 121.6 VTI ∗ 47.4 13.9 76.2 88.9 36.3 9.2 75.9 94.4 25.5 7.1 61.6 121.3 
+
+LTS-FS (Nullu) 46.8 13.5 76.6 93.2 35.7 8.9 76.1 109.8 23.8 6.0 60.8 120.6 
+
+LTS-FS (VTI) 35.8 11.9 75.4 82.2 32.0 8.8 74.2 83.6 24.8 6.6 62.5 120.0                                                                               
+
+> Table 2. Comparison of the average accuracy under different settings (i.e., Random, Popular, Adversarial) with different baselines and our framework on POPE Bold indicates the best results, and underline means the second best. ∗denotes the feature steering methods.
+> Method LLaVA-v1.5-7B LLaVA-v1.5-13B Qwen-VL2.5-7B Popular Random Adversarial Popular Random Adversarial Popular Random Adversarial
+> Regular 77.52 85.37 70.13 78.40 81.91 71.07 83.31 85.32 80.17 VCD 79.09 86.55 71.48 79.38 82.27 71.73 83.19 85.94 80.56 AGLA 78.67 85.32 71.63 80.11 82.64 72.27 83.34 86.02 80.92 Nullu ∗79.42 86.35 71.57 80.88 83.24 72.43 83.06 85.82 80.74 VTI ∗77.03 84.84 69.40 79.22 84.08 71.77 82.74 85.49 80.19
+> LTS-FS(Nullu) 80.09 87.13 72.62 81.46 83.96 73.06 83.59 86.21 81.11 LTS-FS(VTI) 79.96 86.77 73.04 81.77 86.59 73.78 83.35 86.04 80.92
+
+These question-answer pairs involve only yes/no questions and are evenly distributed among existing and absent ob-jects. There are three negative sample settings in each dataset, i.e. , random, popular, and adversarial [20]. This benchmark is evaluated using classification metrics: Accu-racy, Recall, Precision, and F1-Score. (c) MME : Multi-modal Large Language Model Eval-uation [9] is a comprehensive evaluation benchmark for LVLMs that assesses their perception and cognition abil-ities. It comprises 10 perception-related and 4 cognition-related tasks, evaluated using binary classification. MME is employed to measure hallucination while also capturing aspects of general model ability. (d) LLaVA-Bench : LLaVA-Bench [25] comprises 24 images, each accompanied by a detailed, manually crafted description and a set of meticulously selected questions. Al-though this collection is relatively small in scale, it poses greater challenges for LVLMs. We use GPT-4v to evaluate the model’s generations, assessing general capability. 
+
+Baselines. We integrate our framework with two feature steering methods, Nullu [39] and VTI [28]. To validate the utility of our methods, we evaluate the effectiveness of these two models, LTS-FS (Nullu) and LTS-FS (VTI), on three mainstream large vision-language models, including LLaVA-v1.5-7B [24], LLaVA-v1.5-13B [24] and Qwen-VL2.5-7B [4]. We compare our method with state-of-the-art baselines: VCD [18], AGLA [2], Nullu [39], and VTI [28]. 
+
+Implementation : For other hallucination mitigation meth-ods, we use the default settings. In our methods, we set 
+
+λpos = 1 , λcue = 1 , λhall = 1 , and rs = 0 .5. More implementation details can be found in the supplementary material. 
+
+4.2. Results on CHAIR 
+
+In CHAIR evaluation, we use Please describe the image in detail. as the prompt. The results shown in Tab. 1 confirm that LTS-FS consistently outperforms the evaluated meth-ods. The lowest CHAIR S and CHAIR I indicate our frame-work can better integrate visual knowledge and effectively reduce hallucinations. Comparison with Nullu and VTI demonstrates that our strategy can further enhance the per-formance of feature-steering-based methods. Moreover, the Recall and Length of our method are comparable to those of other methods. This provides partial evidence that our method mitigates hallucinations without sacrificing gener-ation quality. For the evaluation of text generation quality, please refer to the supplementary material. 
+
+Time Analysis. Compared with decoding-based meth-ods (VCD and AGLA), feature steering methods (Nullu and VTI) do not involve time-consuming additional processes in inference; thus, the inference speed is similar to that of the regular setting. LTS-FS also inherits this favorable charac-teristic, as shown in the supplementary material. 
+
+4.3. Results on POPE 
+
+We conduct evaluations on POPE benchmark under the Popular, Random, and Adversarial settings. Here, we 18256 Table 3. Comparison of the average F1 score under different settings (i.e., Random, Popular, Adversarial) with different baselines and our framework on POPE. Bold indicates the best results, and underline is the second best. ∗ denotes the feature steering methods.                                                                           
+
+> Method LLaVA-v1.5-7B LLaVA-v1.5-13B Qwen-VL2.5-7B Popular Random Adversarial Popular Random Adversarial Popular Random Adversarial
+> Regular 80.71 86.47 75.85 81.30 83.85 76.47 81.68 83.54 78.93 VCD 81.23 87.16 76.04 82.01 83.76 75.76 81.95 83.88 79.51 AGLA 81.47 86.77 75.89 82.32 83.58 75.48 81.86 83.63 79.14 Nullu ∗81.67 86.28 76.17 82.97 84.73 77.04 81.27 83.73 79.32 VTI ∗80.40 86.08 75.42 81.83 83.82 76.80 80.88 83.37 78.70
+> LTS-FS(Nullu) 82.20 87.64 76.22 83.42 85.56 78.36 82.55 84.31 79.83 LTS-FS(VTI) 82.25 87.32 77.32 83.58 87.48 79.91 81.38 83.88 79.46
+> Figure 4. Results of MME evaluation.
+
+mainly provide the average results of Accuracy and F1-score, respectively shown in Tab. 2 and Tab. 3. The compre-hensive results are available in the supplementary material. Since we use Qwen-VL for evaluation, some methods ( e.g. ,Nullu) did not report corresponding results. Therefore, we reproduce all methods under an environment as consistent as possible to ensure fair comparison. Experiments show that our method achieves the best ac-curacy and F1-score under all settings. Particularly, when using LLaVA-v1.5-13B, it increases the accuracy of the Random setting from 81.91% to 86.59% . The results demonstrate the effectiveness of LTS-FS in mitigating hal-lucinations and its broad applicability across diverse open-source LVLMs and datasets. 
+
+4.4. Results on MME 
+
+We present the results of LLaVA-v1.5-7B on MME bench-mark as a representative to evaluate the general ability of the model. As shown in Fig. 4, LTS-FS consistently achieves improved performance across all perception-related tasks in MME. It is worth noting that Nullu achieves significant improvements mainly in tasks such as OCR and Posters,                                                  
+
+> Table 4. Ablation results for different levels of hallucination. Hallucination Level CSCIPOPE acc POPE f1 Baseline (Nullu) 50.2 13.7 79.11 81.37 Token-level only 50.0 13.4 79.59 81.85 Sentence-level only 47.3 13.0 79.33 81.58 Both levels 46.8 13.5 79.92 82.02
+> Table 5. Ablation results for different choices of rs.
+> rsCHAIR SCHAIR IRecall Length 0.0 (Regular) 53.0 13.9 77.2 98.0 0.3 49.5 14.2 76.2 95.7 0.5 46.8 13.5 76.6 93.2 0.7 47.6 13.0 76.6 97.0 0.9 49.1 13.3 75.7 96.8 Soft Gating 46.7 13.4 76.1 94.5
+
+but has negligible effects in some tasks (e.g., Count). This likely indicates that typical feature-steering-based methods are susceptible to changes in feature distributions, whereas our layer-wise strategy can better ensure the model’s com-prehensive capability. More details are provided in the sup-plementary material. 
+
+4.5. Ablation Studies 
+
+Effect of Two Levels of Hallucination . We discuss the ef-fect of different levels of hallucination by respectively eval-uating LTS-FS on the sub-datasets with only token-level hallucination and only sentence-level hallucination. Results are shown in Tab. 4, regarding the performance of Nullu as baseline. “Token-level only” setup refers to calculating attribution scores based solely on token-level hallucination samples during the layer localization process. In contrast, the “Sentence-level only” setup is only based on sentence-level hallucination samples. “Both levels” setup is equiva-lent to the overall framework of LTS-FS. Results on the CHAIR benchmark indicate that layer lo-calization based on sentence-level hallucinations achieves a more significant mitigation effect. This further demon-strates that sentence-level hallucination attribution is par-18257 Ours: The image captures a romantic moment between a man and a woman as they embrace each other on a boat. The woman is wearing a white clothing, and the man is holding her close, both enjoying the experience of being on the boat. The woman appears to be singing, adding to the joyful atmosphere. The boat is situated in the middle of the ocean, with the couple standing close to the front of the boat. The scene is set against a beautiful sunset, creating a serene and picturesque backdrop for their embrace.        
+
+> Regular: The image captures a romantic moment between a man and a woman as they embrace each other on a boat. The woman is wearing a white dress, and the man is wearing a black shirt. They are both smiling and enjoying their time together. The boat is sailing through the ocean, and the couple is holding onto a rope that is attached to the boat. The scene is set against a beautiful sunset, creating a serene atmosphere. The couple's embrace and the picturesque surroundings make this moment truly special and memorable.
+> Nullu: Answer: The image captures a romantic scene of a man and a woman standing on the deck of a pirate ship, with the man holding the woman in his arms as they both look out at the ocean. The man is wearing a pirate's hat and a blue jacket, while the woman is dressed in a blue dress. They are both enjoying the view of the sunset together, and the woman is pointing out into the distance. The man is holding onto a rope, possibly a ship's rope, as they share a tender moment. The woman's dress is flowing in the wind.
+> Prompt: Please describe the image in detail. Regular : The image features a close-up view of a Subway Series sandwich, showcasing its delicious ingredients. The sandwich is cut in half, revealing its contents, including lettuce, tomato, and cheese. The sandwich is generously filled with meat and cheese, making it look very tasty. The Subway Series logo is also visible in the background, emphasizing the brand's association with this delicious meal.
+> Prompt: Please describe the image in detail.
+> VTI: The image features a close-up of two Subway Series sandwiches, which are cut in half, showcasing their ingredients. The sandwiches are filled with various meats, including ham, turkey, and roast beef, and are served on a sesame seeded bun. The sandwiches are placed on a black background, making the ingredients stand out prominently. The sandwiches are cut in half, revealing the layers of meat, cheese, and vegetables, such as lettuce and tomato, inside.
+> Ours: Answer: The image features two large subway sandwiches placed on a black background. The sandwiches are filled with various ingredients, including lettuce, tomatoes, and cheese. The sandwiches are positioned close to each other, creating a visually appealing presentation. The close-up view of the sandwiches highlights their delicious and appetizing appearance.
+
+Figure 5. Demonstration of our framework for hallucination mitigation on two examples of LLaVA-Bench using LLaVA-v1.5-7B. Table 6. GPT-4V-aided evaluation of LLava-Bench. Model Method Accuracy ↑ Detailedness ↑
+
+LLaVA-1.5 Original 5.74 5.23 Nullu 6.46 5.51 
+
+LTS-FS(Nullu) 6.96 6.23 
+
+Qwen-vl2.5 Original 6.06 5.54 Nullu 6.37 5.68 
+
+LTS-FS(Nullu) 6.59 6.07 
+
+ticularly beneficial for longer outputs, consistent with intu-itive expectations. In contrast, layer localization based on token-level hallucinations is better suited to short responses in POPE. However, the “Both level” setup achieves the op-timal performance in the POPE evaluation, which indicates that integrating sentence-level attribution is more conducive to enhancing the model’s robustness. More detailed results are shown in the supplementary material. These phenom-ena indicate that combining hallucination samples at the two hallucination levels can expand the conceptual range of hallucination attribution, thereby enabling more precise layer-wise localization. 
+
+Selection of Mask Threshold rs. The hyper-parameter rs
+
+directly determines how many layers should be steered. We compare results on the CHAIR across a set of candidate 
+
+rs values to examine the impact of the mask threshold on generation performance. The LVLM is LLaVA-v1.5-7B, and the feature-steering basis method is Nullu. As shown in Tab. 5, our strategy consistently improves hallucination mitigation. Meanwhile, the differences in results caused by rs ∈ [0 .5, 0.7] are negligible, which indicates that non-extreme selections of rs are sufficient to improve the per-formance of the feature steering method. We also investigate a soft gating variant for selecting rs.Compared with fixing rs for all samples, soft gating sets rs
+
+per sample based on the attribution-score distribution across layers, allowing the number of steered layers to vary with the input. As shown in Tab. 5, soft gating performs compa-rably to hard gating with negligible differences, so we use hard gating with a fixed rs in all experiments for simplicity. 
+
+4.6. Further Analysis 
+
+Case Study on LLaVA-Bench. In Fig. 5, we provide two case studies based on LLaVA-v1.5-7B. More examples can be found in the supplementary material. The examples clearly show that hallucinations persist in typical feature-steering methods, where nonexistent details such as “cut-in-half sandwiches”, “pirate ships”, and “pirate hats” are fabricated. Our method consistently avoids these errors and produces descriptions that remain faithful to the visual con-tent. These qualitative results demonstrate that our layer-wise feature steering effectively suppresses hallucinations while better preserving the model’s comprehensive capabil-ities and fluent presentation. 
+
+GPT-4V Aided Evaluation on LLaVA-Bench. Follow-ing Nullu [39], we evaluate the performance of LTS-FS on LLaVA-Bench using GPT-4V Aided Evaluation. The eval-uation prompt is shown in the supplementary material. The results are shown in Tab. 6, which demonstrate that LTS-FS can mitigate hallucination while better maintaining genera-tion ability. 
+
+5. Conclusion 
+
+In this paper, we propose a plug-and-play framework LTS-FS, which mitigates hallucinations in LVLMs through fea-ture steering while better preserving their generalization ability. We first construct a bi-level hallucination dataset. Using this dataset, we attribute hallucination-relevant lay-ers via causal interventions and assign a layer-wise score to each layer. Finally, we design a layerwise strategy to selec-tively control steering intensity based on attribution scores across layers. Extensive experiments demonstrate that LTS-FS can effectively mitigate hallucinations while preserving the generalization ability of LVLMs. For future work, we will investigate the characteristics of hallucination-relevant layers detected by LTS-FS and aim to integrate the LTS-FS framework into the model pre-training process to reduce hallucination generation more fundamentally. 18258 Acknowledgements. This work was supported in part by the National Natural Science Foundation of China: 62236008, and in part by the Natural Sci-ence Foundation of Beijing under grant number L251082. The authors would like to thank all the anonymous reviewers for their insightful comments. 
+
+References 
+
+[1] Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, Antoine Miech, Iain Barr, Yana Hasson, Karel Lenc, Arthur Men-sch, Katherine Millican, Malcolm Reynolds, et al. Flamingo: a visual language model for few-shot learning. Advances in neural information processing systems , 35:23716–23736, 2022. 1 [2] Wenbin An, Feng Tian, Sicong Leng, Jiahao Nie, Haonan Lin, Qianying Wang, Ping Chen, Xiaoqin Zhang, and Shijian Lu. Mitigating object hallucinations in large vision-language models with assembly of global and local attention. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 29915–29926, 2025. 2, 6 [3] Yongqi An, Xu Zhao, Tao Yu, Ming Tang, and Jinqiao Wang. Fluctuation-based adaptive structured pruning for large lan-guage models. In Proceedings of the AAAI Conference on Artificial Intelligence , 2024. 3 [4] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2.5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 6 [5] Chao Bi, Tiantian Dang, Shuhui Wang, Feng Cao, and Qing-ming Huang. Asking questions to alleviate object hallucina-tion in large vision-language models. IEEE Transactions on Circuits and Systems for Video Technology , 2025. 2 [6] Harry Dong, Beidi Chen, and Yuejie Chi. Prompt-prompted adaptive structured pruning for efficient llm generation. 
+
+arXiv preprint arXiv:2404.01365 , 2024. 3 [7] Xin Dong, Shangyu Chen, and Sinno Jialin Pan. Learning to prune deep neural networks via layer-wise optimal brain surgeon. In NeurIPS , 2017. 3 [8] Qianyu Feng, Yu Wu, Hehe Fan, Chenggang Yan, Mingliang Xu, and Yi Yang. Cascaded revision network for novel object captioning. IEEE Transactions on Circuits and Systems for Video Technology , 30(10):3413–3421, 2020. 2 [9] Chaoyou Fu, Peixian Chen, Yunhang Shen, Yulei Qin, Mengdan Zhang, Xu Lin, Jinrui Yang, Xiawu Zheng, Ke Li, Xing Sun, et al. Mme: A comprehensive evaluation bench-mark for multimodal large language models. In The Thirty-ninth Annual Conference on Neural Information Processing Systems Datasets and Benchmarks Track , 2025. 5, 6 [10] Hengyuan Hu, Rui Peng, Yu-Wing Tai, and Chi-Keung Tang. Network trimming: A data-driven neuron pruning ap-proach towards efficient deep architectures. ArXiv preprint ,abs/1607.03250, 2016. 3 [11] Jing Huang et al. A survey on evaluation of multimodal large language models. arXiv preprint arXiv:2408.15769 , 2024. 1 [12] Lei Huang, Weijiang Yu, Weitao Ma, Weihong Zhong, Zhangyin Feng, Haotian Wang, Qianglong Chen, Weihua Peng, Xiaocheng Feng, Bing Qin, et al. A survey on hallucination in large language models: Principles, tax-onomy, challenges, and open questions. arXiv preprint arXiv:2311.05232 , 2023. 2 [13] Qidong Huang, Xiaoyi Dong, Pan Zhang, Bin Wang, Con-ghui He, Jiaqi Wang, Dahua Lin, Weiming Zhang, and Nenghai Yu. Opera: Alleviating hallucination in multi-modal large language models via over-trust penalty and retrospection-allocation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 13418–13427, 2024. 2, 3, 4 [14] Drew A Hudson and Christopher D Manning. Gqa: A new dataset for real-world visual reasoning and compositional question answering. In Proceedings of the IEEE/CVF con-ference on computer vision and pattern recognition , pages 6700–6709, 2019. 5 [15] Ziwei Ji, Nayeon Lee, Rita Frieske, Tiezheng Yu, Dan Su, Yan Xu, Etsuko Ishii, Ye Jin Bang, Andrea Madotto, and Pascale Fung. Survey of hallucination in natural language generation. ACM Computing Surveys , 55(12):1–38, 2023. 2 [16] Ziwei Ji, Nayeon Lee, Rita Frieske, et al. Survey of hal-lucination in natural language generation. ACM Computing Surveys , 2023. 2 [17] Jinghan Jia, Jiancheng Liu, Parikshit Ram, Yuguang Yao, Gaowen Liu, Yang Liu, Pranay Sharma, and Sijia Liu. Model sparsity can simplify machine unlearning, 2024. 3 [18] Sicong Leng, Hang Zhang, Guanzheng Chen, Xin Li, Shijian Lu, Chunyan Miao, and Lidong Bing. Mitigating object hal-lucinations in large vision-language models through visual contrastive decoding. In Proceedings of the IEEE/CVF Con-ference on Computer Vision and Pattern Recognition , pages 13872–13882, 2024. 2, 6 [19] Kenneth Li, Oam Patel, Fernanda Vi´ egas, Hanspeter Pfister, and Martin Wattenberg. Inference-time intervention: Elicit-ing truthful answers from a language model. Advances in Neural Information Processing Systems , 36:41451–41530, 2023. 2 [20] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucination in large vision-language models. In Proceedings of the 2023 Conference on Empirical Methods in Natural Language Pro-cessing , pages 292–305, 2023. 1, 2, 3, 5, 6 [21] Jessy Lin, Luke Zettlemoyer, Gargi Ghosh, Wen-Tau Yih, Aram Markosyan, Vincent-Pierre Berges, and Barlas O˘ guz. Continual learning via sparse memory finetuning, 2025. 3 [22] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ ar, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In 
+
+Computer Vision–ECCV 2014: 13th European Conference, Zurich, Switzerland, September 6-12, 2014, Proceedings, Part V 13 , pages 740–755. Springer, 2014. 5 [23] Fuxiao Liu, Kevin Lin, Linjie Li, Jianfeng Wang, Yaser Ya-coob, and Lijuan Wang. Mitigating hallucination in large multi-modal models via robust instruction tuning. In The Twelfth International Conference on Learning Representa-tions , pages 1–12, 2023. 2 18259 [24] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. Advances in neural information processing systems , 36:34892–34916, 2023. 1, 6 [25] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In Pro-ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 26296–26306, 2024. 5, 6 [26] Hanchao Liu, Wenyuan Xue, Yifei Chen, Dapeng Chen, Xiu-tian Zhao, Ke Wang, Liping Hou, Rongjun Li, and Wei Peng. A survey on hallucination in large vision-language models. 
+
+arXiv preprint arXiv:2402.00253 , 2024. 2 [27] Jinzhe Liu, Junshu Sun, Shufan Shen, Chenxue Yang, and Shuhui Wang. Edit less, achieve more: Dynamic sparse neu-ron masking for lifelong knowledge editing in llms, 2025. 3[28] Sheng Liu, Haotian Ye, and James Zou. Reducing hallucina-tions in large vision-language models via latent space steer-ing. In The Thirteenth International Conference on Learning Representations , 2025. 2, 5, 6 [29] Yan Liu, Yu Liu, Xiaokang Chen, Pin-Yu Chen, Daoguang Zan, Min-Yen Kan, and Tsung-Yi Ho. The devil is in the neu-rons: Interpreting and mitigating social biases in pre-trained language models, 2024. 3 [30] Anna Rohrbach, Lisa Anne Hendricks, Kaylee Burns, Trevor Darrell, and Kate Saenko. Object hallucination in image cap-tioning. In Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing , pages 4035–4045, 2018. 2, 3, 5 [31] Prasanta Sahoo et al. A comprehensive survey of hallucina-tion mitigation techniques in large language models. Find-ings of EMNLP , 2024. 2 [32] Dustin Schwenk, Apoorv Khandelwal, Christopher Clark, Kenneth Marino, and Roozbeh Mottaghi. A-okvqa: Abenchmark for visual question answering using world knowl-edge. In European conference on computer vision , pages 146–162. Springer, 2022. 5 [33] Shufan Shen, Junshu Sun, Xiangyang Ji, Qingming Huang, and Shuhui Wang. Expanding sparse tuning for low memory usage. In NeurIPS , 2024. 3 [34] Suraj Srinivas and R. Venkatesh Babu. Data-free parameter pruning for deep neural networks. In BMVC , 2015. 3 [35] Boyao Wang and Volodymyr Kindratenko. Rl-pruner: Struc-tured pruning using reinforcement learning for cnn com-pression and acceleration. arXiv preprint arXiv:2411.06463 ,2024. 3 [36] Bin Wang, Fan Wu, Xiao Han, Jiahui Peng, Huaping Zhong, Pan Zhang, Xiaoyi Dong, Weijia Li, Wei Li, Jiaqi Wang, et al. Vigc: Visual instruction generation and correction. In Proceedings of the AAAI Conference on Artificial Intel-ligence , pages 5309–5317, 2024. 2 [37] Peng Wang, Shuai Bai, et al. Qwen2-vl: Enhancing vision-language model’s understanding of the open world. arXiv preprint arXiv:2409.12191 , 2024. 1 [38] Yuanchen Wu, Lu Zhang, Hang Yao, Junlong Du, Ke Yan, Shouhong Ding, Yunsheng Wu, and Xiaoqiang Li. Anti-dote: A unified framework for mitigating lvlm hallucinations in counterfactual presupposition and object perception. In 
+
+Proceedings of the Computer Vision and Pattern Recognition Conference , pages 14646–14656, 2025. 2, 3, 5 [39] Le Yang, Ziwei Zheng, Boxu Chen, Zhengyu Zhao, Chenhao Lin, and Chao Shen. Nullu: Mitigating object hallucinations in large vision-language models via halluspace projection. In 
+
+Proceedings of the Computer Vision and Pattern Recognition Conference , pages 14635–14645, 2025. 1, 2, 5, 6, 8 [40] Tien-Ju Yang, Yu-Hsin Chen, and Vivienne Sze. Designing energy-efficient convolutional neural networks using energy-aware pruning. In CVPR , 2017. 3 [41] Shukang Yin, Chaoyou Fu, Sirui Zhao, Ke Li, Xing Sun, Tong Xu, and Enhong Chen. A survey on multimodal large language models. National Science Review , 2024. Earlier arXiv:2306.13549. 1 [42] Shukang Yin, Chaoyou Fu, Sirui Zhao, Tong Xu, Hao Wang, Dianbo Sui, Yunhang Shen, Ke Li, Xing Sun, and Enhong Chen. Woodpecker: Hallucination correction for multimodal large language models. Science China Information Sciences ,67(12):220105, 2024. 2 [43] Zeping Yu and Sophia Ananiadou. Neuron-level knowl-edge attribution in large language models. In Proceedings of the 2024 Conference on Empirical Methods in Natural Lan-guage Processing , pages 3267–3280, 2024. 4 [44] Zeping Yu and Sophia Ananiadou. Understanding multi-modal llms: the mechanistic interpretability of llava in visual question answering. arXiv preprint arXiv:2411.10950 , 2024. 4[45] Yue Zhang, Yafu Li, Leyang Cui, Deng Cai, Lemao Liu, Tingchen Fu, Xinting Huang, Enbo Zhao, Yu Zhang, Yu-long Chen, et al. Siren’s song in the ai ocean: a survey on hallucination in large language models. arXiv preprint arXiv:2309.01219 , 2023. 2 [46] Yiyang Zhou, Chenhang Cui, Jaehong Yoon, Linjun Zhang, Zhun Deng, Chelsea Finn, Mohit Bansal, and Huaxiu Yao. Analyzing and mitigating object hallucination in large vision-language models. In The Twelfth International Con-ference on Learning Representations , 2024. 2, 4 18260

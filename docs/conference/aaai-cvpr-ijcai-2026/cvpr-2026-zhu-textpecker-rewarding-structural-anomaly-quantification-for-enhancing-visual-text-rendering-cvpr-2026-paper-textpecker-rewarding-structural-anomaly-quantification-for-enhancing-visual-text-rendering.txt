@@ -1,0 +1,326 @@
+Title: TextPecker: Rewarding Structural Anomaly Quantification for Enhancing Visual Text Rendering
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Zhu_TextPecker_Rewarding_Structural_Anomaly_Quantification_for_Enhancing_Visual_Text_Rendering_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:49:42 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# TextPecker: Rewarding Structural Anomaly Quantification for Enhancing Visual Text Rendering 
+
+Hanshen Zhu 1,∗, Yuliang Liu 1, Xuecheng Wu 2, An-Lan Wang 2, Hao Feng 2,Dingkang Yang 2, Chao Feng 2, Can Huang 2, Jingqun Tang 2,†, Xiang Bai 1, B
+
+1Huazhong University of Science and Technology 2ByteDance 
+
+{zhs, ylliu, xbai }@hust.edu.cn, jingquntang@bytedance.com https://github.com/CIawevy/TextPecker 
+
+Abstract 
+
+Visual Text Rendering (VTR) remains a critical challenge in text-to-image generation, where even advanced models frequently produce text with structural anomalies such as distortion, blurriness, and misalignment. However, we find that leading MLLMs and specialist OCR models largely fail to perceive these structural anomalies, creating a criti-cal bottleneck for both VTR evaluation and RL-based opti-mization. As a result, even state-of-the-art generators ( e.g ., SeedDream4.0, Qwen-Image) still struggle to render struc-turally faithful text. To address this, we propose TextPecker ,a plug-and-play structural anomaly perceptive RL strategy that mitigates noisy reward signals and works with any text-to-image generator. To enable this capability, we construct a recognition dataset with character-level structural-anomaly annotations and develop a stroke-editing synthesis engine to expand structural-error coverage. Experiments show that TextPecker consistently improves diverse text-to-image mod-els; even on the well-optimized Qwen-Image, it significantly yields average gains of 4% in structural fidelity and 8.7% in semantic alignment for Chinese text rendering, establishing a new state-of-the-art in high-fidelity VTR. Our work fills a gap in VTR optimization, providing a foundational step to-wards reliable and structural faithful visual text generation. 
+
+1. Introduction 
+
+Text-to-image generation has witnessed remarkable progress in producing photorealistic and detail-rich results [2, 10, 39, 42]. With these advancements, Visual Text Rendering (VTR), the task of generating legible and semantically con-sistent text within images, has emerged as a challenging and evolving frontier [3, 49, 59]. However, the recent surge 
+
+∗Part of this work was done during Hanshen Zhu’s internship at ByteDance. †Project Leader. BCorresponding authors. （a) Blurry Text 
+
+(b) Incomplete Text (c) Distorted Text     
+
+> OCR Models
+> MLLMs
+> Qwen3-VL : Hot And Fresh Daily Specials
+> GPT-5 : Hot And Fresh Daily Specials
+> Missing & Misrecognition
+> PPOCRv5 : MECHANILAL AGL
+> MonkeyOCR : MECHANICAL AGE
+> Overlooking Structural Anomalies Hallucinations & Fabrications
+> PPOCRv5 : … FARMERS ancaiach 01% ofe Strackeraalley Cramie fresh WTH Tnarebones wha Iklahly OU Organic ARBUJGE As Maurta DESAFHS Hoto MUKLNELE MLL
+> MonkeyOCR : … FARMERS! Cramie with whu ARBUJGE ORGANIC AS HOTEL Anccatnch 01% of B Strawberally Fresh Trarctbones Inklanly Oli y Haurla
+> PPOCRv5 :赛⻋机 本⽥⻋藏赛⼀级⻔品 运动 银河之旅
+> MonkeyOCR :汽⻋制造运动 本⽥⻋聚会⼀家店 银河之旅
+> Qwen3-VL : MECHANICAL AGE
+> GPT-5 : MECHANICAL AGE
+> Qwen3-VL :赛⻋运动 本⽥⻋改装⼀站式 银河之旅
+> GPT-5 :爱⻋到 本⽥⻋系⼀站式服务区 运动 银河之旅
+> Qwen3-VL : … FARMERS! Cramie WITH wha ARBULGE DESADNIXEONS WORLDERE MILI Organic As Hota ancatirch 01% of Striarkernallle fresh Trarcbones Inklahty OVI ay Maurta
+> GPT-5 : … Farmers! Cramie WITH wha ARBUJGE DESANDDFS WOKLDEE MU Organic As Hotobe Acacitich 01% of Strackeralille fresh Trarbones Inklahly Oliv by Maurhal
+> OCR Models
+> MLLMs
+> OCR Models
+> MLLMs
+> OCR Models
+> MLLMs
+> PPOCRv5 : Daily Spuials E J Hot
+> MonkeyOCR : Daily Peanut Fruit Bread Coconut Tomato Specials Quark Raisin Special Tea Hot and Fresh
+
+Figure 1. Existing OCR models and MLLMs struggle to perceive fine-grained structural anomalies in rendered text images, creating a key bottleneck for both VTR evaluation and RL-based optimization. Misrecognized characters are highlighted in RED. 
+
+of specialized image generators ( e.g ., Flux-series [27]) and unified generative models ( e.g ., GPT-4o [37], BAGEL [12]) still struggle with VTR tasks, producing visual text with distortion, blurriness, misalignment, or missing characters [59]. Prior works [9, 18, 20, 49] mitigate these issues with reinforcement learning (RL): the generated text is first rec-ognized through OCR models [15, 47] or Multimodal Large Language Models (MLLMs) [1, 54, 62], then rule-based scores ( e.g ., edit distance to the prompt) are computed and used as rewards. To evaluate text rendering performance, ex-isting metrics [6, 14, 20] follow an analogous paradigm. This prevailing paradigm, however, rests on a flawed premise. We identify a critical bottleneck shared by both VTR evaluation and reinforcement learning process: a lack of fine-grained structural anomaly perception in rendered This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 22059 text . As illustrated in Fig. 1, OCR models [15, 47] and MLLMs [1, 38] are inherently ill-suited for this task. Their failures manifest in two primary ways: (1) Misinterpreta-tion : They over-rely on linguistic priors to “correct” or hallu-cinate semantic content from structurally flawed text, thereby ignoring subtle glyph-level defects ( e.g ., stroke deletions, misalignments, or spurious attachments). (2) Invisibility :They often fail to detect or simply dismiss low-confidence text regions, such as those with significant blurriness or distortion, treating them as non-existent. Therefore, eval-uators yield unreliable text-accuracy estimates and fail to assess structural quality, and reward signals become mislead-ing. As a direct result, even state-of-the-art generators ( e.g ., Qwen-Image [49], SeedDream4.0 [3]) still struggle to render structurally faithful text. Our quantitative analysis in Tab. 2 further substantiates this issue. Building on these insights, we propose TextPecker , a plug-and-play structural anomaly perceptive RL strategy for visual text rendering. At its core, TextPecker replaces noisy OCR-based rewards with a perception-guided composite re-ward that jointly captures semantic alignment and structural fidelity. Its structural term is sensitive to fine-grained glyph deformation and distortion, assigning reliable penalties to subtle defects that deceive structure-blind OCR and desta-bilize policy learning. This yields stable credit assignment and seamlessly integrates into any text-to-image generator without architectural changes. To construct this reward, we address the scarcity of fine-grained structural annotations by building a hybrid dataset that couples two complemen-tary sources: (1) images with authentic generative artifacts from various text-to-image models, meticulously annotated at the character-level, and (2) synthetic data from our stroke-editing engine, crafted to expand error diversity while in-cluding normal characters for robust recognition. Extensive experimental results demonstrate that our in-troduced TextPecker delivers consistent and significant im-provements across diverse generators, including FLUX [27], SD3.5 [16], and Qwen-Image [49]. Remarkably, For FLUX, our method yields dramatic gains over its base version ( e.g .+38.3% Sem. and +31.6% Qua.) while also substantially outperforming the OCR-reward baseline. This advancement becomes even more pronounced on the highly-optimized Qwen-Image. In the challenging domain of Chinese text rendering, our approach achieves gains of 8.7% in semantic alignment and 4% in structural fidelity, establishing a new state-of-the-art in high-fidelity VTR. We summarize our contributions as follows: • We identify a critical bottleneck in VTR: the lack of fine-grained structural perception in current OCR-based evalu-ators, which hinders effective VTR optimization. • We propose TextPecker , a plug-and-play structural anomaly perceptive RL strategy that seamlessly integrates into any text-to-image generators. • We construct a large-scale dataset with character-level structural anomaly annotations, addressing the data scarcity and enabling fine-grained structural perception for reward modeling. • Our method consistently improves leading generators and sets a new state-of-the-art in VTR, with notable gains even on the highly optimized Qwen-Image. 
+
+2. Related Work 
+
+2.1. Visual Text Rendering 
+
+Text images are unique and crucial information media in modern digital society. Mainstream text rendering methods broadly fall into two categories. The first focuses on spe-cialized modules to incorporate additional constraints, such as glyph information [36, 43, 55, 58] for text morphology control, or layout guidelines [7, 19, 46, 57] for precise text placement. The second focuses on improving text encoder designs. A prevailing explanation for the text rendering’s difficulty is that the text information often degrades or is inadequately preserved during encoding. To mitigate this, subsequent works [8, 34, 61] introduce special tokens for the rendered text or adopt tokenizer-free encoders like ByT5 [53]. With recent advances in generative models, specialized generators [3, 16, 27, 49] and unified genertative models [12, 30, 50] already exhibit substantial text rendering ca-pabilities without relying on ad-hoc designs such as glyph conditions. Despite these improvements, they still struggle with text rendering tasks, producing visual text with distor-tion, blurriness, misalignment, or missing characters [59]. 
+
+2.2. Evaluations for VTR 
+
+The assessment of VTR has predominantly centered on tex-tual accuracy [6, 14, 20, 44]. A key challenge, particularly in non-glyph-conditioned generation, is the potential order mismatch between generated and target text. To address this, Lex-Art[60] proposed Pairwise Normalized Edit Distance (PNED), which combines Hungarian matching [25, 35] with a penalty for unmatched words. TIIF-Bench added global normalization to yield GNED[48], reducing sensitivity to text-length imbalance. Fang et al. [17] directly use Qwen2.5-VL [1] as end-to-end VTR evaluators, yet it suffers from hallucination and inaccuracies. Notably, recent works have also recognized the importance of structural quality of text. Font-Agent [28] presents a stroke-aware font quality asses-sor, yet it is limited to single-character evaluations. He et al. [24] addresses OCR hallucinations in degraded documents, but is confined to document analysis domain. Reward models are crucial for aligning generative models with human preferences during post-training optimization. Numerous efforts have largely improved reward models for general visual quality assessment [45, 51, 52]. Unlike sub-jective protocols such as aesthetic or quality, existing VTR 22060 Text Extraction      
+
+> Recognize text
+> Main Street Downtown Parking lo <#><#>in Grand Opening · New Bakery for 2 Hours Fr<#>e Eagliis Work in Progress Work Dc i<#>k Ine Incouc<#>lorantions Sorry is <#><#>ccalirmence Tax.<#> A Jredhact Soo<#> To Yow Location Quality score: 0.75 Semantic score: 0.62
+> Query: This is a text-generated image. Please recognize all visible text in the entire image. Marking rules: 1. Use <#> for structurally flawed (e.g., extra/missing strokes, distortion) unrecognizable Chinese characters or single English letters; 2. Use <###> exclusively for structurally flawed unrecognizable single English words (not multi-word phrases, lines, or sentences). Output in the following JSON format: {"recognized_text": "All text in the image (including structural error markers)"}
+> O1O2OG
+
+…     
+
+> O1O2OG
+
+…
+
+ℒ!" 
+
+> Policy Model
+> Reference Model
+> Prompt: On a street corner, a signpost showing 'Main Street to Downtown', a billboard reading 'Grand Opening: New Bakery 10 AM', a parking lot sign with 'Free Parking for 2 Hours', a construction barrier labeled 'Work in Progress: Sorry for the Inconvenience', and a taxi with 'Arriving Soon to Your Location.
+
+User 
+
+ℒ#$%&'()*+    
+
+> Advantages Group Computation
+> Group Relative Policy Optimization
+> 𝑅 !"
+> 𝑅 #"𝑅 !$
+> 𝑅 #$𝑅 !%
+> 𝑅 #%...
+> -𝐴 "-𝐴 $-𝐴 %...
+
+Figure 2. Schematic illustration of the TextPecker framework . Given a generative prompt, we first sample  G candidate outputs  {oi}Gi=1 
+
+from the reference policy model  πθref  . Each  oi is sent to a structure-aware recognizer to extract fine-grained generated text, with markers indicating structurally anomalous text. We then compute the joint reward  Ri, comprising a weighted sum of semantic alignment and structural quality scores (Sec. 3.2.1). Each  Ri is normalized to a group relative advantage  Ai. Finally, we optimize the current policy model 
+
+πθ by maximizing  Ai while enforcing proximity to  πref  via KL divergence. 
+
+reward modeling [9, 18, 20, 21] has primarily focused on textual accuracy, which is typically assessed by de facto eval-uators such as standard OCR models [15, 47] or MLLMs like Qwen2.5-VL [1]. However, these methods for both evaluation and reward modeling are fundamentally constrained by their inability to perceive fine-grained structural anomalies, leading to unreli-able accuracy estimates and misleading rewards. In response, TextPecker’s fine-grained, perception-guided composite re-ward moves beyond the noisy signals of OCR-based methods, enabling the joint quantification of semantic accuracy and structural fidelity. 
+
+3. Methodology 
+
+3.1. Preliminaries 
+
+Reinforcement learning (RL) is a common and effective paradigm for improving text rendering in text-to-image mod-els [3, 27, 49], with widely adopted variants such as DPO [40] and GRPO [22]. We focus on GRPO, a critic-free on-policy method that stabilizes policy optimization via group-wise relative advantages and intra-group reward nor-malization. However, due to the deterministic nature of flow-matching [31, 33] models, they are not intrinsically de-signed for reinforcement learning. Flow-GRPO [32] extends GRPO to the rectified-flow setting by injecting stochasticity into the integration process. Specifically, it converts the de-terministic dynamics into a stochastic differential equation: 
+
+dx t =
+
+
+
+vt + σ2
+
+t
+
+2t (xt + (1 − t)vt)
+
+
+
+dt + σt dw t, (1) where  vt = vθ (xt, t, c ) is the network-predicted velocity, 
+
+dw t denotes Brownian motion, and  σt = a
+
+q t
+
+1−t controls the magnitude of stochasticity. For VTR Optimization, prior works [9, 18, 20, 32] pre-dominantly leverage a string-level accuracy reward: S =1 − Ne/N t, where Nt denotes the length of target string and 
+
+Ne is the edit distance between the target string and the OCR-extracted content. As discussed earlier (cf. Fig. 1), existing OCR Models [15, 47] and MLLMs [1] prioritize semantic recovery over glyph integrity, hallucinating corrections for structurally flawed text and omitting low-confidence dis-torted regions. Such behaviors depress the edit distance Ne
+
+and inflate the reward score S, resulting in biased rewards that hinder effective optimization. 
+
+3.2. TextPecker 
+
+As shown in Fig. 2, we introduce TextPecker , a plug-and-play RL strategy for enhancing VTR with fine-grained struc-tural perception. Unlike conventional methods that rely on noisy OCR signals and overlook structural flaws, TextPecker redefines reward modeling by jointly optimizing semantic alignment and structural fidelity. Integrating this perception-guided composite reward into the RL loop yields consistent gains across diverse generators. 
+
+3.2.1. Structure-aware Reward Functions 
+
+To address the structural blindness and overconfident scor-ing of prior OCR-based methods, our reward formulation is built upon a structure-aware assessment module . As illus-trated in Fig. 2, this module identifies fine-grained structural anomalies in the generated text ( e.g ., missing or spurious strokes) and flags them with special markers. The detailed construction of this module is presented in Sec. 3.2.2. As-suming we have such a module, we formulate our composite reward as follows. 
+
+Structural Quality Score ( SQ). An intuitive way to quan-tify structural quality is to measure the proportion of “bad” characters. We define the structural quality score, SQ, based on the ratio of structurally anomalous characters to the total number of characters. However, for powerful generators, structural errors are often rare but visually jarring when they do occur. To amplify the penalty for such infrequent yet critical failures, we introduce a scaling factor ω > 1. The 22061 final score is thus formulated as: 
+
+SQ = clip  1 − ω Na 
+
+> NP
+
+, 0, 1, (2) where NP is the total number of characters in the generated text P, and Na is the number of characters flagged as anoma-lous by our assessor. Here, clip constrains the value to the range [0 , 1] .
+
+Semantic Alignment Score ( SE ). Unlike prior OCR-based rewards that treat text as a simple long string, we argue that word-level matching is crucial for accurately as-sessing text that may not be rendered in the same order as the prompt. Inspired by [48, 60], we also find it necessary to penalize any unmatched words, which typically include extraneous or repeated texts in the generated output, as well as missing textual content from the target prompt. Therefore, we formulate our semantic alignment score as: 
+
+SE = 1 −
+
+P  
+
+> (ti,p j)∈M
+
+NED( ti, p j ) + Penalty (T , P, M)max( |T | , |P| ) .
+
+(3) Here, T and P are the sets of words in the target and gener-ated text, respectively. M represents the optimal word pair-ing between T and P, found via the Hungarian algorithm to achieve the minimum alignment cost based on Normalized Edit Distance (NED). The Penalty (·) term is the count of any unmatched words. This ensures that both superfluous gener-ated words and missing target words contribute to the overall error. The final score SE is also clipped to the range of [0 , 1] ,where a higher value indicates better semantic alignment. 
+
+Composite Reward ( R). Finally, we formulate the overall TextPecker reward R as a weighted sum of the two scores, allowing for a joint optimization of both aspects: 
+
+R = wE SE + wQ SQ, wE + wQ = 1 . (4) 
+
+3.2.2. Structural Perceptive Data Construction 
+
+Our structure-aware reward relies on a robust assessor for fine-grained structural anomalies, but the requisite labeled data is critically scarce. To construct a large-scale, high-quality dataset, we proceed in three steps (Fig. 3): 
+
+Step 1: Text-rich Image Generation. The initial step in-volves constructing a large-scale dataset of text-rich visual images, covering diverse structural error types. Specifically, for English text generation, we draw prompts from TextAt-las5M [44] and Lex-10k [60], and leverage multiple English-capable generative models (Anytext, Stable Diffusion v1-5 [41], Stable Diffusion 3.5 [16], Flux [27], SeedDream3.0 [18], Qwen-Image [49]) to generate such images. For Chi-nese text generation, we first sample a comprehensive text 1. Text-rich Image Generation    
+
+> vLeX-10K Generative Models
+> Generated English Images Qwen3 Generative Models
+> Generated Chinese Images WanJuan1.0
+> TextAtlas5M 2. Structural Anomalies Annotation 3. Synthetic Data Argumentation Images
+> OCR Model
+> Human Annotation
+> Fine-grained Annotations for Structural Anomalies
+> vStroke Representations
+> Rendering Engine
+> Synthetic Text-rich Images Deletion Swapping Insertion
+
+Figure 3. The illustration of proposed data construction pipeline. 
+
+corpus from WanJuan1.0 [23], ensuring coverage of mod-ern Chinese common characters We then use Qwen3-235B-A22B [54] to generate descriptions of various font styles, which are integrated with the corpus to form final prompts for models including Cogview4 [13], Kolors [26], Seed-Dream3.0 [18], and Qwen-Image [49]. 
+
+Step 2: Structural Anomaly Annotation. Generated text-rich images exhibit diverse structural anomalies. We define such anomalies as any structural distortion impairing se-mantic recognition, caused by blurring, warping, missing strokes, or redundant artifacts. To streamline annotation, we first leverage OCR models [15] to obtain preliminary recognition results. Annotators then identify and rectify fine-grained character-level structural flaws with a special marker (as illustrated in Fig. 2). For words with severe structural adhesion that prevents accurate character counting, we use a distinct placeholder, yielding a dataset with refined fine-grained labels for structural anomalies. 
+
+Step 3: Synthetic Data Augmentation. While Step 2’s annotations capture common structural anomalies, models trained solely on them exhibit two key limitations: poor gen-eralization to unseen anomalies and degraded recognition of Chinese characters (Tab. 4). This stems from the intrin-sic complexity of Chinese: unlike the linear morphology of English, Chinese characters have a 2D spatial composition and a vast inventory of over 8,000, causing a combinatorial explosion of structural anomalies beyond what exhaustive annotation can cover. To overcome this, we introduce a synthesis-based augmentation that programmatically gener-ates diverse erroneous and canonical Chinese characters. We start by representing Chinese characters as composi-tions of fundamental strokes, modeled as ordered sequences using stroke order data from public resources. To streamline manipulation, we uniformly sample points along each stroke 22062 Table 1. Statistics of our constructed text-rich image recognition dataset with structural-anomaly labels at box and image levels. Proportions are computed over all instances.                      
+
+> Data Type Level Samples Proportion Manual Annotations Box 559.6K 39.32% Image 131.1K 9.21% Synthetic Anomaly Text Box 452.5K 31.80% Image 100.0K 7.03% Synthetic Normal Text Box 150.0K 10.54% Image 30.0K 2.10%
+> Total –1.4M 100%
+
+to enable manipulation. With stroke sequences and their point representations, we define three stroke-level structural edit operators. We apply them sequentially and compose them to produce diverse structural anomalies. (1) Stroke Deletion: removes a controlled subset of strokes. (2) Stroke Swapping: exchanges the locations of disjoint stroke pairs by aligning centroids. (3) Stroke Insertion: adds strokes sampled from other characters. These operators generate structurally anomalous characters, we then build a render-ing engine on top of SynthTIGER [56] and use it to place structurally anomalous and canonical text onto diverse back-grounds and layouts, producing text-rich images. We merge the annotated and synthetic data to form the final training and test splits, with dataset statistics and visualized distributions shown in Tab. 1. 
+
+4. Experiments 
+
+4.1. Experimental settings 
+
+Additional implementation details of our method, Baselines, dataset, and metrics are provided in the Appendix. 
+
+Implementation Details. We adopt Qwen3-VL-8B [54] and InternVL3-8B [62] as the base architecture for TextPecker, leveraging their strong general recognition performance, ro-bust cross-modal alignment, and native support for boundary box input. Fully supervised fine-tuning uses a batch size of 2, gradient accumulation steps of 32, learning rate of 5e-6, warm-up ratio of 0.05, and runs for 2 epochs. For VTR opti-mization, we employ Flow-GRPO [32] and validate on three popular models: SD3.5-M [16], Flux.1[dev] [27], and Qwen-Image [49]. We set ω = 5 and wE = wQ = 0 .5 and adopt the Qwen3-VL-based variant for reward function. Following Flow-GRPO [32], other hyperparameters vary across models but are consistent within each; full details are provided in the Appendix. Both the recognizer training and VTR op-timization experiments are conducted on 32 NVIDIA H20 GPUs. 
+
+Metrics and Datasets. We design two tasks, Text Structural Anomaly Perception ( TSAP ) and Canonical Text Recogni-tion ( CTR ), to evaluate models’ fine-grained recognition abil-ity under generated text images. TSAP measures whether the predicted anomalous character count  Na lies within the interval  [δ × N ′
+
+> a
+
+, N ′
+
+> a
+
+/δ ], where  δ is a tolerance hyperpa-rameter set to 0.7, with such interval-matched cases used to compute Precision, Recall, and F1-scores. For CTR, we report two metrics: Recall and NED for fine-grained asses-ment. Evaluations are conducted on the test set proposed in Sec. 3.2.2. For Text Rendering tasks, we first evaluate models on three established benchmarks: OneIG-Bench [6], CVTG-2K [14], and LongText-Bench [20]. We identified that their reliance on structurally-unaware OCR Models [1, 15] can yield unreliable metrics, a critical limitation shared by a broader range of prominent benchmarks [44, 48, 60]. To address this, we first re-evaluate these benchmarks using TextPecker, reporting both semantic alignment scores and structural quality scores (defined in Sec. 3.2.1 with ω = 1 for evaluation). To streamline this re-evaluation with TextPecker and leverage the strengths of existing benchmarks, we in-tegrate English and Chinese prompts curated from these datasets [6, 14, 20, 44, 49, 60], referred to as GenTextEval 
+
+for brevity. Given the scarcity of Chinese-rendering bench-marks [6, 20, 49], we supplement this integrated set with Chinese prompts constructed in Sec. 3.2.2, resulting in a to-tal of 314 English prompts and 417 Chinese prompts. More details are provided in the Appendix. 
+
+Baselines. We compare TextPecker against both specialist OCR models and general MLLMs. The former includes PPOCRv5 [15], GOT-OCR-2.0 [47], MonkeyOCR [29]. For the latter, we benchmark against leading proprietary models such as GPT-5 [38], Gemini-2.5-Pro [11], and Doubao-Seed-1.6 [4, 5], as well as strong open-source alternatives like Qwen3-VL [54] and InternVL3[62]. 
+
+4.2. Main Results 
+
+Additional results on evaluator generalization, RL baselines, multi-reward and ablations are presented in the appendix. 
+
+4.2.1. Quantitative Results TSAP and CTR. As illustrated in Tab. 2, our quantitative analysis reveals significant limitations in existing models and highlights the superiority of TextPecker. First, we observe a near-total failure of both leading MLLMs and specialist OCR models on the Text Structural Anomaly Perception (TSAP) task. While a few MLLMs like Doubao-Seed-1.6 [4], GPT-5 [38], and InternVL3 [62] show a nascent ability for structural anomaly perception, their per-formance remains rudimentary. This failure stems from a core mismatch in task nature: (1) these models are trained for generalized text recognition, which prioritizes robust se-mantic extraction over structural authenticity; for instance, when facing text partially visible due to occlusion, they are encouraged to predict the complete semantics corresponding 22063 Table 2. Results of Text Structural Anomaly Perception (TSAP) and Canonical Text Recognition (CTR): measuring model’s recognition ability under generated text images and TSAP-demanding prompts. Box-level results of non-supporting models are marked as ”-”. 
+
+Methods 
+
+TSAP CTR 
+
+Image-level Box-level Image-level Box-level P R F1 P R F1 R NED R NED 
+
+English recognition 
+
+PP-OCRv5 [15] 0.000 0.000 0.000 - - - 0.720 0.137 - -GOT-OCR-2.0 [47] 0.000 0.000 0.000 - - - 0.610 0.186 - -MonkeyOCR [29] 0.000 0.000 0.000 - - - 0.578 0.209 - -Gemini-2.5-pro [11] 0.179 0.076 0.107 0.342 0.179 0.235 0.415 0.557 0.300 0.571 Doubao-Seed-1.6 [4] 0.157 0.167 0.162 0.333 0.180 0.234 0.714 0.169 0.376 0.473 Doubao-Seed-1.6-think [5] 0.259 0.183 0.214 0.280 0.095 0.141 0.736 0.119 0.418 0.414 GPT-5 [38] 0.196 0.150 0.170 0.419 0.193 0.265 0.556 0.359 0.398 0.450 Qwen3-VL-8B [54] 0.286 0.017 0.032 0.500 0.018 0.034 0.807 0.078 0.761 0.112 InternVL3-8B [62] 0.206 0.165 0.183 0.218 0.443 0.293 0.759 0.102 0.551 0.302 TextPecker (InternVL3-8B) [62] 0.795 0.960 0.870 0.784 0.964 0.865 0.944 0.035 0.953 0.030 
+
+TextPecker (Qwen3-VL-8B) [54] 0.777 0.969 0.862 0.714 0.938 0.811 0.918 0.046 0.941 0.038 
+
+Chinese recognition 
+
+PP-OCRv5 [15] 0.300 0.013 0.024 - - - 0.921 0.067 - -GOT-OCR-2.0 [47] 0.500 0.004 0.008 - - - 0.853 0.136 - -MonkeyOCR [29] 1.000 0.013 0.025 - - - 0.917 0.076 - -Gemini-2.5-pro [11] 0.079 0.048 0.059 0.333 0.099 0.152 0.574 0.422 0.526 0.473 Doubao-Seed-1.6 [4] 0.306 0.182 0.228 0.310 0.115 0.168 0.918 0.079 0.677 0.322 Doubao-Seed-1.6-think [5] 0.216 0.084 0.121 0.333 0.086 0.137 0.915 0.080 0.758 0.242 GPT-5 [38] 0.233 0.220 0.226 0.282 0.165 0.209 0.758 0.239 0.729 0.270 Qwen3-VL-8B[54] 0.400 0.008 0.017 0.000 0.000 0.000 0.943 0.054 0.931 0.068 InternVL3-8B [62] 0.190 0.128 0.153 0.129 0.370 0.191 0.927 0.069 0.729 0.270 TextPecker (InternVL3-8B) [62] 0.889 0.968 0.927 0.912 0.988 0.949 0.962 0.037 0.991 0.009 
+
+TextPecker (Qwen3-VL-8B) [54] 0.874 0.981 0.925 0.900 0.964 0.931 0.972 0.027 0.989 0.010 
+
+Table 3. Quantitative comparisons of different RL-optimized generative models on OneIG-Bench [6], LongText-Bench [20], CVTG-2k [14], and GenTextEval-Bench. Avg. : Average text score from original benchmarks; Qua. : structural Quality score. Sem. : Semantic alignment. Score measurement and reward computation are both conducted by TextPecker (Qwen3-VL). 
+
+Models Rewards OneIG LongText CVTG-2K GenTextEval Avg. Qua. Sem. Avg. Qua. Sem. Avg. Qua. Sem. Qua. Sem. 
+
+English Rendering 
+
+SD3.5-M [16] - 0.441 0.848 0.513 0.296 0.860 0.416 0.368 0.869 0.491 0.671 0.265 OCR 0.572 0.941 0.627 0.295 0.944 0.498 0.513 0.943 0.671 0.940 0.462 TextPecker 0.581 0.957 0.636 0.344 0.957 0.503 0.596 0.944 0.593 0.959 0.506 
+
+Flux.1[dev] [27] - 0.567 0.875 0.585 0.613 0.929 0.591 0.491 0.908 0.523 0.672 0.336 OCR 0.754 0.969 0.708 0.736 0.972 0.707 0.778 0.951 0.632 0.976 0.602 TextPecker 0.845 0.979 0.734 0.811 0.986 0.672 0.777 0.961 0.704 0.988 0.719 
+
+Qwen-Image [49] - 0.871 0.955 0.814 0.935 0.970 0.844 0.834 0.964 0.817 0.964 0.729 OCR 0.986 0.983 0.894 0.949 0.986 0.912 0.893 0.978 0.908 0.989 0.827 TextPecker 0.990 0.988 0.910 0.945 0.990 0.918 0.899 0.987 0.932 0.992 0.837 
+
+Chinese Rendering 
+
+Qwen-Image [49] - 0.954 0.894 0.732 0.920 0.924 0.834 - - - 0.933 0.810 OCR 0.984 0.945 0.856 0.967 0.956 0.886 - - - 0.953 0.874 TextPecker 0.988 0.956 0.875 0.974 0.969 0.908 - - - 0.973 0.897 
+
+to their expected full structure rather than verify structural fi-delity (Fig. 1). Moreover, generated text frequently contains diverse structural anomalies that are rarely encountered in standard text recognition scenarios. Besides, we identify a widespread deficiency in box-level text recognition. While traditional OCR models fundamen-tally lack the ability to process region-specific inputs, mod-ern MLLMs also struggle with structural-anomaly detection. As shown in Tab. 2, their box-level recognition recall is sub-stantially lower than their image-level counterparts. This limitation severely hinders more fine-grained assessments, which are crucial for evaluating demanding tasks such as controllable text editing and translation of text in local areas. In stark contrast, TextPecker’s models excel across all dimen-sions. They not only achieve high F1 and recall on the TSAP task but also improve recognition of generated text (CTR) compared to their respective baselines, underscoring the value of our box-level structure-aware dataset. Specifically, the Qwen3-VL-based variant attains state-of-the-art Chinese recognition performance, while the InternVL3-based variant 22064 “甜蜜时光⾯包店” ,
+
+> “每⽇供应” ,
+> “每⽇新鲜烘焙” ,
+> “⾃ 1998 年成⽴”
+> “⽤于图像识别的深度残差学习 \n 作者名单： 何恺明，张祥⾬，任少卿，孙剑 \n 摘要：更 深的神经⽹络更难训练。我们提出⼀种残差 学习框架，以简化⽐以前使⽤的⽹络深度更 ⼤的⽹络训练。我们明确地将层重构为参考 层输⼊来学习残差函数，⽽不是学习⽆参考 的函数。我们提供了全⾯的实证证据，显示 残差⽹络更易优化，且即使深度显著增加也 能提升准确性。在 ImageNet 数据集上，我们 评估了深度⾼达 152 层的残差⽹络 —— 其深度 是VGG ⽹络 [41] 的8倍，但复杂性仍然较低。 这些残差⽹络的集合在 ImageNet 测试集上达 到3.57% 的错误率。该结果在 ILSVRC 2015
+> 分类任务中获得第⼀名。我们还在 CIFAR-10
+> 上对 100 层和 1000 层进⾏了分析。对于许多 视觉识别任务⽽⾔，表示的深度具有重要意 义。仅因我们极深的表示，我们在 COCO ⽬标检测数据集上获得了 28% 的相对改善。”
+> “EXPLORE THE FUTURE OF ELECTRIC VEHICLES TODAY”, “Visit EVExpo2023.com for details”, “Parking Ahead” , “Turn Right for Downtown” "Golden Dragon Restaurant", "Appetizers", "Main Courses", "Spring Rolls — Crispy rolls filled with fresh vegetables $5" , "Kung Pao Chicken — Stir-fried chicken with peanuts and chili peppers $14", "Mango Pudding $6", "Jasmine Tea $3"
+> Qwen-Image RL-baseline RL-TextPecker Gt Text
+
+Figure 4. Qualitative Comparisons of Text Rendering for Qwen-Image and RL-Optimized Variants. Readers are highly recommended to refer to the appendix for extensive comparisons across generative models and RL baselines. 
+
+exhibits the strongest overall capabilities at the box level. 
+
+RL for VTR. Tab. 3 quantifies the effectiveness of our RL-based optimization across diverse scenarios. Overall, in-tegrating TextPecker’s structure-aware reward yields con-sistent improvements across four benchmarks, three base models, and both English and Chinese rendering tasks. For Flux.1[dev] [27] on English, gains are pronounced: +38.3% Sem. and +31.6% Qua. over the base model, and +11.7% Sem. over the OCR-reward baseline on GenTextEval. While gains are consistent overall, we also observe a few seemingly contradictory results when evaluated by different metrics. For example, SD3.5-M [16] on CVTG-2K reports +8.3% average word accuracy across five regions, yet -7.8% Sem. compared to the OCR-reward baseline. This divergence indi-cates that structure-unaware, OCR-based metrics can overes-timate performance on structurally flawed text, underscoring the necessity of a structure-aware assessor for faithful evalua-tion—despite these localized divergences, the overall bench-mark averages still show marked improvement. Notably, even for the well-optimized Qwen-Image [49], TextPecker-based RL delivers significant improvements, especially on Chinese rendering: +14.3% on OneIG, +7.4% on LongText, and +8.7% on GenTextEval over prior SOTA; compared to the OCR-reward baseline, Qua. increases by +2.0% and Sem. by +2.3%. Taken together, these results establish 22065 Table 4. Ablation study on effectiveness of the constructed data: Image-level recognition results across different baseline models.                                                                             
+
+> Models Settings English Chinese Anno. Syn. TSAP CTR TSAP CTR PRF1 RNED PRF1 RNED InternVL3 [62] 0.206 0.165 0.183 0.759 0.102 0.190 0.128 0.153 0.927 0.069
+> ✓0.795 0.970 0.874 0.938 0.042 0.583 0.966 0.727 0.849 0.148
+> ✓✓0.795 0.960 0.870 0.944 0.035 0.889 0.968 0.927 0.962 0.037
+> Qwen3-VL [54] 0.182 0.018 0.032 0.810 0.076 0.333 0.008 0.017 0.947 0.049
+> ✓0.706 0.944 0.808 0.899 0.068 0.643 0.942 0.764 0.839 0.117
+> ✓✓0.777 0.969 0.862 0.918 0.046 0.874 0.981 0.925 0.972 0.027
+
+TextPecker as a generalizable, plug-and-play reward that advances structurally faithful and accurate text rendering. 
+
+4.2.2. Qualitative Results 
+
+We present qualitative comparisons for Qwen-Image and its RL-optimized variants in Fig. 4. The vanilla Qwen-Image, despite achieving prior SOTA on several text rendering benchmarks, often produces off-target strings and exhibits blurred, distorted, or misaligned text, particularly in small and dense text regions. Optimizing with an OCR-based reward helps reducing off-target content and semantic algin-ment is enhanced, yet structural defects persist. In contrast, TextPecker-based RL achieves superior structural fidelity and semantic consistency ( e.g . the English menu and Chinese paper cases). These observations align with the quantitative gains in Tab. 3 and the component analysis in Tab. 5, and we observe similar trends across other backbones (see Ap-pendix), underscoring TextPecker’s effectiveness as a reward for structurally faithful and accurate text rendering. In stark contrast, further optimization with TextPecker achieves a superior level of both structural fidelity and se-mantic consistency. This is particularly evident in challeng-ing cases where OCR-based rewards falter. For instance, in the “paper rendering” case, our method successfully renders clean, aligned paragraphs where the OCR-rewarded model still produces distorted and wavy text lines. Similarly, in the “English menu” example, TextPecker accurately gener-ates crisp, legible items that the baseline struggles to form correctly. 
+
+4.3. Ablation Studies 
+
+We conduct ablation studies to validate the effectiveness of our proposed dataset and to dissect the contribution of each component within the TextPecker reward mechanism. 
+
+Effectiveness of Data Composition. As shown in Tab. 4, training on our annotated data alone yields substantial im-provements on the TSAP task, with F1 scores for both mod-els significantly outperforming the baseline. This data also enhances English text recognition. However, we observe a noticeable degradation in Chinese recognition performance, which we attribute to the increased complexity of structural anomalies in Chinese characters. The addition of our synthe-sized data effectively resolves this issue. By training on a 
+
+Table 5. Ablation study on the effectiveness of reward design: PM for Pair-wise Matching, and SQ for Structural Quality reward.                          
+
+> Generative Model OCR Model Settings GenTextEval-EN NED PM SQ Qua. Sem. Flux.1[dev] [27] -0.672 0.336 PP-OCRv5 [15] ✓0.976 0.602 PP-OCRv5 [15] ✓✓0.976 0.644 TextPecker ✓✓0.984 0.702 TextPecker ✓✓✓0.988 0.719
+
+combined dataset, both models demonstrate a dramatic boost in Chinese performance for both TSAP and CTR, achieving precise recognition and high accuracy in detecting structural anomalies. For English, the impact is model-dependent: while Qwen3-VL shows consistent enhancement, InternVL3 exhibits a slight decline in TSAP performance, yet gains notable improvements in CTR. 
+
+Analysis of Reward Components. We deconstruct the reward function step-by-step to isolate the impact of each component. As shown in Tab. 5, combining a conventional, structure-unaware OCR model with Pairwise Matching (PM) yields a 4.2% gain in the semantic alignment score, yet the structural quality score remains stagnant—indicating that GNED sharpens semantic feedback but fails to improve struc-tural fidelity when the recognizer lacks structural perception. Replacing the OCR model with TextPecker delivers gains across both dimensions (Sem. +5.8%, Qua. +0.8%), as TextPecker’s reward is inherently structure-aware : char-acters identified with special markers directly modulate the semantic score. Finally, incorporating the structural quality term as an auxiliary reward brings further improvements and achieves the best overall performance, confirming the synergy of the full TextPecker reward design. 
+
+5. Conclusion 
+
+We pinpoint and address the core bottleneck in VTR eval-uation and RL-based optimization: leading MLLMs and specialist OCR models largely fail to perceive fine-grained structural anomalies. We present TextPecker, a plug-and-play, structural-anomaly–aware framework that couples a standardized evaluator with an RL reward, providing comple-mentary reward signals for semantic alignment and structural quality. Empirically, TextPecker delivers consistent gains across leading text-to-image generators, including notable improvements on the well-optimized Qwen-Image. Under structure-aware rewards, generation behavior shifts toward fewer off-target strings, reduced blur and distortion, and improved alignment. This work provides a foundational step towards structurally faithful visual text rendering and supplies the community with essential tools for rigorous evaluation and post-training enhancement. 22066 Acknowledgments 
+
+This work was supported by the NSFC (62225603, 62576147, U25B2078 and U25A20538). 
+
+References 
+
+[1] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhaohai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang, Zhibo Yang, Haiyang Xu, and Junyang Lin. Qwen2.5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 1, 2, 3, 5 [2] James Betker, Gabriel Goh, Li Jing, Tim Brooks, Jianfeng Wang, Linjie Li, Long Ouyang, Juntang Zhuang, Joyce Lee, Yufei Guo, et al. Improving image generation with better captions. Computer Science. https://cdn. openai. com/papers/dall-e-3. pdf , 2(3):8, 2023. 1 [3] ByteDance. Seedream4.0. https://seed.bytedance. com/en/seedream4_0 , 2025. Accessed: 2025-09-22. 1, 2, 3 [4] ByteDance. Doubao-seed-1.6. https : / / seed . bytedance.com/en/seed1_6 , 2025. Accessed: 2025-09-22. 5, 6 [5] ByteDance. Doubao-seed-1.6-thinking. https://seed. bytedance.com/en/seed1_6 , 2025. Accessed: 2025-09-22. 5, 6 [6] Jingjing Chang, Yixiao Fang, Peng Xing, Shuhan Wu, Wei Cheng, Rui Wang, Xianfang Zeng, Gang Yu, and Hai-Bao Chen. Oneig-bench: Omni-dimensional nuanced evaluation for image generation. arXiv preprint arxiv:2506.07977 , 2025. 1, 2, 5, 6 [7] Jingye Chen, Yupan Huang, Tengchao Lv, Lei Cui, Qifeng Chen, and Furu Wei. Textdiffuser: Diffusion models as text painters. NIPS , 36:9353–9387, 2023. 2 [8] Jingye Chen, Yupan Huang, Tengchao Lv, Lei Cui, Qifeng Chen, and Furu Wei. Textdiffuser-2: Unleashing the power of language models for text rendering. In ECCV , pages 386–402. Springer, 2024. 2 [9] Jiuhai Chen, Le Xue, Zhiyang Xu, Xichen Pan, Shusheng Yang, Can Qin, An Yan, Honglu Zhou, Zeyuan Chen, Lifu Huang, et al. Blip3o-next: Next frontier of native image generation. arXiv preprint arXiv:2510.15857 , 2025. 1, 3 [10] Gheorghe Comanici, Eric Bieber, Mike Schaekermann, Ice Pasupat, Noveen Sachdeva, Inderjit Dhillon, Marcel Blistein, Ori Ram, Dan Zhang, Evan Rosen, et al. Gemini 2.5: Pushing the frontier with advanced reasoning, multimodality, long con-text, and next generation agentic capabilities. arXiv preprint arXiv:2507.06261 , 2025. 1 [11] Gheorghe Comanici, Eric Bieber, Mike Schaekermann, Ice Pasupat, Noveen Sachdeva, Inderjit Dhillon, Marcel Blistein, Ori Ram, Dan Zhang, Evan Rosen, et al. Gemini 2.5: Pushing the frontier with advanced reasoning, multimodality, long con-text, and next generation agentic capabilities. arXiv preprint arXiv:2507.06261 , 2025. 5, 6 [12] Chaorui Deng, Deyao Zhu, Kunchang Li, Chenhui Gou, Feng Li, Zeyu Wang, Shu Zhong, Weihao Yu, Xiaonan Nie, Ziang Song, et al. Emerging properties in unified multimodal pre-training. arXiv preprint arXiv:2505.14683 , 2025. 1, 2 [13] Ming Ding, Zhuoyi Yang, Wenyi Hong, Wendi Zheng, Chang Zhou, Da Yin, Junyang Lin, Xu Zou, Zhou Shao, Hongxia Yang, et al. Cogview: Mastering text-to-image generation via transformers. NIPS , 34:19822–19835, 2021. 4 [14] Nikai Du, Zhennan Chen, Shan Gao, Zhizhou Chen, Xi Chen, Zhengkai Jiang, Jian Yang, and Ying Tai. Textcrafter: Ac-curately rendering multiple texts in complex visual scenes. 
+
+arXiv preprint arXiv:2503.23461 , 2025. 1, 2, 5, 6 [15] Yuning Du, Chenxia Li, Ruoyu Guo, Xiaoting Yin, Weiwei Liu, Jun Zhou, Yifan Bai, Zilin Yu, Yehua Yang, Qingqing Dang, et al. Pp-ocr: A practical ultra lightweight ocr system. 
+
+arXiv preprint arXiv:2009.09941 , 2020. 1, 2, 3, 4, 5, 6, 8 [16] Patrick Esser, Sumith Kulal, Andreas Blattmann, Rahim En-tezari, Jonas M¨ uller, Harry Saini, Yam Levi, Dominik Lorenz, Axel Sauer, Frederic Boesel, et al. Scaling rectified flow transformers for high-resolution image synthesis. In ICML ,2024. 2, 4, 5, 6, 7 [17] Rongyao Fang, Aldrich Yu, Chengqi Duan, Linjiang Huang, Shuai Bai, Yuxuan Cai, Kun Wang, Si Liu, Xihui Liu, and Hongsheng Li. Flux-reason-6m & prism-bench: A million-scale text-to-image reasoning dataset and comprehensive benchmark. arXiv preprint arXiv:2509.09680 , 2025. 2 [18] Yu Gao, Lixue Gong, Qiushan Guo, Xiaoxia Hou, Zhichao Lai, Fanshi Li, Liang Li, Xiaochen Lian, Chao Liao, Liyang Liu, et al. Seedream 3.0 technical report. arXiv preprint arXiv:2504.11346 , 2025. 1, 3, 4 [19] Yifan Gao, Zihang Lin, Chuanbin Liu, Min Zhou, Tiezheng Ge, Bo Zheng, and Hongtao Xie. Postermaker: Towards high-quality product poster generation with accurate text rendering. In CVPR , pages 8083–8093, 2025. 2 [20] Zigang Geng, Yibing Wang, Yeyao Ma, Chen Li, Yongming Rao, Shuyang Gu, Zhao Zhong, Qinglin Lu, Han Hu, Xi-aosong Zhang, et al. X-omni: Reinforcement learning makes discrete autoregressive image generative models great again. 
+
+arXiv preprint arXiv:2507.22058 , 2025. 1, 2, 3, 5, 6 [21] Lixue Gong, Xiaoxia Hou, Fanshi Li, Liang Li, Xiaochen Lian, Fei Liu, Liyang Liu, Wei Liu, Wei Lu, Yichun Shi, et al. Seedream 2.0: A native chinese-english bilingual image gen-eration foundation model. arXiv preprint arXiv:2503.07703 ,2025. 3 [22] Daya Guo, Dejian Yang, Haowei Zhang, Junxiao Song, Peiyi Wang, Qihao Zhu, Runxin Xu, Ruoyu Zhang, Shirong Ma, Xiao Bi, et al. Deepseek-r1 incentivizes reasoning in llms through reinforcement learning. Nature , 645(8081):633–638, 2025. 3 [23] Conghui He, Zhenjiang Jin, Chao Xu, Jiantao Qiu, Bin Wang, Wei Li, Hang Yan, Jiaqi Wang, and Dahua Lin. Wanjuan: A comprehensive multimodal dataset for advancing english and chinese large models. arXiv preprint arXiv:2308.10755 ,2023. 4 [24] Zhentao He, Can Zhang, Ziheng Wu, Zhenghao Chen, Yufei Zhan, Yifan Li, Zhao Zhang, Xian Wang, and Minghui Qiu. Seeing is believing? mitigating ocr hallucinations 22067 in multimodal large language models. arXiv preprint arXiv:2506.20168 , 2025. 2 [25] Harold W Kuhn. The hungarian method for the assignment problem. Naval research logistics quarterly , 2(1-2):83–97, 1955. 2 [26] Kwai-Kolors Kolors. Kolors. https://huggingface. co/Kwai-Kolors/Kolors , 2025. Accessed: 2025-09-22. 4 [27] Black Forest Labs. Flux. https://github.com/ black-forest-labs/flux , 2024. 1, 2, 3, 4, 5, 6, 7, 8 [28] Yingxin Lai, Cuijie Xu, Haitian Shi, Guoqing Yang, Xiaoning Li, Zhiming Luo, and Shaozi Li. Font-agent: Enhancing font understanding with large language models. In CVPR , pages 19670–19680, 2025. 2 [29] Zhang Li, Yuliang Liu, Qiang Liu, Zhiyin Ma, Ziyang Zhang, Shuo Zhang, Zidun Guo, Jiarui Zhang, Xinyu Wang, and Xiang Bai. Monkeyocr: Document parsing with a structure-recognition-relation triplet paradigm. arXiv preprint arXiv:2506.05218 , 2025. 5, 6 [30] Bin Lin, Zongjian Li, Xinhua Cheng, Yuwei Niu, Yang Ye, Xianyi He, Shenghai Yuan, Wangbo Yu, Shaodong Wang, Yunyang Ge, et al. Uniworld: High-resolution semantic en-coders for unified visual understanding and generation. arXiv preprint arXiv:2506.03147 , 2025. 2 [31] Yaron Lipman, Ricky TQ Chen, Heli Ben-Hamu, Maximilian Nickel, and Matt Le. Flow matching for generative modeling. 
+
+arXiv preprint arXiv:2210.02747 , 2022. 3 [32] Jie Liu, Gongye Liu, Jiajun Liang, Yangguang Li, Jiaheng Liu, Xintao Wang, Pengfei Wan, Di Zhang, and Wanli Ouyang. Flow-grpo: Training flow matching models via online rl. 
+
+arXiv preprint arXiv:2505.05470 , 2025. 3, 5 [33] Xingchao Liu, Chengyue Gong, and Qiang Liu. Flow straight and fast: Learning to generate and transfer data with rectified flow. arXiv preprint arXiv:2209.03003 , 2022. 3 [34] Zeyu Liu, Weicong Liang, Yiming Zhao, Bohan Chen, Lin Liang, Lijuan Wang, Ji Li, and Yuhui Yuan. Glyph-byt5-v2: A strong aesthetic baseline for accurate multilingual visual text rendering. arXiv preprint arXiv:2406.10208 , 2024. 2 [35] Dongliang Luo, Hanshen Zhu, Ziyang Zhang, Dingkang Liang, Xudong Xie, Yuliang Liu, and Xiang Bai. Semiets: Integrating spatial and content consistencies for semi-supervised end-to-end text spotting. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 9329–9338, 2025. 2 [36] Jian Ma, Yonglin Deng, Chen Chen, Nanyang Du, Haonan Lu, and Zhenyu Yang. Glyphdraw2: Automatic generation of complex glyph posters with diffusion models and large language models. In AAAI , pages 5955–5963, 2025. 2 [37] OpenAI. Gpt-4o. https://openai.com/index/ hello-gpt-4o , 2024. Accessed: 2025-09-22. 1 [38] OpenAI. Gpt-5. https://openai.com/gpt-5 , 2025. Accessed: 2025-09-22. 2, 5, 6 [39] Dustin Podell, Zion English, Kyle Lacey, Andreas Blattmann, Tim Dockhorn, Jonas M¨ uller, Joe Penna, and Robin Rombach. SDXL: improving latent diffusion models for high-resolution image synthesis. In ICLR , 2024. 1 [40] Rafael Rafailov, Archit Sharma, Eric Mitchell, Christopher D Manning, Stefano Ermon, and Chelsea Finn. Direct prefer-ence optimization: Your language model is secretly a reward model. Advances in neural information processing systems ,36:53728–53741, 2023. 3 [41] Robin Rombach, Andreas Blattmann, Dominik Lorenz, Patrick Esser, and Bj¨ orn Ommer. High-resolution image synthesis with latent diffusion models. In CVPR , pages 10674– 10685, 2022. 4 [42] Chitwan Saharia, William Chan, Saurabh Saxena, Lala Li, Jay Whang, Emily L. Denton, Seyed Kamyar Seyed Ghasemipour, Raphael Gontijo Lopes, Burcu Karagol Ayan, Tim Salimans, Jonathan Ho, David J. Fleet, and Mohammad Norouzi. Pho-torealistic text-to-image diffusion models with deep language understanding. In NeurIPS , 2022. 1 [43] Yuxiang Tuo, Yifeng Geng, and Liefeng Bo. Anytext2: Visual text generation and editing with customizable attributes. arXiv preprint arXiv:2411.15245 , 2024. 2 [44] Alex Jinpeng Wang, Dongxing Mao, Jiawei Zhang, Weiming Han, Zhuobai Dong, Linjie Li, Yiqi Lin, Zhengyuan Yang, Libo Qin, Fuwei Zhang, Lijuan Wang, and Min Li. Textat-las5m: A large-scale dataset for dense text image generation. 
+
+arXiv preprint arXiv:2502.07870 , 2025. 2, 4, 5 [45] Yibin Wang, Yuhang Zang, Hao Li, Cheng Jin, and Jiaqi Wang. Unified reward model for multimodal understanding and generation. arXiv preprint arXiv:2503.05236 , 2025. 2 [46] Yibin Wang, Weizhong Zhang, Honghui Xu, and Cheng Jin. Dreamtext: High fidelity scene text synthesis. In CVPR , pages 28555–28563, 2025. 2 [47] Haoran Wei, Chenglong Liu, Jinyue Chen, Jia Wang, Lingyu Kong, Yanming Xu, Zheng Ge, Liang Zhao, Jianjian Sun, Yuang Peng, et al. General ocr theory: Towards ocr-2.0 via a unified end-to-end model. arXiv preprint arXiv:2409.01704 ,2024. 1, 2, 3, 5, 6 [48] Xinyu Wei, Jinrui Zhang, Zeqing Wang, Hongyang Wei, Zhen Guo, and Lei Zhang. Tiif-bench: How does your t2i model follow your instructions? arXiv preprint arXiv:2506.02161 ,2025. 2, 4, 5 [49] Chenfei Wu, Jiahao Li, Jingren Zhou, Junyang Lin, Kaiyuan Gao, Kun Yan, Sheng-ming Yin, Shuai Bai, Xiao Xu, Yilei Chen, et al. Qwen-image technical report. arXiv preprint arXiv:2508.02324 , 2025. 1, 2, 3, 4, 5, 6, 7 [50] Chenyuan Wu, Pengfei Zheng, Ruiran Yan, Shitao Xiao, Xin Luo, Yueze Wang, Wanli Li, Xiyan Jiang, Yexin Liu, Junjie Zhou, et al. Omnigen2: Exploration to advanced multimodal generation. arXiv preprint arXiv:2506.18871 , 2025. 2 [51] Tianhe Wu, Jian Zou, Jie Liang, Lei Zhang, and Kede Ma. Visualquality-r1: Reasoning-induced image quality assess-ment via reinforcement learning to rank. arXiv preprint arXiv:2505.14460 , 2025. 2 [52] Xiaoshi Wu, Yiming Hao, Keqiang Sun, Yixiong Chen, Feng Zhu, Rui Zhao, and Hongsheng Li. Human preference score v2: A solid benchmark for evaluating human preferences of text-to-image synthesis. arXiv preprint arXiv:2306.09341 ,2023. 2 [53] Linting Xue, Aditya Barua, Noah Constant, Rami Al-Rfou, Sharan Narang, Mihir Kale, Adam Roberts, and Colin Raffel. 22068 Byt5: Towards a token-free future with pre-trained byte-to-byte models. Transactions of the Association for Computa-tional Linguistics , 10:291–306, 2022. 2 [54] An Yang, Anfeng Li, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu, Chang Gao, Chengen Huang, Chenxu Lv, et al. Qwen3 technical report. arXiv preprint arXiv:2505.09388 , 2025. 1, 4, 5, 6, 8 [55] Yukang Yang, Dongnan Gui, Yuhui Yuan, Weicong Liang, Haisong Ding, Han Hu, and Kai Chen. Glyphcontrol: Glyph conditional control for visual text generation. Advances in Neural Information Processing Systems , 36:44050–44066, 2023. 2 [56] Moonbin Yim, Yoonsik Kim, Han-Cheol Cho, and Sungrae Park. Synthtiger: Synthetic text image generator towards better text recognition models. In International conference on document analysis and recognition , pages 109–124. Springer, 2021. 5 [57] Weichao Zeng, Yan Shu, Zhenhang Li, Dongbao Yang, and Yu Zhou. Textctrl: Diffusion-based scene text editing with prior guidance control. NIPS , 37:138569–138594, 2024. 2 [58] Lingjun Zhang, Xinyuan Chen, Yaohui Wang, Yue Lu, and Yu Qiao. Brush your text: Synthesize any scene text on images via diffusion model. In AAAI , pages 7215–7223, 2024. 2 [59] Peirong Zhang, Haowei Xu, Jiaxin Zhang, Guitao Xu, Xuhan Zheng, Zhenhua Yang, Junle Liu, Yuyi Zhang, and Lianwen Jin. Aesthetics is cheap, show me the text: An empirical evaluation of state-of-the-art generative models for ocr. arXiv preprint arXiv:2507.15085 , 2025. 1, 2 [60] Shitian Zhao, Qilong Wu, Xinyue Li, Bo Zhang, Ming Li, Qi Qin, Dongyang Liu, Kai Zhang, Hongsheng Li, Yu Qiao, Peng Gao, Bin Fu, and Zhen Li. Lex-art: Rethinking text generation via scalable high-quality data synthesis. arXiv preprint arXiv:2503.21749 , 2025. 2, 4, 5 [61] Yiming Zhao and Zhouhui Lian. Udifftext: A unified frame-work for high-quality text synthesis in arbitrary images via character-aware diffusion models. In ECCV , pages 217–233. Springer, 2024. 2 [62] Jinguo Zhu, Weiyun Wang, Zhe Chen, Zhaoyang Liu, Shen-glong Ye, Lixin Gu, Hao Tian, Yuchen Duan, Weijie Su, Jie Shao, et al. Internvl3: Exploring advanced training and test-time recipes for open-source multimodal models. arXiv preprint arXiv:2504.10479 , 2025. 1, 5, 6, 8 22069

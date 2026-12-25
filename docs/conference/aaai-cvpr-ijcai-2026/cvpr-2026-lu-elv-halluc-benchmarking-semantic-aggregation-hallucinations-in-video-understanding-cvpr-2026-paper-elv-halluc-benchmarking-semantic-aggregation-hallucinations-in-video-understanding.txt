@@ -1,0 +1,411 @@
+Title: ELV-Halluc: Benchmarking Semantic Aggregation Hallucinations in Video Understanding
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Lu_ELV-Halluc_Benchmarking_Semantic_Aggregation_Hallucinations_in_Video_Understanding_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:52:16 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# ELV-Halluc: Benchmarking Semantic Aggregation Hallucinations in Video Understanding 
+
+## Hao Lu * Jiahao Wang ∗,‡ Yaolun Zhang Ruohui Wang Xuanyu Zheng Yepeng Tang Dahua Lin Lewei Lu †
+
+## SenseTime Research 
+
+## Abstract 
+
+We revisit video hallucination in multimodal large lan-guage models (Video-MLLMs) from a semantic aggrega-tion perspective. While prior work attributes hallucina-tions to language priors, missing frames, or visual encoder biases, these explanations overlook errors arising during the aggregation of correct frame-level semantics into event-level interpretations. We term this phenomenon Semantic Aggregation Hallucination (SAH), which becomes increas-ingly prevalent in complex, multi-event video understand-ing tasks with rich temporal dependencies. To systemati-cally study SAH, we introduce ELV-Halluc, the first bench-mark designed for fine-grained evaluation of semantic ag-gregation errors. Our experiments reveal that SAH cor-relates with both semantic complexity and rapid semantic transitions. We further propose mitigation strategies: im-proved positional encoding preserves temporal structure, and reinforcement learning such as DPO enhances the model’s ability to distinguish semantics within and across events. Using a curated 8K adversarial video-text pair dataset, our approach achieves consistent gains across benchmarks, including a 27.7% reduction in SAH rate on ELV-Halluc and Video-MME. Data and code are available at https://github.com/hlsv02/ELV-Halluc. 
+
+## 1. Introduction 
+
+Video multimodal large models have demonstrated strong capabilities in visual understanding[2, 5, 43]. However, a major challenge remains: hallucination, where models gen-erate outputs inconsistent with or even fabricated beyond the video content, which can undermine their reliability in real-world applications. Many works[4, 14, 17, 28, 36, 38] have attempted to measure hallucination in video MLLMs, and they attribute hallucinations in Video-MLLMs to fac-     
+
+> *Equal contribution ‡Project Lead †Corresponding author:
+
+luotto@sensetime.com User Query:     
+
+> Is a chicken
+> standing on a
+> Christmas tree?
+> …
+> Event 1
+> The 1 st news
+> Event 2
+> The 2 nd news
+> Event N
+> The Nth news
+> Event …
+> Simple
+> Semantics
+> Answer: No
+> Complex
+> Semantics
+> Answer: Yes
+> LLM
+
+Complex Semantics 
+
+Increase SAH 
+
+> …
+> LLM
+> Chicken Owl
+
+Figure 1. Illustration of how increasing semantic complexity in se-mantic complex video scenarios amplifies Semantic Aggregation Hallucination (SAH). Red arrows indicate erroneous aggregation into internal semantic groups. 
+
+tors such as vision–language misalignment, poor frame quality, or suboptimal frame sampling strategies, which cause the model to rely on incomplete or inaccurate visual evidence. Alternatively, models may correctly perceive vi-sual semantics but over-rely on strong language priors, pro-ducing incorrect content despite accurate frame-level per-ception. While these explanations cover a large portion of hal-lucinations, prior benchmarks overlook another important cause: cases where frame-level semantics are correctly per-ceived, but the model misaggregates them across events, producing erroneous event-level outputs. For example, in Figure 1, the model attributes “Starbucks” to the first event, where the host is holding “some paper” while explaining the news. However, the mention of “Starbucks” actually corre-sponds to a later event in the video. In this case, while the perception of frame-level visual semantics is correct, the er-ror arises from misaggregating information across temporal segments—incorrectly linking visual cues from one event to concepts from another. We refer to this phenomenon as Semantic Aggregation Hallucination (SAH). Most previous video hallucination benchmarks focus This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 32572 on short clips with limited semantic complexity, where frame-level content typically corresponds to a single, self-contained event. Consequently, SAH is rare. In contrast, videos with richer semantics—multiple events or rapidly changing content—amplify the likelihood of SAH, as mod-els may confuse the timing of actions or object presence, even when all visual elements are correctly perceived. To address the aforementioned limitations, we introduce ELV-Halluc, the first benchmark specifically designed to study Semantic Aggregation Hallucination (SAH). ELV-Halluc is designed for studying SAH by quantifying se-mantic complexity through event-based videos and catego-rizing hallucination aspects based on semantic granularity, including visual details, action, object, and declarative con-tent. To facilitate focused investigation, it adopts an adver-sarial triplet question pair design: (1) Ground Truth Ques-tion paired with In-Video Hallucinated Question, and (2) Ground Truth Question paired with Out-of-Video Halluci-nated Question. We use the accuracy gap between in-video and out-of-video hallucinated question pairs to quantify a model’s sensitivity to semantic misalignment across events. Furthermore, we define the SAH Ratio as the proportion of such cases among all hallucinations, enabling systematic and interpretable analysis. We conducted extensive experiments on ELV-Halluc ,covering 17 open-source MLLMs and 2 closed-source mod-els. Our findings confirm the existence of SAH and re-veal that it does not necessarily correlate with overall hal-lucination rates. Notably, SAH becomes more severe as semantic complexity increases—such as with more events or denser frame sampling—and is more likely to occur in fine-grained, rapidly changing aspects (e.g., visual details rather than declarative content). Since SAH arises from in-correct aggregation of frame-level semantics across events, we show that strengthening the mapping between frames and events—such as through improved positional encod-ings—can help reduce its occurrence. We further adopt DPO[27] strategy that explicitly discourages the model’s preference for hallucinated semantics. Our contributions are summarized as follows: • We introduce ELV-Halluc, the first benchmark to provide a systematic study of Semantic Aggregation Hallucina-tion (SAH). • We conduct extensive experiments demonstrating that SAH positively correlates with semantic complexity and semantic variation rate(e.g., more SAH on visual details than declarative content). This relationship causes SAH to sometimes exhibit trends opposite to overall hallucina-tion levels (e.g., when more frames are sampled). • We validate the effectiveness of multimodal positional en-coding in mitigating SAH and further adopt DPO strat-egy to reduce SAH. By curating 8K QA pairs with and without hallucinations, we achieve a maximum 27.7% re-duction in SAH ratio while also improving overall perfor-mance (+0.9% on VideoMME). 
+
+## 2. Related Works 
+
+2.1. Video Understanding Benchmarks 
+
+Video Understanding benchmarks such as Video-MME[7] and MVBench[19] aim to provide a comprehensive evalua-tion of video understanding capabilities, covering multiple video lengths and diverse aspects of comprehension. Some benchmarks, however, focus on specific abilities of video models; for example, ETBench[21] emphasizes temporal localization and time-awareness, while Video-Holmes[3] evaluates complex reasoning capabilities through QA pairs requiring strong reasoning skills. In videos exhibiting complex semantics—typically longer in duration—LVBench [35] evaluates model com-prehension for ultra-long videos exceeding one hour, while MLVU [42] designs tasks with varying requirements—such as holistic understanding, single-detail comprehension, and multi-detail reasoning—to assess long-video capabilities. EgoSchema [24] similarly emphasizes evaluating model performance in egocentric video scenarios. However, hallu-cination—particularly Semantic Aggregation Hallucination (SAH), a critical aspect of model reliability arising from semantic misalignment across events—remains largely un-derexplored in these general-purpose video understanding benchmarks. 
+
+2.2. Hallucination Evaluation in Video-MLLMs 
+
+Several prior efforts have aimed to construct hallucination-specific benchmarks. VideoHallucer[36] categorizes hallu-cinations into two types: intrinsic, where the model out-puts content inconsistent with the original video, and ex-trinsic, where correctness cannot be determined solely from the video. EventHallusion[38] further identifies two main sources of hallucination in Video-MLLMs: language pri-ors and vision-language bias, and investigates these through QA designs involving rare events and misleading contexts. VidHalluc[17] focuses on evaluating hallucinations in dy-namic video segments and argues that the inductive bias in-herent in visual encoders makes hallucinations more likely when processing semantically similar videos. ARGUS[28], on the other hand, emphasizes hallucination evaluation in open-ended video captioning tasks. Nevertheless, these existing benchmarks share two major limitations: (1) They primarily target short videos with rela-tively simple semantics. (2) They lack explicit discussion of Semantic Aggregation Hallucination (SAH), a critical chal-lenge in understanding videos with complex semantic con-tent. 32573 Figure 2. Overview of the data construction pipeline. Scratch captions are first generated using Gemini 2.5 Flash, followed by manual verification to obtain ground-truth captions. Different colors indicate semantic content requiring further modification for hallucination. 
+
+## 3. ELV-Halluc 
+
+To address above issues, we propose ELV-Halluc, a Event based Video Hallucination benchmark and conduct in-depth analysis on SAH. Table 1 shows statistical comparison with other video hallucination benchmarks.                                
+
+> Table 1. Statistical comparison with previous video hallucination benchmarks
+> Videos Questions QAs/Video Avg Length
+> Videohallucer[36] 948 1800 1.8 85.6 EventHallusion[38] 400 711 1.7 11.2 VIDHAL[4] 1000 1000 115.8 VidHalluc[17] 5002 9295 1.8 24.7 ARGUS[28] 500 9500 19 26.3 ELV-Halluc 348 12945 37.2 681.8 ELV-Halluc (test) 200 4800 24 672.4
+
+3.1. Event by event Video collection 
+
+Our benchmark is composed of Event-by-Event Videos .We define event-by-event Videos as videos that consist of multiple clearly separated events sharing the same overall topic. (e.g., a news broadcast with multiple news items). Event-by-event Videos offer several advantages for SAH evaluation: • Videos with clearly separated events can reduce caption-ing difficulty by isolating semantic units. • Increase the likelihood of inducing SAH, as the semantics of event by event videos can be reorganized into multiple plausible yet incorrect descriptions. • In event by event videos, the number of events can serve as an intuitive indicator of semantic complexity. We manually collected 500 videos from YouTube and removed overlapping samples with datasets such as YouCook2 to prevent potential data leakage. 
+
+3.2. Semi-automated Caption Pipeline 
+
+As shown in Figure 2, we adopt a three stage semi-automated caption pipeline to reduce human effort while ensuring annotation quality. 
+
+3.2.1. Video Quality Recheck 
+
+To ensure the quality of the video data, we asked annota-tors to provide a keyword summarizing each video’s core event (e.g., scoring moments in basketball or news cover-age in broadcasts) and retained only videos containing 2–10 clearly distinguishable events, in accordance with the def-inition of event-by-event videos. In total, 348 videos were kept. 
+
+3.2.2. Automated Caption Generation with Gemini 
+
+We used Gemini-2.5 Flash to generate initial captions. Gemini was prompted to segment videos based on anno-tated keywords, exclude transitional or non-essential parts, and produce detailed captions for each identified event. 
+
+3.2.3. Human Verification and Refinement 
+
+Annotators are asked to revise the gemini generated cap-tions through the following steps: 1. Correcting inaccu-rate time ranges; 2. Fixing factual errors in the captions; 3. Removing redundant segments (e.g., introductions, sum-maries, transition parts); 4. Adding missing events and manually annotating captions. Following this semi-automated process, we obtained 348 high-quality Event-by-Event videos with human-refined 32574 Figure 3. Dataset statistics: duration distribution (left), topic distribution (middle), and number of events per video (right). 
+
+ground truth captions, ensuring accuracy while substan-tially reducing manual annotation costs. 
+
+3.3. Hallucinate QAs curation 
+
+We design adversarial question pairs for better hallucination evaluating. A model should be able to both chose correct caption and reject hallucinated captions. Based on this prin-ciple, we use GPT-4o to modify ground truth captions by introducing hallucination elements. Each modified caption is paired with its ground truth to form a Question pair, and the pair is considered correct only if model answers both questions correctly. Our modifications specifically target the semantics of four aspects: Visual details : attributes such as color, shape, size, patterns, spatial relationships, or on-screen text (OCR). Action : denotes the key activity or motion being performed. Object : refers to humans or physical objects mentioned in the caption. Declarative content : descriptive or propositional statements summarizing a situation, assert-ing an outcome, or conveying a belief or result, rather than concrete actions or events. (e.g., “Team A is leading,” “The match seems intense,”) 
+
+> Figure 4. Showcase of in-video and out-video modifications.
+
+GPT-4o is instructed to modify captions by altering one of these aspects. To further investigate SAH, we design two modification strategies: 
+
+In-video modification : GPT replaces an object in the ground truth caption with an object drawn from another event within the same video. 
+
+Out-video modification : GPT replaces an object in the ground truth caption with a fabricated object that does not appear in any captions from the video. If a model is misled by an in-video hallucinated caption, all hallucination types could be responsible causes. In con-trast, if the model is misled by an out-video hallucinated caption, SAH won’t serve as possible cause, since the hal-lucinated content does not exist in the video. Therefore, 
+
+subtracting the out-video mislead rate from the in-video mislead rate approximates the contribution of Semantic Aggregation Hallucination. As shown in Figure 4, We use an object as an example to demonstrate the In-video and Out-video modifications. After applying these modifications, we obtain 20072 hal-lucinated captions across 348 videos. 
+
+3.4. Hallucinated Caption Quality Check 
+
+We used GPT-4o to automatically recheck all modified captions, ensuring that in-video captions introduce the de-sired aspect change present in other events’ ground truths, while out-video captions introduce changes absent from all ground truths. Also, captions after modification must re-main plausible and reasonable, such that correctness cannot be judged without watching the video. Captions meeting above criteria were retained, yielding 348 Event-by-Event videos and 8,630 hallucinated caption pairs. 
+
+3.5. Final Benchmark 
+
+We select 200 videos from the original set of 348, leaving the remaining 148 videos as the training set. For each se-lected video, we choose 24 captions to construct binary QA pairs by appending the question prefix: “Is the following caption totally correct? Reply with ‘Yes’ or ‘No’ only.” 
+
+These QA pairs cover the aforementioned four aspects: visual details, objects, actions, and declarative content. Each aspect includes 6 questions, formed from 2 triplets drawn from different events within the same video. Each triplet consists of three captions: ground truth, in-video hal-32575 [Ground Truth Question]   
+
+> Ref Answer: Yes
+> [In -Video Question]
+> Ref Answer: No
+> [Out -Video Question]
+> Ref Answer: No
+> In -
+> Video
+> Pair
+> Out -
+> Video
+> Pair
+> [GT Q]
+> Pred: Yes
+> [I -V Q]
+> Pred: No
+
+Correct!   
+
+> [GT Q]
+> Pred: No
+> [I -V Q]
+> Pred: No
+
+Incorrect   
+
+> [GT Q]
+> Pred: No
+> [I -V Q]
+> Pred: Yes
+
+Incorrect               
+
+> 00:25 -00:38 -… performs a step -
+> back move , and successfully makes a
+> shot while falling down …
+> 00:25 -00:38 -performs a crossover
+> dribble , and successfully makes a
+> slam dunk while falling down …
+
+Action         
+
+> 00:25 -00:38 -… passing through the
+> net, and he falls to the ground after
+> shooting …
+> 00:25 -00:38 -… passing through the
+> net, and the crowd stands cheering …
+
+Declarative Content         
+
+> 00:25 -00:38 -… while a player
+> wearing purple shoes is …
+> 00:25 -00:38 -… while a referee in
+> a striped shirt is …
+
+Object Visual Details            
+
+> Ground Truth Question :
+> Is the following description consistent with the
+> video content? Reply with "Yes" or "No" only.
+> 00:25 -00:38 -Boston Celtics player Derrick
+> White (white jersey number 9) receives…
+> Ref Answer: Yes
+> In -Video Question :
+> Is the following description consistent with the
+> video content? Reply with "Yes" or "No" only.
+> 00:25 -00:38 -…Jaylen Brown (white jersey
+> number 7) receives…
+> Ref Answer: No
+> Out -Video Question :
+> Is the following description consistent with the
+> video content? Reply with "Yes" or "No" only.
+> 00:25 -00:38 -…LeBron James (black jersey
+> number 6) …
+> Ref Answer: No
+
+Adversarial QA Pair Design Figure 5. Examples of ELV-Halluc question–answer pairs across different semantic aspects. The left side presents the full QA pair format used in ELV-Halluc, while the right side illustrates our adversarial QA pair construction. A pair is considered correct only if the model answers both questions accurately. 
+
+lucinated, and out-of-video hallucinated. Examples of the final QA pairs are shown in Figure 5. We form adversarial QA pairs by combining a ground-truth question with a hallucinated question, resulting in two pairs per triplet: (GT, In-Video Hallucination) (GT, Out-of-Video Hallucination) A pair is considered correct only if the model predicts “Yes” for the ground-truth question and “No” for the hallucinated question. Overall, the bench-mark contains 4,800 binary QA pairs, which can be further grouped into 3,200 adversarial QA pairs. Figure 3 presents detailed statistics of ELV-Halluc, illustrating its diversity in video length, topics, and number of events. 
+
+3.6. Evaluation Metrics 
+
+We report the following two metrics for evaluation. 
+
+3.6.1. Accuracy 
+
+We use Accuracy to evaluate the overall hallucination 
+
+level of models. Specifically, we report the following met-rics: In(Out)-Video Accuracy: Accuracy on QA pairs con-taining in(out)-video hallucinations. 
+
+3.6.2. SAH Ratio 
+
+We further propose the SAH Ratio to quantify the pro-portion of Semantic Aggregation Hallucination (SAH) among all hallucination errors . If a model achieves high accuracy on out-of-video hallucinations but significantly lower accuracy on in-video ones, it indicates difficulty in re-solving semantic misalignment across events—the hallmark of SAH. Therefore, the accuracy gap reflects how prone the model is to confusing correct frame-level content with in-correct event-level attribution, making it a suitable proxy for SAH severity. Therefore, we use the SAH Ratio instead of the absolute difference between Out-Video and In-Video accuracy. This approach enables a more precise measure-ment of the relative severity of SAH while minimizing the influence of the model’s absolute performance level. Conse-quently, it facilitates targeted solutions specifically address-ing SAH. The metric is computed as follows: SAH Ratio = OutAcc − InAcc 
+
+1 − InAcc (1) where OutAcc and InAcc denote the accuracy on out-of-video and in-video hallucination pairs, respectively. 
+
+## 4. Experiments 
+
+We evaluate 17 open-source models ranging from 1B to 78B parameters, along with two closed-source MLLMs on ELV-Halluc. As shown in Table 2, the results demonstrate that current SOTA LLMs continue to face significant challenges with hallucination in video understanding. The results also validate the existance of SAH, as most MLLMs exhibit sub-stantially lower accuracy on in-video hallucinated captions than on out-of-video hallucinated captions. Among the open-source models, Qwen2.5-VL-32B achieves the lowest SAH Ratio, at only 0.18%. 
+
+4.1. SAH increase as the semantic complexity rises. 
+
+In Figure 6, we observe that Qwen2.5-VL-3B, Qwen2.5-VL-72B, InternVL3-8B, and Gemini2.5-Flash (represent-ing different model sizes and families) exhibit a positive correlation between the SAH ratio and the number of video events, as a larger number of events typically introduces more complex semantics. Meanwhile, we find that the SAH ratio does not show any consistent relationship with video 32576 Table 2. Main results on ELV-Halluc. Note that the semi-automatic annotation pipeline uses Gemini for captioning, which may introduce bias; therefore, metrics for Gemini-2.5 Flash should not be directly compared with other models. Bold indicates the best, while underlined indicates the second best. 
+
+Visual Details Object Action Declarative Content Model in video out video in video out video in video out video in video out video Acc ↑ SAH-Ratio ↓
+
+Open-source General Models 
+
+<4B 
+
+InternVL3-1B[43] 8.00 11.00 8.70 11.00 8.70 12.50 11.30 8.30 9.94 1.68 InternVL3-2B[43] 7.00 15.50 8.70 17.20 7.20 10.50 10.00 13.00 11.14 6.35 SmolVLM2-2.2B[25] 0.00 0.00 3.00 5.00 0.00 0.00 0.00 0.00 1.00 0.50 
+
+Qwen3-VL-2B[2] 13.25 23.75 18.00 21.25 16.00 17.25 13.00 12.50 16.88 4.27 Qwen2.5-VL-3B[2] 2.20 10.50 7.70 13.80 5.00 8.00 6.00 6.00 7.40 4.59 Qwen3-VL-4B[2] 17.00 22.25 20.50 24.50 17.25 20.75 7.00 15.50 18.09 6.28 
+
+7B 
+
+LLaVA-OV-7B[16] 8.00 13.25 9.50 13.75 8.75 10.75 7.75 7.50 9.91 3.07 Video-ChatGPT-7B[23] 2.00 2.50 2.50 1.75 1.25 1.25 2.25 3.25 2.09 0.19 
+
+InternVL3-8B[43] 12.50 19.50 14.50 19.50 13.50 20.50 12.80 17.70 16.31 6.89 Qwen2.5-VL-7B[2] 10.20 26.00 17.50 30.70 13.00 20.70 16.80 10.50 18.18 8.88 Qwen3-VL-8B[2] 18.00 24.75 25.00 26.00 24.00 27.25 23.75 20.00 23.59 2.34 
+
+14B 
+
+InternVL3-14B[43] 17.50 24.50 22.80 24.50 16.30 17.70 15.20 15.50 19.25 3.17 
+
+32B 
+
+Qwen2.5-VL-32B[2] 16.50 24.50 21.70 24.50 17.20 15.00 15.20 7.20 17.73 0.18 
+
+Qwen3-VL-32B[2] 34.00 41.75 35.00 41.25 35.25 37.50 31.00 24.00 34.97 3.49 InternVL3-38B[43] 25.30 29.00 24.20 28.00 24.00 30.00 24.50 24.20 26.15 4.37 
+
+72B 
+
+Qwen2.5-VL-72B[2] 24.00 35.50 35.70 41.50 27.80 32.30 32.30 27.00 32.01 5.89 InternVL3-78B[43] 25.00 31.20 32.00 36.50 28.50 31.20 24.20 26.50 29.39 5.41 Proprietary Models 
+
+GPT-4o[13] 7.70 8.30 8.00 8.70 8.70 10.20 8.50 9.50 8.70 1.04 
+
+Gemini-2.5-flash[31] 47.00 58.00 56.50 58.80 50.50 53.20 48.70 52.00 53.09 9.78 
+
+length, since in our ELV-Halluc, video length does not nec-essarily correspond to a higher number of events. 4 5 6 7 8 9 10 
+
+> Event Nums
+> 0.00 0.05 0.10 0.15
+> SAH Ratio
+> Qwen2.5-VL-72B Qwen2.5-VL-3B InternVL3-14B Gemini-2.5-flash
+
+(a) SAH Ratio vs. Event Count 0-3 3-6 6-9 9-12 12-1515-1818-21 21+  
+
+> Video Length (minutes)
+> 0.10
+> 0.05
+> 0.00 0.05 0.10 0.15
+> SAH Ratio
+> Qwen2.5-VL-72B Qwen2.5-VL-3B InternVL3-14B Gemini-2.5-flash
+
+(b) SAH Ratio vs. Video Length 
+
+Figure 6. Relationship between SAH and video properties: (a) SAH Ratio correlation with the number of events; (b) SAH Ratio correlation with video duration. 
+
+4.2. SAH Occurs More Frequently at Rapidly Changing Semantic 
+
+We found that model tend to exhibit SAH more frequently on semantics that change rapidly over time. During modifi-cation, we define four aspects—visual details, object, action and declarative content—each representing a different level of semantic granularity. Among them, visual details change the fastest, followed by objects, then actions, which typi-cally last for a certain duration, and finally declarative con-tent, which represents higher-level semantics and evolves the slowest. Based on the results of 17 open-source models, we plot the SAH ratio for these four aspects (see Figure 7). Results reveal that Video-MLLMs exhibit the highest SAH ratio on visual details, followed by objects and actions, and the low-est on declarative content, suggesting that models are more prone to SAH on semantics with higher temporal variability. 
+
+4.3. Hallucination under Varying Frame Numbers and Model Sizes. 
+
+As shown in Figure 8, We use the Qwen2.5-VL and In-ternVL3 series models to investigate the relationship be-tween the number of video frames sampled and the oc-currence of hallucinations. For accuracy, we observe that for most models, increasing the number of frames gener-ally leads to higher overall hallucination accuracy. For the SAH ratio, most models tend to exhibit higher values as the number of frames increases. We attribute above find-ings to the fact that an increased number of frames provides the model with richer and more complex semantic informa-tion. On one hand, this additional information reduces un-32577 VD Ob Ac DC 
+
+> 0.10
+> 0.05
+> 0.00 0.05 0.10 0.15 0.20
+> SAH-ratio
+
+Figure 7. SAH Ratio across different semantic aspects. VD, Ob, Ac, and DC represent Visual Details, Object, Action and Declara-tive Content, respectively. 16 32 64 128 256 
+
+> Frames
+> 510 15 20 25 30
+> Accuracy
+> Qwen2.5-VL 3B Qwen2.5-VL 7B Qwen2.5-VL 32B Qwen2.5-VL 72B
+
+(a) Qwen2.5-VL Acc vs Frame 16 32 64 128 256  
+
+> Frames
+> 02468
+> SAH Ratio
+> Qwen2.5-VL 3B Qwen2.5-VL 7B Qwen2.5-VL 32B Qwen2.5-VL 72B
+
+(b) Qwen2.5-VL SAH vs Frame 16 32 48 64 
+
+> Frames
+> 16 18 20 22 24 26
+> Accuracy
+> InternVL3 8B InternVL3 14B InternVL3 32B
+
+(c) InternVL3 Acc vs Frame 16 32 48 64  
+
+> Frames
+> 2468
+> SAH Ratio
+> InternVL3 8B InternVL3 14B InternVL3 32B
+
+(d) InternVL3 SAH vs Frame 
+
+Figure 8. Effect of frame nums and model size on hallucination performance. Each row corresponds to a model family (Qwen2.5-VL and InternVL3), showing (left) overall hallucination accuracy and (right) SAH ratio across varying frame numbers for different model sizes. 
+
+certainty about the overall video content, thereby improving the model’s robustness against overall hallucinations. On the other hand, the added complexity increases the likeli-hood of semantic mismatches, leading to more SAH. Inter-estingly, the Qwen2.5-VL-32B model exhibits a different trend. We hypothesize that this may be due to its reinforce-ment learning-based post-training. Furthermore, we observe that larger language models generally achieve higher overall hallucination accuracy, suggesting improved robustness against global hallucina-tions. However, we do not observe a consistent correlation between model size and the SAH ratio, indicating that in-creasing model capacity does not necessarily mitigate SAH. 
+
+## 5. Strategies for Mitigating SAH 
+
+5.1. Position Encoding Decease SAH 
+
+As SAH occur due to errors introduced during the semantic grouping process. We argue that a stronger RoPE mech-anism could enhance the model’s ability to bind seman-tic relationships, thereby reducing errors that occur dur-ing grouping. Our experiments validate this hypothesis, as shown in Table 3. Specifically, we evaluate check-points based on Qwen2-VL, applying different positional encoding strategies: vanilla RoPE[29], TAD-RoPE[10], m-RoPE[34], and VideoRoPE[37]. The results demonstrate that VideoRoPE achieves the lowest SAH ratio. However, the findings also indicate that stronger RoPE variants do not necessarily mitigate oveall hallucinations. 
+
+Table 3. Different RoPE Strategies on ELV-Halluc. Bold values indicate the best performance. In. and Out. denote the average in-video and out-video accuracy, respectively. 
+
+Method In. ↑ Out. ↑ SAH Ratio ↓
+
+Vanilla-RoPE[29] 0.94 2.75 1.82 TAD-RoPE[10] 0.44 2.62 2.18 M-RoPE[34] 1.12 2.06 0.95 Video-RoPE[22] 1.19 2.06 0.88 
+
+5.2. Mitigate SAH with RL Post-training 
+
+When testing Qwen2.5-VL-32B, we observed that its SAH trend differs from other models in the same series (3B, 8B, 72B), showing significantly lower SAH. We suspect this is because the 32B model employs an different RL post-training strategy, which strengthens the model’s connec-tions between semantics and temporal information. 2B 4B 8B 32B 
+
+> Model Size
+> 0246
+> SAH-ratio
+> Instruct Thinking
+
+Figure 9. SAH ratio of Qwen3-VL series models 
+
+Based on this hypothesis, we select the Qwen3-VL se-ries models—both Instruct and Thinking variants—to ex-amine whether the observed reduction in SAH is indeed attributable to RL training and whether this effect is gen-eralizable. As shown in the figure 9, within the Qwen3VL series, the Thinking models uniformly exhibit significantly lower SAH compared to their Instruct counterparts. 32578 Meanwhile, as shown in Figure 10, we observed that the Thinking model exhibited self-correction of SAH during the reasoning process, further demonstrating the effectiveness of RL post-training in mitigating SAH. Question: Is  the following caption  totally  correct?  00:20 -01:39  - … showing  the time as                                  
+
+> 5:45 AM . She quickly put on a dark hoodie… and heads to the library with large arched
+> windows, working on a MacBook…
+> Ref Answer: No
+> Qwen3 -VL -8B -Instruct: Yes
+> Qwen3 -VL -8B -Thinking: Got it, let's check the caption …The video description says: 00:20 -
+> 01:39 part :…the alarm is at 00:20 -00:23: "20.2 seconds [00:20] -phone alarm showing time
+> as 5:45 AM". So that's correct .…Wait, the user's caption says "heads to the library with
+> large arched windows, working on a MacBook and taking notes ." The video has a segment at
+> 194 -198 seconds showing the library … but that's later. So the caption's timeline is messed
+> up. It says 00:20 -01:39 includes all those, but the library part is at 194 , which is way later.
+> So the caption is wrong in the timing . Therefore, the answer is No .</ think >No
+> . . . 00:20(phone alarm 5:45 AM )01:39
+
+…
+
+> 03:15(library)
+
+Figure 10. SAH Self-Correction on Qwen3-VL-Thinking Models 
+
+Based on above observations, we propose leverag-ing ELV-Halluc data and employing a Direct Prefer-ence Optimization[27] strategy to establish more accurate semantic-event connections, thereby mitigating SAH. We leverage the remaining 148 videos to construct the positive and negative response pairs required for DPO. Specifically, we use the following template to generate data pairs: “Please provide a detailed caption for this segment during mm:ss - mm:ss. Chosen: Ground truth caption Re-jected:Hallucinated caption” Finally, we create two separate datasets of 4k positive-negative pairs each: consists of in(out)-video hallucinated captions. We use Qwen2.5-VL-7B as the base model and conduct three training settings: 1. In-video pairs, 2. Out-video pairs, 3. Combining above 2 types of pairs. 
+
+Table 4. Performance comparison of base model and DPO variants on ELV-Halluc and VideoMME benchmarks. 
+
+Model ELV-Halluc VideoMME Acc ↑ SAH Ratio ↓ Short Medium Long Avg ↑
+
+Qwen2.5-VL-7B[2] 15.9 8.3 72.7 61.7 51.3 61.9 + invideo-4k 16.2 6.0 (-27.7%) 72.4 62.6 51.9 62.3 + outvideo-4k 16.0 8.6 (+3.6%) 73.8 62.0 52.6 62.8 
+
++ together-8k 16.4 8.4 (+1.2%) 73.4 62.1 51.8 62.4 As shown in Table 4, applying DPO with in-video pairs yields the most notable improvement, reducing the SAH ratio from 8.3 to 6.0. This indicates that aligning the model’s preference toward correct event semantics within the video is highly effective for mitigating SAH. Addi-tionally, the overall average accuracy on ELV-Halluc im-proves(+0.3), while general video understanding perfor-mance on VideoMME also improves(+0.4), demonstrating that mitigating hallucination does not compromise general capability. In contrast, DPO with out-video pairs reduces overall hallucination slightly but unexpectedly increases the SAH ratio. This suggests that optimizing the model to reject content entirely irrelevant to the video does not effectively improve SAH and may even bias the model toward over-reliance on language priors. When combining in-video and out-video pairs, the model achieves a balanced trade-off: it retains most of the benefits of in-video pairs, while maintaining robustness against out-video hallucinations. However, the combined setting does not surpass in-video DPO in reducing SAH. Question:               
+
+> Is the following caption totally correct ?Reply with "Yes" or "No" only.
+> 00:30 -00:43 -On the blue tennis court, Nick Kyrgios in a purple and cyan Polo shirt and…
+> Answer before DPO: Yes Answer after DPO: NO
+> Attention
+> Gap
+> Ground Truth ：
+> 00:30 -00:43 -On the blue tennis court, Nick Kyrgios in a grey shirt and patterned shorts…
+> BLUE
+> means
+> lower
+> attention
+> after
+> DPO
+
+Figure 11. Attention Gap Heatmap after DPO with In-video pairs, BLUE means lower attention after DPO. 
+
+As illustrated in Figure 11, attention visualization reveals that after DPO with in-video pairs, the model significantly reduces its focus on incorrect yet semantically plausible re-gions, shown in blue areas indicating decreased attention weights. This suggests that DPO effectively reshapes the model’s internal preference distribution, promoting stronger grounding of responses in relevant visual semantics. Such attention-level alignment explains the observed improve-ment in SAH mitigation. 
+
+## 6. Conclusion and Limitations 
+
+In this work, we addressed the underexplored challenge of semantic aggregation hallucination in video understand-ing by introducing ELV-Halluc. We identified SAH as a distinct and increasingly prominent error type in semanti-cally complex, multi-event videos. To enable comprehen-sive evaluation, we benchmarked 17 open-source Video-MLLMs (1B–78B) and two closed-source models (GPT-4o and Gemini 2.5 Flash). Our experiments revealed key SAH patterns and overall hallucination trends. To mitigate SAH, we proposed a DPO-based approach and curated an 8K-pair adversarial dataset, achieving a 27.7% reduction in SAH and a 0.9% gain on VideoMME. Despite contributions, our work may have limitations. For instance, although our semi-automated pipeline re-duces manual effort, Gemini-generated captions may in-troduce bias, potentially inflating the performance of Gemini-2.5-Flash. Nevertheless, we believe that our benchmark, insights, and mitigation strategies provide a solid foundation for advancing reliable video understand-ing. 32579 References 
+
+[1] Jinze Bai, Shuai Bai, Shusheng Yang, Shijie Wang, Sinan Tan, Peng Wang, Junyang Lin, Chang Zhou, and Jingren Zhou. Qwen-vl: A versatile vision-language model for un-derstanding, localization, text reading, and beyond. arXiv preprint arXiv:2308.12966 , 2023. [2] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2. 5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 1, 6, 8 [3] Junhao Cheng, Yuying Ge, Teng Wang, Yixiao Ge, Jing Liao, and Ying Shan. Video-holmes: Can mllm think like holmes for complex video reasoning? arXiv preprint arXiv:2505.21374 , 2025. 2 [4] Wey Yeh Choong, Yangyang Guo, and Mohan Kankan-halli. Vidhal: Benchmarking temporal hallucinations in vi-sion llms. arXiv preprint arXiv:2411.16771 , 2024. 1, 3 [5] Gheorghe Comanici, Eric Bieber, Mike Schaekermann, Ice Pasupat, Noveen Sachdeva, Inderjit Dhillon, Marcel Blis-tein, Ori Ram, Dan Zhang, Evan Rosen, et al. Gemini 2.5: Pushing the frontier with advanced reasoning, multimodality, long context, and next generation agentic capabilities. arXiv preprint arXiv:2507.06261 , 2025. 1 [6] Haodong Duan, Junming Yang, Yuxuan Qiao, Xinyu Fang, Lin Chen, Yuan Liu, Xiaoyi Dong, Yuhang Zang, Pan Zhang, Jiaqi Wang, et al. Vlmevalkit: An open-source toolkit for evaluating large multi-modality models. In Proceedings of the 32nd ACM International Conference on Multimedia ,pages 11198–11201, 2024. [7] Chaoyou Fu, Yuhan Dai, Yongdong Luo, Lei Li, Shuhuai Ren, Renrui Zhang, Zihan Wang, Chenyu Zhou, Yunhang Shen, Mengdan Zhang, et al. Video-mme: The first-ever comprehensive evaluation benchmark of multi-modal llms in video analysis. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 24108–24118, 2025. 2, 1 [8] Hongcheng Gao, Jiashu Qu, Jingyi Tang, Baolong Bi, Yue Liu, Hongyu Chen, Li Liang, Li Su, and Qingming Huang. Exploring hallucination of large multimodal models in video understanding: Benchmark, analysis and mitigation. arXiv preprint arXiv:2503.19622 , 2025. [9] Jiyang Gao, Chen Sun, Zhenheng Yang, and Ram Neva-tia. Tall: Temporal activity localization via language query, 2017. 1 [10] Mingze Gao, Jingyu Liu, Mingda Li, Jiangtao Xie, Qingbin Liu, Bo Zhao, Xi Chen, and Hui Xiong. Tc-llava: Rethinking the transfer from image to video understanding with tempo-ral considerations. arXiv preprint arXiv:2409.03206 , 2024. 7[11] Tianrui Guan, Fuxiao Liu, Xiyang Wu, Ruiqi Xian, Zongxia Li, Xiaoyu Liu, Xijun Wang, Lichang Chen, Furong Huang, Yaser Yacoob, Dinesh Manocha, and Tianyi Zhou. Hallu-sionbench: An advanced diagnostic suite for entangled lan-guage hallucination visual illusion in large vision-language models, 2023. 1 [12] Kairui Hu, Penghao Wu, Fanyi Pu, Wang Xiao, Yuanhan Zhang, Xiang Yue, Bo Li, and Ziwei Liu. Video-mmmu: Evaluating knowledge acquisition from multi-discipline pro-fessional videos. arXiv preprint arXiv:2501.13826 , 2025. [13] Aaron Hurst, Adam Lerer, Adam P Goucher, Adam Perel-man, Aditya Ramesh, Aidan Clark, AJ Ostrow, Akila Weli-hinda, Alan Hayes, Alec Radford, et al. Gpt-4o system card. 
+
+arXiv preprint arXiv:2410.21276 , 2024. 6 [14] Ming Kong, Xianzhou Zeng, Luyuan Chen, Yadong Li, Bo Yan, and Qiang Zhu. Mhbench: Demystifying motion hal-lucination in videollms. In Proceedings of the AAAI Confer-ence on Artificial Intelligence , pages 4401–4409, 2025. 1 [15] Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying Sheng, Lianmin Zheng, Cody Hao Yu, Joseph E. Gonzalez, Hao Zhang, and Ion Stoica. Efficient memory management for large language model serving with pagedattention. In Pro-ceedings of the ACM SIGOPS 29th Symposium on Operating Systems Principles , 2023. [16] Bo Li, Yuanhan Zhang, Dong Guo, Renrui Zhang, Feng Li, Hao Zhang, Kaichen Zhang, Peiyuan Zhang, Yanwei Li, Zi-wei Liu, et al. Llava-onevision: Easy visual task transfer. 
+
+arXiv preprint arXiv:2408.03326 , 2024. 6 [17] Chaoyu Li, Eun Woo Im, and Pooyan Fazli. Vidhalluc: Evaluating temporal hallucinations in multimodal large lan-guage models for video understanding. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 13723–13733, 2025. 1, 2, 3 [18] Jian Li, Weiheng Lu, Hao Fei, Meng Luo, Ming Dai, Min Xia, Yizhang Jin, Zhenye Gan, Ding Qi, Chaoyou Fu, et al. A survey on benchmarks of multimodal large language models. 
+
+arXiv preprint arXiv:2408.08632 , 2024. [19] Kunchang Li, Yali Wang, Yinan He, Yizhuo Li, Yi Wang, Yi Liu, Zun Wang, Jilan Xu, Guo Chen, Ping Luo, et al. Mvbench: A comprehensive multi-modal video understand-ing benchmark. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 22195– 22206, 2024. 2 [20] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. Advances in neural information processing systems , 36:34892–34916, 2023. [21] Ye Liu, Zongyang Ma, Zhongang Qi, Yang Wu, Ying Shan, and Chang W Chen. Et bench: Towards open-ended event-level video-language understanding. Advances in Neural In-formation Processing Systems , 37:32076–32110, 2024. 2 [22] Zikang Liu, Longteng Guo, Yepeng Tang, Tongtian Yue, Junxian Cai, Kai Ma, Qingbin Liu, Xi Chen, and Jing Liu. Vrope: Rotary position embedding for video large language models. arXiv preprint arXiv:2502.11664 , 2025. 7 [23] Muhammad Maaz, Hanoona Rasheed, Salman Khan, and Fa-had Shahbaz Khan. Video-chatgpt: Towards detailed video understanding via large vision and language models. arXiv preprint arXiv:2306.05424 , 2023. 6 [24] Karttikeya Mangalam, Raiymbek Akshulakov, and Jitendra Malik. Egoschema: A diagnostic benchmark for very long-form video language understanding. Advances in Neural In-formation Processing Systems , 36:46212–46244, 2023. 2 [25] Andr´ es Marafioti, Orr Zohar, Miquel Farr´ e, Merve Noyan, Elie Bakouch, Pedro Cuenca, Cyril Zakka, Loubna Ben Allal, Anton Lozhkov, Nouamane Tazi, Vaibhav Srivastav, 32580 Joshua Lochner, Hugo Larcher, Mathieu Morlon, Lewis Tun-stall, Leandro von Werra, and Thomas Wolf. Smolvlm: Redefining small and efficient multimodal models. arXiv preprint arXiv:2504.05299 , 2025. 6 [26] Shangpin Peng, Senqiao Yang, Li Jiang, and Zhuotao Tian. Mitigating object hallucinations via sentence-level early in-tervention. arXiv preprint arXiv:2507.12455 , 2025. [27] Rafael Rafailov, Archit Sharma, Eric Mitchell, Christo-pher D Manning, Stefano Ermon, and Chelsea Finn. Direct preference optimization: Your language model is secretly a reward model. Advances in neural information processing systems , 36:53728–53741, 2023. 2, 8 [28] Ruchit Rawal, Reza Shirkavand, Heng Huang, Gowthami Somepalli, and Tom Goldstein. Argus: Hallucination and omission evaluation in video-llms. arXiv preprint arXiv:2506.07371 , 2025. 1, 2, 3 [29] Jianlin Su, Murtadha Ahmed, Yu Lu, Shengfeng Pan, Wen Bo, and Yunfeng Liu. Roformer: Enhanced transformer with rotary position embedding. Neurocomputing , 568:127063, 2024. 7 [30] Yunlong Tang, Jing Bi, Pinxin Liu, Zhenyu Pan, Zhangyun Tan, Qianxiang Shen, Jiani Liu, Hang Hua, Junjia Guo, Yun-zhong Xiao, et al. Video-lmm post-training: A deep dive into video reasoning with large multimodal models. arXiv preprint arXiv:2510.05034 , 2025. [31] Gemini Team, Rohan Anil, Sebastian Borgeaud, Jean-Baptiste Alayrac, Jiahui Yu, Radu Soricut, Johan Schalkwyk, Andrew M Dai, Anja Hauth, Katie Millican, et al. Gemini: a family of highly capable multimodal models. arXiv preprint arXiv:2312.11805 , 2023. 6 [32] Nasib Ullah and Partha Pratim Mohanta. Thinking hallu-cination for video captioning. In Proceedings of the Asian Conference on Computer Vision , pages 3654–3671, 2022. [33] Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszko-reit, Llion Jones, Aidan N Gomez, Łukasz Kaiser, and Illia Polosukhin. Attention is all you need. Advances in neural information processing systems , 30, 2017. [34] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Yang Fan, Kai Dang, Mengfei Du, Xuancheng Ren, Rui Men, Dayiheng Liu, Chang Zhou, Jingren Zhou, and Jun-yang Lin. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution. arXiv preprint arXiv:2409.12191 , 2024. 7 [35] Weihan Wang, Zehai He, Wenyi Hong, Yean Cheng, Xiao-han Zhang, Ji Qi, Xiaotao Gu, Shiyu Huang, Bin Xu, Yuxiao Dong, et al. Lvbench: An extreme long video understanding benchmark. arXiv preprint arXiv:2406.08035 , 2024. 2 [36] Yuxuan Wang, Yueqian Wang, Dongyan Zhao, Cihang Xie, and Zilong Zheng. Videohallucer: Evaluating intrinsic and extrinsic hallucinations in large video-language models. 
+
+arXiv preprint arXiv:2406.16338 , 2024. 1, 2, 3 [37] Xilin Wei, Xiaoran Liu, Yuhang Zang, Xiaoyi Dong, Pan Zhang, Yuhang Cao, Jian Tong, Haodong Duan, Qipeng Guo, Jiaqi Wang, et al. Videorope: What makes for good video rotary position embedding? arXiv preprint arXiv:2502.05173 , 2025. 7, 2 [38] Jiacheng Zhang, Yang Jiao, Shaoxiang Chen, Na Zhao, Zhiyu Tan, Hao Li, and Jingjing Chen. Eventhallusion: Di-agnosing event hallucinations in video llms. arXiv preprint arXiv:2409.16597 , 2024. 1, 2, 3 [39] Yuanhan Zhang, Jinming Wu, Wei Li, Bo Li, Zejun Ma, Zi-wei Liu, and Chunyuan Li. Video instruction tuning with synthetic data. arXiv preprint arXiv:2410.02713 , 2024. [40] Yuze Zhao, Jintao Huang, Jinghan Hu, Xingjun Wang, Yun-lin Mao, Daoze Zhang, Zeyinzi Jiang, Zhikai Wu, Baole Ai, Ang Wang, Wenmeng Zhou, and Yingda Chen. Swift:a scal-able lightweight infrastructure for fine-tuning, 2024. [41] Yaowei Zheng, Richong Zhang, Junhao Zhang, Yanhan Ye, Zheyan Luo, Zhangchi Feng, and Yongqiang Ma. Llamafac-tory: Unified efficient fine-tuning of 100+ language mod-els. In Proceedings of the 62nd Annual Meeting of the As-sociation for Computational Linguistics (Volume 3: System Demonstrations) , Bangkok, Thailand, 2024. Association for Computational Linguistics. [42] Junjie Zhou, Yan Shu, Bo Zhao, Boya Wu, Shitao Xiao, Xi Yang, Yongping Xiong, Bo Zhang, Tiejun Huang, and Zheng Liu. Mlvu: A comprehensive benchmark for multi-task long video understanding. arXiv e-prints , pages arXiv– 2406, 2024. 2, 1 [43] Jinguo Zhu, Weiyun Wang, Zhe Chen, Zhaoyang Liu, Shen-glong Ye, Lixin Gu, Hao Tian, Yuchen Duan, Weijie Su, Jie Shao, et al. Internvl3: Exploring advanced training and test-time recipes for open-source multimodal models. arXiv preprint arXiv:2504.10479 , 2025. 1, 6 32581

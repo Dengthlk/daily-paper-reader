@@ -1,0 +1,362 @@
+Title: DRS-GUI: Dynamic Region Search for Training-Free GUI Grounding
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Liu_DRS-GUI_Dynamic_Region_Search_for_Training-Free_GUI_Grounding_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:52:47 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# DRS-GUI: Dynamic Region Search for Training-Free GUI Grounding 
+
+## Yichao Liu 1 Huawen Shen 2 Liu Yu 1 Shiyu Liu 1 Zeyu Chen 1 Yu Zhou 1* 1Nankai University 
+
+2Institute of Information Engineering, Chinese Academy of Sciences 
+
+## Abstract 
+
+GUI agents powered by Multimodal Large Language Mod-els (MLLMs) have demonstrated impressive capability in understanding and executing user instructions. However, accurately grounding instruction-relevant elements from high-resolution screenshots cluttered with irrelevant UI components remains challenging for existing approaches. Inspired by how humans dynamically adjust their per-ceptual scope to locate task-related regions on complex screens, we propose DRS-GUI, a training-free dynamic region search framework for GUI grounding that can be seamlessly integrated into existing MLLMs. DRS-GUI in-troduces a lightweight UI Perceptor that performs three human-like perceptual actions (Focus, Shift, and Scatter) to progressively explore the interface and generate region proposals. To dynamically schedule these actions, we fur-ther design an Action Planner based on Monte Carlo Tree Search (MCTS). A region quality reward is employed to evaluate and select the highly instruction-relevant region, efficiently pruning redundant UI elements. Experiments demonstrate that DRS-GUI yields a 14% improvement on ScreenSpot-Pro for general and GUI-specific MLLMs (Qwen2.5-VL-7B and UGround-V1-7B), significantly en-hancing grounding performance and generalization. 
+
+## 1. Introduction 
+
+Graphical user interface (GUI) agents, powered by recent advances in multimodal large language models (MLLMs) [11, 27, 42, 43, 46], are transitioning from rule-based scripted control to natural language interaction. The relia-bility of such interaction fundamentally depends on ground-ing -accurately localizing the executable UI element spec-ified by a user instruction [20, 50]. However, real GUI screenshots are often high-resolution and visually dense, with substantial redundant elements that distract MLLMs from the instruction-relevant cues needed to reliably isolate the true target [19]. Resulting failures arise not only from 
+
+> *
+
+Corresponding author. Scatter Shift Instruction: Add output port to the project in Quartus.      
+
+> No Quality Evaluation
+> （a）Existing Methods
+> [1387,373 ]
+> MLLM
+> Focus
+> ×N
+> Predict Bbox
+> Crop &Zoom
+> MLLM
+> Final Region
+> Forward-only Focus
+> Screenshot Image:
+> Focus MLLM
+> [1293, 348 ]
+> (b) DRS-GUI (Ours)
+> UI Perceptor
+> Plan Instruction-Relevant Region
+> Dynamic Perception Region Quality Evaluation
+> gt bbox : [1282,329,1308,352]
+> Action Planner
+> Narrow view Relocate view Expand view
+
+Figure 1. (a) Single-stage methods progressively crop and zoom through forward-only focus, causing error accumulation. (b) 
+
+DRS-GUI uses an action planner and a UI Perceptor to explore regions via three perceptual actions, guided by region quality eval-uation to select the instruction-relevant region. 
+
+visual clutter, but also from the absence of an explicit mech-anism for adapting perceptual scope during interaction. Existing GUI grounding approaches typically fall into two paradigms, yet both lack truly adaptive perceptual be-havior. The first paradigm formulates grounding as a single-step full-screen prediction, directly regressing a point or bounding box over the entire screenshot [9, 17, 41]. With-out explicit control over attention, such models often fail to isolate instruction-relevant cues from background clutter. The second paradigm adopts multi-step refinement strate-gies, such as iterative cropping or zooming [16, 23, 36], to gradually narrow the view toward the target. Although these methods provide progressive focus, their refinement processes are typically forward-only and lack mechanisms to assess whether each step improves alignment with the in-struction or to backtrack when early decisions deviate from the correct trajectory [39]. As illustrated in Fig. 1 (a), when the trajectory drifts away from semantic cues, the final re-gion may fail to contain the target, making the error irrecov-erable. In contrast, human behavior follows a more flexible pat-tern: rather than remaining on a single narrowing path, hu-This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 34606 mans scan the layout, refine attention gradually, and step back or shift attention to alternative regions when uncer-tainty arises. This adaptive and reversible search process naturally evaluates whether attention is moving toward or away from the true target [31, 37, 38], a capability that cur-rent GUI grounding pipelines lack. These observations suggest that a reliable GUI ground-ing framework should exhibit two key capabilities: (1) dy-namic perception , the ability to revise or shift the view-ing region when current evidence is weak rather than com-mitting to a single irreversible narrowing path; and (2) re-gion quality evaluation , where each perceptual step pro-vides a measurable signal indicating whether the search is moving closer to the target, helping to prevent early errors from compounding. To realize these capabilities, we pro-pose DRS-GUI , a training-free framework that introduces a dynamic region search and decision procedure to guide the grounding process. DRS-GUI dynamically adjusts the perceptual scope by proposing candidate regions, evaluating their relevance to the instruction through semantic and structural cues, and selecting refinement or redirection actions when necessary. This adaptive perceptual process echoes how humans selec-tively explore and adjust attention within visually dense in-terfaces. To support this process, DRS-GUI incorporates an auxiliary UI Perceptor , built upon a UI element parser [21] and a text-embedding module [29]. The Perceptor provides structured UI representations that help determine which re-gions carry instruction-relevant cues. Guided by these cues, the system executes three perceptual actions: Focus (con-tract the view for finer detail), Shift (relocate attention to alternative regions), and Scatter (expand outward to recover broader context). To dynamically schedule these actions, DRS-GUI employs an Action Planner that integrates Monte Carlo Tree Search (MCTS) [28] to enable human-like plan-ning of field-of-view adjustments. We further design a re-ward that evaluates region quality and determines whether a candidate region should be further explored or selected as final. This step-wise evaluation mitigates the accumulation of early errors, addressing the inherent brittleness of purely forward refinement. DRS-GUI requires no additional model training or fine-tuning, making it a plug-and-play enhance-ment for existing MLLMs [4, 7]. By dynamically gener-ating and evaluating perceptual regions, DRS-GUI reduces redundant visual clutter and improves grounding robustness on high-resolution, element-dense interfaces. In summary, our contributions are as follows: • We propose DRS-GUI, a training-free GUI grounding ap-proach that performs dynamic region search, effectively enhancing MLLMs grounding performance. • We introduce a human-like perception–action process to obtain a reliable target region: UI Perceptor provides instruction-relevant cues to drive three perceptual actions, and an MCTS-based Action Planner with a region quality reward regulates these actions to reach a stable step-wise decision. • Experiments show that DRS-GUI achieves significant improvements on the high-resolution ScreenSpot-Pro benchmark, highlighting its robustness and generality. 
+
+## 2. Related Work 
+
+GUI Agents. The capability of GUI agents to auto-mate complex tasks [10, 33, 44] has surged with the advent of powerful Multimodal Large Language Models (MLLMs) [2, 7, 32, 48]. A cornerstone of this capability is grounding [41, 52]. Current approaches mainly fall into two paradigms. The first is a static full-screen paradigm, where representative systems such as SeeClick [9], OS-Atlas [42], and UGround [11] construct large-scale anno-tated datasets to fine-tune MLLMs for text-to-coordinate prediction. While effective in structured layouts, this static paradigm often degrades on high-resolution, element-dense interfaces, where visual clutter disperses attention and leads to unstable localization. The limitations of static models, together with the recent rise of “think-with-image” strate-gies [6, 53, 54], have motivated a second paradigm based on iterative refinement. These methods employ a multi-step zoom-in process: ECP [16] and R-VLM [23] first localize candidate regions before high-resolution refine-ment, DiMo-GUI [39] performs training-free GUI ground-ing via modality separation and iterative region zoom-in, and LASER [36] is a self-evolving framework that equips VLMs with multi-step perception and adaptive region rea-soning for precise instruction-relevant coordinate predic-tion. However, these zoom-in approaches are inherently ir-reversible: once the correct region is discarded early, the search cannot recover and errors accumulate. By contrast, our method employs a dynamic perception planner that can redirect and revisit regions as needed, yielding more reliable grounding in dense interfaces. 
+
+Visual Search. Early visual search models, inspired by hu-man eye movements, combine saliency priors with prob-abilistic search or learned policies to sequentially choose fixation locations [26, 31, 47, 49, 51], but they typically operate with fixed-size attention windows and focus on re-producing scanpaths rather than accurately localizing small targets in cluttered scenes. More recent work such as SEAL [40] couples localization modules and visual memory with large multimodal models to guide attention to promising re-gions, ViGoRL [25] casts visual search as a sequential de-cision process and uses RL to learn spatially grounded fix-ation policies, DyFo [18] simulates a human-like dynamic focusing mechanism to let MLLMs zoom into fine-grained regions, and FaST [30] controls the speed of visual reason-ing via a lightweight adapter to achieve fast–slow visual search. Although these approaches have shown promise 34607 in natural-image scenarios, they do not fully account for the extreme density and structural heterogeneity of GUI layouts. We instead formulate GUI grounding as a visual search problem and design DRS-GUI as a dynamic region-level planner that adaptively explores candidate regions un-der language guidance to more reliably localize fine-grained GUI targets. 
+
+## 3. Methodology 
+
+We treat dynamic region search as a preparatory stage for GUI grounding, aiming to identify a reliable inference re-gion before the base MLLM performs the final coordinate prediction. DRS-GUI adjusts the field of view by gener-ating, evaluating, and refining candidate regions under lan-guage guidance, enabling grounding to occur only after a semantically appropriate interface region has been reached. As shown in Fig. 2, DRS-GUI comprises two cooperating modules. The UI Perceptor parses the current region into structured UI elements and provides instruction-aligned se-mantic cues, while also executing three region-level actions (Focus, Shift, Scatter) to produce candidate views. The MCTS Action Planner then schedules these actions to con-struct a region search tree. Guided by a region quality re-ward, DRS-GUI dynamically searches and revises its per-ceptual scope to identify the most suitable region before passing it to the base MLLM for final coordinate prediction. This search-before-predict paradigm reduces visual redun-dancy and mitigates error accumulation, resulting in more stable and interpretable grounding in dense, high-resolution GUI environments. 
+
+3.1. Problem Formulation 
+
+The task of GUI Grounding is to map a natural language instruction T to the pixel-level coordinates p = (x, y )
+
+of its corresponding UI element in a screenshot Sf ull ∈
+
+RH×W ×3. However, directly grounding on Sf ull is un-reliable, as the interface is high-resolution and densely filled with visually similar yet instruction-irrelevant ele-ments. We therefore reformulate grounding as a search-then-predict process. A region search policy πS first identi-fies an instruction-relevant region Rbest ⊂ Sfull and the base grounding model M performs localization only within that region: 
+
+Rbest = πS (Sfull , T ), p = M (Rbest , T ) (1) The goal of DRS-GUI is to realize πS as an efficient and reversible dynamic search procedure, improving localiza-tion stability without model retraining. 
+
+3.2. UI Perceptor 
+
+The UI Perceptor provides the perceptual foundation of DRS-GUI. Given a region R ⊂ Sfull , it parses the visible interface into a structured set of UI elements and produces UI domain-aware semantic embeddings that guide the ex-ecution of perceptual actions to prioritize regions that are meaningful and semantically aligned with the user instruc-tion. We adopt OmniParser V2 [21] to extract UI elements: 
+
+U = { ui | ui = [ bi, d i, i i ] }Ni=1  (2) where bi denotes the bounding box of element i, di de-notes its semantic description (from OCR-recognized text or icon captioning), and ii ∈ { 0, 1} indicates whether the element is interactive. To establish better semantic alignment, we generate domain-specific embeddings for both the instruction T and the element descriptions di using instructor-large embed-der [29]. A domain-specific prefix Pd is designed accord-ing to the application type and system type of current GUI screenshot and prepended during encoding, ensuring that both the instruction and the UI elements are embedded within a unified interaction context aligned with the active GUI environment. Concretely, we compute 
+
+eT = Embedder (Pd ⊕ T ),edi = Embedder (Pd ⊕ di) (3) with mean pooling over the final hidden states to obtain fixed-length vectors. The shared domain prefix places the instruction embedding eT and the element embeddings edi
+
+in a consistent semantic space. A semantic relevance score 
+
+si = cosine (eT , e di ) is then computed for each element, and these scores serve as the core cues for perceptual action execution and region reward evaluation. Using the relevance scores list {si}, the UI Perceptor supports three human-like perceptual actions that dynam-ically adjust the spatial focus of the search region before grounding: 
+
+Focus. Focus contracts the current viewing region to-ward UI elements that are highly relevant to the instruction. Guided by the relevance scores {si}, the Perceptor selects the top-p% UI elements and removes spatial outliers whose box centers deviate markedly from the cluster centroid. The remaining elements are enclosed by the minimal enclosing bounding box to form a compact crop. If the crop does not shrink sufficiently relative to the previous region, the farthest elements are iteratively pruned until a target shrink ratio is satisfied. This cluster-and-prune step concentrates semantic content while suppressing visual clutter. 
+
+Shift. Shift relocates the search to a different area of the interface. When high-relevance cues appear in regions that are spatially separated from the current view, Shift re-centers the region around those cues. To maintain stability, these elements are grouped based on consistent layout di-rection (e.g., upper area, left area), and the resulting region is constructed to have minimal overlap with the previous one. Thus, Shift performs a purposeful relocation of atten-tion—allowing the search to move out of an uninformative 34608 Instruction: Set the image to wrap text with the through mode in word. 
+
+> Screenshot Image:
+> Instruction Description
+> Embedder
+> Semantic Relevance Scores
+> Represent the Word macOS UI element:
+> Description
+> Text 0: Comments Editing Icon 1: Change Picture Text 2: In Line with Text Icon 3: ODate & Time
+> Bbox
+> Bbox 0 Bbox 1 Bbox 2 Bbox 3
+> Interaction
+> True True True False
+> UI Elements
+> OmniParser
+> Similarity
+
+UI Perceptor 
+
+MLLM 
+
+Action Planner  
+
+> Shift Scatter Focus
+> Best Region
+> Domain-specific prefix:
+> Perception and Scoring
+> Relevance-based UI Elements Selection
+
+Perception Actions Space 
+
+> Shift
+> Reward
+> Shift
+> Reward
+> Scatter
+> Reward
+> Focus
+> Reward
+> Shift
+> Reward
+> Scatter
+> Reward
+> Focus
+> Reward
+
+MCTS      
+
+> Scatter
+> Reward
+> Focus
+> Reward Reward high low
+> Region Quality Reward:
+> ①Interaction Weighted Relevance
+> ②UI Coverage Consistency
+> ③Semantic Concentration
+
+Figure 2. Processing pipeline of DRS-GUI. The UI Perceptor parses UI elements and scores their relevance to the instruction, while the Action Planner (MCTS) explores perceptual actions using region quality rewards to locate the appropriate region for final grounding. 
+
+region and explore remaining interface space in a structured and guided manner. 
+
+Scatter. Scatter expands the perceptual scope when the current region lacks strong or coherent semantic cues. It collects additional high-relevance elements outside the current region and enlarges the field of view to include them, while applying scale constraints to avoid over-expansion. This controlled expansion restores broader con-textual awareness and prevents the search from becoming trapped in overly narrow local regions. These three actions jointly support dynamic control of the perceptual scope: it tightens when semantic confidence increases, expands when additional context is needed, and shifts when more informative cues appear elsewhere. This results in a human-aligned, context-driven search behav-ior [31, 38] that underlies the planner’s region search space. 
+
+3.3. Monte Carlo Tree Search Action Planner 
+
+The MCTS Action Planner serves as the decision-making module that schedules perceptual actions and constructs a reversible search trajectory over regions. We treat each re-gion state S = ( R, U, {si}) as a node in the search tree, where R is the current region crop, U is the parsed UI ele-ment set, and {si} denotes the element-level semantic rele-vance scores computed by the UI Perceptor. The perceptual action a space is defined as A = {Focus , Shift , Scatter },where each action directly transforms the current region into a new candidate region, forming the edges of the per-ception tree. Under a fixed search budget, the planner itera-tively performs the following four phases: 
+
+Node Selection. The search begins at the root node, ini-tialized by a one-step Focus on the full image to obtain a coarse global view, ensuring that subsequent Scatter and Shift actions operate on a meaningful region. At each iter-ation, the planner traverses the perception tree by selecting a child node according to the Upper Confidence bounds ap-plied to Trees (UCT) policy [15], which balances exploita-tion of high-reward regions and exploration of under-visited alternatives. 
+
+a∗ = arg max 
+
+> a∈A(S)
+
+"
+
+Q(S, a ) + c
+
+s
+
+ln V (S)
+
+V (S, a )
+
+#
+
+(4) 
+
+where Q(S, a ) estimates the expected future reward of tak-ing action a in state S, V (S) is the visit count of S, and 
+
+V (S, a ) records how many times action a has been cho-sen from that state. The constant c controls exploration, and A(S) ⊆ A denotes the set of perceptual actions still available. The selection phase continues until a leaf node is reached. 
+
+Expansion. At the selected leaf node s, an unexecuted ac-tion a ∈ A(S) is applied a to produce a new region R′,forming a successor state s′. The new state s′ is inserted as a child of S. If all actions in A(S) have been explored 34609 or the search count has reached its maximum, expansion is skipped. 
+
+Simulation & Backpropagation. The newly proposed re-gion is evaluated using the composite region quality reward (Sec. 3.4). Then the resulting reward is propagated up the visited path, updating both Q-value and visit counts V for each node, allowing the search tree to accumulate guidance. By iteratively expanding the search tree, MCTS balances exploring new regions and refining promising ones while avoiding commitment to a single perceptual path. As illus-trated in Fig. 4, the planner gradually grows a tree of region states by applying perceptual actions (Focus, Shift, Scatter) and updating their values according to the region quality re-ward. After the search terminates, the region with the high-est reward is selected and forwarded to the base MLLM for final localization:     
+
+> Rbest = arg max
+> Rr(R, T )(5)
+
+This selection mechanism restricts the base model to a compact, instruction-relevant region and improves ground-ing stability without any additional MLLM inference. 
+
+3.4. Region Quality Reward 
+
+To guide the search process, each candidate region is evalu-ated by a composite reward function that reflects how suit-able the region is for grounding under the given instruction and whether it is worth further exploration. Given a region 
+
+R and the parsed UI elements U = {ui}Ni=1 , the UI Percep-tor provides instruction-conditioned relevance scores {si}.Using these cues, we compute three complementary terms: 
+
+Interaction Weighted Relevance. Interactive elements are generally better grounding targets. Thus, relevance should emphasize such elements. We apply a simple interaction-aware weight:          
+
+> wi=
+> (
+> 1,ii= 1
+> λ, otherwise ,0< λ < 1(6)
+
+and compute a weighted relevance score:         
+
+> rrel =
+> PNi=1 wi·si
+> PNi=1 wi+ε(7)
+
+This encourages regions where high-relevance cues corre-spond to interactive targets, suppressing decorative or static text. 
+
+UI Coverage Consistency. Grounding is more reliable when the perceptual region contains actual UI structure rather than blank background or decorative space. We quan-tify the proportion of the region occupied by detected UI elements:    
+
+> rcov =
+> PNi=1 Area (bi)
+> Area (R)(8)
+
+Higher coverage indicates that the region contains mean-ingful interface components, while lower coverage suggests visually redundant or non-informative areas. 
+
+Semantic Concentration. We assess whether relevance within the crop is focused or diffuse. Using all N elements, we normalize scores with temperature τ :       
+
+> pi=exp( si/τ )
+> PNj=1 exp( sj/τ )(9)
+
+and compute normalized entropy over the full set:          
+
+> rcon = 1 − −PNi=1 pilog pi
+> log( N+ε)(10)
+
+Higher rcon indicates a clear semantic focus suitable for grounding. 
+
+Final Reward. The overall region reward is defined as a weighted combination of the three components:              
+
+> r(R, T ) = α·rrel +β·rcov +γ·rcon (11)
+
+where α, β, γ control the relative contributions of the three reward terms. This reward guides the planner toward re-gions that are semantically meaningful, operationally rele-vant, and visually informative, enabling robust grounding. 
+
+## 4. Experiments 
+
+4.1. Experimental Settings 
+
+Datasets & Evaluation Metrics We evaluate DRS-GUI on three widely used GUI grounding benchmarks: ScreenSpot-V1 [9], ScreenSpot-v2 [42], and ScreenSpotPro [19]. ScreenSpot-V1 and ScreenSpot-v2 cover general GUI domains across Mobile, Web, and Desktop interfaces. ScreenSpot-Pro focuses on high-resolution professional ap-plications, featuring 23 real software interfaces with denser and more complex UI layouts, making grounding substan-tially more challenging. Following standard practice, a grounding prediction is considered correct if the predicted point lies within the ground-truth bounding box [9]. We re-port grounding accuracy as the primary evaluation metric across all experiments. 
+
+Baseline Methods To demonstrate the generality and plug-and-play nature of DRS-GUI, we evaluate it on both gen-eral open-source MLLMs and GUI-specific models, cover-ing small and large parameter scales. For general-purpose MLLMs, we adopt Qwen2.5-VL-3B-Instruct and Qwen2.5-VL-7B-Instruct [45]. For GUI-specific models, we ex-periment with UGround-V1-2B and UGround-V1-7B [11] which are explicitly trained on GUI grounding dataset. These models allow us to assess the robustness and effec-tiveness of DRS-GUI as a training-free enhancement to GUI agents. 
+
+Implementation Details All open-weight models (Omni-Parser V2 and Instructor-large) are used directly without 34610 Table 1. Comparison of various models on ScreenSpot-Pro [19]. Without any extra training or external data, DRS-GUI substantially improves the grounding performance of Qwen2.5-VL-3&7B [4] and UGround-V1-2&7B [11]. 
+
+Agent Model Development Creative CAD Scientific Office OS Avg text icon avg text icon avg text icon avg text icon avg text icon avg text icon avg text icon avg 
+
+QwenVL-7B [3] 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.7 0.0 0.4 0.0 0.0 0.0 0.0 0.0 0.0 0.1 0.0 0.1 GPT-4o [1] 1.3 0.0 0.7 1.0 0.0 0.6 2.0 0.0 1.5 2.1 0.0 1.2 1.1 0.0 0.6 0.0 0.0 0.0 1.3 0.0 0.8 SeeClick [9] 0.6 0.0 0.3 1.0 0.0 0.6 2.5 0.0 1.9 3.5 0.0 2.0 1.1 0.0 0.5 2.8 0.0 1.5 1.8 0.0 1.1 Qwen2-VL-7B [34] 2.6 0.0 1.3 1.5 0.0 0.9 0.5 0.0 0.4 6.3 0.0 3.5 3.4 1.9 3.0 0.9 0.0 0.5 2.5 0.2 1.6 OS-Atlas-4B [42] 7.1 0.0 3.7 3.0 1.4 2.3 2.0 0.0 1.5 9.0 5.5 7.5 5.1 3.8 4.4 5.6 0.0 3.1 5.0 1.7 3.7 ShowUI-2B[20] 16.9 1.4 9.4 9.1 0.0 5.3 2.5 0.0 1.9 13.2 7.3 10.6 15.3 7.5 13.5 10.3 2.2 6.6 10.8 2.6 7.7 CogAgent-18B [13] 14.9 0.7 8.0 9.6 0.0 5.6 7.1 3.1 6.1 22.2 1.8 13.4 13.0 0.0 6.5 5.6 0.0 3.1 12.0 0.8 7.7 Aria-UI [46] 16.2 0.0 8.4 23.7 2.1 14.7 7.6 1.6 6.1 27.1 6.4 18.1 20.3 1.9 16.1 4.7 0.0 2.6 17.1 2.0 11.3 UGround-7B [11] 26.6 2.1 14.7 27.3 2.8 17.0 14.2 1.6 11.1 31.9 2.7 19.3 31.6 11.3 27.9 17.8 0.0 9.7 25.0 2.8 16.5 Claude Comp.Use [14] 22.0 3.9 12.6 25.9 3.4 16.8 14.5 3.7 11.9 33.9 15.8 25.8 30.1 16.3 26.2 11.0 4.5 8.1 23.4 7.1 17.1 OS-Atlas-7B [42] 33.1 1.4 17.7 28.8 2.8 17.9 12.2 4.7 10.3 37.5 7.3 24.4 33.9 5.7 27.4 27.1 4.5 16.8 28.1 4.0 18.9 UI-TARS-7B [24] 58.4 12.4 36.1 50.0 9.1 32.8 20.8 9.4 18.0 63.9 31.8 50.0 63.3 20.8 53.5 30.8 16.9 24.5 47.8 16.2 35.7 Qwen2.5-VL-3B [4] 22.1 1.4 12.0 26.8 2.1 16.4 9.1 7.3 7.3 38.2 7.3 24.8 33.9 15.1 29.6 10.3 1.1 6.1 23.6 3.8 16.1 + DRS-GUI 44.8 6.9 26.4 44.9 7.7 29.3 21.3 9.4 18.4 50.0 11.8 33.5 52.0 24.5 45.7 26.2 10.1 18.9 40.1 10.3 28.7 
+
+Qwen2.5-VL-7B [4] 46.8 4.1 26.1 35.9 7.7 24.0 16.8 1.6 13.0 49.3 7.3 31.1 52.5 20.8 45.2 37.4 6.7 23.5 38.9 7.1 26.8 + DRS-GUI 60.4 13.1 37.5 54.6 16.8 38.7 42.1 9.4 34.1 59.7 16.4 41.0 66.7 26.4 57.4 52.3 23.6 39.3 55.7 16.9 40.9 
+
+UGround-V1-2B [11] 48.7 4.1 27.1 43.4 4.8 27.3 17.8 6.3 14.9 52.1 15.5 36.2 44.6 13.2 37.4 27.1 4.5 16.8 38.7 7.5 26.8 + DRS-GUI 62.3 11.7 37.8 49.5 12.6 34.0 32.5 12.5 27.6 56.3 20.0 40.6 62.7 28.3 54.8 52.3 22.5 38.8 51.8 16.6 38.3 
+
+UGround-V1-7B [11] 51.9 3.4 28.4 48.0 9.1 31.7 20.0 1.6 15.3 57.6 16.4 39.8 61.6 13.2 50.4 37.4 7.9 25.0 45.6 8.4 31.4 + DRS-GUI 66.9 21.4 44.8 56.6 16.1 39.6 43.7 15.6 36.8 73.0 25.5 52.4 73.4 30.2 63.5 52.3 25.8 40.3 60.6 21.7 45.7 
+
+Table 2. Comparison of various models on ScreenSpot-V1 [9].                                                                           
+
+> Method Mobile Desktop Web Avg.
+> Text Icon/Widget Text Icon/Widget Text Icon/Widget Llama 3.2-V-11B [12] 14.7 5.7 9.3 4.3 4.3 4.4 7.1 GPT-4V[22] 22.6 24.5 20.2 11.8 9.2 8.8 16.2 Fuyu-8B [5] 41.0 1.3 33.0 3.6 33.9 4.4 19.5 InternVL2-8B [8] 74.0 25.8 54.6 27.1 38.3 31.6 41.9 CogAgent-18B [13] 67.0 24.0 74.2 20.0 70.4 28.6 47.4 SeeClick [9] 78.0 52.0 72.2 30.0 55.7 32.5 53.4 Qwen2.5-VL-7B [4] 96.7 77.3 89.2 70.7 88.7 79.1 84.9 +DRS-GUI 97.8 81.7 94.3 77.1 92.2 84.5 88.9
+> UGround-V1-7B [11] 93.0 79.9 93.8 76.4 90.9 84.0 86.3 +DRS-GUI 94.2 84.7 95.9 82.3 93.5 86.9 89.9
+
+Table 3. Comparison of various models on ScreenSpot-V2 [42].                                                                                   
+
+> Method Mobile Desktop Web Avg.
+> Text Icon/Widget Text Icon/Widget Text Icon/Widget InternVL2-4B [8] 9.2 4.8 4.6 4.3 0.9 0.1 4.3 Fuyu-8B [5] 41.0 1.3 33.0 3.6 33.9 4.4 19.5 Qwen2-VL-7B [35] 61.3 39.3 52.0 45.0 33.0 21.8 42.9 CogAgent-18B [13] 67.0 24.0 74.2 20.0 70.4 28.6 47.4 SeeClick [9] 78.0 52.0 72.2 30.0 55.7 32.5 53.4 OS-Atlas-4B [42] 85.7 58.5 72.2 45.7 82.6 63.1 70.1 UGround-7B [11] 82.8 60.3 82.5 63.6 80.4 70.4 73.3 Qwen2.5-VL-7B [4] 99.0 84.4 87.6 65.7 90.2 79.8 86.5 +DRS-GUI 99.1 87.7 92.8 74.3 96.6 83.3 90.5
+> UGround-V1-7B [11] 95.0 83.3 95.0 77.8 92.1 77.2 87.6 +DRS-GUI 96.6 88.2 94.9 84.3 94.0 87.7 91.8
+
+finetuning. In practice, Focus keeps the top 15% relevant elements; Scatter adds the top 10% external elements while limiting area expansion to 1.5×; and Shift re-centers on the top 15% external anchors with IoU ≤ 0.3 to avoid overlap. The MCTS planner runs with a rollout budget of N = 8 ,depth limit H = 3 , and UCT exploration constant c = 1 .For region evaluation, we use the composite reward de-（a）（b）
+
+Figure 3. Redundancy reduction of our dynamic region search across application categories. (a) Average image pixel size and (b) average number of UI elements for Original vs. Bst regions; the focused crop cuts input area and UI elements by 64% and 54% on average. 
+
+scribed in Sec. 3.4, with weights α = 0 .4, β = 0 .4, and 
+
+γ = 0 .2, and further analysis of these hyper-parameters is provided in supplementary materials. All experiments are 34611 Focus 0.74 
+
+> Set the portrait orientation in word.
+> Shift 0.49
+> Scatter 0.66
+> Focus 0.57
+> Shift 0.60
+> Focus 0.56
+> Shift 0.64
+> Scatter 0.36
+> Initial Focus 0.42
+> Best Region
+
+Figure 4. Visualization of the MCTS-based perceptual planning process. The tree illustrates how the planner dynamically adjusts perceptual actions to progressively localize the optimal region. The top node shows the Initial Focus and its reward. Guided by the UCT policy, the planner expands nodes by selecting one of the three actions, each producing a candidate region evaluated by the region quality reward. Through iterative exploration and backpropagation, the search converges to the Best Region Shift Initial Focus 
+
+> create a pie graph of the selected variable
+> change linewidth in plot
+> Scatter Initial Focus
+
+Figure 5. Qualitative examples of perceptual actions. The left red boxes denote the initial Focus regions, while the right red boxes represent the final best regions after applying the corresponding perceptual actions. Yellow boxes indicate the ground-truth UI ele-ments, and green dots mark the final predicted coordinates. 
+
+conducted with two NVIDIA A6000 GPUs. 
+
+4.2. Main Results 
+
+ScreenSpot-V1&V2 We evaluate DRS-GUI on ScreenSpot and ScreenSpot-V2 by integrating it into both Qwen2.5-VL-7B and UGround-V1-7B. As shown in Tab. 2 and Tab. 3, DRS-GUI consistently improves grounding accu-racy across all settings. On ScreenSpot-V2, it boosts Qwen2.5-VL-7B by about 4% and UGround-V1-7B by roughly 4.2%. Comparable improvements are observed on ScreenSpot-V1 for both models. Notably, the improve-ments are more pronounced in icon and widget cases, where visual ambiguity is higher, indicating that dynamic region search effectively suppresses irrelevant UI elemens and sta-bilizes grounding behavior. Representative qualitative cases are shown in Fig. 6. 
+
+ScreenSpot-Pro We further validate our approach on the challenging ScreenSpot-Pro benchmark (Tab. 1). Across all six high-resolution application domains, our training-free framework yields substantial gains: accuracy improves by 14.1% on Qwen2.5-VL-7B and 14.3% on UGround-V1-7B. Notably, Qwen2.5-VL-3B + DRS-GUI (28.7%) even surpasses larger specialized models such as OS-Atlas-7B (18.9%), showing that effective grounding depends more on adaptive perceptual search than on model size. The redundancy-reduction analysis (Fig. 3) further confirms that DRS-GUI consistently narrows the search space by focus-ing on compact, instruction-relevant regions, enabling mod-els to maintain precise grounding under clutter-heavy pro-fessional interfaces. Representative qualitative cases are shown in Fig. 7. 
+
+Table 4. Ablation study on the effect of different perceptual action combinations on ScreenSpot-V2 using UGround-V1-7B                                     
+
+> Focus Shift Scatter Mobile Desktop Web Avg
+> 90.0 87.8 85.2 87.6
+> ✓92.0 ↑2.0 89.8 ↑2.0 87.4 ↑2.2 89.8 ↑2.2
+> ✓✓91.4 ↓0.6 91.0 ↑1.2 90.4 ↑3.0 91.0 ↑1.2
+> ✓✓✓93.0 ↑1.6 91.1 ↑0.1 90.5 ↑0.1 91.8 ↑0.8
+
+4.3. Ablation Study 
+
+Effect of Perceptual Actions Space We further analyze the effect of perceptual action design on grounding perfor-mance. As shown in Tab. 4, introducing the Focus action alone improves accuracy by 2.2%, confirming its key role 34612 Table 5. Ablation study on the effect of different region quality reward combinations on ScreenSpot-V2 using UGround-V1-7B.                                     
+
+> rrel rcov rcon Mobile Desktop Web Avg
+> 90.0 87.8 85.2 87.6
+> ✓91.8 ↑1.8 89.5 ↑1.7 87.2 ↑2.0 89.6 ↑2.0
+> ✓✓92.2 ↑0.4 90.1 ↑0.6 87.0 ↓0.2 89.9 ↑0.3
+> ✓✓✓93.0 ↑0.8 91.1 ↑1.0 90.5 ↑3.5 91.8 ↑1.9
+
+in refining visual attention. Combining Focus and Shift fur-ther boosts performance to 91.0%, though a slight drop ap-pears on the Mobile subset due to occasional over-shifting of compact layouts. Adding Scatter achieves the best result of 91.8%, indicating that a full action space yields the most balanced and robust perceptual search behavior. To further illustrate the role of different perceptual ac-tions, Fig. 5 presents two representative cases. In the first case, the initial Focus region fails to attend to the area con-taining the ground-truth target, while the final best region produced through a Shift operation accurately aligns with it, demonstrating the benefit of spatial relocation. In the second case, the Scatter action effectively broadens contex-tual coverage and captures the true target that Focus ini-tially missed. These qualitative results visually confirm that both Shift and Scatter complement Focus by adaptively re-fining and expanding perception when initial attention is misplaced. Open memo app.   
+
+> Qwen2.5VL DRS-GUI
+> Get free trial.
+> Qwen2.5VL DRS-GUI
+
+Figure 6. Comparison between the responses of Qwen2.5-VL and our method DRS-GUI on ScreenSpot-v2 cases. The final best re-gion is highlighted in the image using red bounding boxes. Qwen2.5VL DRS-GUI  
+
+> I want to delete all blank audio tracks.
+> Qwen2.5VL DRS-GUI
+> Insert audio.
+
+Figure 7. Comparison between the responses of Qwen2.5-VL and our method DRS-GUI on ScreenSpot-Pro cases. The final best region is highlighted in the image using red bounding boxes. 
+
+Figure 8. Accuracy under different perception iteration counts N
+
+across Mobile, Desktop, and Web interfaces. 
+
+Effect of Region Quality Reward We next analyze how different region quality rewards influence grounding ac-curacy. As shown in Tab. 5, introducing the Interactive Weighted Relevance term alone yields a 2.0% gain, high-lighting its importance in guiding attention toward seman-tically meaningful and actionable areas. Adding the UI Coverage Consistency reward provides slight additional im-provement by encouraging spatial completeness, though overexpansion can occasionally introduce redundancy and cause small drops on Web layouts. Incorporating the Se-mantic Concentration reward achieves the best overall accu-racy of 91.8%, notably improving performance on complex Web scenes. This shows that promoting semantic compact-ness helps the model maintain focus and stability, comple-menting the effects of relevance and coverage for balanced region evaluation. 
+
+Perception Iteration Budget To investigate the influence of the iteration budget, we varied N while fixing the max-imum tree depth at 3. As shown in Fig. 8, accuracy con-sistently improves as N increases, but the performance gain becomes marginal beyond N = 8 iterations, indicat-ing diminishing returns as additional exploration introduces redundant regional evaluations. Consequently, we select 
+
+N = 8 as the default iteration budget, as it achieves a strong balance between accuracy and computational efficiency. 
+
+## 5. Conclusion 
+
+We presented DRS-GUI, a training-free framework that im-proves GUI grounding by inserting a dynamic region search stage before coordinate prediction. A lightweight UI Per-ceptor and three perceptual actions guided by an MCTS-based planner and a region quality reward help decouple where to look from what to predict and focus on compact, instruction-relevant regions. Experiments on ScreenSpot, ScreenSpot-V2, and ScreenSpot-Pro show consistent gains over strong general and GUI-specific MLLMs, especially on high-resolution, element-dense interfaces. 34613 Acknowledgements 
+
+This work is supported by the National Natural Science Foundation of China (Grant NO 62376266 and 62406318). 
+
+## References 
+
+[1] Josh Achiam, Steven Adler, Sandhini Agarwal, Lama Ah-mad, Ilge Akkaya, Florencia Leoni Aleman, Diogo Almeida, Janko Altenschmidt, Sam Altman, Shyamal Anadkat, et al. Gpt-4 technical report. arXiv preprint arXiv:2303.08774 ,2023. 6 [2] Jinze Bai, Shuai Bai, Yunfei Chu, Zeyu Cui, Kai Dang, Xiaodong Deng, Yang Fan, Wenbin Ge, Yu Han, Fei Huang, et al. Qwen technical report. arXiv preprint arXiv:2309.16609 , 2023. 2 [3] Jinze Bai, Shuai Bai, Shusheng Yang, Shijie Wang, Sinan Tan, Peng Wang, Junyang Lin, Chang Zhou, and Jingren Zhou. Qwen-vl: A versatile vision-language model for un-derstanding, localization, text reading, and beyond. arXiv preprint arXiv:2308.12966 , 2023. 6 [4] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2. 5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 2, 6 [5] Rohan Bavishi, Erich Elsen, Curtis Hawthorne, Maxwell Nye, Augustus Odena, Arushi Somani, and Sa˘ gnak Tas ¸ırlar. Introducing our multimodal models, 2023. 6 [6] Meng Cao, Haoze Zhao, Can Zhang, Xiaojun Chang, Ian Reid, and Xiaodan Liang. Ground-r1: Incentivizing grounded visual reasoning via reinforcement learning. arXiv preprint arXiv:2505.20272 , 2025. 2 [7] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, Bin Li, Ping Luo, Tong Lu, Yu Qiao, and Jifeng Dai. Internvl: Scaling up vision foundation models and aligning for generic visual-linguistic tasks. arXiv preprint arXiv:2312.14238 , 2023. 2 [8] Zhe Chen, Weiyun Wang, Hao Tian, Shenglong Ye, Zhang-wei Gao, Erfei Cui, Wenwen Tong, Kongzhi Hu, Jiapeng Luo, Zheng Ma, et al. How far are we to gpt-4v? closing the gap to commercial multimodal models with open-source suites. arXiv preprint arXiv:2404.16821 , 2024. 6 [9] Kanzhi Cheng, Qiushi Sun, Yougang Chu, Fangzhi Xu, Yan-tao Li, Jianbing Zhang, and Zhiyong Wu. Seeclick: Harness-ing GUI grounding for advanced visual GUI agents. In Pro-ceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), ACL 2024, Bangkok, Thailand, August 11-16, 2024 , pages 9313– 9332. Association for Computational Linguistics, 2024. 1, 2, 5, 6 [10] Xiang Deng, Yu Gu, Boyuan Zheng, Shijie Chen, Samual Stevens, Boshi Wang, Huan Sun, and Yu Su. Mind2web: Towards a generalist agent for the web. In Advances in Neu-ral Information Processing Systems 36: Annual Conference on Neural Information Processing Systems 2023, NeurIPS 2023, New Orleans, LA, USA, December 10 - 16, 2023 , 2023. 2[11] Boyu Gou, Ruohan Wang, Boyuan Zheng, Yanan Xie, Cheng Chang, Yiheng Shu, Huan Sun, and Yu Su. Navigating the digital world as humans do: Universal visual grounding for gui agents. arXiv preprint arXiv:2410.05243 , 2024. 1, 2, 5, 6[12] Aaron Grattafiori, Abhimanyu Dubey, Abhinav Jauhri, Ab-hinav Pandey, Abhishek Kadian, Ahmad Al-Dahle, Aiesha Letman, Akhil Mathur, Alan Schelten, Alex Vaughan, et al. The llama 3 herd of models. arXiv preprint arXiv:2407.21783 , 2024. 6 [13] Wenyi Hong, Weihan Wang, Qingsong Lv, Jiazheng Xu, Wenmeng Yu, Junhui Ji, Yan Wang, Zihan Wang, Yuxiao Dong, Ming Ding, and Jie Tang. Cogagent: A visual lan-guage model for GUI agents. In IEEE/CVF Conference on Computer Vision and Pattern Recognition, CVPR 2024, Seattle, WA, USA, June 16-22, 2024 , pages 14281–14290. IEEE, 2024. 6 [14] Siyuan Hu, Mingyu Ouyang, Difei Gao, and Mike Zheng Shou. The dawn of gui agent: A preliminary case study with claude 3.5 computer use. arXiv preprint arXiv:2411.10323 ,2024. 6 [15] Levente Kocsis and Csaba Szepesv´ ari. Bandit based monte-carlo planning. In European conference on machine learn-ing , pages 282–293, 2006. 4 [16] Jaeseong Lee, Yeeun Choi, Heechan Choi, Hanjung Kim, and Seonjoo Kim. A training-free, task-agnostic framework for enhancing mllm performance on high-resolution images. 
+
+arXiv preprint arXiv:2507.10202 , 2025. 1, 2 [17] Weixian Lei, Difei Gao, and Mike Zheng Shou. Ground-ing multimodal large language model in gui world. In The Thirteenth International Conference on Learning Represen-tations . 1 [18] Geng Li, Jinglin Xu, Yunzhen Zhao, and Yuxin Peng. Dyfo: A training-free dynamic focus visual search for enhancing lmms in fine-grained visual understanding. In Proceedings of the Computer Vision and Pattern Recognition Conference ,pages 9098–9108, 2025. 2 [19] Kaixin Li, Ziyang Meng, Hongzhan Lin, Ziyang Luo, Yuchen Tian, Jing Ma, Zhiyong Huang, and Tat-Seng Chua. Screenspot-pro: Gui grounding for professional high-resolution computer use. arXiv preprint arXiv:2504.07981 ,2025. 1, 5, 6 [20] Kevin Qinghong Lin, Linjie Li, Difei Gao, Zhengyuan Yang, Shiwei Wu, Zechen Bai, Weixian Lei, Lijuan Wang, and Mike Zheng Shou. Showui: One vision-language-action model for gui visual agent. arXiv preprint arXiv:2411.17465 , 2024. 1, 6 [21] Yadong Lu, Jianwei Yang, Yelong Shen, and Ahmed Awadallah. Omniparser for pure vision based gui agent. 
+
+arXiv preprint arXiv:2408.00203 , 2024. 2, 3 [22] OpenAI. Gpt-4v(ision) system card. CoRR , 2023. 6 [23] Joonhyung Park, Peng Tang, Sagnik Das, Srikar Appalaraju, Kunwar Yashraj Singh, R Manmatha, and Shabnam Ghadar. R-vlm: Region-aware vision language model for precise gui grounding. arXiv preprint arXiv:2507.05673 , 2025. 1, 2 [24] Yujia Qin, Yining Ye, Junjie Fang, Haoming Wang, Shihao Liang, Shizuo Tian, Junda Zhang, Jiahao Li, Yunxin Li, Shi-34614 jue Huang, et al. Ui-tars: Pioneering automated gui inter-action with native agents. arXiv preprint arXiv:2501.12326 ,2025. 6 [25] Gabriel Sarch, Snigdha Saha, Naitik Khandelwal, Ayush Jain, Michael J Tarr, Aviral Kumar, and Katerina Fragki-adaki. Grounded reinforcement learning for visual reason-ing. arXiv preprint arXiv:2505.23678 , 2025. 2 [26] Melanie Sclar, Gaston Bujia, Sebastian Vita, Guillermo Solovey, and Juan Esteban Kamienkowski. Modeling human visual search: A combined bayesian searcher and saliency map approach for eye movement guidance in natural scenes. In NeurIPS Workshop SVRHM , 2020. 2 [27] Huawen Shen, Chang Liu, Gengluo Li, Xinlong Wang, Yu Zhou, Can Ma, and Xiangyang Ji. Falcon-ui: Understand-ing gui before following user instructions. arXiv preprint arXiv:2412.09362 , 2024. 1 [28] David Silver, Aja Huang, Chris J Maddison, Arthur Guez, Laurent Sifre, George Van Den Driessche, Julian Schrit-twieser, Ioannis Antonoglou, Veda Panneershelvam, Marc Lanctot, et al. Mastering the game of go with deep neural networks and tree search. nature , 529(7587):484–489, 2016. 2[29] Hongjin Su, Weijia Shi, Jungo Kasai, Yizhong Wang, Yushi Hu, Mari Ostendorf, Wen-tau Yih, Noah A Smith, Luke Zettlemoyer, and Tao Yu. One embedder, any task: Instruction-finetuned text embeddings. arXiv preprint arXiv:2212.09741 , 2022. 2, 3 [30] Guangyan Sun, Mingyu Jin, Zhenting Wang, Cheng-Long Wang, Siqi Ma, Qifan Wang, Tong Geng, Ying Nian Wu, Yongfeng Zhang, and Dongfang Liu. Visual agents as fast and slow thinkers. arXiv preprint arXiv:2408.08862 , 2024. 2[31] Antonio Torralba, Aude Oliva, Monica S Castelhano, and John M Henderson. Contextual guidance of eye movements and attention in real-world scenes: the role of global features in object search. Psychological Review , 2006. 2, 4 [32] Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier Martinet, Marie-Anne Lachaux, Timoth´ ee Lacroix, Baptiste Rozi` ere, Naman Goyal, Eric Hambro, Faisal Azhar, et al. Llama: Open and efficient foundation language models. 
+
+arXiv preprint arXiv:2302.13971 , 2023. 2 [33] Junyang Wang, Haiyang Xu, Jiabo Ye, Ming Yan, Weizhou Shen, Ji Zhang, Fei Huang, and Jitao Sang. Mobile-agent: Autonomous multi-modal mobile device agent with visual perception. arXiv preprint arXiv:2401.16158 , 2024. 2 [34] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Yang Fan, Kai Dang, Mengfei Du, Xuancheng Ren, Rui Men, Dayiheng Liu, Chang Zhou, Jingren Zhou, and Jun-yang Lin. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution. arXiv preprint arXiv:2409.12191 , 2024. 6 [35] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, et al. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution. arXiv preprint arXiv:2409.12191 , 2024. 6 [36] Wanfu Wang, Qipeng Huang, Guangquan Xue, Xiaobo Liang, and Juntao Li. Learning active perception via self-evolving preference optimization for gui grounding. arXiv preprint arXiv:2509.04243 , 2025. 1, 2 [37] Jeremy M Wolfe. Visual search: How do we find what we are looking for? Annual review of vision science , 2020. 2 [38] Jeremy M Wolfe, Melissa L-H V˜ o, Karla K Evans, and Michelle R Greene. Visual search in scenes involves se-lective and nonselective pathways. Trends in Cognitive Sci-ences , 2011. 2, 4 [39] Hang Wu, Hongkai Chen, Yujun Cai, Chang Liu, Qing-wen Ye, Ming-Hsuan Yang, and Yiwei Wang. Dimo-gui: Advancing test-time scaling in gui grounding via modality-aware visual reasoning. arXiv preprint arXiv:2507.00008 ,2025. 1, 2 [40] Penghao Wu and Saining Xie. V*: Guided visual search as a core mechanism in multimodal llms. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 13084–13094, 2024. 2 [41] Qianhui Wu, Kanzhi Cheng, Rui Yang, Chaoyun Zhang, Jianwei Yang, Huiqiang Jiang, Jian Mu, Baolin Peng, Bo Qiao, Reuben Tan, et al. Gui-actor: Coordinate-free visual grounding for gui agents. arXiv preprint arXiv:2506.03143 ,2025. 1, 2 [42] Zhiyong Wu, Zhenyu Wu, Fangzhi Xu, Yian Wang, Qiushi Sun, Chengyou Jia, Kanzhi Cheng, Zichen Ding, Liheng Chen, Paul Pu Liang, et al. Os-atlas: A foundation action model for generalist gui agents. arXiv preprint arXiv:2410.23218 , 2024. 1, 2, 5, 6 [43] Yiheng Xu, Zekun Wang, Junli Wang, Dunjie Lu, Tian-bao Xie, Amrita Saha, Doyen Sahoo, Tao Yu, and Caiming Xiong. Aguvis: Unified pure vision agents for autonomous gui interaction. arXiv preprint arXiv:2412.04454 , 2024. 1 [44] An Yan, Zhengyuan Yang, Wanrong Zhu, Kevin Lin, Lin-jie Li, Jianfeng Wang, Jianwei Yang, Yiwu Zhong, Julian McAuley, Jianfeng Gao, et al. Gpt-4v in wonderland: Large multimodal models for zero-shot smartphone gui navigation. 
+
+arXiv preprint arXiv:2311.07562 , 2023. 2 [45] An Yang, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu, Chengyuan Li, Dayiheng Liu, Fei Huang, Haoran Wei, et al. Qwen2. 5 technical report. arXiv preprint arXiv:2412.15115 , 2024. 5 [46] Yuhao Yang, Yue Wang, Dongxu Li, Ziyang Luo, Bei Chen, Chao Huang, and Junnan Li. Aria-ui: Visual grounding for gui instructions. In Findings of the Association for Compu-tational Linguistics: ACL 2025 , pages 22418–22433, 2025. 1, 6 [47] Qilang Ye, Zitong Yu, Rui Shao, Xinyu Xie, Philip Torr, and Xiaochun Cao. CAT: enhancing multimodal large language model to answer questions in dynamic audio-visual scenar-ios. In Computer Vision - ECCV 2024 - 18th European Con-ference, Milan, Italy, September 29-October 4, 2024, Pro-ceedings, Part X , pages 146–164, 2024. 2 [48] Qilang Ye, Zitong Yu, Rui Shao, Yawen Cui, Xiangui Kang, Xin Liu, Philip Torr, and Xiaochun Cao. Cat+: Investigating and enhancing audio-visual understanding in large language models. IEEE Transactions on Pattern Analysis and Machine Intelligence , 2025. 2 34615 [49] Qilang Ye, Wei Zeng, Meng Liu, Jie Zhang, Yupeng Hu, Zi-tong Yu, and Yu Zhou. When eyes and ears disagree: Can mllms discern audio-visual confusion? In AAAI Conference on Artificial Intelligence , 2026. 2 [50] Xinbin Yuan, Jian Zhang, Kaixin Li, Zhuoxuan Cai, Lujian Yao, Jie Chen, Enguang Wang, Qibin Hou, Jinwei Chen, Peng-Tao Jiang, et al. Enhancing visual grounding for gui agents via self-evolutionary reinforcement learning. arXiv preprint arXiv:2505.12370 , 2025. 1 [51] Mengmi Zhang, Jiashi Feng, Keng Teck Ma, Joo Hwee Lim, Qi Zhao, and Gabriel Kreiman. Finding any waldo with zero-shot invariant and efficient visual search. Nature communi-cations , 2018. 2 [52] Yu Zhao, Wei-Ning Chen, Huseyin Atahan Inan, Samuel Kessler, Lu Wang, Lukas Wutschitz, Fangkai Yang, Chaoyun Zhang, Pasquale Minervini, Saravan Rajmohan, et al. Learn-ing gui grounding with spatial reasoning from visual feed-back. arXiv preprint arXiv:2509.21552 , 2025. 2 [53] Ziwei Zheng, Michael Yang, Jack Hong, Chenxiao Zhao, Guohai Xu, Le Yang, Chao Shen, and Xing Yu. Deep-eyes: Incentivizing” thinking with images” via reinforce-ment learning. arXiv preprint arXiv:2505.14362 , 2025. 2 [54] Muzhi Zhu, Hao Zhong, Canyu Zhao, Zongze Du, Zheng Huang, Mingyu Liu, Hao Chen, Cheng Zou, Jingdong Chen, Ming Yang, et al. Active-o3: Empowering multimodal large language models with active perception via grpo. arXiv preprint arXiv:2505.21457 , 2025. 2 34616

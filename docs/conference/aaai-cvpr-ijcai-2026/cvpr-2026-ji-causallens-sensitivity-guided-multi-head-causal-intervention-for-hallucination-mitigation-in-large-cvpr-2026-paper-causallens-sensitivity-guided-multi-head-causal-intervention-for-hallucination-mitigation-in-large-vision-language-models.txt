@@ -1,0 +1,450 @@
+Title: CausalLens: Sensitivity-Guided Multi-Head Causal Intervention for Hallucination Mitigation in Large Vision-Language Models
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Ji_CausalLens_Sensitivity-Guided_Multi-Head_Causal_Intervention_for_Hallucination_Mitigation_in_Large_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:46:40 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# CausalLens: Sensitivity-Guided Multi-Head Causal Intervention for Hallucination Mitigation in Large Vision-Language Models 
+
+Junyang Ji 1,2, Qifan Liu 3, Wenming Yang 1,†, Zhihai He 2,†
+
+1Tsinghua University, 2Southern University of Science and Technology, 
+
+3Shenzhen Polytechnic University 
+
+Abstract 
+
+Recent Large Vision-Language Models (LVLMs) have shown impressive capabilities in multimodal understand-ing and generation. Despite this progress, they remain prone to hallucination, where model outputs conflict with the visual input due to an over-reliance on textual priors. Existing inference-time mitigation approaches frequently depend on multi-pass or contrastive decoding, which in-creases latency and limits their applicability in real-time settings. To address this limitation, we propose Causal-Lens , a training-free and single-pass intervention that di-rectly adjusts the decoder hidden states to strengthen vi-sual grounding. By decomposing attention heads into vi-sual, textual, and system prompt pathways, CausalLens identifies visually reliable heads using a sensitivity measure and selectively adjusts their mid-layer hidden-state contri-butions. A projection-aligned correction further stabilizes these adjusted states after multi-head fusion, ensuring that the enhanced visual information is preserved throughout decoding. Extensive experiments across multiple halluci-nation benchmarks and LVLM architectures demonstrate that CausalLens consistently improves visual fidelity while adding negligible computational overhead. The method re-quires no fine-tuning or architectural changes, making it well-suited for practical, latency-sensitive applications. 
+
+1. Introduction 
+
+Recent advances in large vision-language models (LVLMs) have significantly expanded the capability of machine per-ception, enabling fluent and context-aware visual reasoning across tasks such as image captioning, VQA, and referring expression comprehension [1, 13, 24]. Despite these achievements, LVLMs still exhibit a persistent tendency to generate hallucinated content—objects, attributes, or relationships that contradict the visual input [26]. These 
+
+> †
+
+Corresponding authors. Large Vision-Language Models                   
+
+> High-quality Data
+> Large Vision-Language Models
+> Large Vision-Language Models
+> (a) Retraining Method (b) Contrastive Decoding Method (c) Our Method
+> The image depicts a serene and tranquil lakeside scene. A long, weathered wooden dock extends straight from the foreground into the calm, mirror-like surface of a lake
+> Back propagation
+> Large Vision-Language Models (1 +α) logits( y|x,v) -αlogits( y|x,v’ )
+> Is there a spoon in the image?
+> logits( y|x,v)logits( y|x,v’ )
+> Distorted Image v’
+> Multi-head Attention Adjust hidden states
+> Output Projection
+
+Figure 1. Comparison of hallucination-mitigation paradigms. (a) Retraining: finetuning LVLMs using high-quality data. (b) Con-trastive Decoding: contrasting outputs from original and perturbed inputs. (c) Our Method: reducing hallucinations via adaptive multi-head hidden-state modulation. 
+
+hallucinations compromise reliability and limit deployment in real-world applications where accurate visual grounding is essential. Prior work has attempted to mitigate hallucinations through model retraining or instruction tuning [4, 33], but these approaches rely on curated datasets, access to model gradients, and substantial computational overhead. To avoid training costs, contrastive decoding strate-gies [7, 19, 39] compare predictions from original and perturbed inputs. While effective, they require multiple model queries and lead to noticeable increases in inference time and memory consumption. As illustrated in Figure 1, both retraining-based and contrastive decoding approaches sit on an unfavorable performance–efficiency frontier, making them less suitable for latency-sensitive scenarios. In this work, we revisit hallucination from an internal causal perspective and uncover a structural imbalance inside LVLM decoders. Through layer-wise and head-wise analyses, we find that visual information is strongly expressed only in early layers but rapidly diminishes as de-coding progresses, while system prompts and textual priors This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 4199 dominate mid-to-late layers. This imbalance weakens the latent causal pathway that connects visual tokens to output generation, allowing fluent yet ungrounded responses to emerge. To address this problem, we introduce CausalLens ,a training-free and single-pass intervention that directly operates on the decoder hidden states to restore visual grounding. CausalLens decomposes each attention head into visual, textual, and system pathways, identifies visually reliable heads through a sensitivity-based metric, and selec-tively enhances their mid-layer hidden-state contributions. A projection-aligned correction further ensures that these adjustments persist after multi-head fusion, making the restored visual evidence influential throughout decoding. As shown in Figure 1(c), our approach is plug-and-play, lightweight, and requires no additional model queries or fine-tuning. Extensive experiments across multiple hallucination benchmarks and LVLM architectures demonstrate that CausalLens significantly reduces hallucinations while in-curring negligible computational overhead. The method is simple to integrate, training-free, and suitable for real-world deployments where both accuracy and responsiveness are critical. Our contributions are summarized as follows: • We reveal a structural causal imbalance in LVLM de-coders, where visual information quickly weakens and textual priors dominate mid-to-late layers. • We propose CausalLens , a training-free and single-pass intervention that modulates decoder hidden states via sensitivity-guided multi-head decomposition and projection-aligned correction. • We conduct comprehensive experiments across diverse benchmarks and LVLM backbones, demonstrating that CausalLens achieves state-of-the-art hallucination miti-gation with low computational and implementation over-head. 
+
+2. Related Work 
+
+2.1. Hallucination in LVLMs 
+
+Large Vision-Language Models have emerged as a central research focus in the field of multimodal artificial intelli-gence. By integrating vision encoders with LLMs, LVLMs aim to generate text grounded in visual input, enabling ca-pabilities in tasks such as image captioning, visual ques-tion answering, and visual reasoning. Prominent models like LLaVA [24] and InstructBLIP [8] exemplify this trend, leveraging pretrained vision backbones (e.g., CLIP [30] or BLIP-2 [17]) and aligning them with LLMs such as LLaMA [35] to bridge visual and language modalities. However, a persistent challenge remains: the hallucination problem [26]—where the model produces textual outputs that deviate from the actual visual input. This phenomenon often appears in the form of referencing non-existent ob-jects, generating factually incorrect descriptions, or produc-ing statements that conflict with common knowledge. Such inconsistencies compromise the reliability and trustworthi-ness of LVLMs. Researchers have explored various contributing fac-tors behind hallucination, including biases in training data [23], limited resolution [21, 45], overly simplistic vision-language bridging modules [2, 25], and limited to-ken constraints [5]. Other influences such as prior co-occurrence patterns and model uncertainty [49] have also been implicated. In addition, context drift [32, 41] may occur in long-context or multi-turn conversations, caus-ing the model to lose track of the core semantics and generate content that is inconsistent with the preceding context. Initial efforts to mitigate hallucination primar-ily relied on training-level interventions, such as optimiz-ing model alignment [14], enhancing cross-modal connec-tions [5], leveraging human feedback to guide preference learning [18, 33, 42]. While effective to some extent, these strategies often demand substantial computational resources and additional data, limiting their scalability and generaliz-ability. 
+
+2.2. Decoding Method to Mitigate Hallucination 
+
+To circumvent the overhead of retraining, a growing body of work has shifted attention to decoding-stage interventions methods [28, 39] that adjust model behavior at inference time without altering the underlying parameters. These ap-proaches aim to curb hallucination by refining output selec-tion mechanisms or manipulating input conditions. A representative method involves introducing perturbed visual inputs (e.g., via Gaussian noise) as contrastive ref-erences during decoding [16]. By penalizing outputs that remain unchanged despite visual perturbations, the model’s over-reliance on language priors can be reduced. Extend-ing this principle, some approaches [3, 15] repurpose the model’s own generated captions as negative references and compare them against actual visual evidence to suppress overconfident or misleading generations. Further advances have explored transforming hallucinated descriptions into synthetic images [29, 46] using generative models, which are then used as negative samples in a visual-level con-trastive decoding scheme. These synthetic images, being semantically misaligned with the true input, help push the model toward generating more visually grounded outputs. In parallel, structural biases in the decoding process have also been investigated. Studies [12, 44] indicate that cer-tain summary tokens may disproportionately influence out-put generation. Modifying attention distributions [10, 43] to reduce reliance on system prompt tokens, or increasing the relative weight of image tokens, has shown promise 4200 H0 H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 
+
+> Head
+> L0 L1 L2 L3 L4 L5 L6 L7 L8 L9 L10 L11 L12 L13 L14 L15 L16 L17 L18 L19 L20 L21 L22 L23 L24 L25 L26 L27 L28 L29 L30 L31
+> Layer Image Attention
+> 0.2 0.4 0.6 0.8
+> Attention Weight
+
+(a) Image Attention across layers and heads. H0 H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 
+
+> Head
+> L0 L1 L2 L3 L4 L5 L6 L7 L8 L9 L10 L11 L12 L13 L14 L15 L16 L17 L18 L19 L20 L21 L22 L23 L24 L25 L26 L27 L28 L29 L30 L31
+> Layer System prompt Attention
+> 0.2 0.4 0.6 0.8
+> Attention Weight
+
+(b) System Prompt Attention across layers and heads. 
+
+Figure 2. Layer–Head attention distribution for different to-ken types in LLaVA-v1.5-7B. Each cell represents the average attention weight from the generated token to (a) image tokens and (b) system prompt tokens, across all layers ( L0–L31 ) and heads (H0–H31 ). The model exhibits strong early-layer visual alignment but gradually shifts its focus to system prompts in higher layers, revealing an attention imbalance that drives hallucination. 
+
+in improving factual consistency. Recent inference-time approaches mitigate hallucinations by injecting external visual guidance or contrastive signals, such as image-grounded guidance [48], HALC [6], attentional vision cal-ibration [40], latent-space steering [27], and region-level contrastive guidance [36]. Recent works [11, 34, 37, 47] show that hallucinations can be mitigated via causal inter-ventions on attention pathways or heads, motivating our hidden-state–level modulation for restoring visual ground-ing. 
+
+3. Motivation 
+
+Despite the remarkable progress of Large Vision-Language Models (LVLMs), visual hallucination remains a pervasive challenge, often caused by an over-reliance on language pri-ors. We empirically and causally analyze how visual infor-mation is attenuated during the decoding process. 
+
+3.1. Layer-wise Attention Behavior 
+
+To understand how visual information evolves during de-coding, we examine the layer–head attention distribution from the generated token to image tokens and system prompt tokens (Figure 2). 
+
+Visual attention. Image attention is strong only in the early layers ( L0–L2), corresponding to low-level visual– text alignment. A small set of middle layers ( L10 –L20 )shows brief reactivation of visual cues, but this signal quickly fades. In higher layers ( L22+ ), attention to image tokens becomes sparse and highly inconsistent. 
+
+System prompt attention. In contrast, attention to sys-tem prompt tokens increases rapidly after the lower lay-ers and dominates throughout the middle and upper layers (L10 –L30 ). Many heads assign more than 60–80% of at-tention to prompt tokens, indicating a strong shift toward linguistic priors. 
+
+(a) Head A: concentrated visual at-tention on target objects (chairs). 
+
+(b) Head B: diffuse attention uni-formly spread across the image. 
+
+Figure 3. Qualitative visualization of head-level visual atten-tion in LLaVA-v1.5-7B. Different attention heads exhibit distinct spatial patterns: some localize semantically relevant regions, while others show nearly uniform attention, motivating the definition of our visual sensitivity score  sℓ,i .
+
+Observation. The attention imbalance reveals that, al-though LVLMs initially process visual features, decoding quickly becomes language-driven. This shift suppresses the visual contribution to the hidden states and leads to visually ungrounded generations, motivating our subsequent causal intervention. 
+
+3.2. Head-level Visual Sensitivity 
+
+To further understand how different attention heads interact with the visual input, we visualize their attention maps pro-jected onto the image plane and smoothed using a Gaussian kernel (Figure 3). We observe a clear diversity in head be-havior: some heads precisely capture object-level regions (e.g., the chairs containing the dogs), demonstrating strong spatial grounding, while others distribute attention almost uniformly across the entire image, indicating limited dis-criminative focus. To quantify this phenomenon, we define the visual sensi-tivity score  sℓ,i , which measures how concentrated a head’s visual attention is over image tokens: 
+
+sℓ,i = Var( AV
+
+ℓ,i )Mean( AV
+
+ℓ,i ) + ϵ , (1) where  AV
+
+ℓ,i  denotes the normalized attention distribution over visual tokens for head  i in layer  ℓ. Intuitively, a high 
+
+sℓ,i  indicates that the head allocates attention unevenly, fo-cusing on a small set of salient regions (high spatial selec-tivity and visual causality), whereas a low  sℓ,i  implies a dif-fuse or text-driven head that treats all visual tokens equally. We normalize  sℓ,i  within each layer to compare heads on a consistent scale. 
+
+3.3. Causal Validation via Head Ablation 
+
+To assess whether visually sensitive heads are causally nec-essary for grounded reasoning, we perform a top-k head ab-lation experiment on the POPE [20] benchmark (Figure 4). At each decoding step, we zero out the attention weights 4201 1 2 3 4 5Number of Heads Removed (k) 0.55 0.60 0.65 0.70 0.75 0.80 0.85 POPE Accuracy 
+
+> Remove Top-k (High-s Heads) Remove Bottom-k (Low-s Heads) Baseline
+
+Figure 4. Top-k head ablation on POPE. Removing high-s heads (red) causes a steep drop in accuracy, whereas removing low-s
+
+heads (blue) leaves performance unchanged. This demonstrates that visually sensitive heads are causally necessary for grounded reasoning. 
+
+of selected heads and recompute the outputs without addi-tional training. Removing the top-k heads with the high-est sensitivity scores  sℓ,i  leads to a sharp accuracy drop from 0.8793 to 0.7577 ( k=1 ), 0.6387 ( k=2 ), 0.5827 ( k=3 ), 0.5587 ( k=4 ), and 0.5477 ( k=5 ), showing clear monotonic degradation. In contrast, ablating the lowest-s heads yields negligible change (0.873–0.879 across all k). This strong asymmetry demonstrates that high-sensitivity heads are the primary causal carriers of visual grounding, motivating our intervention strategy to selectively enhance their visual con-tributions while suppressing linguistic bias. 
+
+4. Method 
+
+Empirical analysis in Section 3 shows that the causal path 
+
+V → Ht → Yt becomes strongly attenuated after the early layers, while structured visual attention transiently re-emerges within a narrow band of middle layers. Motivated by this phenomenon, we introduce CausalLens , a training-free and single-pass causal intervention framework that re-stores the visual →generation pathway by directly modify-ing the latent causal structure of the decoder. CausalLens 
+
+performs targeted interventions exclusively on the identified mid-layer set Lmid = {ℓ1, . . . , ℓ m} (typically L10 –L20 ), adjusting internal hidden states. 
+
+4.1. Causal Formulation of Decoder Dynamics 
+
+Given an image  v and input text  x, an LVLM autoregres-sively generates  y = [ y1, . . . , y T ], where each probability is computed from the final decoder hidden state: 
+
+pθ (yt | v, x, y<t ) = softmax  ϕ(HLt )
+
+> yt
+
+, (2) with  ϕ being the output projection. Inside the decoder, the hidden state  Hℓt aggregates information coming from sys-tem prompt tokens  S, text tokens  T , and visual tokens  V . In practice, system prompt and text paths often dominate the representation, effectively weakening the structural causal path  V → Ht → Yt. This imbalance motivates an interven-tion that modifies the internal computation so that the visual signal regains its causal influence. The goal is not to force the model to rely only on vi-sion but to adjust the structure so that the visual pathway contributes proportionally. Such an intervention is compati-ble with the Transformer architecture because hidden states are formed by additive contributions from different token groups, enabling pathway-specific adjustments. 
+
+4.2. Sensitivity-Weighted Mid-layer Hybrid Causal Intervention 
+
+Each multi-head attention layer admits a natural form of causal decomposition. For head i in layer ℓ, the attention scores are computed as 
+
+Aℓ,i = softmax Qℓ,i K⊤
+
+> ℓ,i
+
+√dk
+
+!
+
+, (3) where Qℓ,i ∈ Rn×dk and Kℓ,i ∈ Rn×dk denote the query and key matrices of head i, Vℓ,i ∈ Rn×dv denotes the value matrix, n is the sequence length, and dk is the key dimen-sionality. The key–value sequence is organized into three contigu-ous segments: system prompt tokens S, visual tokens V,and textual tokens T . This ordering allows the attention matrix to be partitioned directly: 
+
+AXℓ,i = Aℓ,i [: , X ], X ∈ {S , V, T } . (4) Multiplying each slice with the corresponding values yields three pathway-specific contributions to the head’s hidden state: 
+
+H(sys)  
+
+> ℓ,i
+
+= AS
+
+> ℓ,i
+
+V S
+
+> ℓ,i
+
+, (5) where H(sys)  
+
+> ℓ,i
+
+denotes the portion of the head output con-tributed by system tokens. 
+
+H(text)  
+
+> ℓ,i
+
+= AT
+
+> ℓ,i
+
+V T
+
+> ℓ,i
+
+, (6) where H(text)  
+
+> ℓ,i
+
+denotes the portion contributed by textual to-kens. 
+
+H(vis)  
+
+> ℓ,i
+
+= AV
+
+> ℓ,i
+
+V V
+
+> ℓ,i
+
+, (7) where H(vis)  
+
+> ℓ,i
+
+denotes the portion contributed by visual to-kens. The final output of the attention head is the sum of these components: 
+
+Hℓ,i = H(sys)  
+
+> ℓ,i
+
++ H(text)  
+
+> ℓ,i
+
++ H(vis)  
+
+> ℓ,i
+
+. (8) This decomposition makes explicit that the head output is a linear combination of three distinct causal pathways. 4202 Layer Norm MHA  L   
+
+> FFN  L
+> Layer Norm
+> Transformer Block
+> Layer LLayer l
+> Visual Tokens Text Tokens
+> Layer Norm MHA  l
+> FFN  l
+> Layer Norm
+> ...
+> Output Projection
+> Text Input: Describe the image. Response: Ours: This is a close-up image of a strawberry. It is a
+> System prompt Tokens
+> Next-Token Prediction
+> Regular: Red Ours: Blue
+> Blue Green Red Black
+
+Figure 5. Overview of CausalLens. Our method introduces a training-free causal intervention inside the LVLM decoder. Each attention head is decomposed into system prompt, textual, and visual pathways. A hybrid intervention enhances visually reliable heads using a sensitivity-guided amplification, and a projection-aligned residual correction maintains semantic consistency after multi-head fusion. This single-pass procedure restores the causal chain from visual tokens to generated outputs. 
+
+Because attention aggregation in Transformers is additive, interventions on individual components preserve architec-tural compatibility while enabling pathway-level analysis and control. 
+
+Visual sensitivity. Not all attention heads contribute equally to visual reasoning. We adopt the visual sensitivity score sℓ,i introduced in Eq. 1, which quantifies how con-centrated a head’s visual attention is and thus reflects the reliability of its visual evidence. Heads with larger sℓ,i ex-hibit sharper and more selective visual focus. For comparability within each layer, we normalize these scores: 
+
+ˆsℓ,i = sℓ,i 
+
+> 1
+> H
+
+PHj=1 sℓ,j + ϵ . (9) 
+
+Hybrid Causal Intervention in Multi-Head Space. We introduce a hybrid intervention that adjusts the balance be-tween visual and system textual signals within each head before multi-head fusion. For head (ℓ, i ), we denote the vi-sual–contrast direction as 
+
+Dℓ,i = H(vis)  
+
+> ℓ,i
+
+− H(sys)  
+
+> ℓ,i
+
+. (10) To keep the formulation concise, we merge the system prompt and textual pathways into a single textual prior term: 
+
+Tℓ,i = H(sys)  
+
+> ℓ,i
+
++ H(text)  
+
+> ℓ,i
+
+. (11) The intervened head output becomes 
+
+H∗ 
+
+> ℓ,i
+
+= (1 − γ) Hℓ,i + γ(Tℓ,i + λˆsℓ,i Dℓ,i ) . (12) Here λ controls the magnitude of visual enhancement, and γ serves as an adaptive gate balancing the intervention against the original head output: 
+
+γ = E ∥H(sys) ∥2
+
+E ∥H(sys) ∥2 + E ∥H(vis) ∥2 + ϵ . (13) The contrast direction Dℓ,i shifts the head representa-tion toward visual grounding and away from language-dominated responses, while the scaling factor ˆsℓ,i ensures that only heads with strong visual focus are amplified. This compact formulation preserves the Transformer’s additive structure while selectively modulating the causal influence within each attention head. 
+
+4.3. Projection-aligned Residual Correction 
+
+After intervention, the modified heads are concatenated and projected through the output matrix W Oℓ :
+
+Hf usion ℓ = Concat( H∗
+
+> ℓ, 1
+
+, . . . , H ∗ 
+
+> ℓ,H
+
+) W Oℓ . (14) The matrix W Oℓ is the standard multi-head output projec-tion that maps the concatenated head features back into the hidden space of layer ℓ, mixing information across heads and re-expressing it in the semantic basis of that layer. Since W Oℓ mixes the head outputs into the model’s se-mantic representation, the influence of the intervention may become diluted. To preserve the intended visual–language adjustment in semantic space, we construct a projection-aligned residual: 
+
+∆proj ℓ = W Oℓ Concat  H(vis)  
+
+> ℓ, 1
+
+− H(sys)  
+
+> ℓ, 1
+
+, . . . , (15) and form the corrected representation: 
+
+eHℓ = Hf usion ℓ + λ ∆proj ℓ . (16) 4203 Algorithm 1 CausalLens Inference (single forward pass)                                        
+
+> Require: Hidden states H0, mid-layer region Lmid , heads H, co-efficients λ,γ
+> 1: for ℓ∈ L mid do
+> 2: for i= 1 to Hdo
+> 3: Compute attention Aℓ,i and obtain H(sys) ,H(text) ,
+> H(vis)
+> 4: Compute visual sensitivity ˆsℓ,i
+> 5: Apply hybrid intervention to obtain H∗
+> ℓ,i using Eq. 12
+> 6: end for
+> 7: Fuse intervened heads to obtain Hf usion using Eq. 14
+> 8: Compute projection-aligned residual ∆proj
+> 9: Apply projection-aligned correction to obtain eHℓusing Eq. 16
+> 10: end for
+> 11: Predict token with logits ϕ(eH)
+
+This step aligns the intervention with the output basis de-fined by W Oℓ , ensuring that the causal modification remains coherent after the linear projection. It can be viewed as cor-recting the mismatch between local pathway adjustments (performed in head space) and global semantics (expressed after fusion). CausalLens restores the visual causal pathway inside LVLM decoders through a principled, pathway-level in-tervention. By integrating sensitivity-driven head ampli-fication, an adaptive causal gate, and a projection-aligned residual correction, the method strengthens visual ground-ing while preserving the fluency and stability of large lan-guage models (Algorithm 1). 
+
+5. Experimental Results 
+
+In this section, we present comprehensive experiments and ablation studies that examine how effectively our method mitigates hallucinations in LVLMs across diverse bench-mark settings, and we compare its performance with leading state-of-the-art approaches. 
+
+5.1. Experimental Settings 
+
+LVLM Models. To assess the robustness of our approach across models with varying parameter scales and architec-tural designs, we conduct experiments on three represen-tative vision-language models: LLaVA-v1.5-7B, LLaVA-v1.5-13B [24], and Qwen2-VL-7B [38]. 
+
+Benchmarks. We evaluate our model on five repre-sentative benchmarks that jointly assess grounding faith-fulness, perceptual sensitivity, and general multimodal rea-soning. POPE [20] (Polling-based Object Probing Eval-uation) consists of 27,000 binary (Yes/No) questions over 500 MSCOCO [22] images. Each question probes the pres-ence of an object in the image, with object terms drawn from three types of splits: random , popular , and adver-sarial . Performance is measured using accuracy, preci-sion, recall, and F1 score. MMHAL-Bench [33] evaluates LVLMs on eight hallucination-sensitive question types, in-cluding attributes, adversarial objects, counting, and spatial reasoning. We report hallucination rate and GPT-4o-judged response informativeness. CHAIR [31] is a widely used metric to assess object hallucination, using the MSCOCO Chair subset with the prompt (Please describe this im-age in detail). It includes CHAIR i (C i, individual ob-ject hallucination) and CHAIR s (C s, sentence-level hal-lucination). MME [9] evaluates general multimodal rea-soning including object recognition and spatial understand-ing. LLaVA-Bench includes 24 images spanning complex scenes, sketches, and memes, accompanied by 60 carefully designed challenging questions. 
+
+Baseline Methods. We compare CausalLens against three representative training-free decoding approaches: VCD [16], DeGF [46], and VAF [43]. VCD introduces Gaussian-blurred visual negatives to form contrastive su-pervision during decoding, encouraging the model to down-weight predictions that are insensitive to visual perturba-tions. DeGF adopts an iterative generative-feedback mech-anism that revises token predictions by repeatedly consult-ing the model’s own outputs, guiding the decoding trajec-tory toward visually consistent descriptions and suppressing hallucination-prone tokens. VAF directly boosts attention to image regions in each decoding step, enhancing the contri-bution of visual evidence relative to linguistic priors. We also report the original model outputs to contextualize the improvements achieved by all baseline methods. 
+
+Implementation Details. All experiments are con-ducted on a single NVIDIA L40 GPU. For CausalLens-Hybrid, we apply the intervention only to the mid-layer re-gion (layers 10–20) and set the visual enhancement coef-ficient to λ = 0 .15 . All other model configurations, de-coding settings, and evaluation protocols remain consistent with standard LVLM inference. 
+
+5.2. Experimental Results and Analysis 
+
+Results on POPE. Table 1 presents the experimental results of our approach on the POPE benchmark, with results aver-aged across the MS-COCO, A-OKVQA, and GQA datasets. Across the Random, Popular, and Adversarial categories, it consistently outperforms the Regular, VCD, DeGF and VAF methods in reducing hallucinations, achieving the best accuracy and F1-score. This demonstrates its remarkable effectiveness in suppressing object-level hallucinations. 
+
+Results on MMHAL-Bench. As shown in Figure 6, our method consistently achieves higher performance scores across most categories. This highlights its effectiveness in addressing a broad spectrum of multimodal hallucination challenges beyond object-level errors. 
+
+Results on CHAIR. Table 2 reports the CHAIR bench-mark results for caption generation, showing that our 4204 LLaVA-v1.5-7B LLaVA-v1.5-13B Qwen2-VL-7B Category Method Accuracy F1-score Accuracy F1-score Accuracy F1-score Regular 85.9 85.2 87.3 87.1 88.8 88.1 VCD(CVPR2024) 88.8 88.7 88.8 88.7 90.6 90.0 DeGF (ICLR2025) 89.3 89.2 90.1 90.3 90.1 89.9 VAF(CVPR2025) 89.6 89.3 90.1 89.9 90.5 89.8 Random Ours 90.6 90.4 90.9 90.5 91.4 91.0 
+
+Regular 82.3 82.1 84.0 83.6 86.6 86.1 VCD(CVPR2024) 84.2 84.6 87.0 87.1 88.2 87.8 DeGF (ICLR2025) 84.6 84.2 86.7 87.1 87.9 87.6 VAF(CVPR2025) 84.8 84.9 87.3 87.1 88.7 88.1 Popular Ours 86.5 86.8 88.8 88.6 89.0 88.9 
+
+Regular 77.9 78.6 79.7 80.0 82.6 82.7 VCD (CVPR2024) 79.1 81.2 81.7 81.9 84.7 84.8 DeGF (ICLR2025) 80.3 80.2 82.4 82.1 83.6 83.4 VAF (CVPR2025) 80.1 81.0 82.7 82.5 84.9 84.8 Adversarial Ours 81.6 82.8 83.9 84.5 84.7 85.2 
+
+Table 1. Performance on POPE. Results are averaged across the MS-COCO, A-OKVQA, and GQA datasets. Our method demonstrates superior hallucination suppression across all three LVLMs. The best performance for each setting is highlighted. Overall Attribute Adversarial Comparison Counting Relation Environment Holistic Other            
+
+> 0.5 1.0 1.5 2.0 2.5 3.0 3.5 4.0
+> Original model VCD DeGF VAF Ours
+
+Figure 6. Comparing the performance of different methods on the LLaVA-v1.5-7B model across the eight categories of MMHAL-Bench. 
+
+method consistently attains favorable sentence-level (C s)and word-level (C i) hallucination rates. 
+
+Results on MME. The experimental results in Table 3 for the MME benchmark demonstrate that our approach generally leads to performance improvements across the three models, confirming its effectiveness. 
+
+Results on LLaVA-Bench. Figure 7 presents a case study on LLaVA-Bench comparing our method with the standard decoding strategy used in LLaVA-v1.5-7B. Our 
+
+Method Max Token 64 CHAIR S ↓ CHAIR I ↓
+
+Regular 26.4 9.7 VCD 23.1 7.7 DeGF 19.1 6.3 VAF 20.7 7.1 
+
+Ours 18.7 6.2 
+
+Table 2. Results on CHAIR benchmark using LLaVA-v1.5-7B. 
+
+Lower CHAIR S and CHAIR I indicate better performance. The image features a dining table with a variety of food items, including a large bowl of soup, a plate of noodles, and a bowl of vegetables. The soup is placed in the center of the table, while the noodles and vegetables are positioned around it. \n\nIn addition to the main dishes, there are several bowls and cups scattered across the table, possibly containing other food items or beverages. A spoon is also visible on the table, likely used for eating the soup. The table setting creates an inviting atmosphere for a meal. The image features a dining table with a variety of food items and bowls. There is a large bowl of soup, possibly ramen, placed in the center of the table. The soup is accompanied by a spoon. \n\nIn addition to the soup, there are several bowls containing different types of food, including a bowl of vegetables. A cup can also be seen on the table, possibly containing a beverage to accompany the meal. The table setting creates an inviting atmosphere for a delicious meal. 
+
+Visual Input 
+
+Query: Describe this photo in detail. 
+
+> Regular Decoding Our Approach GPT-4V-Aided Evaluation Accuracy: 4 Detailedness: 3 GPT-4V-Aided Evaluation Accuracy: 7 Detailedness: 5
+
+Figure 7. Case study on the LLaVA-Bench benchmark . We compare the responses generated by regular decoding and our method using LLaVA-v1.5-7B. GPT-4V-aided evaluation results are also provided alongside the responses. 
+
+approach produces a more informative and semantically ac-curate description. It correctly identifies the main dish as “ramen”, recovering a key semantic cue that the baseline fails to capture. 
+
+Efficiency Discussion. As shown in Table 4, our method 4205 Method LLaVA-v1.5-7B LLaVA-v1.5-13B Qwen2-VL-7B 
+
+Existence Count Position Color Existence Count Position Color Existence Count Position Color Regular 185.00 146.67 128.33 150.00 185.00 155.00 133.33 165.00 200.00 160.00 153.33 180.00 VCD 185.00 141.33 128.33 153.00 185.00 155.00 130.00 168.33 200.00 165.00 151.67 180.00 DeGF 190.00 150.00 135.00 170.00 195.00 160.00 136.67 175.00 200.00 160.00 150.00 185.00 VAF 195.00 158.33 128.33 155.00 195.00 160.00 136.67 170.00 200.00 160.00 158.33 180.00 Ours 195.00 158.33 136.67 175.00 195.00 160.00 140.00 175.00 200.00 165.00 158.33 185.00 
+
+> Table 3. Results on the MME subset without total score.
+
+achieves an average latency of 0.293 s, remaining on par with VAF and noticeably faster than VCD. The peak GPU memory usage (16 111 MB) shows only a slight increase over the regular baseline. This overhead arises mainly from the modification of hidden states in intermediate layers, which introduces a modest amount of additional computa-tion. Considering the performance improvements brought by our approach, this minor increase in memory consump-tion is a reasonable and acceptable trade-off in the overall efficiency landscape. 
+
+5.3. Ablation Studies 
+
+Effect of the Hybrid Causal Intervention (HCI) and Projection-aligned Residual Correction (PRC). Table 5 presents ablations on POPE (Popular) and CHAIR. Remov-ing both components yields the weakest visual grounding and the highest hallucination rates. Adding HCI alone noticeably strengthens the visual-to-generation pathway, while PRC alone stabilizes the fused representation by pre-serving semantic alignment. Combining HCI and PRC de-livers the best performance, indicating that both head-level causal enhancement and projection-level alignment are nec-essary for reducing hallucinations. 
+
+Effect of the visual enhancement coefficient λ. Ta-ble 6 reports the impact of varying the visual enhancement coefficient λ. Both accuracy and F1 on the POPE (Popu-lar) benchmark, as well as the hallucination rate on CHAIR, reach their best performance at λ = 0 .15 . This value pro-vides a balanced trade-off between strengthening visual sig-nals and avoiding excessive amplification that may distort semantic consistency. We therefore adopt λ = 0 .15 as the default setting for all main experiments. 
+
+6. Conclusions 
+
+In this work, we introduce CausalLens, a training-free mid-layer intervention that improves the visual grounding of Large Vision-Language Models. By decomposing attention heads and identifying visually reliable pathways through a sensitivity measure, CausalLens selectively enhances vi-sual contributions while constraining linguistic bias. A
+
+Method Avg. Latency ↓ GPU Memory ↓
+
+Regular 0.281 s ( ×1.00) 15898 MB ( ×1.00) VCD 0.482 s ( ×2.01) 16744 MB ( ×1.05) DeGF 1.143 s ( ×4.07) 19327 MB ( ×1.22) VAF 0.292 s ( ×1.03) 15916 MB ( ×1.00) 
+
+Ours 0.293 s ( ×1.04) 16111 MB ( ×1.01) Table 4. Efficiency comparison . For each method, we present the average inference latency per instance and peak GPU memory in LLaVA-v1.5-7B. Experiments are conducted on a single NVIDIA L40 GPU. 
+
+HCI PRC POPE Acc ↑ POPE F1 ↑ Ci↓ Cs↓
+
+✗ ✗ 82.3 82.1 26.4 9.7 
+
+✓ ✗ 84.9 85.1 21.9 7.2 
+
+✗ ✓ 84.7 84.6 22.7 7.5 
+
+✓ ✓ 86.5 86.8 18.7 6.2 
+
+> Table 5. Ablation study of the Hybrid Causal Intervention (HCI) and Projection-aligned Residual Correction (PRC) in LLaVA-v1.5-7B on the POPE (Popular) and CHAIR benchmarks (Max Token 64).
+
+λ POPE Acc ↑ POPE F1 ↑ Ci↓ Cs↓
+
+0.05 83.9 84.2 23.1 7.8 0.10 85.7 85.9 19.5 6.7 0.15 86.5 86.8 18.7 6.2 0.20 85.9 85.7 19.1 6.3 0.25 84.9 85.0 20.7 7.1   
+
+> Table 6. Ablation study of λon the POPE (Popular) and CHAIR benchmarks (Max Token 64), using the LLaVA-v1.5-7B model.
+
+projection-guided correction further preserves these adjust-ments within the decoder’s semantic space. Across multiple benchmarks and LVLM architectures, CausalLens consis-tently reduces hallucinations with low computational over-head, making it practical for real-world, latency-sensitive applications. 4206 Acknowledgments 
+
+This work was supported by the National Natural Science Foundation of China (No. 62331014) and the Special Foundations for the Development of Strategic Emerging Industries of Shenzhen (No. KJZD20231023094700001). We acknowledge the computational support of the Center for Computational Science and Engineer-ing at Southern University of Science and Technol-ogy. 
+
+References 
+
+[1] Jinze Bai, Shuai Bai, Shusheng Yang, Shijie Wang, Sinan Tan, Peng Wang, Junyang Lin, Chang Zhou, and Jingren Zhou. Qwen-vl: A frontier large vision-language model with versatile abilities. arXiv preprint arXiv:2308.12966 , 1(2):3, 2023. 1 [2] Jun Chen, Deyao Zhu, Xiaoqian Shen, Xiang Li, Zechun Liu, Pengchuan Zhang, Raghuraman Krishnamoorthi, Vikas Chandra, Yunyang Xiong, and Mohamed Elhoseiny. Minigpt-v2: large language model as a unified interface for vision-language multi-task learning. arXiv preprint arXiv:2310.09478 , 2023. 2 [3] Wei Chen, Xin Yan, Bin Wen, Fan Yang, Tingting Gao, Di Zhang, and Long Chen. Decoupling contrastive decod-ing: Robust hallucination mitigation in multimodal large lan-guage models. arXiv preprint arXiv:2504.08809 , 2025. 2 [4] Zhiyang Chen, Yousong Zhu, Yufei Zhan, Zhaowen Li, Chaoyang Zhao, Jinqiao Wang, and Ming Tang. Mitigating hallucination in visual language models with visual supervi-sion. arXiv preprint arXiv:2311.16479 , 2023. 1 [5] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, et al. Internvl: Scaling up vision foundation mod-els and aligning for generic visual-linguistic tasks. In Pro-ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 24185–24198, 2024. 2 [6] Zhaorun Chen, Zhuokai Zhao, Hongyin Luo, Huaxiu Yao, Bo Li, and Jiawei Zhou. Halc: Object hallucination reduc-tion via adaptive focal-contrast decoding. In International Conference on Machine Learning , pages 7824–7846. PMLR, 2024. 3 [7] Yung-Sung Chuang, Yujia Xie, Hongyin Luo, Yoon Kim, James R. Glass, and Pengcheng He. Dola: Decoding by con-trasting layers improves factuality in large language models. In International Conference on Learning Representations ,2024. 1 [8] Wenliang Dai, Junnan Li, Dongxu Li, Anthony Tiong, Junqi Zhao, Weisheng Wang, Boyang Li, Pascale N Fung, and Steven Hoi. Instructblip: Towards general-purpose vision-language models with instruction tuning. Advances in neural information processing systems , 36:49250–49267, 2023. 2 [9] Chaoyou Fu, Peixian Chen, Yunhang Shen, Yulei Qin, Mengdan Zhang, Xu Lin, Jinrui Yang, Xiawu Zheng, Ke Li, Xing Sun, et al. Mme: A comprehensive evaluation bench-mark for multimodal large language models. arXiv preprint arXiv:2306.13394 , 2023. 6 [10] Xuan Gong, Tianshi Ming, Xinpeng Wang, and Zhihua Wei. Damro: Dive into the attention mechanism of lvlm to re-duce object hallucination. In Proceedings of the 2024 Con-ference on Empirical Methods in Natural Language Process-ing , pages 7696–7712, 2024. 2 [11] Jinghan He, Kuan Zhu, Haiyun Guo, Junfeng Fang, Zhenglin Hua, Yuheng Jia, Ming Tang, Tat-Seng Chua, and Jinqiao Wang. Cracking the code of hallucination in lvlms with vision-aware head divergence. In Proceedings of the 63rd Annual Meeting of the Association for Computational Lin-guistics (Volume 1: Long Papers) , pages 3488–3501, 2025. 3[12] Qidong Huang, Xiaoyi Dong, Pan Zhang, Bin Wang, Con-ghui He, Jiaqi Wang, Dahua Lin, Weiming Zhang, and Nenghai Yu. Opera: Alleviating hallucination in multi-modal large language models via over-trust penalty and retrospection-allocation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 13418–13427, 2024. 2 [13] Aaron Hurst, Adam Lerer, Adam P Goucher, Adam Perel-man, Aditya Ramesh, Aidan Clark, AJ Ostrow, Akila Weli-hinda, Alan Hayes, Alec Radford, et al. Gpt-4o system card. 
+
+arXiv preprint arXiv:2410.21276 , 2024. 1 [14] Chaoya Jiang, Haiyang Xu, Mengfan Dong, Jiaxing Chen, Wei Ye, Ming Yan, Qinghao Ye, Ji Zhang, Fei Huang, and Shikun Zhang. Hallucination augmented contrastive learn-ing for multimodal large language model. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 27036–27046, 2024. 2 [15] Junho Kim, Hyunjun Kim, Kim Yeonju, and Yong Man Ro. Code: Contrasting self-generated description to combat hal-lucination in large multi-modal models. Advances in Neural Information Processing Systems , 37:133571–133599, 2024. 2[16] Sicong Leng, Hang Zhang, Guanzheng Chen, Xin Li, Shijian Lu, Chunyan Miao, and Lidong Bing. Mitigating object hal-lucinations in large vision-language models through visual contrastive decoding. In Proceedings of the IEEE/CVF Con-ference on Computer Vision and Pattern Recognition , pages 13872–13882, 2024. 2, 6 [17] Junnan Li, Dongxu Li, Silvio Savarese, and Steven C. H. Hoi. BLIP-2: bootstrapping language-image pre-training with frozen image encoders and large language models. In 
+
+International Conference on Machine Learning, ICML 2023, 23-29 July 2023, Honolulu, Hawaii, USA , pages 19730– 19742. PMLR, 2023. 2 [18] Qing Li, Jiahui Geng, Chenyang Lyu, Derui Zhu, Maxim Panov, and Fakhri Karray. Reference-free hallucination de-tection for large vision-language models. In Findings of the Association for Computational Linguistics: EMNLP 2024 ,pages 4542–4551, 2024. 2 [19] Xiang Lisa Li, Ari Holtzman, Daniel Fried, Percy Liang, Ja-son Eisner, Tatsunori B Hashimoto, Luke Zettlemoyer, and Mike Lewis. Contrastive decoding: Open-ended text gener-ation as optimization. In Proceedings of the Annual Meet-ing of the Association for Computational Linguistics , pages 12286–12312, 2023. 1 4207 [20] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucination in large vision-language models. In Proceedings of the 2023 Conference on Empirical Methods in Natural Language Pro-cessing , pages 292–305, 2023. 3, 6 [21] Zhang Li, Biao Yang, Qiang Liu, Zhiyin Ma, Shuo Zhang, Jingxu Yang, Yabo Sun, Yuliang Liu, and Xiang Bai. Mon-key: Image resolution and text label are important things for large multi-modal models. In proceedings of the IEEE/CVF conference on computer vision and pattern recognition ,pages 26763–26773, 2024. 2 [22] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ ar, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In 
+
+Computer vision–ECCV 2014: 13th European conference, zurich, Switzerland, September 6-12, 2014, proceedings, part v 13 , pages 740–755. Springer, 2014. 6 [23] Fuxiao Liu, Kevin Lin, Linjie Li, Jianfeng Wang, Yaser Ya-coob, and Lijuan Wang. Mitigating hallucination in large multi-modal models via robust instruction tuning. In ICLR ,2024. 2 [24] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. Advances in neural information processing systems , 36:34892–34916, 2023. 1, 2, 6 [25] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 26296–26306, 2024. 2 [26] Hanchao Liu, Wenyuan Xue, Yifei Chen, Dapeng Chen, Xiu-tian Zhao, Ke Wang, Liping Hou, Rongjun Li, and Wei Peng. A survey on hallucination in large vision-language models. 
+
+arXiv preprint arXiv:2402.00253 , 2024. 1, 2 [27] Sheng Liu, Haotian Ye, and James Zou. Reducing hallucina-tions in large vision-language models via latent space steer-ing. In The Thirteenth International Conference on Learning Representations , 2025. 3 [28] Avshalom Manevich and Reut Tsarfaty. Mitigating hal-lucinations in large vision-language models (lvlms) via language-contrastive decoding (lcd). In Findings of the As-sociation for Computational Linguistics ACL 2024 , pages 6008–6022, 2024. 2 [29] Yeji Park, Deokyeong Lee, Junsuk Choe, and Buru Chang. Convis: Contrastive decoding with hallucination visualiza-tion for mitigating hallucinations in multimodal large lan-guage models. In Proceedings of the AAAI Conference on Artificial Intelligence , pages 6434–6442, 2025. 2 [30] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from natural language supervi-sion. In International conference on machine learning , pages 8748–8763. PmLR, 2021. 2 [31] Anna Rohrbach, Lisa Anne Hendricks, Kaylee Burns, Trevor Darrell, and Kate Saenko. Object hallucination in image cap-tioning. In Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing , pages 4035–4045, 2018. 6 [32] Ava Spataru, Eric Hambro, Elena Voita, and Nicola Can-cedda. Know when to stop: A study of semantic drift in text generation. In Proceedings of the 2024 Conference of the North American Chapter of the Association for Computa-tional Linguistics: Human Language Technologies (Volume 1: Long Papers) , pages 3656–3671, 2024. 2 [33] Zhiqing Sun, Sheng Shen, Shengcao Cao, Haotian Liu, Chunyuan Li, Yikang Shen, Chuang Gan, Liangyan Gui, Yu-Xiong Wang, Yiming Yang, et al. Aligning large multimodal models with factually augmented rlhf. In Findings of the Association for Computational Linguistics ACL 2024 , pages 13088–13110, 2024. 1, 2, 6 [34] Feilong Tang, Chengzhi Liu, Zhongxing Xu, Ming Hu, Zile Huang, Haochen Xue, Ziyang Chen, Zelin Peng, Zhiwei Yang, Sijin Zhou, et al. Seeing far and clearly: Mitigating hallucinations in mllms with attention causal decoding. In 
+
+Proceedings of the Computer Vision and Pattern Recognition Conference , pages 26147–26159, 2025. 3 [35] Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier Martinet, Marie-Anne Lachaux, Timoth´ ee Lacroix, Baptiste Rozi` ere, Naman Goyal, Eric Hambro, Faisal Azhar, et al. Llama: Open and efficient foundation language models. 
+
+arXiv preprint arXiv:2302.13971 , 2023. 2 [36] David Wan, Jaemin Cho, Elias Stengel-Eskin, and Mohit Bansal. Contrastive region guidance: Improving ground-ing in vision-language models without training. In European Conference on Computer Vision , pages 198–215. Springer, 2024. 3 [37] Zifu Wan, Ce Zhang, Silong Yong, Martin Q Ma, Simon Stepputtis, Louis-Philippe Morency, Deva Ramanan, Katia Sycara, and Yaqi Xie. Only: One-layer intervention suf-ficiently mitigates hallucinations in large vision-language models. In Proceedings of the IEEE/CVF International Con-ference on Computer Vision , pages 3225–3234, 2025. 3 [38] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Yang Fan, Kai Dang, Mengfei Du, Xuancheng Ren, Rui Men, Dayiheng Liu, Chang Zhou, Jingren Zhou, and Jun-yang Lin. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution. arXiv preprint arXiv:2409.12191 , 2024. 6 [39] Xintong Wang, Jingheng Pan, Liang Ding, and Chris Bie-mann. Mitigating hallucinations in large vision-language models with instruction contrastive decoding. In Findings of the Association for Computational Linguistics: ACL 2024 ,pages 15840–15853, 2024. 1, 2 [40] Sangmin Woo, Donguk Kim, Jaehyuk Jang, Yubin Choi, and Changick Kim. Don’t miss the forest for the trees: Atten-tional vision calibration for large vision language models. In 
+
+Findings of the Association for Computational Linguistics: ACL 2025 , pages 1927–1951, 2025. 3 [41] Yulong Wu, Viktor Schlegel, and Riza Theresa Batista-Navarro. Natural context drift undermines the natural lan-guage understanding of large language models. In Findings of the Association for Computational Linguistics: EMNLP 2025 , pages 1248–1259, 2025. 2 [42] Shangyu Xing, Fei Zhao, Zhen Wu, Tuo An, Weihao Chen, Chunhui Li, Jianbing Zhang, and Xinyu Dai. Efuf: Efficient 4208 fine-grained unlearning framework for mitigating hallucina-tions in multimodal large language models. In Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing , pages 1167–1181, 2024. 2 [43] Hao Yin, Guangzong Si, and Zilei Wang. Clearsight: Vi-sual signal enhancement for object hallucination mitigation in multimodal large language models. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 14625–14634, 2025. 2, 6 [44] Fan Yuan, Chi Qin, Xiaogang Xu, and Piji Li. Helpd: Miti-gating hallucination of lvlms by hierarchical feedback learn-ing with vision-enhanced penalty decoding. In Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing , pages 1768–1785, 2024. 2 [45] Bohan Zhai, Shijia Yang, Xiangchen Zhao, Chenfeng Xu, Sheng Shen, Dongdi Zhao, Kurt Keutzer, Manling Li, Tan Yan, and Xiangjun Fan. Halle-switch: Rethinking and controlling object existence hallucinations in large vision-language models for detailed caption. 2023. 2 [46] Ce Zhang, Zifu Wan, Zhehan Kan, Martin Q Ma, Si-mon Stepputtis, Deva Ramanan, Russ Salakhutdinov, Louis-Philippe Morency, Katia P Sycara, and Yaqi Xie. Self-correcting decoding with generative feedback for mitigat-ing hallucinations in large vision-language models. In The Thirteenth International Conference on Learning Represen-tations , 2025. 2, 6 [47] Xiaofeng Zhang, Yihao Quan, Chaochen Gu, Chen Shen, Xiaosong Yuan, Shaotian Yan, Hao Cheng, Kaijie Wu, and Jieping Ye. Seeing clearly by layer two: Enhancing atten-tion heads to alleviate hallucination in lvlms. arXiv preprint arXiv:2411.09968 , 2024. 3 [48] Linxi Zhao, Yihe Deng, Weitong Zhang, and Quanquan Gu. Mitigating object hallucination in large vision-language models via image-grounded guidance. In International Con-ference on Machine Learning , pages 77461–77486. PMLR, 2025. 3 [49] Yiyang Zhou, Chenhang Cui, Jaehong Yoon, Linjun Zhang, Zhun Deng, Chelsea Finn, Mohit Bansal, and Huaxiu Yao. Analyzing and mitigating object hallucination in large vision-language models. In The Twelfth International Con-ference on Learning Representations , 2024. 2 4209

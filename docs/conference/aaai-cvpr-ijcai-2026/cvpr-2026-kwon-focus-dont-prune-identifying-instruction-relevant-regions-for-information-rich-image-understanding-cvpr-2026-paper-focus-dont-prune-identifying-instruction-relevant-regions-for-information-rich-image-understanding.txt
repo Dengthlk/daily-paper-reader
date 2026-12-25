@@ -1,0 +1,367 @@
+Title: Focus, Don't Prune: Identifying Instruction-Relevant Regions for Information-Rich Image Understanding
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Kwon_Focus_Dont_Prune_Identifying_Instruction-Relevant_Regions_for_Information-Rich_Image_Understanding_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:52:06 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# Focus, Don’t Prune: Identifying Instruction-Relevant Regions for Information-Rich Image Understanding 
+
+## Mincheol Kwon 1, Minseung Lee 1, Seonga Choi 1, Miso Choi 1, Kyeongjin Oh 2,Hyunyoung Lee 2, Cheonyoung Park 2, Yongho Song 2, Seunghyun Park 3,†, Jinkyu Kim 1,4,†
+
+> 1
+
+## Korea University 2KT Corporation 3Soongsil University 4Kakao Mobility 
+
+{kwonmc, jinkyukim }@korea.ac.kr, sh.park@ssu.ac.kr 
+
+## https://github.com/minckwon/PinPoint 
+
+## Abstract 
+
+Large Vision-Language Models (LVLMs) have shown strong performance across various multimodal tasks by leveraging the reasoning capabilities of Large Language Models (LLMs). However, processing visually complex and information-rich images, such as infographics or document layouts, requires these models to generate a large number of visual tokens, leading to significant computational over-head. To address this, we propose PinPoint, a novel two-stage framework that first identifies instruction-relevant im-age regions and then refines them to extract fine-grained visual features for improved reasoning and efficiency. Cen-tral to our approach is the Instruction-Region Alignment, which localizes relevant regions using both visual input and textual instructions. We further introduce new annotations that provide richer ground-truth supervision for instruction-relevant regions across challenging VQA benchmarks: Info-graphicVQA, MultiPageDocVQA, and SinglePageDocVQA. Experimental results show that PinPoint not only achieves superior accuracy compared to existing methods but also reduces computational overhead by minimizing irrelevant visual tokens. 
+
+## 1. Introduction 
+
+Large Vision-Language Models (LVLMs) have achieved significant progress and strong performance across a range of multimodal downstream tasks [17, 18, 25, 38, 41], such as visual question answering [9, 26, 32], largely attributed to the increasing availability of data, enhanced computa-tional resources, and larger model capacities. By leverag-ing the advanced reasoning capabilities of large language models (LLMs), recent LVLMs demonstrate superior abil-ity in tackling complex vision-language problems. How-ever, despite these advancements, understanding abundant  
+
+> †Corresponding authors. Q : “ What are the average retirement savings for Americans?”
+> LLM LLM
+> Image Encoder Token Pruning
+> “$ 25,000 ” (factuality) “$ 3,400 ” (hallucination)
+> (b) Ours (PinPoint) (a) Pruning-based Methods
+> PinPoint
+
+Figure 1. Given an input instruction (e.g., “What are the aver-age retirement savings for Americans?”), (a) a conventional ap-proach aims to prune tokens based on attention weights; however, this method is often unreliable and can produce hallucinated out-puts. (b) Our method, called PinPoint, first identifies instruction-relevant regions and then refines these regions to retain only the most relevant tokens, thereby improving the model’s factuality. 
+
+fine-grained visual content, such as infographics or text-rich images (see Figure 1), often necessitates processing at high resolution, which in turn generates a large number of visual tokens. This approach is computationally heavy and there-fore impractical. This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 31900 0.26 0.28 0.30 0.32 0.34 0.00 0.20 0.40 0.60 0.80 1.00 
+
+> Instruction-relevant visual tokens Instruction-irrelevant visual tokens
+> Percentage of instruction-irrelevant visual tokens Accuracy Figure 2. VQA performance increases with a larger proportion of instruction-relevant visual tokens. Model: LLaVA-NeXT [19]. Data: InfographicVQA [28].
+
+To mitigate this computational burden, numerous to-ken pruning methods have been proposed, typically es-timating the importance of each visual token based on attention weights from the LLM’s decoding layers, and subsequently removing less informative tokens to reduce computational overhead [4, 36, 37, 40]. While these ap-proaches show promise, three key challenges remain: (i) Imperfect attention maps — attention weights can be un-reliable [15, 16, 23], sometimes leading to hallucinations, which in turn limit the effectiveness of attention-based to-ken pruning; (ii) Semantic fragmentation — since visual el-ements (e.g., text) often span multiple tokens, pruning de-cisions at the individual token level risk disregarding their collective contextual meaning; (iii) Contextual entangle-ment — due to the global nature of the self-attention mech-anism, visual tokens within the answer-relevant region may become entangled with irrelevant contextual information, reducing their discriminative power and effectiveness. In contrast to pruning at the individual token level, an in-tuitive and resource-efficient approach to understanding im-ages rich in textual and visual content is to focus selectively on specific regions rather than processing the entire image at once. For instance, it is natural to scan the image first glob-ally to identify regions that are likely to contain relevant in-formation, and then concentrate on those areas in greater detail to derive an answer—similar to the strategy em-ployed when solving tasks like ”Where’s Wally?” [10]. Our preliminary experiments further demonstrate that LVLMs achieve improved performance when provided exclusively with question-relevant visual tokens, compared to a mixture of relevant and irrelevant tokens. As shown in Figure 2, the model’s performance degrades as the proportion of irrele-vant tokens increases—showing the highest accuracy when using tokens from the ground-truth image region and the lowest when using tokens from all image regions indiscrim-inately. This selective focus can be highly efficient, as rele-vant regions can be processed with fewer tokens. Thus, as illustrated in Figure 1(b), this paper propose a novel two-stage approach, PinPoint. This method first iden-tifies instruction-relevant image regions and generates the fine-grained visual features required for the given instruc-tion through visual refinement, yielding a compact set of tokens that is richer in answer-relevant information. The resulting instruction-relevant tokens are then passed to the LLM for final reasoning. This is achieved through a sim-ple yet effective module, which employs learnable guidance queries to accurately localize instruction-relevant regions based on both visual input and textual instructions. Our proposed method is evaluated on four challeng-ing, information-rich VQA benchmarks: InfographicVQA (InfoVQA) [28], MultiPageDocVQA (MPDocVQA) [33], SinglePageDocVQA (SPDocVQA) [27], and GQA [13]. For these datasets, ground-truth instruction-relevant regions were additionally curated. Unlike existing benchmarks [31], which typically annotate only a single bounding box con-taining the final answer, our annotations include multiple bounding boxes that collectively capture the necessary sup-porting elements. This provides richer contextual grounding to facilitate more robust reasoning and answer generation. These datasets will be made publicly available. Our contri-butions are as follows: • We propose PinPoint, a method that effectively identifies instruction-relevant regions and applies region refinement to provide richer visual information to the LLM, while significantly reducing the number of visual tokens. • We provide a dataset that includes not only the ground-truth answer regions but also bounding boxes for sur-rounding elements necessary for answering the question, along with an automated pipeline for generating them. • PinPoint outperforms existing methods in accuracy while requiring significantly fewer computational resources, as demonstrated on InfoVQA, SPDocVQA, MPDocVQA, and GQA benchmarks—and conduct experiments on LLaVA-NeXT and Qwen2-VL. 
+
+## 2. Related Work 
+
+2.1. Large Vision-Language Models (LVLM) 
+
+Recently, various LVLM models have adopted Vision Transformers (ViTs) [8] with increased input sizes to bet-ter capture fine-grained visual information [1, 6, 19]. How-ever, recent models have emerged to better handle high-resolution and distorted-aspect-ratio images by dividing them into ratio-preserving patches and independently ap-plying vision encoders to each, thereby generating more vi-sual tokens. LLaVA-1.5 [22] was proposed to handle in-put images up to 448×448 without resizing, using only a 224×224 visual encoder. Subsequently, various mod-els [5, 11, 21] have adopted adaptive modules that divide images into multiple patches based on pre-defined aspect ratios, enabling the processing of higher-resolution inputs. However, as the number of visual tokens increases, the com-putational cost grows significantly and greater reasoning ca-31901 ViT &Proj. LLM 
+
+> Cropping Instruction
+
+Region Selection Region Refinement   
+
+> Instruction-Region Contrastive Alignment
+> MLP Instruction ……………….. Similarity …
+> Region-level visual feature
+> Region-level visual feature Sliding Window SHW
+> Region-level Feature Extraction
+> ViT &Proj.
+> MLP Adaptive Top-k
+> Region selection
+> The statue of liberty
+> S
+> “What symbol represents American identity?”
+> len: 3043 len: 1604
+
+Figure 3. An overview of the proposed PinPoint architecture, which comprises two main stages: (1) Region Selection and (2) Region Refinement. Given a user instruction (e.g., “What symbol represents American identity?”), the Region Selection stage identifies adaptive top-k instruction-relevant image regions (e.g., areas surrounding the Statue of Liberty) using region-level feature extraction via a sliding window approach. The Region Refinement stage then further processes these regions to extract fine-grained visual tokens, which are subsequently fed into a large language model (LLM) to generate the final answer (e.g., “The statue of liberty”). 
+
+pacity is required. Our proposed model, PinPoint , focuses only on specific regions, enabling it to capture detailed in-formation with a small number of tokens. 
+
+2.2. Efficiency of Token Usage 
+
+Early efforts to improve the efficiency of Large Vision-Language Models (LVLMs) leveraged feature aggregation via learnable queries and cross-attention mechanisms [20, 24]. However, these approaches typically aggregated vi-sual features without explicit guidance from the given in-struction. Although models such as InstructBLIP [7] incor-porated instruction-aware aggregation, the resulting repre-sentations often remain susceptible to noise introduced by instruction-irrelevant image regions. Another line of work focuses on token pruning [4, 12, 14, 30, 36, 40], which aims to reduce computation by estimat-ing token importance using attention scores from the LLM’s decoding layers and discarding low-scoring tokens—often at specific layers or across layer groups. However, in com-plex scenarios, attention distributions can be inaccurate or unstable, leading to hallucinations. Pruning based on such flawed attention maps risks removing semantically crucial visual tokens, thereby impairing its reasoning capabilities. This limitation is especially problematic in tasks demanding fine-grained perception, where the removal of even a single relevant visual token can significantly degrade performance. In contrast to pruning methods that rely on potentially unstable attention maps, some approaches attempt to iden-tify relevant regions through repeated interaction with the LLM [35, 39]. While more precise, such methods are com-putationally intensive. PinPoint offers a balanced solution, using a lightweight query to efficiently identify instruction-relevant areas without the need for iterative decoding. 
+
+## 3. Method 
+
+We introduce PinPoint, a novel method designed to ef-fectively generate instruction-relevant visual tokens. Pin-Point preserves fine-grained, context-aware visual informa-tion from a large pool of tokens derived from the entire in-put image, thereby improving both computational efficiency and reasoning accuracy. As illustrated in Figure 3, our ap-proach consists of two key stages: (i) Region Selection, ex-tracts coarse, region-level visual representations from the entire image. It then learns an alignment between these rep-resentations and the textual instruction to identify the most relevant regions; and (ii) Region Refinement, which extracts fine-grained visual contexts by refining the selected regions and encoding non-contextualized visual tokens. The result-ing visual tokens are subsequently fed into an LLM along with the textual instruction to generate the final verdict. 31902 3.1. Region-Level Feature Extraction 
+
+Accurate image understanding requires capturing contex-tual relationships, an aspect often missed by token-level comparisons. To address this, comparisons are performed at the region-level rather than the token-level. This approach enables us to work with more contextually rich visual fea-tures that align better with the textual instructions. To effectively compare with the instruction information, the visual token representations are used immediately be-fore they enter the LLM—i.e., after the pretrained Vision Transformer (ViT) [8] and the projection layer, yielding 
+
+V ∈ RT ×d, where T is the total number of visual tokens and  d is the token embedding dimension. Building on this representation, the visual tokens are first reshaped into a 2D spatial grid and apply a sliding window of size  W × H with stride  S is applied over the token map. For  ith  window, all visual tokens within the window are col-lected and concatenated to form a region-level representa-tion,  Ri ∈ RW ×H×d, which is the set of visual tokens in the  ith  region. Applying the sliding window across the entire token grid yields a collection of region-level token sets,  R = {Ri}Nr
+
+> i=1
+
+,where  Nr is the total number of regions obtained from the sliding operation, which is input-dependent. In parallel, the input text is tokenized using byte pair encoding (BPE) [29] and then embedded to form the text embedding  T ∈ RM ×d,where  M is the number of text tokens. 
+
+3.2. Instruction-Region Alignment 
+
+Directly comparing the visual and textual features obtained above faces two fundamental challenges: first, decoder-only language models do not include a CLS token to aggregate overall semantic context; second, BPE-produced [29] sub-word units tokenization are not aligned with the visual fea-ture space. To alleviate this problem, a module is designed to align visual and textual features, highlight query-relevant image regions, and determine which areas to focus on. We utilize learnable guidance queries  E =
+
+{E1, E 2, . . . , E K } ∈ RK×d as a common feature space to bridge visual and textual modalities, where  K is the number of learnable queries. These tokens interact with both modalities to extract modality-aware representations. To further facilitate the alignment between two modalities, region-level visual features  Ri and textual features  T are processed by two simple MLP layers, resulting in  R′ 
+
+> i
+
+and 
+
+T′, respectively. To obtain visual-aware representation grounded in the shared tokens, a scaled dot-product attention is applied be-tween  E and  ith  region visual features  R′
+
+> i
+
+, resulting in 
+
+Evi ∈ RK×d as follows: Instruction    
+
+> Positive Region Negative Region
+> Instruction
+> .. .. ..
+> Figure 4. Illustration for intra-image contrastive loss. Region fea-tures required to answer the given instruction are treated as pos-itives, while all other regions are treated as negatives. The loss function pulls the positive pair (Et, E v
+> pos )closer in the embedding space, while pushing away the negative pairs (Et, E v
+> neg ,i ).
+
+Avi = softmax 
+
+ E R′ 
+
+> i⊤
+
+√dk
+
+
+
+, At = softmax 
+
+ E T′ ⊤ 
+
+√dk
+
+
+
+(1) 
+
+Evi = Avi · R′
+
+> i
+
+, Et = At · T′, (2) where  dk is the scaling factor. Similarly, the interaction be-tween the learnable queries  E and the textual features  T′
+
+yields the text-aware representation  Et ∈ RK×d through the same mechanism. 
+
+3.3. Selecting and Refining Instruction-Relevant Regions 
+
+Region Selection. The aligned text features from Sec. 3.2 are leveraged to identify instruction-relevant image regions. All candidate regions are ranked by their feature similar-ity to the instruction (i.e., cosine similarity between  Evi and 
+
+Et), then the top-ranked regions are adaptively selected un-til their enclosing region exceeds a predefined ratio r of the total image area. 
+
+Region Refinement. The initial visual tokens from ViT [8] are often contaminated by irrelevant image areas due to global self-attention. To address this, only the regions selected in the previous step are re-encoded. This refine-ment re-encodes these tokens in isolation, stripping away the irrelevant global context. The result is a denser, more informative, and significantly smaller set of visual tokens, which is both computationally efficient and more effective for downstream reasoning. 
+
+3.4. Training with Contrastive Loss 
+
+To enable effective alignment of visual and textual features, two contrastive learning objectives are introduced: (i) an 
+
+inter-modal contrastive loss to align representations be-tween modalities, and (ii) an intra-image contrastive loss 31903 D9C4B0 
+
+> Bbox Grounding Pipeline
+
+PinPoint     
+
+> Q: Which one is the richest race in the world?
+> A: The Melbourne Cup
+> Is Text Exists in OCR? yes
+> once
+> multiple
+> : Manual Self-Annotation
+> no
+> D9C4B0
+> Answer Bbox
+> Q: Which one is the richest race in the world?
+> A: The Melbourne Cup
+> LLM
+> Advanced VLM
+> Evidence Bbox
+> Q: What should be the length of the penalty throw line in handball?
+> GT Answer : 7m
+> Q: For headings on web which type of font is mostly used?
+> GT Answer : Sans serif
+
+(a) (b) Figure 5. (a) Built upon existing VQA benchmarks, such as InfoVQA [28], SPDocVQA [27], and MPDocVQA [33], we construct a new dataset using a pipeline that provides annotations of instruction-relevant regions likely to contain answers and supporting evidence. (b) Examples of the annotated regions. More examples are available in the supplemental material. 
+
+to better separate instruction-relevant regions from irrele-vant ones. To define the samples for these losses, positive and neg-ative regions are first identified based on the instruction and its ground truth (GT) region. The region obtained from the sliding window that is closest to the center of the GT region is treated as the positive sample, denoted Ev
+
+> pos
+
+. Since the GT region (especially for Lintra ) may span multiple regions, only those samples from answer-irrelevant regions are con-sidered as negative samples, denoted Ev
+
+> neg
+
+.Our first objective, the inter-modal contrastive loss, ap-plies a symmetric loss to align visual and textual represen-tations. It associates textual features Et with paired positive region features Ev
+
+> pos
+
+, while separating them from unpaired samples in the batch: 
+
+L v → t = − log exp  sim (Ev
+
+> pos
+
+, E t)/τ P
+
+> ˆEt
+
+exp 
+
+
+
+sim (Ev
+
+> pos
+
+, ˆEt)/τ 
+
+ (3) 
+
+L t → v = − log exp  sim (Ev
+
+> pos
+
+, E t)/τ P
+
+> ˆEv
+> pos
+
+exp 
+
+
+
+sim ( ˆEv
+
+> pos
+
+, E t)/τ 
+
+ , (4) 
+
+Linter = L v → t + L t → v , (5) where ˆEt and ˆEv 
+
+> pos
+
+denote text and visual features from un-paired (in-batch) samples, serving as negative examples for this specific loss. Our second objective, the intra-image contrastive loss, leverages the fact that only a subset of image regions is rel-evant. It pushes the instruction Et closer to the positive re-gion Ev 
+
+> pos
+
+and further from the irrelevant (negative) regions 
+
+Ev 
+
+> neg
+
+within the same image: 
+
+Lintra = − log exp  sim (Et, E v
+
+> pos
+
+)/τ P
+
+> Ev
+> neg
+
+exp  sim (Et, E v
+
+> neg
+
+)/τ  . (6) The final training objective combines these two losses: 
+
+Ltotal = Linter + λLintra , (7) To optimize this objective, we train only the learnable queries and two MLP layers using these contrastive strate-gies, while freezing all other components, including the LLM, vision encoder, and projector. The proposed strategies effectively align the instruction with its corresponding image regions in the common feature space, promoting the selection of the instruction-relevant re-gion through the feature similarity. 
+
+## 4. PinPoint Dataset 
+
+To enable the model to focus on answer-relevant content, it is essential to define the spatial regions associated with cor-rect answers. Although previous studies [31] have proposed datasets that annotate the bounding box where the answer is located, reasoning over the answer often requires more than just the answer element itself. In many cases, multiple sur-rounding or supporting elements are necessary to infer the correct answer. Therefore, we provide not only the bound-ing box for the answer element, but also bounding boxes for the supporting elements required for reasoning, as well as a unified bounding box that encompasses all of them. Additionally, VLMs still exhibit limited reasoning capa-bilities on complex images, making their outputs unreliable. As shown in Figure 5 (a), to address this issue, we pro-pose a pipeline for generating high-quality bounding boxes. This pipeline leverages model selection tailored to differ-ent data types, enabling the creation of accurate datasets with minimal human effort. All details of the dataset gener-ation pipeline, including the characteristics of the generated datasets and the prompts used, are provided in the supple-mental material (see examples in Figure 5 (b)). 31904 Table 1. Quantitative comparison with state-of-the-art methods on VQA benchmarks: InfoVQA [28], SPDocVQA [27], MPDocVQA [33], and GQA [13]. We report Average Normalized Levenshtein Similarity (ANLS) scores, TFLOPs, and latency demonstrating that our pro-posed method consistently outperforms existing approaches while utilizing a comparable number of visual tokens. For reference, we also include results from a vanilla model that does not apply any token reduction strategy.                                                                                                                                  
+
+> Model Method InfoVQA SPDocVQA MPDocVQA GQA Latency (ms) ANLS ↑FLOPs(T) (%) ↓ANLS ↑FLOPs(T) (%) ↓ANLS ↑FLOPs(T) (%) ↓Acc ↑FLOPs(T) (%) ↓
+> LLaVA -NeXT-7B Vanilla [19] 0.2552 38.98 (100.0%) 0.6628 51.68 (100.0%) 0.3758 50.01 (100.0%) 0.7598 30.39 (100.0%) 569.5 Random sampling 0.2387 24.62 (63.2%) 0.4888 27.70 (53.6%) 0.2988 26.66 (53.3%) 0.7484 19.26 (63.4%) 360.7 ToMe [3] 0.1975 26.67 (68.4%) 0.3215 39.41 (76.3%) 0.2135 38.32 (56.6%) 0.7293 19.10 (62.9%) 315.1 FastV [4] 0.2306 26.22 (67.3%) 0.6099 28.10 (54.4%) 0.3523 29.31 (58.6%) 0.7478 19.23 (65.9%) 386.0 PDrop [36] 0.2335 26.00 (66.7%) 0.5507 26.93 (52.1%) 0.3637 30.82 (61.6%) 0.7436 20.33 (66.9%) 392.0 SparseVLM [40] 0.2428 27.45 (70.4%) 0.5726 32.63 (63.1%) 0.3087 31.62 (63.2%) 0.7449 17.85 (58.7%) 471.1
+> PinPoint (Ours) 0.3024 25.48 (65.3%) 0.6472 28.44 (55.0%) 0.3866 28.28 (56.5%) 0.7608 17.96 (59.1%) 381.6 Qwen2 -VL-7B Vanilla [34] 0.7399 51.98 (100%) 0.9359 73.07 (100%) 0.7775 55.00 (100.0%) 0.7687 40.84 (100.0%) 907.4 Random sampling 0.5345 29.37 (56.5%) 0.8914 46.48 (63.6%) 0.5651 31.04 (56.4%) 0.7053 20.12 (49.3%) 530.4 FastV [4] 0.5130 31.69 (61.0%) 0.8106 44.43 (60.8%) 0.5561 33.51 (60.9%) 0.7180 19.59 (48.0%) 532.7 PDrop [36] 0.4506 32.70 (62.9%) 0.6848 45.85 (62.8%) 0.3433 29.30 (53.3%) 0.5548 20.23 (49.5%) 500.1
+> PinPoint (Ours) 0.7140 28.88 (55.5%) 0.8977 32.29 (44.2%) 0.6723 29.31 (53.3%) 0.7624 19.32 (47.3%) 555.5
+
+## 5. Experiments 
+
+5.1. Datasets 
+
+To evaluate the effectiveness of our proposed method, we conduct experiments on four challenging Visual Ques-tion Answering (VQA) datasets: (i) InfoVQA [28], which comprises infographic images characterized by high infor-mation density, featuring densely packed textual and vi-sual elements. This dataset poses a significant challenge as it requires complex reasoning over fine-grained multi-modal information. (ii) SPDocVQA [27], which includes single-page documents and serves as a benchmark for document-level understanding and question answering. (iii) MPDocVQA [33], which consists of multi-page documents that include diverse content types such as tables, handwrit-ten notes, and diagrams, requiring cross-page reasoning. As LLaVA-NeXT [19] does not support multi-page inputs, we convert them into a single square-like image by concatenat-ing pages. (iv) GQA [13], which is a natural image VQA dataset designed to understand complex questions involv-ing spatial relationships, object attributes, and logical infer-ence. To train on answer-relevant regions, we used the pro-vided ground-truth data for GQA [13], while the remaining datasets were trained using data labeled according to Sec. 4 
+
+5.2. Implementation and Evaluation Details 
+
+Our method is evaluated on LLaVA-NeXT-Vicuna-7B [19] and Qwen2-VL-7B [34]. All comparisons utilize the default visual features generated by the respective models. Specifi-cally, for LLaVA-NeXT[19], only its high-resolution visual features are used. Consistent hyperparameters were used across all datasets. The window size was set to 10 × 10 ,the stride to 7, the target ratio r to 0.6, and K to 100. The models were trained for 5 epochs with a batch size of 32, a learning rate of 2e-5, and λ set to 0.5. To more precisely evaluate the accuracy of our method, the widely used Average Normalized Levenshtein Similar-ity (ANLS) [2] metric is adopted. ANLS measures how sim-ilar a predicted answer is to the ground truth by allowing minor differences, such as OCR or spelling errors. In ad-dition, FLOPs (Floating-Point Operations) and average la-tency in milliseconds are reported to assess computational efficiency, measuring the total computational cost from in-put processing to the generation of textual outputs. Our method is compared against two distinct categories of state-of-the-art approaches: (i) token reduction methods aimed at efficiency, such as ToMe [3], PyramidDrop [36], FastV [4], and SparseVLM [40], and (ii) region-focusing method aimed at improving accuracy, ViCrop [39], from which we adopt its rel-attention variant. We also compare against a random token sampling baseline. 
+
+5.3. Quantitative Analysis 
+
+Comparison to State-of-the-art Approaches. As illus-trated in Table 1, our model, PinPoint when applied to LLaVA-NeXT [19], achieves the best performance, consis-tently outperforming all competing methods. Moreover, on InfoVQA [19], MPDocVQA [33], and GQA [13], PinPoint even surpasses the vanilla model [19] that processes all vi-sual tokens. On InfoVQA [28], this corresponds to 18.5% higher accuracy with only 65.3% of the computational cost. On the same benchmark, PinPoint also outperforms Spar-seVLM [40], the strongest prior method, by 24.5% accu-racy while using 4.9% fewer FLOPs. Notably, this perfor-mance gap widens on more challenging, high-resolution, and information-dense images. 31905 Q: What is the % value of indigenous raw material in the current year?                 
+
+> Correct! A: Legislation
+> Q: People with what subjective preference say that the current law handles it well
+> A: 20.77% Correct!
+> Q: What vehicle is on the road?
+> PyramidDrop  A: Major polluters should pay for remediation Incorrect! A: 79.23% Incorrect! A: road Incorrect!
+> FastV
+> A: 28k Incorrect! A: 79.23% Incorrect! A: road Incorrect!
+> A: truck Correct!
+> PintPoint (Ours)
+
+Figure 6. A qualitative comparison among FastV [4], PyramidDrop [36], and our proposed PinPoint reveals distinct behavioral differences. While FastV [4] and PyramidDrop [36] tend to prune tokens within the answer-relevant regions—often leading to hallucinatory or seman-tically inconsistent responses—our PinPoint effectively identifies and preserves the answer-critical regions, thereby yielding more accurate and contextually grounded predictions. Note that red indicates the ground-truth answer regions, blue denotes the sliding windows selected by our method, and purple highlights the image areas pinpointed as most relevant to the predicted answer. Table 2. Performance Analysis of Focused Region Selection. PinPoint effectively selects and provides answer-relevant regions to the LLM, resulting in higher accuracy with fewer tokens compared to the vanilla baseline [19]. Conversely, ViCrop [39] introduces irrelevant regions that act as noise, causing performance degradation despite a high computational cost. 
+
+Model InfoVQA SPDocVQA MPDocVQA GQA 
+
+ANLS ↑ FLOPs(T) ↓ ANLS ↑ FLOPs(T) ↓ ANLS ↑ FLOPs(T) ↓ ANLS ↑ FLOPs(T) ↓
+
+Vanilla [19] 0.2552 38.98 (100.0%) 0.6628 51.68 (100.0%) 0.3758 50.01 (100.0%) 0.7598 30.39 (100%) ViCrop [39] 0.2547 147.39 (378.1%) 0.5941 168.71 (168.7%) 0.3661 171.86 (343.6%) 0.7497 137.58 (452.71%) 
+
+Ours 0.3024 25.48 (65.3%) 0.6472 28.44 (55.0%) 0.3866 28.28 (56.5%) 0.7608 17.96 (59.1%) 
+
+Ours + Global 0.3075 33.09 (84.9%) 0.6732 37.34 (72.3%) 0.3976 37.20 (74.4%) 0.7704 26.64 (87.7%) 
+
+Integrating PinPoint with Qwen2-VL [34] further val-idates our approach, yielding the highest performance among all competing methods. In contrast, FastV [4] and PyramidDrop [36] show substantial performance degrada-tion, indicating that retaining tokens based on intermediate layer attention weights is a flawed strategy that can lead to a severe drop in accuracy. 
+
+Comparison of Region-Focusing Methods. Table 2presents the performance results when focusing on query-relevant regions using LLaVA-NeXT [19]. In this analysis, ”Ours + Global” refers to a setting where the LLM receives both the re-encoded tokens from the refined regions (as in our standard approach) and the initial low-resolution visual tokens from the first encoding pass, which represent the global image context. Our method achieves superior performance compared to ViCrop [39]. Moreover, ”Ours + Global” consistently attains the highest performance across all datasets while maintaining substantial computational efficiency relative to the vanilla model [19]. ViCrop [39], in contrast, not only shows noticeable performance degradation compared to the vanilla baseline [19] but also incurs considerable compu-tational overhead due to its multiple VLM passes to iden-tify relevant regions and process additional tokens. These findings indicate that our model more effectively localizes instruction-relevant regions and produces accurate answers, while remaining computationally efficient. 31906 Table 3. Effect of the intra-image contrastive loss ( Lintra ). Including the Lintra loss component ( ✓) consistently improves both ANLS and Region Accuracy scores compared to the baseline (–) across all models and datasets.                                             
+
+> Model Lintra InfoVQA SPDocVQA MPDocVQA GQA
+> ANLS ↑Region Acc. ↑ANLS ↑Region Acc. ↑ANLS ↑Region Acc. ↑ANLS ↑Region Acc. ↑
+> LLaVA -NeXT-7B –0.3011 82% 0.6465 96% 0.3811 85% 0.7465 93%
+> ✓0.3024 84% 0.6472 98% 0.3866 87% 0.7608 98% Qwen2 -VL-7B –0.7010 92% 0.8799 96% 0.6595 90% 0.7600 97%
+> ✓0.7140 95% 0.8977 98% 0.6723 94% 0.7624 98%
+
+Table 4. Effect of Region Refinement Module. By capturing more fine-grained and discriminative visual cues, Region Refinement allows the model to significantly outperform the baseline.                       
+
+> Region Refinement InfoVQA SPDocVQA MPDocVQA GQA
+> ANLS Region Acc. ANLS Region Acc. ANLS Region Acc. ANLS Region Acc. –0.2603 84% 0.6230 98% 0.3403 87% 0.7484 98%
+> ✓0.3024 0.6472 0.3866 0.7608
+
+5.4. Qualitative Analysis 
+
+We provide a qualitative comparison among FastV [4], PyramidDrop [36], and our proposed PinPoint in Fig-ure 6 for intuitive understanding. PyramidDrop [36] and FastV [4] frequently prune tokens within the answer-relevant regions—often resulting in hallucinatory or seman-tically inconsistent responses. In contrast, our method effec-tively localizes instruction-relevant regions. These results confirm that PinPoint successfully selects regions that are semantically aligned with the instruction, thereby enabling the model to generate accurate answers aligned with visual evidence. 
+
+5.5. Efficiency of PinPoint in Training 
+
+PinPoint does not involve fine-tuning or backpropagation through the LLM. Instead, it operates solely on the visual features extracted from the frozen vision encoder and pro-jector by applying a lightweight MLP and attention oper-ations with a set of learnable guidance query tokens. This design enables highly efficient training while achieving per-formance that is competitive with, or even superior to, base-line models. We detail the training configuration for LLaVA-NeXT [19]. As shown in Table 5, the total number of train-able parameters accounts for 1.4% of the entire model. When training on the InfoVQA [28] dataset, the model con-verges in 3 epochs with a batch size of 32, requiring a total of 1.33 GPU hours for the entire training run. All experi-ments were performed on two NVIDIA A100 GPUs. 
+
+5.6. Ablation Studies 
+
+Effectiveness of Intra-Image Contrastive Loss. To eval-uate the impact of the intra-image contrastive loss ( Lintra ), we conduct an ablation study comparing variants of our model with and without this loss term across VQA bench-marks. As shown in Table 3, the inclusion of Lintra con-tributes significantly to performance, yielding the best re-
+
+Table 5. Parameter Efficiency of PinPoint. The table details the number of trainable parameters (our PinPoint module) relative to the total parameters of the frozen base models. In both cases, the trainable parameters constitute less than 1.5% of the entire model, highlighting the high efficiency of our method.       
+
+> Model Trainable Params Percent of Total
+> LLaVA-NeXT-7B [19] 99.4 M 1.40% Qwen2-VL-7B [34] 72.6 M 0.86%
+
+sults in accurately identifying instruction-relevant image re-gions and thereby enabling accurate answer generation. 
+
+Effectiveness of Region Refinement. To evaluate the ef-fectiveness of the Region Refinement stage, we conduct an ablation study on LLaVA-NeXT [19], comparing our method with a variant that uses only the initially encoded (and potentially contaminated) region tokens. As shown in Table 4, the model with Region Refinement substantially outperforms the variant relying solely on the initial visual tokens extracted from the first vision-encoder pass. This demonstrates that Region Refinement enables the model to recover more fine-grained and discriminative visual cues, ultimately leading to improved answer accuracy. 
+
+## 6. Conclusion 
+
+This paper proposes PinPoint, a novel model for instruction-relevant visual token selection and refinement. This ap-proach first identifies instruction-relevant image regions and then refines these regions to extract fine-grained visual to-kens. To evaluate the effectiveness of our model, we con-struct a new dataset built upon existing VQA benchmarks annotated with instruction-relevant regions likely to con-tain answers or supporting evidence. Using this dataset, Pin-Point is compared against state-of-the-art methods on chal-lenging VQA benchmarks, demonstrating superior perfor-mance across all tasks. 31907 Acknowledgement 
+
+This work was the result of project supported by KT(Korea Telecom) - Korea University AICT R&D Cener. This work was partly supported by Institute of Information & communications Technology Planning & Evalua-tion(IITP) under the Leading Generative AI Human Resources Development(IITP-2025-RS-2024-00397085, 10%) grant, the artificial intelligence star fellowship support program to nurture the best talents (IITP-2025-RS-2025-02304828, 30%) grant, and ITRC(Information Technology Research Center) grant (IITP-2025-RS-2022-00156295, 10%) funded by the Korea government(MSIT). 
+
+## References 
+
+[1] Jinze Bai, Shuai Bai, Yunfei Chu, Zeyu Cui, Kai Dang, Xiaodong Deng, Yang Fan, Wenbin Ge, Yu Han, Fei Huang, et al. Qwen technical report. arXiv preprint arXiv:2309.16609 , 2023. 2 [2] Ali Furkan Biten, Ruben Tito, Andres Mafla, Lluis Gomez, Marc ¸al Rusinol, Ernest Valveny, CV Jawahar, and Dimosthe-nis Karatzas. Scene text visual question answering. In ICCV ,2019. 6 [3] Daniel Bolya, Cheng-Yang Fu, Xiaoliang Dai, Peizhao Zhang, Christoph Feichtenhofer, and Judy Hoffman. Token merging: Your vit but faster. In ICLR , 2023. 6 [4] Liang Chen, Haozhe Zhao, Tianyu Liu, Shuai Bai, Junyang Lin, Chang Zhou, and Baobao Chang. An image is worth 1/2 tokens after layer 2: Plug-and-play inference acceleration for large vision-language models. In ECCV , 2024. 2, 3, 6, 7, 8 [5] Zhe Chen, Weiyun Wang, Hao Tian, Shenglong Ye, Zhang-wei Gao, Erfei Cui, Wenwen Tong, Kongzhi Hu, Jiapeng Luo, Zheng Ma, et al. How far are we to gpt-4v? closing the gap to commercial multimodal models with open-source suites. Sci. China Inf. Sci. , 2024. 2 [6] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, et al. Internvl: Scaling up vision foundation mod-els and aligning for generic visual-linguistic tasks. In CVPR ,2024. 2 [7] Wenliang Dai, Junnan Li, Dongxu Li, Anthony Meng Huat Tiong, Junqi Zhao, Weisheng Wang, Boyang Li, Pascale Fung, and Steven Hoi. Instructblip: towards general-purpose vision-language models with instruction tuning. In NeurIPS ,pages 49250–49267, 2023. 3 [8] Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov, Dirk Weissenborn, Xiaohua Zhai, Thomas Unterthiner, Mostafa Dehghani, Matthias Minderer, Georg Heigold, Syl-vain Gelly, et al. An image is worth 16x16 words: Trans-formers for image recognition at scale. In ICLR , 2021. 2, 4[9] Yash Goyal, Tejas Khot, Douglas Summers-Stay, Dhruv Ba-tra, and Devi Parikh. Making the v in vqa matter: Elevating the role of image understanding in visual question answer-ing. In CVPR , pages 6325–6334. IEEE Computer Society, 2017. 1 [10] Martin Handford. Where’s Wally? Walker Books, United Kingdom, 1987. US editions published by Little, Brown and later Candlewick Press. Media type: Print (hardback). 2 [11] Anwen Hu, Haiyang Xu, Jiabo Ye, Ming Yan, Liang Zhang, Bo Zhang, Ji Zhang, Qin Jin, Fei Huang, and Jingren Zhou. mplug-docowl 1.5: Unified structure learning for ocr-free document understanding. In EMNLP(Findings) , 2024. 2 [12] Kai Huang, Hao Zou, Ye Xi, BoChen Wang, Zhen Xie, and Liang Yu. Ivtp: Instruction-guided visual token pruning for large vision-language models. In ECCV , 2024. 3 [13] Drew A Hudson and Christopher D Manning. Gqa: A new dataset for real-world visual reasoning and compositional question answering. In CVPR , pages 6700–6709, 2019. 2, 6 [14] Cao Jianjian, Ye Peng, Li Shengze, Yu Chong, Tang Yan-song, Lu Jiwen, and Chen Tao. Madtp: Multimodal alignment-guided dynamic token pruning for accelerating vision-language transformer. CVPR , 2024. 3 [15] Mingi Jung, Saehyung Lee, Eunji Kim, and Sungroh Yoon. Visual attention never fades: Selective progressive attention recalibration for detailed image captioning in multimodal large language models. In ICML , 2025. 2 [16] Seil Kang, Jinyeong Kim, Junhyeok Kim, and Seong Jae Hwang. See what you are told: Visual attention sink in large multimodal models. In ICLR , 2025. 2 [17] Jungbeom Lee, Sungjin Lee, Jinseok Nam, Seunghak Yu, Jaeyoung Do, and Tara Taghavi. Weakly supervised refer-ring image segmentation with intra-chunk and inter-chunk consistency. In ICCV , pages 21870–21881, 2023. 1 [18] Jungbeom Lee, Sanghyuk Chun, and Sangdoo Yun. Toward interactive regional understanding in vision-large language models. In NAACL , pages 6416–6429, 2024. 1 [19] Feng Li, Renrui Zhang, Hao Zhang, Yuanhan Zhang, Bo Li, Wei Li, Zejun Ma, and Chunyuan Li. Llava-next-interleave: Tackling multi-image, video, and 3d in large multimodal models. arXiv preprint arXiv:2407.07895 , 2024. 2, 6, 7, 8[20] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi. Blip-2: bootstrapping language-image pre-training with frozen image encoders and large language models. In ICML ,2023. 3 [21] Zhang Li, Biao Yang, Qiang Liu, Zhiyin Ma, Shuo Zhang, Jingxu Yang, Yabo Sun, Yuliang Liu, and Xiang Bai. Mon-key: Image resolution and text label are important things for large multi-modal models. In CVPR , 2024. 2 [22] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In CVPR ,2024. 2 [23] Shi Liu, Kecheng Zheng, and Wei Chen. Paying more atten-tion to image: A training-free method for alleviating halluci-nation in lvlms. In ECCV , pages 125–140. Springer, 2024. 2[24] Yuliang Liu, Biao Yang, Qiang Liu, Zhang Li, Zhiyin Ma, Shuo Zhang, and Xiang Bai. Textmonkey: An ocr-free large multimodal model for understanding document. CoRR ,2024. 3 [25] Muhammad Maaz, Hanoona Rasheed, Salman Khan, and Fa-had Shahbaz Khan. Video-chatgpt: Towards detailed video 31908 understanding via large vision and language models. In ACL ,2024. 1 [26] Ahmed Masry, Xuan Long Do, Jia Qing Tan, Shafiq Joty, and Enamul Hoque. Chartqa: A benchmark for question answer-ing about charts with visual and logical reasoning. In Find-ings of the association for computational linguistics: ACL 2022 , pages 2263–2279, 2022. 1 [27] Minesh Mathew, Dimosthenis Karatzas, and CV Jawahar. Docvqa: A dataset for vqa on document images. In IEEE ,2021. 2, 5, 6 [28] Minesh Mathew, Viraj Bagal, Rub` en Tito, Dimosthenis Karatzas, Ernest Valveny, and CV Jawahar. Infographicvqa. In Proceedings of the IEEE/CVF Winter Conference on Ap-plications of Computer Vision , 2022. 2, 5, 6, 8 [29] Rico Sennrich, Barry Haddow, and Alexandra Birch. Neural machine translation of rare words with subword units. In 
+
+ACL , 2016. 4 [30] Yuzhang Shang, Mu Cai, Bingxin Xu, Yong Jae Lee, and Yan Yan. Llava-prumerge: Adaptive token reduction for efficient large multimodal models. In ICCV , 2025. 3 [31] Hao Shao, Shengju Qian, Han Xiao, Guanglu Song, Zhuofan Zong, Letian Wang, Yu Liu, and Hongsheng Li. Visual cot: Advancing multi-modal language models with a comprehen-sive dataset and benchmark for chain-of-thought reasoning. In NeurIPS , 2024. 2, 5 [32] Amanpreet Singh, Vivek Natarajan, Meet Shah, Yu Jiang, Xinlei Chen, Dhruv Batra, Devi Parikh, and Marcus Rohrbach. Towards vqa models that can read. In CVPR ,2019. 1 [33] Rub` en Tito, Dimosthenis Karatzas, and Ernest Valveny. Hi-erarchical multimodal transformers for multipage docvqa. 
+
+Pattern Recognition , 2023. 2, 5, 6 [34] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, et al. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution. arXiv preprint arXiv:2409.12191 , 2024. 6, 7, 8 [35] Penghao Wu and Saining Xie. V*: Guided visual search as a core mechanism in multimodal llms. In CVPR , pages 13084– 13094. IEEE, 2024. 3 [36] Long Xing, Qidong Huang, Xiaoyi Dong, Jiajie Lu, Pan Zhang, Yuhang Zang, Yuhang Cao, Conghui He, Jiaqi Wang, Feng Wu, et al. Pyramiddrop: Accelerating your large vision-language models via pyramid visual redundancy reduction. In CVPR , 2025. 2, 3, 6, 7, 8 [37] Weihao Ye, Qiong Wu, Wenhao Lin, and Yiyi Zhou. Fit and prune: Fast and training-free visual token pruning for multi-modal large language models. In AAAI , 2025. 2 [38] Hang Zhang, Xin Li, and Lidong Bing. Video-llama: An instruction-tuned audio-visual language model for video un-derstanding. In EMNLP (Demos) , 2023. 1 [39] Jiarui Zhang, Mahyar Khayatkhoei, Prateek Chhikara, and Filip Ilievski. Mllms know where to look: Training-free perception of small visual details with multimodal llms. In 
+
+ICLR , 2025. 3, 6, 7 [40] Yuan Zhang, Chun-Kai Fan, Junpeng Ma, Wenzhao Zheng, Tao Huang, Kuan Cheng, Denis Gudovskiy, Tomoyuki Okuno, Yohei Nakata, Kurt Keutzer, et al. Sparsevlm: Vi-sual token sparsification for efficient vision-language model inference. In ICML , 2025. 2, 3, 6 [41] Deyao Zhu, Jun Chen, Xiaoqian Shen, Xiang Li, and Mo-hamed Elhoseiny. Minigpt-4: Enhancing vision-language understanding with advanced large language models. In 
+
+ICLR , 2024. 1 31909

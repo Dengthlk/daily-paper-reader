@@ -1,0 +1,270 @@
+Title: UVU: Improving Multimodal Understanding via Vision-Language Unified Autoregressive Paradigm
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Kan_UVU_Improving_Multimodal_Understanding_via_Vision-Language_Unified_Autoregressive_Paradigm_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:50:44 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# UVU: Improving Multimodal Understanding via Vision-Language Unified Autoregressive Paradigm 
+
+# Zhehan Kan 1, 2, † Xinghua Jiang 2, † Yanlin Liu 1 Xiaochen Yang 4 Zhixiang Wei 2 Shifeng Liu 2
+
+# Yubo Zhu 3, 2 Qingmin Liao 1 Wenming Yang 1, # Xin Li 2, # Yinsong Liu 2 Deqiang Jiang 2 Xing Sun 21Tsinghua University 2Tencent Youtu Lab 3Nanjing University 4University of Glasgow               
+
+> †Equal contribution. Work done during Zhehan Kan’s internship at Tencent Youtu Lab.
+> #Corresponding author
+
+# Abstract 
+
+Despite remarkable advancements in multimodal large lan-guage models (MLLMs), their fine-grained visual under-standing is constrained by a primary reliance on sparse tex-tual supervision. Existing efforts to introduce visual super-vision typically do so during post-training, when visual rep-resentations have already been largely fixed, causing such signals to act mainly as auxiliary constraints rather than as a primary force for shaping perceptual features. In this paper, we aim to fundamentally reshape the model’s percep-tual backbone by incorporating vision supervision directly into the pre-training stage. We observe that pixel-level im-age patches and textual tokens naturally coexist in a shared, raw high-dimensional space characterized by an inherent input symmetry. Leveraging this insight, we propose UVU ,a novel vision-language unified autoregressive framework that eschews vector quantization. It uniquely employs con-tinuous visual encoding for lossless representation of vi-sual inputs and proposes a large-scale iterative hierarchical clustering algorithm to construct a pixel-level visual code-book, thereby extending the vocabulary for unified supervi-sion and enabling autoregressive generation of pixel-level image tokens alongside textual tokens. UVU effectively syn-ergizes pixel-level visual perception with semantic-level vi-sual understanding, internalizing visual reconstruction ca-pabilities and unlocking the facilitative role of visual su-pervision in enhancing understanding in the pre-training stage . Extensive experiments across multiple tasks demon-strate that MLLMs are capable of achieving superior mul-timodal understanding performance under the supervised learning paradigm of UVU. 
+
+# 1. Introduction 
+
+MLLMs have exhibited remarkable advancements in recent years, demonstrating strong, robust, and scalable perfor-mance across a diverse range of multimodal tasks and ap-
+
+Figure 1. Comparison between traditional AR+VQ architectures (left ), which suffer from visual input discretization, image-text loss gradient orthogonality, and external decoder reliance, and the proposed UVU framework ( right ), which employs continuous visual encoding and pixel-level visual codebooks to unify high-dimensional spaces, internalize visual reconstruction, and enhance multimodal understanding. 
+
+plications [1, 2, 4, 17]. Despite their impressive capabilities in general scenarios, MLLMs still encounter limitations in tasks requiring rich visual perception. In most existing ap-proaches, visual representations are primarily learned under text-centric supervision, making it difficult to provide direct and fine-grained visual guidance during training. Therefore, explicit visual supervision offers a more direct mechanism to inject such fine-grained perceptual signals. To this end, several studies have attempted to enhance the visual understanding capability of MLLMs by introduc-ing vision supervision into vision-language training. In the context of MLLM training, [16] incorporates visual super-vision through vision-text alignment, while [14, 15, 26, 27, 30] leverage visual supervision by predicting or reconstruct-ing image features produced by a vision tokenizer. How-ever, these methods mainly introduce visual supervision at the post-training stage, where the model’s visual representa-tions have already been largely shaped by earlier large-scale pre-training. As a result, the visual signal typically serves only as an auxiliary constraint for alignment or reconstruc-This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 26230 tion, rather than a primary force for reshaping fine-grained perceptual features, which limits its effectiveness. More-over, whether vision supervision can be effectively incor-porated into the pre-training stage to fundamentally shape visual representations remains largely unexplored. In this paper, we aim to fundamentally shape the model’s visual representations from the outset, thereby enhancing its core perceptual and understanding capabilities, by in-corporating explicit visual supervision into the pretraining stage. A natural way to realize such supervision is to intro-duce structured, fine-grained pixel-level visual targets that explicitly encode local perceptual information. In this re-gard, vector-quantized (VQ) visual tokens offer a robust and prevalent form of discrete supervision by transforming con-tinuous visual features into learnable symbolic units. By su-pervising these VQ tokens at the output stage of MLLMs, the model is inherently driven to preserve and reason over fine-grained visual details. We begin by investigating the limitations of directly employing pixel-level quantized to-kens as a supervisory signal, eg.VQVAE [25]. As illus-trated in the Figure 1 left, we identify three key issues: (i) Discretization of input visual features leading to informa-tion loss, particularly in high-level semantic details, thereby constraining the richness of continuous representations; (ii) The placement of visual reconstruction’s image tokens in post-VQ low-dimensional spaces, contrasted with language generation’s textual tokens in high-dimensional semantic spaces, resulting in orthogonality between image loss gradi-ents (emphasizing low-dimensional feature reconstruction) and text loss gradients (prioritizing high-dimensional se-mantic consistency), which induces conflicting optimiza-tion paths and impedes multimodal alignment and inte-gration; (iii) Dependence on external visual decoders for pixel-level visual reconstruction, externalizing visual recon-struction capabilities and fragmenting internal visual under-standing in MLLMs, thus preventing end-to-end learning. Nevertheless, we discover that pixel-level image patches and textual tokens coexist in raw high-dimensional spaces with inherent input symmetry. Furthermore, supervising vi-sual reconstruction’s image tokens in the pixel-level image patch space can naturally leverage this symmetry to elim-inate dependence on VQ encoders at the input and visual decoders at the output. Motivated by the aboved insight, we propose a novel vision-language unified autoregressive framework, UVU , as illustrated in the Figure 1 right, which eschews VQ alto-gether. At the input, it uniquely employs continuous visual encoding to preserve lossless representations. We introduce a large-scale iterative hierarchical clustering algorithm that, through iterative deduplication, hierarchical sampling, and clustering training, yields pixel-level image patch cluster centers with high coverage and precision. These centers serve as codewords to assemble a pixel-level visual code-book, extending the vocabulary for unified supervision and enabling autoregressive generation of pixel-level image to-kens alongside textual tokens. Our study adopts SigLIP-2 [24] as the visual encoder and Qwen-2.5 [19] as the LLM backbone, trained on 1.04 trillion tokens. UVU signifi-cantly mitigates orthogonality between image and text loss gradients, effectively synergizing pixel-level visual percep-tion with semantic-level visual understanding, internalizing visual reconstruction capabilities, markedly enhancing fine-grained visual perception, and unlocking the facilitative role of visual supervision in boosting understanding. Extensive experiments across multiple tasks demonstrate that MLLMs are capable of achieving superior multimodal understand-ing performance under the supervised learning paradigm of UVU. In summary, our contributions are as follows: • We demonstrate that end-to-end, unified vision-language supervision during pretraining can fundamentally bolster multimodal understanding. We propose UVU, a novel unified autoregressive framework that bypasses the tradi-tional dependence on VQ-based tokenization. By unify-ing visual and linguistic generation within a raw, high-dimensional latent space governed by input symmetry, UVU represents the successful realization of visual gener-ative supervision acting as a primary catalyst for enhanc-ing multimodal comprehension. • We analyze the causes of visual supervision impairing multimodal understanding performance in current vision-language unified autoregressive paradigms, attributing it to losses from input visual feature discretization, orthogo-nality conflicts in image-text loss gradients due to dimen-sional inconsistencies between visual and language gen-eration, and externalization of visual reconstruction capa-bilities from reliance on additional visual decoders. • We introduce a large-scale iterative hierarchical cluster-ing algorithm and construct a 200,000 size pixel-level vi-sual codebook, supporting direct usage, domain-specific fine-tuning, and continuous incremental optimization. • Our extensive experimental results demonstrate that the proposed UVU significantly elevates multimodal under-standing capabilities. 
+
+# 2. Related Work 
+
+2.1. Multimodal Understanding 
+
+To achieve multimodal understanding, MLLMs such as Seed1.5-VL, GLM-4.5, Qwen-VL, and InternVL [1, 4, 8, 17, 22] employ pre-trained visual encoders like CLIP or SigLIP [20, 32] to extract continuous visual features from images. These encoders leverage contrastive learning on image-text pairs to align visual and textual representations. The visual embeddings are then projected to align with lan-guage embeddings and fed into the LLM for text generation. 26231 However, this paradigm relies on text-dominant supervision during training, resulting in sparse learning of visual knowl-edge. 
+
+2.2. Visual Supervision in MLLMs 
+
+Recent research has explored incorporating visual supervi-sion into MLLMs to enhance their visual understanding ca-pabilities. One line of work introduces visual supervision via vision–text alignment [16], while another focuses on predicting or reconstructing image tokens produced by a vi-sion tokenizer [14, 15, 26, 27, 30]. Specifically, Li et al. [16] introduces visual supervision by enforcing alignment be-tween visual and textual representations during training. Wang et al. [27] introduce visual supervision by employing a Diffusion Transformer (DiT) to predict image features, us-ing the LLM’s output hidden states as the guiding condition. Yoon et al. [30] extract visual features from the intermediate layers of LLM and align them with those from Visual Foun-dation Models (VFMs) to provide direct visual supervision. Li et al. [15] facilitate the learning of more discriminative visual representations via masked image modeling (MIM) within the joint latent semantic space of the LLM. These paradigms predominantly impose visual supervi-sion during post-training, by which time the backbone’s visual representations have already been largely shaped through extensive pre-training. As a result, visual signals function mainly as external constraints or fine-tuning objec-tives, rather than as intrinsic drivers that can fundamentally reshape fine-grained perceptual representations. This limi-tation reduces their overall effectiveness. More importantly, it leaves a critical gap: the potential of vision-grounded su-pervision to guide the formation of visual features during the initial pre-training stage remains largely unexplored.   
+
+> Figure 2. The angle between image and text loss gradients over training steps. The AR+VQ baseline (green) consistently exceeds 90°, indicating orthogonal or opposing directions that hinder mul-timodal alignment, whereas our UVU (blue) maintains angles be-low 90°, enabling synergistic optimization.
+
+# 3. Why Does Visual Supervision Impair Multi-modal Understanding? 
+
+To investigate the impact of visual supervision on multi-modal understanding within existing AR + VQ frameworks, we construct an autoregressive framework that employs a cascaded VQVAE [25] as the visual encoder/decoder. As mentioned in Section 1, we observe three primary issues in this framework: 1) discretization of input visual features leading to visual information loss; 2) dimension misalign-ment dilemmas between low-dimensional visual generation and high-dimensional language generation; and 3) external-ization of visual reconstruction capabilities due to reliance on external visual decoders. We consider issues 1) and 3) as deterministic problems induced by structural design and focus on issue 2), analyzing the interaction between visual and linguistic modalities during training through the orthog-onality of gradients backpropagated from image and text losses. We quantify this orthogonality as the angle between the image and text loss gradients, formulated as: 
+
+cos θ = ∇i · ∇ t
+
+∥∇ i∥∥∇ t∥ , (1) where ∇i denotes the gradient from the image loss, ∇t de-notes the gradient from the text loss, and θ is the angle be-tween them. As illustrated in the Figure 2, the angle between the im-age and text loss gradients consistently exceeds or equals 90 degrees, indicating orthogonal or even opposing direc-tions that result in conflicting optimization paths: the image loss gradients prioritize low-level reconstruction while ne-glecting global semantics, whereas the text loss gradients promote linguistic coherence but fail to bridge cross-modal representation misalignments. This leads to shifts in visual attention and a degradation in multimodal understanding ca-pabilities. To address these issues, we propose the UVU framework, whose detailed design is elaborated in the sub-sequent sections. 
+
+# 4. Method 
+
+In this section, we will introduce our proposed UVU, in-cluding the construction of its unique pixel-level visual codebook and the novel Vision-Language Unified Autore-gressive framework. 
+
+4.1. Pixel-Level Visual Codebook 
+
+To optimize the impact of visual supervision on MLLMs, we eschew reliance on external image generation experts and instead internalize visual reconstruction capabilities within a unified vision-language autoregressive paradigm. Thus, the key challenge lies in constructing an effective visual codebook to extend the vocabulary. Unlike low-dimensional features quantized via VQ, we observe that 26232 Figure 3. Illustration of the large-scale iterative hierarchical clustering algorithm for constructing a pixel-level visual codebook from image patches . Featuring initial K-means clustering, duplicate removal, uniform sampling, incremental supersampling, and iterative refinement with caching for high coverage and precision.   
+
+> Figure 4. Illustration of the clustering visualization for four image token IDs. For each patch, the values on the right, from top to bottom, represent the image token ID and the distance to the cluster center, respectively.
+
+pixel-level image patches and textual tokens coexist in raw high-dimensional spaces with inherent input symme-try, providing a natural foundation for resolving gradient orthogonality issues arising from vision-language dimen-sional misalignment. Motivated by this, we propose clus-tering pixel-level image patches and utilizing the resulting cluster centers to build a pixel-level visual codebook. To balance inference latency in MLLMs with the fine-grained visual representational capacity of each codeword, we flatten 32 ×32 ×3 pixel-level image patches into a 3072-dimensional space as the codeword dimensionality in the pixel-level visual codebook. According to natural im-age manifold theory [33], natural images reside on low-dimensional manifolds rather than uniformly populating the high-dimensional pixel space. Specifically, among the 
+
+256 32 ×32 ×3 possible pixel combinations, visually lossless natural image patches occupy only approximately 210 po-tential variants based on manifold dimensionality analy-sis. Furthermore, considering the limited visual representa-tional capacity of low-resolution images, we focus on pre-cise visual perception for images at resolutions of 512 ×512 or higher, constructing a pixel-level visual codebook with 200K codewords. To quantify the quality of the pixel-level visual code-book, we introduce two metrics: Pixel Space Coverage (PSC) and Pixel Representation Precision (PRP), which evaluate and control codebook quality from complemen-tary dimensions. Given a pixel-level visual codebook C =
+
+{ck}Kk=1 (where ck ∈ R3072 is the k-th codeword and K =2 × 10 5), and a sample set P = {pi}N =10 7 
+
+> i=1
+
+(pi ∈ R3072 
+
+represents a reshaped image patch), the Pixel Space Cover-age is defined as the minimum of the maximum distances within each cluster divided by the number of active clus-ter centers (i.e., clusters with at least one assigned sample) in this clustering iteration, serving as a proxy for the code-book’s efficient span over the natural image manifold: PSC = min k=1 ,...,K (max pi∈S k ∥pi − ck∥2)
+
+Kactive 
+
+, (2) where Sk = {pi | k = arg min j ∥pi − cj ∥2} denotes the set of samples assigned to the k-th cluster, and Kactive =
+
+|{ k | |S k| > 0}| is the count of active clusters. The Pixel 26233 Representation Precision quantifies reconstruction accuracy on the sample set P = {pi}N =10 7 
+
+> i=1
+
+, where for each image patch pi, we assign it to the nearest codeword ˆpi = cki (with 
+
+ki = arg min k ∥pi − ck∥2) and compute the complement of the normalized mean squared error (MSE): PRP = 1 − 1
+
+M
+
+> M
+
+X
+
+> m=1
+
+∥ˆpm − pm∥22
+
+σ2max 
+
+, (3) where σ2max is the global maximum variance across the test set for normalization. Our objective is to maximize these metrics, ensuring broad coverage of the natural image space while achieving precise intra-cluster representations. The joint optimization target is formulated as: 
+
+max  
+
+> C
+
+(PSC + PRP ) . (4) To achieve this objective, we propose a large-scale iter-ative hierarchical clustering algorithm that optimizes cov-erage and precision through image patch deduplication, hi-erarchical sampling, and iterative filtering. The process is illustrated in the Figure 3. We begin by cropping 2 billion 32 ×32 ×3 image patches from 1 million images and reshap-ing them into 3072-dimensional feature vectors {pi}2×10 9 
+
+> i=1
+
+.Given that high-dimensional feature clustering relies solely on L2 distance metrics, it often struggles to distinguish patches with similar color distributions but distinct spatial configurations, leading to the loss of structural continuity. Furthermore, raw pixel vectors lack an explicit spatial in-ductive bias, causing the resulting codebook to capture iso-lated textures rather than coherent perceptual units. To re-solve this, we first apply sinusoidal positional encoding to the 3072-dimensional features to incorporate spatial posi-tional information: 
+
+pi[j] = pi[j] + 
+
+(
+
+sin   j
+
+> 10000 2j/d
+
+ for even j, 
+
+cos   j
+
+> 10000 2( j−1) /d
+
+ for odd j. (5) where d = 3072 is the dimensionality, and j indexes the dimension. To mitigate catastrophic shifts in clustering caused by duplicate image patches, we randomly initialize 200K cluster centers {c(0)  
+
+> k
+
+} and assign each feature to its nearest center: 
+
+ki = arg min  
+
+> k
+
+∥pi − c(0)  
+
+> k
+
+∥2. (6) Within each cluster, we compute distances di,k = ∥pi −
+
+ck∥2 (precise to five decimal places) and discard features with duplicate distances, retaining only unique samples for the initial K-means clustering: 
+
+min  
+
+> {ck}
+> N
+
+X
+
+> i=1
+
+∥pi − cki ∥22. (7) Upon obtaining the initial cluster centers, we incorpo-rate additional data into an iterative process: in each itera-tion, we sample 20 million image patches and assign them to the corresponding centers. We first compute the sample count |S k| for each cluster, filter out long-tail clusters where 
+
+|S k| < δ (and cache their centers and features), and for the remaining clusters, compute distances, discard duplicates, and maintain a global distance dictionary D = {dk,j } (j in-dexes unique distances within the cluster). We then perform hierarchical sampling on the effective distance distributions to ensure uniform distribution of training samples. The hier-archically sampled and long-tail filtered samples are cached until the accumulated sample size reaches α, at which point we re-cluster using the cached features to update the centers and refresh the distance dictionary. This process iterates un-til convergence, formulated as: 
+
+c(t+1)  
+
+> k
+
+= 1
+
+|S (t) 
+
+> k
+
+|
+
+X
+
+> pi∈S (t)
+> k
+
+pi, (8) where t denotes the iteration step, the visualization of the clustering results is illustrated in the Figure 4. This large-scale iterative hierarchical clustering algo-rithm is implemented based on Faiss [9], leveraging dis-tributed streaming computation for efficiency. Large-scale indexing slices the data and distributes it across sub-ranks for execution, synchronizing back to the main rank for uni-fied training, achieving high efficiency, low memory con-sumption, and scalability. Notably, this algorithm not only continuously optimizes the pixel space coverage and rep-resentation precision of the pixel-level visual codebook but also provides an incremental interface for ongoing refine-ment with new data samples. Moreover, it can be extended to domain-specific areas to deepen fine-grained representa-tions. 
+
+4.2. Vision-Language Unified Autoregressive 
+
+Building upon the pixel-level visual codebook constructed in the previous section, we extend the vocabulary to estab-lish the UVU framework, a unified autoregressive paradigm for vision and language. As illustrated in the Figure 5, tex-tual token sequences are transformed into textual embed-ding sequences via an embedding layer. Leveraging the in-herent input symmetry between pixel-level image patches and textual tokens in raw high-dimensional spaces, we elim-inate the need for discretization of input visual features and external visual decoders at the output. In the visual modal-ity, continuous visual features are extracted using SigLIP-2, projected through a projection layer, and seamlessly inte-grated with the textual embedding sequences without loss. These combined embeddings are then fed into a large lan-guage model (LLM) decoder for autoregressive next-token prediction, enabling the generation of both image tokens 26234 Figure 5. Overview of the UVU vision-language unified autoregressive framework. Continuous visual features from SigLIP-2 are projected and integrated with textual embeddings for autoregressive next-token prediction in an LM decoder, generating pixel-level image tokens indexed via a clustered codebook for lossless reconstruction, merging text and image modalities. 
+
+and text tokens. This process is formalized as: 
+
+L = 0 .5 ∗ L image + Ltext , (9) where Limage = − P 
+
+> i
+
+log P (timage  
+
+> i
+
+| t<i ) and Ltext =
+
+− P 
+
+> i
+
+log P (ttext  
+
+> i
+
+| t<i ), with timage  
+
+> i
+
+and ttext  
+
+> i
+
+representing the target image and text tokens at position i, conditioned on preceding tokens t<i .The output visual tokens, aligned with textual tokens, are indexed through the pixel-level visual codebook to corre-sponding pixel-level image patches. We observe that image tokens learned via this autoregressive approach inherently incorporate spatial information within the generated image patches and support dynamic resolution generation. Ana-lyzing the frequency distribution of tokens corresponding to 500 million image patches in the training data reveals a pronounced long-tail distribution. Through visualization, high-frequency image token IDs are found to typically cor-respond to low-degree-of-freedom background regions, in-troducing redundancy into the training process. To promote training diversity, we compute the reciprocal of frequencies from 5 billion image token ID samples as sampling prob-abilities, thereby equalizing learning probabilities across image token IDs and ensuring uniform learning of image patches. This strategy is formalized as: 
+
+pk = 1/f k
+
+PKj=1 1/f j
+
+, (10) where fk is the frequency of the k-th image token ID, and 
+
+K is the codebook size. During the pre-training phase, to maintain balance be-tween image and text tokens in supervised training, we ap-ply secondary random dynamic sampling to the image token IDs in each batch, ensuring equilibrated multimodal learn-ing: Image token ID b ∼ Uniform ({k | pk > τ b}), (11) where τb is a batch-specific threshold dynamically adjusted to balance token counts. In the subsequent supervised fine-tuning (SFT) phase, we discontinue loss supervision on im-age tokens to achieve more precise instruction comprehen-sion. 
+
+# 5. Experiment 
+
+5.1. Experimental Setup 
+
+Training Details. (1) Training Data: Throughout the entire training pipeline, encompassing both pre-training and post-training stages, we utilize a total of 1.04 tril-lion tokens sourced from open datasets including LLaVA-26235 OneVision [13], FineVision [28], Cauldron [11], and Cambrian-7M [23], as well as our proprietary dataset. These datasets encompass three modalities: Text-Only, Text-Image, and Text/Image Interleaved. (2) Model Com-ponents: We employ Qwen2.5-3B-Instruct as the language backbone and SigLIP2-so400m-patch16-naflex as the vi-sion encoder. (3) Codebook Construction: The code-book, comprising 200K entries, is derived from 2 billion 32 ×32 ×3 patches using our proposed hierarchical iterative clustering algorithm. (4) Training Setup: Training is con-ducted with a per-GPU batch size of 1 with sequence length 32K. We adopt the AdamW optimizer with a learning rate of 2e-5 and a warmup ratio of 0.01. 
+
+Evaluation Details. We evaluate the multimodal understanding performance of UVU on a diverse set of vision-centric vision-language benchmarks, including SEED-Bench [12], VisuLogic [29], MMStar [3], MME [5], CVBench-2D, CVBench-3D [23], VLMBlind [21], Re-fCOCO [31], LISA-Grounding [10], ScienceQA [18], BLINK [6], and HallusionBench [7]. 
+
+5.2. Ablation Study 
+
+Ablation Study on visual supervision . As shown in Ta-ble 1, we compare the performance of models trained un-der identical training data and experimental settings using without visual supervision, AR+VQ visual supervision, and our UVU approach. The results indicate that the AR+VQ scheme substantially degrades the model’s visual under-standing capabilities. In contrast, UVU enhances visual understanding, with particularly pronounced improvements on tasks requiring strong visual perception, such as the vi-sual grounding benchmark RefCOCO. This demonstrates the benefits that elevated visual perceptual abilities bring to overall visual comprehension.             
+
+> Method MMStar RefCOCO MMB
+> wo/visual supervision 52.9 85.6 74.3 AR+VQ 46.5 79.6 68.2
+> Ours 55 91.8 76.1 Table 1. Ablation study on different visual supervision.
+
+Ablation study on visual codebook size. To validate the impact of pixel-level visual codebook size, we evaluate PSC and PRP metrics, along with performance on visual un-derstanding benchmarks, under identical training data and experimental settings across varying codebook sizes. As shown in the Table 2, both PRP and understanding per-formance steadily improve with increasing codebook size, demonstrating that larger codebooks enhance fine-grained visual representation and reconstruction fidelity, which in turn drives gains in downstream test performance. This con-firms that PixelUnd effectively leverages visual supervision to boost understanding and that finer-grained supervision enables the model to acquire more precise visual percep-tion, thereby elevating multimodal understanding capabili-ties. Additionally, PSC remains stable across sizes, under-scoring the robustness of our large-scale iterative hierarchi-cal clustering algorithm. Given that 500K offers no sub-stantial gains over 200K, we select 200K as the final code-book size to balance reconstruction quality and inference efficiency.                     
+
+> codebook size MMB RefCOCO PSC PRP (%)
+> 50k 74.7 88.7 0.336 86.42 100k 75.2 90.1 0.344 91.26
+> 200k 76.1 91.8 0.341 95.63 500k 76.4 91.7 0.337 96.04 Table 2. Ablation study on visual codebook size.
+
+Ablation on large-scale iterative hierarchical cluster-ing algorithm As shown in the Table 3, we conduct abla-tion studies on two critical components of our pixel-level vi-sual codebook construction: positional encoding in the fea-ture dimension and the iterative hierarchical clustering algo-rithm. The results clearly demonstrate that each component contributes significantly to the overall performance, validat-ing their essential roles in achieving high-quality codebook representation and downstream multimodal understanding gains.                 
+
+> Method PSC PRP (%) RefCOCO MMB
+> K-means 0.014 70.14 81.0 66.3 + position encode 0.133 82.84 86.9 71.1
+> + iterative hierarchical clustering 0.341 95.63 91.8 76.1 Table 3. Ablation with different codebook construction methods.
+
+5.3. Qualitative Results 
+
+Reconstruction Results. As illustrated in Figure 6, we present comparisons between original images and their re-constructions generated during the training process. No-tably, UVU achieves reconstruction of visual details with-out relying on any external visual decoders. This outcome further validates the model’s ability to learn fine-grained visual knowledge, including perceptual and spatial under-standing, thereby significantly enhancing its overall visual understanding performance. 
+
+Visual Attention Map Analysis. As depicted in Fig-ure 7, we compare the visual attention heatmaps produced during model inference. It is evident that UVU’s attention is more precisely concentrated on semantically relevant re-gions compared to baselines, underscoring its superior fine-grained visual perception capabilities. 26236 Figure 6. Original images and their reconstructions by UVU. Each pair consists of the original image on the left and the reconstructed version on the right.                                                                                                                                             
+
+> Method # Params LLM Backbone SEEDB VisuLogic MMStar MME CVB2D CVB3D VLMBlind RefCOCO LISA ScienceQA BLINK HallusionB
+> Wo/Visual Supervision
+> Qwen2.5-VL 3B Qwen2.5 73.3 22.8 52.8 2141.7 71.1 71.9 34.6 84.1 57.4 79.2 46.9 64.5 GLM-4v 9B GLM-4 71.1 –54.8 2018.8 63.2 63.4 –––96.7 –45 InternVL2 2B InternLM2 70.9 18.7 49.8 1864.3 61.4 61.3 29.7 77.8 46.3 94.1 42.8 38 LLaVA-OV 7B Qwen2 75.4 25.3 56.7 2146.3 62.3 63.4 –78.1 47.4 86.6 46.1 47.5 DeepSeek-VL 7B DeepSeek-LLM 70.1 –40.5 1765.4 –––––80.9 40.9 34.5 ShareGPT4V 13B Vicuna-13B 70.6 –38.3 1914.9 –––––69.5 40.9 28.4 LLaVA-v1.5 13B Vicuna-13B 68.2 24.6 34.3 1780.8 53.1 53.3 –73.5 40.4 72.6 40.9 24.5 UVU* 3B Qwen2.5 73.1 24.3 52.9 2056.6 68.4 67.8 33.4 85.6 59.6 88.4 46.1 59.2
+> UVU(ours) 3B Qwen2.5 74.1 26.4 55.0 2201.9 73.0 76.6 38.8 91.8 71.7 91.3 52.8 66.6
+
+Table 4. Evaluation on multimodal understanding benchmarks. UVU* refers to the version without visual supervision. 
+
+Figure 7. Comparison of visual attention heatmaps under three paradigms : from left to right, without visual supervision, AR + VQ, and UVU (Ours). The query is ”How many [objects] are in the image?” with the specific objects (giraffes or dogs) indicated on the left of each example. 
+
+5.4. Quantitative Results 
+
+As shown in Table 4, we evaluate the multimodal under-standing capabilities of UVU on 12 authoritative multi-modal understanding datasets. Our observations are as fol-lows: (1) Relative to leading models trained solely with tex-tual supervision, UVU demonstrates substantial improve-ments, as exemplified by its performance over Qwen2.5-VL; (2) Benefiting from UVU’s robust capture and learning of fine-grained visual knowledge, it exhibits particularly outstanding results on tasks that emphasize visual per-ception , such as RefCOCO, LISA, CVBench, and BLINK, thereby validating its strong visual perceptual abilities. Fur-thermore, given UVU’s inherent image generation capabil-ities, we anticipate even greater enhancements in future it-erations through the incorporation of image generation data during training. 
+
+# 6. Conclusion 
+
+In this work, we observed that efforts to integrate visual supervision in unified autoregressive multimodal models, aimed at bridging understanding and generation, have com-promised multimodal understanding performance due to challenges like visual feature discretization and gradient or-thogonality between image and text losses. By recognizing the shared raw high-dimensional space and input symme-try between pixel-level image patches and textual tokens, we propose UVU , innovatively bypasses vector quantiza-tion, utilizing continuous visual encoding for lossless in-puts and a scalable iterative hierarchical clustering algo-rithm to forge a pixel-level visual codebook. This enables seamless autoregressive generation of pixel-level image and textual tokens, harmonizing pixel-level perception with se-mantic understanding, internalizing generation capabilities, and achieving enhancement of comprehension through vi-sual supervision. Rigorous evaluations across diverse tasks affirm that UVU surpasses SOTA MLLMs in multimodal understanding. 26237 Acknowledgements 
+
+This work was partly supported by the Special Foundations for the Development of Strategic Emerging Industries of Shenzhen(No.KJZD20231023094700001). 
+
+# References 
+
+[1] Jinze Bai, Shuai Bai, Shusheng Yang, Shijie Wang, Sinan Tan, Peng Wang, Junyang Lin, Chang Zhou, and Jingren Zhou. Qwen-vl: A versatile vision-language model for un-derstanding, localization, text reading, and beyond, 2023. 1, 2[2] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhao-hai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang, Zhibo Yang, Haiyang Xu, and Junyang Lin. Qwen2.5-vl technical report, 2025. 1 [3] Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Yuhang Zang, Zehui Chen, Haodong Duan, Jiaqi Wang, Yu Qiao, Dahua Lin, and Feng Zhao. Are we on the right way for evaluating large vision-language models?, 2024. 7 [4] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, Bin Li, Ping Luo, Tong Lu, Yu Qiao, and Jifeng Dai. Internvl: Scaling up vision foundation models and aligning for generic visual-linguistic tasks, 2024. 1, 2 [5] Chaoyou Fu, Peixian Chen, Yunhang Shen, Yulei Qin, Mengdan Zhang, Xu Lin, Jinrui Yang, Xiawu Zheng, Ke Li, Xing Sun, Yunsheng Wu, Rongrong Ji, Caifeng Shan, and Ran He. Mme: A comprehensive evaluation benchmark for multimodal large language models, 2025. 7 [6] Xingyu Fu, Yushi Hu, Bangzheng Li, Yu Feng, Haoyu Wang, Xudong Lin, Dan Roth, Noah A. Smith, Wei-Chiu Ma, and Ranjay Krishna. Blink: Multimodal large language models can see but not perceive, 2024. 7 [7] Tianrui Guan, Fuxiao Liu, Xiyang Wu, Ruiqi Xian, Zongxia Li, and Xiaoyu Liu.e.g. Hallusionbench: An advanced diag-nostic suite for entangled language hallucination and visual illusion in large vision-language models, 2024. 7 [8] Dong Guo, Faming Wu, Feida Zhu, Fuxing Leng, Guang Shi, Haobin Chen, Haoqi Fan, Jian Wang, Jianyu Jiang, Jiawei Wang, Jingji Chen, Jingjia Huang, Kang Lei, Liping Yuan, Lishu Luo, Pengfei Liu, Qinghao Ye, Rui Qian, Shen Yan, Shixiong Zhao, Shuai Peng, Shuangye Li, Sihang Yuan, Si-jin Wu, Tianheng Cheng, Weiwei Liu, Wenqian Wang, Xi-anhan Zeng, Xiao Liu, Xiaobo Qin, Xiaohan Ding, Xiao-jun Xiao, Xiaoying Zhang, Xuanwei Zhang, Xuehan Xiong, Yanghua Peng, Yangrui Chen, Yanwei Li, Yanxu Hu, Yi Lin, Yiyuan Hu, Yiyuan Zhang, Youbin Wu, Yu Li, Yudong Liu, Yue Ling, Yujia Qin, Zanbo Wang, Zhiwu He, Aoxue Zhang, Bairen Yi, Bencheng Liao, Can Huang, Can Zhang, Chaorui Deng, Chaoyi Deng, Cheng Lin, Cheng Yuan, Chenggang Li, Chenhui Gou, Chenwei Lou, Chengzhi Wei, Chundian Liu, Chunyuan Li, Deyao Zhu, Donghong Zhong, Feng Li, Feng Zhang, Gang Wu, Guodong Li, Guohong Xiao, Haibin Lin, Haihua Yang, Haoming Wang, Heng Ji, Hongxiang Hao, Hui Shen, Huixia Li, Jiahao Li, Jialong Wu, Jianhua Zhu, Jianpeng Jiao, Jiashi Feng, Jiaze Chen, Jianhui Duan, Jihao Liu, Jin Zeng, Jingqun Tang, Jingyu Sun, Joya Chen, Jun Long, Junda Feng, Junfeng Zhan, Junjie Fang, Junting Lu, Kai Hua, Kai Liu, Kai Shen, Kaiyuan Zhang, Ke Shen, Ke Wang, Keyu Pan, Kun Zhang, Kunchang Li, Lanxin Li, Lei Li, Lei Shi, Li Han, Liang Xiang, Liangqiang Chen, Lin Chen, Lin Li, Lin Yan, Liying Chi, Longxiang Liu, Mengfei Du, Mingxuan Wang, Ningxin Pan, Peibin Chen, Pengfei Chen, Pengfei Wu, Qingqing Yuan, Qingyao Shuai, Qiuyan Tao, Renjie Zheng, Renrui Zhang, Ru Zhang, Rui Wang, Rui Yang, Rui Zhao, Shaoqiang Xu, Shihao Liang, Shipeng Yan, Shu Zhong, Shuaishuai Cao, Shuangzhi Wu, Shufan Liu, Shuhan Chang, Songhua Cai, Tenglong Ao, Tianhao Yang, Tingting Zhang, Wanjun Zhong, Wei Jia, Wei Weng, Weihao Yu, Wenhao Huang, Wenjia Zhu, Wenli Yang, Wenzhi Wang, Xiang Long, XiangRui Yin, Xiao Li, Xiaolei Zhu, Xiaoy-ing Jia, Xijin Zhang, Xin Liu, Xinchen Zhang, Xinyu Yang, Xiongcai Luo, Xiuli Chen, Xuantong Zhong, Xuefeng Xiao, Xujing Li, Yan Wu, Yawei Wen, Yifan Du, Yihao Zhang, Yining Ye, Yonghui Wu, Yu Liu, Yu Yue, Yufeng Zhou, Yufeng Yuan, Yuhang Xu, Yuhong Yang, Yun Zhang, Yun-hao Fang, Yuntao Li, Yurui Ren, Yuwen Xiong, Zehua Hong, Zehua Wang, Zewei Sun, Zeyu Wang, Zhao Cai, Zhaoyue Zha, Zhecheng An, Zhehui Zhao, Zhengzhuo Xu, Zhipeng Chen, Zhiyong Wu, Zhuofan Zheng, Zihao Wang, Zilong Huang, Ziyu Zhu, and Zuquan Song. Seed1.5-vl technical report, 2025. 2 [9] Jeff Johnson, Matthijs Douze, and Herv´ e J´ egou. Billion-scale similarity search with gpus, 2017. 5 [10] Xin Lai, Zhuotao Tian, Yukang Chen, Yanwei Li, Yuhui Yuan, Shu Liu, and Jiaya Jia. Lisa: Reasoning segmenta-tion via large language model, 2024. 7 [11] Hugo Laurenc ¸on, L´ eo Tronchon, Matthieu Cord, and Victor Sanh. What matters when building vision-language models?, 2024. 7 [12] Bohao Li, Rui Wang, Guangzhi Wang, Yuying Ge, Yixiao Ge, and Ying Shan. Seed-bench: Benchmarking multimodal llms with generative comprehension, 2023. 7 [13] Bo Li, Yuanhan Zhang, Dong Guo, Renrui Zhang, Feng Li, Hao Zhang, Kaichen Zhang, Peiyuan Zhang, Yanwei Li, Zi-wei Liu, and Chunyuan Li. Llava-onevision: Easy visual task transfer, 2024. 7 [14] Fuhao Li, Wenxuan Song, Han Zhao, Jingbo Wang, Pengxi-ang Ding, Donglin Wang, Long Zeng, and Haoang Li. Spa-tial forcing: Implicit spatial representation alignment for vision-language-action model, 2025. 1, 3 [15] Hengzhuang Li, Xinsong Zhang, Qiming Peng, Bin Luo, Han Hu, Dengyang Jiang, Han-Jia Ye, Teng Zhang, and Hai Jin. Unleashing the intrinsic visual representation capability of multimodal large language models, 2025. 1, 3 [16] Mingxiao Li, Na Su, Fang Qu, Zhizhou Zhong, Ziyang Chen, Yuan Li, Zhaopeng Tu, and Xiaolong Li. Vista: Enhancing vision-text alignment in mllms via cross-modal mutual infor-mation maximization, 2025. 1, 3 [17] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning, 2023. 1, 2 26238 [18] Pan Lu, Swaroop Mishra, Tony Xia, Liang Qiu, Kai-Wei Chang, Song-Chun Zhu, Oyvind Tafjord, Peter Clark, and Ashwin Kalyan. Learn to explain: Multimodal reasoning via thought chains for science question answering, 2022. 7 [19] Qwen, :, An Yang, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu, Chengyuan Li, Dayiheng Liu, Fei Huang, Haoran Wei, Huan Lin, Jian Yang, Jianhong Tu, Jianwei Zhang, Jianxin Yang, Jiaxi Yang, Jingren Zhou, Jun-yang Lin, Kai Dang, Keming Lu, Keqin Bao, Kexin Yang, Le Yu, Mei Li, Mingfeng Xue, Pei Zhang, Qin Zhu, Rui Men, Runji Lin, Tianhao Li, Tianyi Tang, Tingyu Xia, Xingzhang Ren, Xuancheng Ren, Yang Fan, Yang Su, Yichang Zhang, Yu Wan, Yuqiong Liu, Zeyu Cui, Zhenru Zhang, and Zihan Qiu. Qwen2.5 technical report, 2025. 2 [20] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, and Ilya Sutskever. Learning transferable visual models from natural language supervision, 2021. 2 [21] Pooyan Rahmanzadehgervi, Logan Bolton, Moham-mad Reza Taesiri, and Anh Totti Nguyen. Vision language models are blind: Failing to translate detailed visual features into words, 2025. 7 [22] 5 Team, Aohan Zeng, Xin Lv, Qinkai Zheng, Zhenyu Hou, Bin Chen, Chengxing Xie, Cunxiang Wang, Da Yin, Hao Zeng, Jiajie Zhang, Kedong Wang, Lucen Zhong, Ming-dao Liu, Rui Lu, Shulin Cao, Xiaohan Zhang, Xuancheng Huang, Yao Wei, Yean Cheng, Yifan An, Yilin Niu, Yuanhao Wen, Yushi Bai, Zhengxiao Du, Zihan Wang, Zilin Zhu, Bo-han Zhang, Bosi Wen, Bowen Wu, Bowen Xu, Can Huang, Casey Zhao, Changpeng Cai, Chao Yu, Chen Li, Chendi Ge, Chenghua Huang, Chenhui Zhang, Chenxi Xu, Chenzheng Zhu, Chuang Li, Congfeng Yin, Daoyan Lin, Dayong Yang, Dazhi Jiang, Ding Ai, Erle Zhu, Fei Wang, Gengzheng Pan, Guo Wang, Hailong Sun, Haitao Li, Haiyang Li, Haiyi Hu, Hanyu Zhang, Hao Peng, Hao Tai, Haoke Zhang, Haoran Wang, Haoyu Yang, He Liu, He Zhao, Hongwei Liu, Hongxi Yan, Huan Liu, Huilong Chen, Ji Li, Jiajing Zhao, Jiamin Ren, Jian Jiao, Jiani Zhao, Jianyang Yan, Jiaqi Wang, Ji-ayi Gui, Jiayue Zhao, Jie Liu, Jijie Li, Jing Li, Jing Lu, Jingsen Wang, Jingwei Yuan, Jingxuan Li, Jingzhao Du, Jin-hua Du, Jinxin Liu, Junkai Zhi, Junli Gao, Ke Wang, Lekang Yang, Liang Xu, Lin Fan, Lindong Wu, Lintao Ding, Lu Wang, Man Zhang, Minghao Li, Minghuan Xu, Mingming Zhao, Mingshu Zhai, Pengfan Du, Qian Dong, Shangde Lei, Shangqing Tu, Shangtong Yang, Shaoyou Lu, Shijie Li, Shuang Li, Shuang-Li, Shuxun Yang, Sibo Yi, Tianshu Yu, Wei Tian, Weihan Wang, Wenbo Yu, Weng Lam Tam, Wenjie Liang, Wentao Liu, Xiao Wang, Xiaohan Jia, Xiao-tao Gu, Xiaoying Ling, Xin Wang, Xing Fan, Xingru Pan, Xinyuan Zhang, Xinze Zhang, Xiuqing Fu, Xunkai Zhang, Yabo Xu, Yandong Wu, Yida Lu, Yidong Wang, Yilin Zhou, Yiming Pan, Ying Zhang, Yingli Wang, Yingru Li, Yinpei Su, Yipeng Geng, Yitong Zhu, Yongkun Yang, Yuhang Li, Yuhao Wu, Yujiang Li, Yunan Liu, Yunqing Wang, Yuntao Li, Yuxuan Zhang, Zezhen Liu, Zhen Yang, Zhengda Zhou, Zhongpei Qiao, Zhuoer Feng, Zhuorui Liu, Zichen Zhang, Zihan Wang, Zijun Yao, Zikang Wang, Ziqiang Liu, Ziwei Chai, Zixuan Li, Zuodong Zhao, Wenguang Chen, Jidong Zhai, Bin Xu, Minlie Huang, Hongning Wang, Juanzi Li, Yuxiao Dong, and Jie Tang. Glm-4.5: Agentic, reasoning, and coding (arc) foundation models, 2025. 2 [23] Shengbang Tong, Ellis Brown, Penghao Wu, Sanghyun Woo, Manoj Middepogu, Sai Charitha Akula, Jihan Yang, Shusheng Yang, Adithya Iyer, Xichen Pan, Ziteng Wang, and Rob Fergus.e.g. Cambrian-1: A fully open, vision-centric exploration of multimodal llms, 2024. 7 [24] Michael Tschannen, Alexey Gritsenko, Xiao Wang, Muham-mad Ferjad Naeem, Ibrahim Alabdulmohsin, Nikhil Parthasarathy, Talfan Evans, Lucas Beyer, Ye Xia, Basil Mustafa, Olivier H´ enaff, Jeremiah Harmsen, Andreas Steiner, and Xiaohua Zhai. Siglip 2: Multilingual vision-language encoders with improved semantic understanding, localization, and dense features, 2025. 2 [25] Aaron van den Oord, Oriol Vinyals, and Koray Kavukcuoglu. Neural discrete representation learning, 2018. 2, 3 [26] Dianyi Wang, Wei Song, Yikun Wang, Siyuan Wang, Kaicheng Yu, Zhongyu Wei, and Jiaqi Wang. Autoregressive semantic visual reconstruction helps vlms understand better, 2026. 1, 3 [27] Haochen Wang, Anlin Zheng, Yucheng Zhao, Tiancai Wang, Zheng Ge, Xiangyu Zhang, and Zhaoxiang Zhang. Recon-structive visual instruction tuning, 2024. 1, 3 [28] Luis Wiedmann, Orr Zohar, Amir Mahla, Xiaohan Wang, Rui Li, Thibaud Frere, Leandro von Werra, Aritra Roy Gosthipaty, and Andr´ es Marafioti. Finevision: Open data is all you need, 2025. 7 [29] Weiye Xu, Jiahao Wang, Weiyun Wang, Zhe Chen, Wen-gang Zhou, Aijun Yang, Lewei Lu, Houqiang Li, Xiaohua Wang, Xizhou Zhu, Wenhai Wang, Jifeng Dai, and Jinguo Zhu. Visulogic: A benchmark for evaluating visual reason-ing in multi-modal large language models, 2025. 7 [30] Heeji Yoon, Jaewoo Jung, Junwan Kim, Hyungyu Choi, Heeseong Shin, Sangbeom Lim, Honggyu An, Chaehyun Kim, Jisang Han, Donghyun Kim, Chanho Eom, Sunghwan Hong, and Seungryong Kim. Visual representation align-ment for multimodal large language models, 2025. 1, 3 [31] Licheng Yu, Patrick Poirson, Shan Yang, Alexander C. Berg, and Tamara L. Berg. Modeling context in referring expres-sions, 2016. 7 [32] Xiaohua Zhai, Basil Mustafa, Alexander Kolesnikov, and Lucas Beyer. Sigmoid loss for language image pre-training, 2023. 2 [33] Jun-Yan Zhu, Philipp Kr¨ ahenb¨ uhl, Eli Shechtman, and Alexei A. Efros. Generative visual manipulation on the nat-ural image manifold, 2018. 4 26239

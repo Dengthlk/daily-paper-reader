@@ -1,0 +1,277 @@
+Title: VES-RFT: Rewarding Visual Evidence Sensitivity to Mitigate Hallucinations in Large Vision-Language Models
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Hou_VES-RFT_Rewarding_Visual_Evidence_Sensitivity_to_Mitigate_Hallucinations_in_Large_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:46:39 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# VES-RFT: Rewarding Visual Evidence Sensitivity to Mitigate Hallucinations in Large Vision–Language Models 
+
+## Xuege Hou 1,* Wenshuo Li 2 Yali Li 1 Han Shu 2
+
+## Yuan Wang 1 Xinghao Chen 2,† Shengjin Wang 1,†
+
+> 1
+
+## Department of Electronic Engineering, Tsinghua University 2Huawei Technologies 
+
+{hxg22, wy23 }@mails.tsinghua.edu.cn {liyali13, wgsgj }@tsinghua.edu.cn 
+
+{liwenshuo, han.shu, xinghao.chen }@huawei.com 
+
+## Abstract 
+
+Vision-Language Models (VLMs) often over-rely on lin-guistic priors even when images are provided, leading to object hallucinations. We revisit object-wise hallucination from the perspective of how visual evidence shapes the model’s uncertainty. For each input, we measure decision uncertainty with and without the image, and define a Visual Evidence Sensitivity (VES) signal as the image-attributable change in entropy. Building on this signal, we introduce Vi-sual Evidence Sensitivity Reinforcement Fine-Tuning (VES-RFT), a training-time reinforcement fine-tuning method that explicitly rewards reliance on correct visual evidence. We pair this continuous, annotation-free signal with a verifi-able reward that enforces factual object correctness by au-tomatically checking generated object mentions against the image, yielding a computable objective without human an-notations. We optimize the dual objective using critic-free GRPO with KL regularization, requiring only parallel im-age and no-image passes during training while preserving single-pass inference. Across multiple VLM families and benchmarks, VES-RFT consistently suppresses object hallu-cinations and improves robustness under ambiguity. Specif-ically, on LLaVA-7B, VES-RFT reduces 12.8 and 1.8 on CHAIR S /CHAIR I of MS-COCO, and increases POPE ac-curacy by 4.92%. Extensive experiments indicate that turn-ing uncertainty into a learnable reward, paired with veri-fiable correctness signals, provides a scalable mechanism for training-time hallucination mitigation and stronger vi-sual grounding. 
+
+## 1. Introduction 
+
+Vision-Language Models (VLMs) have demonstrated im-pressive capabilities in understanding images and generat-
+
+> *Work done during an internship at Huawei Technologies.
+> †Corresponding authors. Please describe the image in detail.
+> LLaVA 1.5 Is there a sports ball in the image?
+> +VES-RFT
+> The image features a man and two children...The man is wearing a hat and a scarf... Yes. No.
+> LLaVA 1.5 In the image, a man and two children are seen...The man is dressed in a hat, a shirt with a sweater... +VES-RFT
+
+Figure 1. Examples of object hallucinations. 
+
+ing text when jointly conditioned on visual and linguistic inputs [2, 4, 6, 16, 19, 36]. However, a persistent challenge remains: language priors and textual context can still dom-inate the model’s decision process even in the presence of images, leading to object hallucinations. As illustrated in Fig. 1, VLMs may confidently mention objects that do not actually appear in the image. Two empirical phenomena are particularly telling. First, after pre-training, different visual concepts occur with highly skewed frequencies in the language corpus, which induces strong text-only priors on which objects tend to co-occur [13]. Second, prompt wording and conversational context can further steer the model toward these priors: guiding phrases such as “describe the scene in detail” of-ten make the model favor plausible textual continuations over the actual image content. In such cases, later tokens in the sequence become increasingly governed by language priors, producing hallucinated objects, attributes, or inter-actions that are not present in the image [9, 10]. Existing work on hallucination mitigation largely falls into two main paradigms (Fig. 2a,b). The first paradigm retrains or fine-tunes VLMs with hallucination-aware su-pervision, often together with lightweight architectural This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 4168 (a) Paradigm 1: Retraining with Feature Re-injection (b) Paradigm 2: Inference-Time Intervention (c) Our Paradigm: Uncertainty-Driver Reinforcement Fine-tuning 
+
+> Image Text
+> Q: What can you see...
+> Text encoder
+> Retraining VLM Hallucination-aware supervision VLM visual feature re-injection Visual encoder
+> Architectural tweaks
+> Image Text
+> Q: What can you see...
+> VLM Base Model Frozen
+> Inference-Time Intervention
+> output distribution
+> Image Text
+> Q: What can you see...
+> Text encoder Visual encoder
+
+Non-frozen VLM   
+
+> Text
+> Explicit, Verifiable Correctness Signal Reward calculation
+> Training-time reinforcement fine-tuning
+> Gap
+> Image/No-Image Uncertainty Gap Visual Evidence Sensitivity Reward GRPO Policy updates
+> Heavy training and poor efficiency Extra cost of inference No promotion of model itself
+
+Figure 2. Paradigm comparison of hallucination mitigation methods. (a) Retraining: Retrains VLMs with hallucination-aware supervision and feature re-injection, but suffers from high training costs. (b) Inference-Time Intervention: Adjusts output distributions via methods such as contrastive decoding, incurring extra inference overhead. (c) VES-RFT (Ours): A training-time reinforcement learning framework that converts the image/no-image uncertainty gap into a visual evidence sensitivity (VES) reward and incorporates explicit, verifiable signals, optimized via GRPO for grounded and accurate generation. 
+
+tweaks or retrieval-augmented pipelines that explicitly re-inject visual features at later decoding stages. The sec-ond paradigm keeps the base model frozen and applies inference-time interventions such as contrastive decod-ing, mutual-information-based reweighting, or plug-and-play modules that progressively downweight visually un-supported tokens throughout test-time decoding. In con-trast, we propose a third paradigm (Fig. 2c): a training-time reinforcement fine-tuning framework that converts the image/no-image uncertainty gap, typically treated only as a diagnostic signal, into a learnable reward, paired with an explicit, verifiable correctness signal. A natural question arises: how should a VLM’s uncer-tainty behave if it is genuinely using the image? We ap-proach this through a counterfactual view of visual ground-ing. Given a fixed query x, we contrast an image-present condition with a no-image control, keeping decod-ing, prompts, and parameters fixed. In an ideally grounded model, adding the image should reduce task-relevant deci-sion uncertainty when the image provides useful evidence, and increase or leave that uncertainty unchanged when the image conflicts with the language prior or is uninforma-tive. Put differently, the model should be more confident because of the image , rather than simply because of textual co-occurrence statistics. We operationalize this view by measuring the entropy gap between the two conditions for a task-specific decision variable Z (e.g., a class label or answer surrogate). Intu-itively, this gap captures how much the image tightens the model’s predictive distribution relative to a text-only base-line. We refer to the resulting quantity as Visual Evidence Sensitivity (VES): a positive VES score indicates that see-ing the image makes the model substantially more certain about its decision, attributing certainty gains to visual evi-dence rather than language priors. We show in Sec. 3.2 that this entropy gap behaves like a tractable surrogate to the conditional mutual information between the decision and the image, turning “visual reliance” from a diagnostic no-tion into a trainable signal. Building on this insight, we propose VES-RFT , a re-inforcement fine-tuning framework that explicitly rewards reliance on correct visual evidence. For each image–text pair (v, x ), we run the model once with the image and once without it, compute a VES score that measures image-attributable entropy reduction, and convert it into a non-negative, annotation-free reward. To ensure that confi-dence gains are also factually valid, we pair this VES re-ward with a complementary verifiable reward that automat-ically checks generated object mentions against reference evidence (e.g., object annotations or weak labels) and maps each answer to a calibrated score in [0 , 1] . The combined re-ward is optimized using a critic-free Group Relative Policy 4169 Optimization (GRPO) objective with KL regularization, re-quiring only parallel with-image and no-image passes dur-ing training while preserving single-pass, single-image in-ference at test time. Fig. 2 summarizes where VES-RFT sits in the design space of hallucination mitigation: unlike pure retraining or inference-time contrastive decoding, our method turns the image/no-image uncertainty gap, usually treated as a diag-nostic quantity, into a trainable reward, and couples it with a verifiable correctness signal inside an RFT framework. This makes ”visual reliance” both measurable and optimizable at training time, without extra inference-time heuristics. Empirically, VES-RFT reduces hallucination across VLMs and benchmarks without hurting general language ability. Our main contributions are summarized as follows: • We propose Visual Evidence Sensitivity (VES), a coun-terfactual, entropy-based signal that rewards being more certain because of the image. VES is annotation-free and can be interpreted as a tractable surrogate to conditional mutual information, turning “visual reliance” into a mea-surable training signal. • We introduce VES-RFT, which couples VES with a ver-ifiable reward and optimizes the dual objective using critic-free GRPO with KL regularization. Our framework requires only parallel with/without-image passes during training and preserves single-pass, single-image inference at test time. • Across VLM families and benchmarks, VES-RFT consis-tently reduces object hallucinations and improves ambi-guity handling while maintaining general language abil-ity. We further provide mechanistic analysis showing strong correlations between sample-level VES and hallu-cination rates, offering evidence that uncertainty-aware, visually grounded training is a promising direction for VLM alignment. 
+
+## 2. Related Works 
+
+2.1. Reinforcement-based multimodal alignment 
+
+Reinforcement learning from human feedback (RLHF) and related methods have become standard for aligning large language models with human preferences [23, 25]. For VLMs, RLHF-style pipelines and factually augmented in-struction tuning have been used to improve factuality and reduce hallucination on top of backbones such as LLaVA-1.5 and Qwen2.5-VL [3, 16, 25]. Direct preference opti-mization (DPO) and its multimodal variants bypass an ex-plicit reward model and instead re-weight supervised learn-ing with preference pairs [21]. Vision-guided DPO (V-DPO) constructs image-contrastive preference pairs to pe-nalize image-independent responses, and on-policy prefer-ence collection further improves robustness under distribu-tion shift [29, 31]. However, all these approaches rely on discrete preference labels or learned reward models that can themselves ignore visual information. More recently, re-inforcement fine-tuning (RFT) with critic-free group rela-tive policy optimization (GRPO) has shown that verifiable rewards, computed automatically by task-specific check-ers, can be used to scale alignment without human labels [17, 24]. Our method is aligned with this RFT paradigm but introduces a new verifiable signal based on visual evidence sensitivity. 
+
+2.2. Hallucination Mitigation in VLMs 
+
+Inference-time mitigation. A large body of work attributes object hallucination to the decay of visual dependence and the model’s tendency to lean on language priors in late de-coding. Training-free methods therefore intervene only at test time by contrasting visual conditions or reweighting tokens. VCD[11] contrasts logits from original and per-turbed images and downweights visually unsupported to-kens. M3ID [5] rescales token probabilities by the mutual information between the visual prompt and the candidate token, thus making later tokens attend back to the image. Follow-up plug-and-play methods such as MARINE [33] and AGLA [1] use extra visual evidence or an auxiliary forward pass to push the distribution back to the image. A common limitation is that these methods diagnose low-visual-support states at run time but do not update model parameters to anticipate and avoid them, and they typically require extra forward passes. 
+
+Training-time grounding and preference optimization. 
+
+A parallel line supervises the model to prefer image-grounded responses during training. Vision-guided DPO (V-DPO) [29] constructs response- and image-contrast pref-erence pairs so that VLMs do not over-rely on language priors. OPA-DPO [32] shows that when hallucination-corrected responses are collected on-policy, DPO can fur-ther reduce hallucination. Reference-free hallucination de-tectors [12] then provide cheap labels that can be folded into such training. These works effectively “bake in” a notion of visual faithfulness, but their reward is usually discrete or offline, and rarely tied to the model’s own predictive un-certainty. Our work sits at this junction but takes a differ-ent stance: instead of supervising with a discrete preference only, we use token-level entropy itself as a reward and com-bine it with a lightweight vision-gated decoding layer, so the model learns when the visual evidence is weak, do not sound confident , while still staying compatible with single-image, single-pass inference. 
+
+## 3. Method 
+
+3.1. Revisiting VLM Hallucinations 
+
+We consider a vision-language model (VLM) parameter-ized by θ that autoregressively generates a response y given 4170 (a) 
+
+> Image ( 𝐀 )Text Input ( 𝐀 ):
+> 𝐀 𝐀 (∙ |𝐀 <𝐀 , 𝐀)
+> In the water, there are...
+> Text Input ( 𝐀 ):
+> 𝐀 𝐀 (∙ |𝐀 <𝐀 )
+> Turtle Dog Fish Person There are...
+> 𝐀 𝐀 (∙ |𝐀 <𝐀 )
+> Turtle Dog Fish Person
+> Bad Language prior Visual information
+
+(b)   
+
+> 𝐀(𝐀|𝐀, 𝐀) ↑ 𝐀(𝐀|𝐀, 𝐀) ↓
+> 𝐀(𝐀|𝐀), 𝐀 ∈ {𝐀􃰀􃰀 𝐀𵀀𝐀𝐀𝐀𳠀𝐀} 𝐀(𝐀|𝐀, 𝐀), 𝐀, 𝐀 ∈ {𝐀􃰀􃰀 𝐀𵀀𝐀𝐀𝐀𳠀𝐀} ∆𝐀 = 𝐀(𝐀|𝐀) − 𝐀(𝐀|𝐀, 𝐀), 𝐀, 𝐀 ∈ {𝐀􃰀􃰀 𝐀𵀀𝐀𝐀𝐀𳠀𝐀}
+> Image ( 𝐀 )Text Input ( 𝐀 ):There are...
+> Turtle Dog Fish Person
+> Bad language prior!
+> Bad language prior or No enough visual information Visual information does help
+> Water Turtle Fish
+> Yes No
+> Yes No Is there a traffic light? Is there a cat?
+
+Figure 3. (a) The entropy of a query with image is significantly lower than that of a query without image because the image provides information about the person and dog. However, bad language priors may increase entropy and increase the likelihood of hallucinations. (b) We calculate the entropy values of 100 samples with and without images. In most samples, pictures provide effective information, so that the entropy value is reduced. In a few samples, pictures cannot provide effective information or language introduces confusing priors, resulting in the entropy value is flat or rising. 
+
+a textual query x and an image v, i.e., pθ (y | x, v ). Prior studies attribute a major source of hallucinations to the decoder’s over-reliance on language priors inherited from powerful LLMs [7, 13, 30, 34]. Empirically, two consistent observations can be made. First, even when the image is re-moved ( v = ∅), the model often remains highly confident: the predictive distribution over the task variable z is sharp and peaked, indicating that textual co-occurrence alone can dominate decisions. Second, when we compare the predic-tive entropy with and without the image on the same input, we find that providing visual evidence typically tightens the distribution (entropy decreases), while a minority of cases exhibit increased entropy, usually when the visual content conflicts with the query or is severely degraded (e.g., occlu-sion, low quality). Figure 3 summarizes these trends. These observations highlight a mismatch between confi-dence and visual support : the model can be over-confident even without seeing the image, and its uncertainty does not reliably reflect whether the decision is grounded in visual evidence. This motivates a simple counterfactual question: 
+
+relative to a no-image control ( v = ∅), does providing the image causally reduce task-relevant decision uncertainty, while decoding, prompts, and parameters are held fixed? Amodel whose decisions are truly visually grounded should answer “yes” on most inputs: seeing the image should reduce uncertainty when it carries task-relevant evidence, and increase uncertainty when it contradicts the language prior. Rather than tweaking decoding procedures at infer-ence time, we therefore aim to reshape the model’s decision habit during training, so that high confidence is primarily attributed to visual evidence instead of language priors. 
+
+Visual Evidence Affects Decision Uncertainty. Observa-tionally, we quantify uncertainty with entropy and compare, on the same inputs, the real-image and no-image conditions. We consistently find that introducing visual evidence tight-ens the predictive distribution (lower entropy), whereas a minority of cases exhibit increased uncertainty, typically when the visual content conflicts with the textual query or is degraded (e.g., occlusion, low quality). Figure 3 summa-rizes these trends. 
+
+3.2. VES-RFT 
+
+3.2.1. Visual Evidence Sensitivity (VES) 
+
+We ground our design in the counterfactual uncertainty view established in Sec. 3.1: given a query x and image 
+
+v, a visually grounded decision should become less uncer-tain than the no-image control under otherwise fixed decod-ing and parameters. To make this criterion operational, we measure the entropy gap between the two conditions for a task-specific decision variable z (binary or multi-class label, or an answer-span surrogate). Formally, we define 
+
+∆H(x, v ) ≜ H pθ (z | x, v = ∅) − H pθ (z | x, v ), (1) where H(p) = − P 
+
+> i
+
+pi log pi is the Shannon entropy. A positive ∆H indicates that the image tightens the predictive distribution, attributing certainty gains to visual evidence rather than language priors. We refer to this property as 
+
+Visual Evidence Sensitivity (VES) and require it to co-occur 4171 with verifiable correctness, so that reliance on the image is both measurable and useful for training. Here Z denotes a low-dimensional, task-specific deci-sion variable aligned with the supervision signal. We in-stantiate the decision variable Z in a simple, task-specific manner. For POPE, each query asks whether a single object is present, so we set Z ∈ { yes , no } and obtain pθ (z | x, v )
+
+from the model’s distribution over the first answer token, aggregated into a binary yes/no distribution whose entropy (with and without image input) is used in Eq. (1). For CHAIR and AMBER, we are interested in the presence of objects from a fixed vocabulary O; we let Z = ( Zo)o∈O 
+
+with Zo ∈ { 0, 1} and approximate pθ (z | x, v ) as a fac-torized Bernoulli model with parameters qo(x, v ) derived from token probabilities over object names. The entropy in Eq. (1) then reduces to a sum of Bernoulli entropies over 
+
+o ∈ O . Further implementation details (verbalizers and to-ken–object mappings) are given in the appendix. 
+
+Information-theoretic view. Our entropy-gap formulation admits a simple information-theoretic interpretation. Let Z
+
+denote the task-specific decision variable, X the text query, and V the image. In an ideal Bayesian setting, the in-formation gained from observing the image is the condi-tional mutual information I(Z; V |X = x) = H(Z|X =
+
+x)−H(Z|X = x, V ), which measures how much the image reduces uncertainty about the decision after conditioning on the text. While maximizing I(Z; V |X = x) is theoretically equivalent to maximizing the Kullback-Leibler (KL) diver-gence between the with-image posterior pθ (z|x, v ) and the text-only prior pθ (z|x, v = ∅), computing the full KL term is costly for large label spaces. Therefore, our entropy gap 
+
+∆H(x, v ) defined in Eq. (1) serves as a computationally cheap, symmetric surrogate. It is positive when the with-image distribution is sharper than the text-only baseline, ef-fectively encouraging the model to allocate predictive cer-tainty to visually supported evidence rather than relying solely on language priors. A complete theoretical deriva-tion bridging the KL objective and our entropy surrogate is provided in the Supplementary Material. 
+
+3.2.2. VES Reward 
+
+In principle, we would like to directly maximize the ex-pected entropy gain E[∆ H(X, V )] as a proxy to the con-ditional mutual information discussed above. In practice, using ∆H as a raw reward can lead to unstable scales and negative values that complicate policy optimization. We therefore introduce a simple monotone shaping function ϕ
+
+and define the VES reward as 
+
+rves (v, x, y ) = ϕ ∆H(x, v ), (2) where ϕ : R → R≥0 is non-decreasing. In our default configuration, we use the rectified form 
+
+ϕ(x) = max {0, x }, (3) 
+
+rves (v, x, y ) = max {0, ∆H(x, v )}. (4) This preserves the ordering of entropy gains while clipping negative values, so that only image-induced entropy reduc-tions receive positive credit. Intuitively, rves rewards the model whenever the image tightens the decision distribution relative to the no-image control, and is neutral otherwise. In the information-theoretic view, rves can be regarded as a one-sample surrogate for the conditional mutual informa-tion contributed by the image: it is large precisely when observing v makes Z substantially more predictable given 
+
+X = x.
+
+3.2.3. Verifiable Reward 
+
+While the VES reward measures how much the model re-lies on the image, it does not by itself enforce factual cor-rectness: the model could, in principle, become confidently wrong. To prevent such degenerate solutions, we introduce a complementary verifiable reward that directly scores the semantic quality of the answer. Given a query x, image v, and model answer y, we define a task-specific verifier that serves as a computable surrogate to the underlying utility we care about (e.g., whether the described objects truly appear in the image). The verifier is frozen and shared across training and evaluation, which pre-vents reward hacking and makes the objective deterministic. Concretely, V reduces to a normalized exact or soft match for closed-form QA, to an indicator (or smoothed variant) of the gold option for multiple choice, and to a calibrated entailment or object-level consistency score for open-ended captions, based on matching extracted mentions against ref-erence annotations. We then define the verifiable reward as 
+
+rverif (v, x, y ) = V (x, v, y ), rverif ∈ [0 , 1] . (5) Notably, our framework is verifier-agnostic. While we instantiate rverif using closed-set object matching for stan-dard benchmarks in our experiments, it is not restricted to predefined object lists. For open-ended generative set-tings, rverif can be instantiated with open-vocabulary veri-fiers (e.g., open-vocab detectors) or a small, frozen VLM-based entailment judge. Furthermore, to mitigate the sensi-tivity to noisy or imperfect verifiers, we calibrate the verifier scores to [0 , 1] and discard low-confidence supervision sig-nals by applying a margin threshold, ensuring that the re-inforcement fine-tuning process remains stable even when visual evidence is degraded. 
+
+3.3. Training-time Reinforcement Fine-tuning 
+
+To move beyond test-time patches and address hallucina-tions at their source, we enforce visual grounding during 4172 training. Rather than merely correcting visually unsup-ported outputs after decoding, we use reinforcement fine-tuning to shape the policy to prefer answers whose confi-dence genuinely comes from the image. Given the VES reward rves and the verifiable reward 
+
+rverif defined in Sec. 3.2, our training objective for each image–text pair (v, x ) is 
+
+r(v, x, y ) = rverif (v, x, y ) + λ r ves (v, x, y ), (6) where λ ≥ 0 balances semantic correctness and visual evidence sensitivity by controlling how strongly we encour-age reliance on visual evidence. Intuitively, rverif prevents the model from achieving low entropy by confidently pre-dicting wrong, hallucinated answers, while rves prevents it from achieving correctness by ignoring the image and overfitting to language priors. The combination enforces that confidence gains are both visually grounded and fac-tually valid: the model is rewarded when it produces an-swers that are verifiably correct and whose certainty can be causally attributed to the image rather than spurious textual co-occurrences. Optimizing this dual reward is nontrivial: rverif can be almost binary, rves can vary substantially across samples, and neither is smooth enough to serve as a standard su-pervised target. We therefore adopt a critic-free, group-relative policy optimization strategy (GRPO), instantiated as a lightweight reinforcement fine-tuning stage on top of the supervised checkpoint, to stabilize training without in-troducing a value network. This GRPO-based training-time update turns our hallucination-aware reward into stable gradients while leaving inference unchanged (single-pass, image-conditioned decoding), so that mitigation of visually unsupported hallucinations is baked into the model’s behav-ior rather than enforced by test-time heuristics. 
+
+## 4. Experiments 
+
+4.1. Experimental Settings 
+
+Datasets and Evaluation Metrics. We comprehensively evaluate our method on standard visual question answering and long-form image captioning benchmarks. For VQA, we use the POPE benchmark [13] to assess object-level hal-lucination via binary questioning across its Random, Pop-ular, and Adversarial splits, reporting Accuracy, F1 score, and Yes Ratio. For captioning, we evaluate on the MS-COCO validation split [14] using the CHAIR metric [22] (reporting both instance-level CHAIR I and sentence-level CHAIR S ) to quantify hallucinated object mentions against ground-truth annotations. Additionally, we report object coverage, hallucination rate, and cognition alignment on the AMBER generative track [27]. Detailed descriptions of these datasets, indicator definitions, and evaluation tem-plates are provided in the Supplementary Material. 
+
+Baselines. Our method is model-agnostic and plugs in as a training objective without changing the inference-time ar-chitecture or adding parameters. We instantiate on LLaVA-7B and Qwen2.5-VL-7B using their official checkpoints. 
+
+Implementation Details. In all experiments we compute the VES score directly from the model’s token-level distri-butions, without changing the backbone architecture. For each training example (v, x, y ) we perform two forward passes under identical decoding settings: one with the im-age v and one with the image tokens masked out (the no-image control). From these two runs we obtain predictive distributions pθ (z | x, v ) and pθ (z | x, v = ∅) over a low-dimensional decision variable Z, and use them to com-pute the entropy gap ∆H(x, v ) in Eq. (5). Hyperparameter 
+
+λ = 1 . More training details can be seen in Supplementary Materials. 
+
+4.2. VLM Grounding on VQA (POPE) 
+
+Table 1 reports results on the POPE VQA hallucination benchmark. For methods with released checkpoints, we run POPE ourselves; for others we quote original papers and state the backbone and protocol. The only exception is MFCD [15], whose results on Qwen2.5-VL are from the authors’ sampling-based decoding setting and serve as a ref-erence point. On LLaVA-1.5, decoding-only methods such as VCD, ICD, M3ID and RAR improve over the greedy baseline by reducing the Yes-rate on hard negatives. Mixed methods (HIO and Octopus), combining extra training with special inference pipelines, further improve performance but incur higher engineering and runtime costs. Among training-only baselines, standard SFT and LLaVA-RLHF require 220k and 122k supervised examples, respectively, and LURE uses 5k curated preference pairs. With only 2.8k preference pairs, VES-RFT achieves the best Average F1 among all training-based methods and is competitive even with strong decoding and mixed ap-proaches. Meanwhile, VES-RFT requires no extra in-ference budget and can also work along with decoding methods to further improve the results. Compared to the SFT baseline, VES-RFT improves Average F1 and Accu-racy while also lowering the Yes-rate, indicating that the model not only answers more correctly but also becomes less biased toward answering “yes” on negative samples. The gains are particularly pronounced on the Adversarial subset, where objects are chosen to frequently co-occur with the target object in the dataset, suggesting that our uncertainty-based reward effectively counteracts language co-occurrence priors. A similar trend holds on Qwen2.5-VL. In addition to what has already been analyzed, we can also find that the VES-RFT method exhibits stronger capabilities on stronger baseline models (Qwen2.5-VL). On the one hand, for 4173 Table 1. Results on the POPE VQA hallucination benchmark [13] for LLaVA-1.5 and Qwen2.5-VL. POPE contains three subsets, Random ,
+
+Popular , and Adversarial , where the queried object is sampled uniformly at random, from the most frequent objects, or from objects that frequently co-occur with the target object, respectively. We follow the standard yes/no template and report binary classification Accuracy (Acc ↑), F1 score (F1 ↑), and the percentage of ”Yes” answers (Yes (%) ↓; lower indicates fewer hallucinations). Average is the mean over the three subsets. Methods are grouped by how they are applied to the backbone ( Decoding , Mixed , or Training ). The best result for each metric within each group is highlighted in bold .
+
+Type Method Data Size Random Popular Adversarial Average Acc. ↑ F1 ↑ Yes (%) Acc. ↑ F1 ↑ Yes (%) Acc. ↑ F1 ↑ Yes (%) Acc. ↑ F1 ↑ Yes (%) 
+
+LLaVA-1.5 [16] baseline [16] ⋆ - 83.77 81.94 39.90 82.60 80.89 41.07 79.77 78.47 43.97 82.04 80.43 41.64 Decoding +VCD [11] ⋆ - 87.33 86.00 40.47 85.93 84.69 41.87 83.47 82.47 44.33 85.58 84.39 42.22 +ICD [28] - 87.51 83.28 - 83.15 83.91 - 79.13 80.41 - 83.26 82.53 -+M3ID [5] ⋆ - 87.77 86.52 40.77 86.17 85.02 42.37 83.43 82.58 45.10 85.79 84.71 42.74 +RAR [20] - 89.43 88.63 - 87.47 86.74 - 84.53 83.92 - 87.14 86.43 -Mixed +HIO [18] 5.7k 90.21 89.94 - 88.12 87.84 - 84.32 84.34 - 87.55 87.37 -+Octopus [26] 7k 87.51 85.40 - 85.20 84.19 - 82.22 81.44 - 85.79 83.44 -Training +SFT [25] 220k 86.10 85.50 44.50 82.90 82.40 47.20 80.20 80.10 49.60 83.10 82.70 47.10 +LLaVA-RLHF [25] 122k 84.80 83.30 39.60 83.30 81.80 41.80 80.70 79.50 44.00 82.90 81.50 41.80 +LURE [35] ∗ 5k 86.33 85.77 46.07 80.30 80.73 52.23 77.17 78.43 55.83 81.27 81.64 51.38 
+
++VES-RFT 2.8k 89.35 87.98 42.52 87.62 86.02 43.26 83.92 82.83 49.82 86.96 85.61 45.20 
+
+Qwen2.5-VL [3] baseline [3] ⋆ - 87.90 86.38 38.83 87.10 85.61 39.63 86.27 87.16 40.60 84.84 70.86 39.67 Decoding +VCD [11] ⋆ - 88.02 86.25 39.22 87.23 85.87 39.82 86.02 84.78 40.96 87.09 85.63 40.00 +M3ID [5] ⋆ - 88.27 86.86 39.27 87.43 86.05 40.10 86.40 85.09 41.20 87.37 86.00 40.19 +MFCD [15] - 85.33 82.91 - 84.47 82.01 - 84.13 81.75 - 84.64 82.22 -Training +SFT 90k 89.63 88.60 40.90 88.50 87.50 42.03 87.20 86.31 43.47 88.44 87.47 42.13 
+
++VES-RFT 2.8k 90.10 89.00 41.50 88.67 88.00 42.80 87.70 86.90 44.00 88.93 87.97 42.77 
+
+Table 2. Results on CHAIR (MS-COCO) and AMBER captioning track. Lower is better for CHAIR s/CHAIR i/CHAIR, HalRate and Cog; higher is better for Cover.                                                                  
+
+> Method CHAIR AMBER CHAIR S↓CHAIR I↓CHAIR ↓Cover. ↑HalRate ↓Cog. ↓
+> LLaVA-1.5 [16] 55.6 15.8 7.7 51.6 34.7 4.2 +VCD [11] 51.0 14.9 6.7 46.5 27.8 2.0 +M3ID [5] 57.0 15.2 6.0 48.9 26.0 1.5
+> +OPERA [8] 47.0 14.6 7.3 49.6 32.0 3.5 +VES-RFT 42.8 14.0 5.2 50.6 18.9 1.8
+> Qwen2.5-VL [3] 37.0 9.4 6.3 52.3 26.4 1.9 +VCD [11] 31.1 8.8 5.9 48.9 23.5 1.8 +M3ID [5] 33.2 9.1 4.7 49.1 22.9 1.6 +VES-RFT 28.7 7.3 4.9 50.3 22.8 1.4
+
+Table 3. Comparison with DPO-based training methods. We di-rectly report the overall metrics from the original papers or reim-plementations for reference. 
+
+Method Train Data POPE Acc ↑ CHAIR S ↓
+
+DPO 3.8k 86.80 7.1 OPA-DPO [32] 4.8k 82.60 2.4 HA-DPO 6k 86.73 6.7 V-DPO [29] 5k 87.26 6.6 
+
+VES-RFT (Ours) 2.8k 86.96 5.2 
+
+stronger baseline models, subsequent training methods can better activate their capabilities; on the other hand, naive SFT or decoding-based methods provide less assistance. Overall, POPE results support two key claims about VES-RFT. First, the method is data-efficient : across both backbones it uses 25–100 × fewer supervision pairs than ex-isting training baselines, yet achieves comparable or better hallucination metrics. Second, VES-RFT is complementary 
+
+to decoding-time techniques: it reshapes the model’s pre-dictive uncertainty during training without introducing any extra components at inference time, and can in principle be combined with contrastive decoding or prompt-based de-fenses to obtain further gains. 
+
+4.3. VLM Grounding on Captioning (CHAIR) 
+
+We evaluate long-image captioning hallucinations on the CHAIR benchmark [22] constructed from the MS-COCO validation split and the AMBER generative track [27]. CHAIR reports sentence-level and instance-level halluci-nation rates (CHAIR S / CHAIR I ), while AMBER further measures object coverage (Cover), hallucination rate (Hal-Rate) and cognition (Cog). Lower scores on CHAIR s,CHAIR i, CHAIR, HalRate and Cog indicate fewer hallu-cinations, whereas higher Cover means that more ground-truth objects are correctly mentioned. For fair comparison, we follow the official evaluation scripts of each benchmark and directly copy the reported numbers from prior work when re-running their models is not feasible. Table 2 shows the experimental results of LLaVA-1.5 and Qwen2.5-VL on CHAIR benchmark. Baseline models suffer from severe hallucination on CHAIR (MS-4174 Table 4. Ablation study on POPE and CHAIR (MS-COCO) under the average setting. We report Accuracy ( ↑) and F1 Score ( ↑).                                            
+
+> Model Method POPE CHAIR Accuracy ↑F1 Score ↑CHAIR S↓CHAIR I↓
+> LLaVA-1.5 [16]
+> VES-RFT 86.96 85.61 42.8 14.0
+> w/o VES 86.03 84.98 47.6 14.6 w/o verified reward 84.86 84.15 51.0 15.2 baseline [16] 82.04 80.43 55.6 15.8
+> Qwen2.5-VL [3]
+> VES-RFT 88.93 87.97 28.7 7.3
+> w/o VES 87.80 86.60 29.8 7.6 w/o verified reward 86.23 85.57 32.9 8.2 baseline [3] 84.84 70.86 37.0 9.4
+
+COCO) (55.6% CHAIR S , 15.8% CHAIR I of LLaVA-1.5 and 37.0% CHAIR S , 9.4% CHAIR I of Qwen2.5-VL) and AMBER (CHAIR 7.7, HalRate 34.7, Cog 4.2). While existing methods improve upon the baselines, VES-RFT achieves state-of-the-art hallucination reduction, securing the lowest CHAIR scores on MS-COCO and the lowest hal-lucination rate on AMBER. The experimental results fur-ther show the effectiveness of our VES-RFT method on hal-lucination mitigation for long caption generation. Furthermore, we compare VES-RFT with recent DPO-based paradigms in Table 3. While some methods like OPA-DPO achieve an extremely low CHAIR score, they suffer a severe drop in standard POPE Accuracy (e.g., dropping to 82.60%), indicating a detrimental trade-off that compro-mises the model’s fundamental answering capability. In contrast, our VES-RFT achieves a Pareto-better balance: it reaches a highly competitive CHAIR score of 5.2 while maintaining a superior POPE Accuracy of 86.96%, all while using significantly less training data (2.8k pairs). Overall, VES consistently decreases object hallucina-tions on COCO-style captioning benchmarks while main-taining rich object coverage. Compared to methods that simply shorten captions or aggressively filter objects, our approach reduces hallucinated mentions while retaining de-scriptive detail, making it better suited for real-world cap-tioning applications where both faithfulness and informa-tiveness are required. And there is a case study shown in Figure 4. With the growth of output sequence, there are se-vere hallucinations occurred in other methods but not in our VES-RFT model. 
+
+4.4. Ablation and Efficiency Analysis 
+
+Our ablation study is shown in Table 4. We evaluate LLaVA-1.5 and Qwen2.5-VL on POPE and CHAIR (MS-COCO) benchmarks. The results show that both the VES reward and the verified reward benefit the results, and the combination of these two rewards achieve the best results. 
+
+Training and inference cost. Computing the VES reward requires only one additional forward pass per sample under the no-image control ( v = ∅). We run the with-image and no-image branches in parallel and reuse text encodings and KV caches where applicable, making the overhead modest. Quantitatively, compared to standard SFT, our VES-RFT Q: Please describe this image in detail. LLaVA-1.5: The image features a green food truck parked on the side of a street. The truck is prominently displayed, with its large size and distinctive color. A woman is walking past the food truck, carrying a handbag. In the background, there are two cars parked further down the street. Additionally, there are two other people visible in the scene, one standing closer to the food truck and the other further away.    
+
+> VCD: The image shows a city street scene with a large food truck parked along the curb. The truck has bright signage on top advertising various dishes, and its side is covered with pictures of food. A woman is walking next to the truck, holding a bag, while several other customers are gathered near the serving window and standing around the truck as if waiting to order.
+> M3ID: The scene captures a busy urban sidewalk with a green food truck labeled with colorful “BEST” food signage. The truck is parked at the edge of the street, and a woman with a shoulder bag walks alongside it, appearing to have just ordered or about to order. Behind her, a small group of people can be seen chatting and queuing for food, and a passerby on the opposite side of the street is also visible.
+> VES-RFT: The image captures a food truck parked on the side of a city street. The truck has a dark green body with a maroon sign on top displaying pictures of food and text about the menu. Another large vehicle is parked directly behind it. A woman carrying a bag is standing on the sidewalk beside the truck. Trees and tall buildings line the street in the background.
+
+Figure 4. Comparison of generated description with different method. The hallucination contents are depicted by red text color. 
+
+incurs approximately a 1.72 × per-iteration time cost (e.g., 
+
+83 .12 s vs. 48 .34 s per step) due to the no-image branch and GRPO group sampling. However, because our method is highly data-efficient (requiring only 2.8k pairs), the over-all compute cost remains acceptable. Most importantly, at inference time, none of the GRPO machinery is needed: the model answers in a single forward pass conditioned on the image, without decoding-time heuristics, extra forward passes, or rejection rules. 
+
+## 5. Conclusion and Limitations 
+
+We present VES-RFT, a reinforcement fine-tuning frame-work that reduces visual hallucinations in VLMs by reward-ing reliance on visual evidence. Our approach defines a Vi-sual Evidence Sensitivity (VES) score from the uncertainty gap between image and no-image conditions, optimized alongside a correctness reward. With a critic-free objec-tive and KL regularization, it requires only parallel passes during training while maintaining efficient single-pass in-ference. Across benchmarks, VES-RFT suppresses hallu-cinations, improves ambiguity handling, and maintains lan-guage capability. Mechanistic evidence further shows that higher VES correlates with fewer hallucinations, supporting scalable mitigation through optimized visual reliance. There are still some limitations in this work. Though this method can extend to various VLM tasks, we only show the results of hallucination benchmark and caption benchmark here due to the resource limitations. Exploring these exten-sions remains an important direction for future work. 
+
+## Acknowledgements 
+
+This work is supported by the Beijing Natural Science Foundation under Grant No. L254097. 4175 References 
+
+[1] Wenbin An, Feng Tian, Sicong Leng, et al. Agla: Miti-gating object hallucinations in large vision-language models with assembly of global and local attention. arXiv preprint arXiv:2406.12718 , 2024. 3 [2] Jinze Bai, Shuai Bai, Shusheng Yang, Shijie Wang, Sinan Tan, Peng Wang, Junyang Lin, Chang Zhou, and Jingren Zhou. Qwen-vl: A versatile vision-language model for un-derstanding, localization, text reading, and beyond. arXiv preprint arXiv:2308.12966 , 2023. 1 [3] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhao-hai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang, Zhibo Yang, Haiyang Xu, Junyang Lin, et al. Qwen2.5-vl technical report. 2025. 3, 7, 8 [4] Wenliang Dai, Junnan Li, Dongxu Li, Anthony Meng Huat Tiong, Junqi Zhao, Weisheng Wang, Boyang Li, Pascale Fung, and Steven Hoi. Instructblip: Towards general-purpose vision-language models with instruction tuning. 
+
+arXiv preprint arXiv:2305.06500 , 2023. 1 [5] Alessandro Favero, Davide Testuggine, Chenfeng Zhu, and et al. Multi-modal hallucination control by visual informa-tion grounding. In CVPR , 2024. 3, 7 [6] Tao Gong, Chengqi Lyu, Shilong Zhang, Yudong Wang, Miao Zheng, Qian Zhao, Kuikun Liu, Wenwei Zhang, Ping Luo, and Kai Chen. Multimodal-gpt: A vision and lan-guage model for dialogue with humans. arXiv preprint arXiv:2305.04790 , 2023. 1 [7] Yudong Han, Liqiang Nie, Jianhua Yin, Jianlong Wu, and Yan Yan. Visual perturbation-aware collaborative learning for overcoming the language prior problem. arXiv preprint arXiv:2207.11850 , 2022. 4 [8] Qidong Huang, Xiaoyi Dong, Pan Zhang, Bin Wang, Con-ghui He, Jiaqi Wang, Dahua Lin, Weiming Zhang, and Nenghai Yu. Opera: Alleviating hallucination in multi-modal large language models via over-trust penalty and retrospection-allocation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 13418–13427, 2024. 7 [9] Yatai Ji, Junjie Wang, Yuan Gong, et al. Map: Multimodal uncertainty-aware vision-language pre-training model. In 
+
+Proceedings of the IEEE/CVF Conference on Computer Vi-sion and Pattern Recognition (CVPR) , 2023. 1 [10] Vasily Kostumov, Bulat Nutfullin, Oleg Pilipenko, and Eu-gene Ilyushin. Uncertainty-aware evaluation for vision-language models. arXiv preprint arXiv:2402.14418 , 2024. 1[11] Sicong Leng, Hang Zhang, Guanzheng Chen, and Lidong Bing. Mitigating object hallucinations in large vision-language models through visual contrastive decoding. In 
+
+CVPR , 2024. 3, 7 [12] Qing Li, Zihan Zhang, Yujia Qin, et al. Reference-free hallu-cination detection for large vision-language models. In Find-ings of EMNLP , 2024. 3 [13] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucina-tion in large vision-language models. arXiv preprint arXiv:2305.10355 , 2023. 1, 4, 6, 7 [14] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ ar, and C. Lawrence Zitnick. Microsoft COCO: Common objects in context. In Computer Vision – ECCV 2014 , pages 740–755, Cham, 2014. Springer International Publishing. 6 [15] Bingqian Liu, Fu Zhang, Guoqing Chen, and Jingwei Cheng. Multi-frequency contrastive decoding: Alleviating halluci-nations for large vision-language models. In Proceedings of the 2025 Conference on Empirical Methods in Natural Lan-guage Processing , pages 28556–28572, 2025. 6, 7 [16] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. Advances in neural information processing systems , 36:34892–34916, 2023. 1, 3, 7, 8 [17] Trung Quoc Luong, Xinbo Zhang, Zhanming Jie, Peng Sun, Xiaoran Jin, and Hang Li. Reft: Reasoning with reinforced fine-tuning. arXiv preprint arXiv:2401.08967 , 2024. 3 [18] Xinyu Lyu, Beitao Chen, Lianli Gao, Jingkuan Song, and Heng Tao Shen. Alleviating hallucinations in large vision-language models through hallucination-induced optimiza-tion. In NeurIPS , 2024. 7 [19] Muhammad Maaz, Hanoona Rasheed, Salman Khan, and Fa-had Shahbaz Khan. Video-chatgpt: Towards detailed video understanding via large vision and language models. arXiv preprint arXiv:2306.05424 , 2023. ACL 2024 (Main). 1 [20] Xiaoye Qu, Qiyuan Chen, Wei Wei, Jiashuo Sun, Daizong Liu, and Jianfeng Dong. Alleviating hallucination in large vision-language models with active retrieval augmentation. 
+
+ACM Transactions on Multimedia Computing, Communica-tions and Applications , 21(9):1–22, 2025. 7 [21] Rafael Rafailov, Archit Sharma, Eric Mitchell, Christo-pher D Manning, Stefano Ermon, and Chelsea Finn. Direct preference optimization: Your language model is secretly a reward model. Advances in neural information processing systems , 36:53728–53741, 2023. 3 [22] Anna Rohrbach and et al. Object hallucination in image cap-tioning. In EMNLP , 2018. 6, 7 [23] John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Rad-ford, and Oleg Klimov. Proximal policy optimization algo-rithms. arXiv preprint arXiv:1707.06347 , 2017. 3 [24] Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan Zhang, YK Li, Yang Wu, et al. Deepseekmath: Pushing the limits of math-ematical reasoning in open language models. arXiv preprint arXiv:2402.03300 , 2024. 3 [25] Zhiqing Sun, Sheng Shen, Shengcao Cao, Haotian Liu, Chunyuan Li, Yikang Shen, Chuang Gan, Liangyan Gui, Yu-Xiong Wang, Yiming Yang, et al. Aligning large multimodal models with factually augmented rlhf. In Findings of the As-sociation for Computational Linguistics: ACL 2024 , pages 13088–13110, 2024. 3, 7 [26] Wei Suo, Lijun Zhang, Mengyang Sun, Lin Yuanbo Wu, Peng Wang, and Yanning Zhang. Octopus: Alleviating hal-lucination via dynamic contrastive decoding. arXiv preprint arXiv:2503.00361 , 2025. 7 4176 [27] Junyang Wang, Yuhang Wang, Guohai Xu, Jing Zhang, Yukai Gu, Haitao Jia, Ming Yan, Ji Zhang, and Jitao Sang. An llm-free multi-dimensional benchmark for mllms hallu-cination evaluation. CoRR , 2023. 6, 7 [28] Xintong Wang, Jingheng Pan, Liang Ding, and Chris Bie-mann. Mitigating hallucinations in large vision-language models with instruction contrastive decoding. arXiv preprint arXiv:2403.18715 , 2024. 7 [29] Yuxi Xie, Guanzhen Li, Xiao Xu, and Min-Yen Kan. V-dpo: Mitigating hallucination in large vision language models via vision-guided direct preference optimization. arXiv preprint arXiv:2411.02712 , 2024. 3 [30] Hong Yan, Lijun Liu, Xupeng Feng, and Qingsong Huang. Overcoming language priors with self-contrastive learning for visual question answering. Multimedia Tools and Ap-plications , 82:16343–16358, 2023. 4 [31] Zhihe Yang, Xufang Luo, Dongqi Han, Yunjian Xu, and Dongsheng Li. Mitigating hallucinations in large vision-language models via DPO: On-policy data hold the key. 
+
+arXiv preprint arXiv:2501.09695 , 2025. 3 [32] Zhihe Yang, Xufang Luo, Dongqi Han, Yunjian Xu, and Dongsheng Li. Mitigating hallucinations in large vision-language models via dpo: On-policy data hold the key. In 
+
+Proceedings of the Computer Vision and Pattern Recognition Conference , pages 10610–10620, 2025. 3 [33] Linxi Zhao, Yihe Deng, Weitong Zhang, and Quanquan Gu. Mitigating object hallucination in large vision-language models via image-grounded guidance. arXiv preprint arXiv:2402.08680 , 2024. 3 [34] Ren Zhibo, Wang Huizhen, Zhu Muhua, Wang Yichao, Xiao Tong, and Zhu Jingbo. Overcoming language priors with counterfactual inference for visual question answering. In 
+
+Proceedings of the 22nd Chinese National Conference on Computational Linguistics , pages 600–610, Harbin, China, 2023. Chinese Information Processing Society of China. 4 [35] Yiyang Zhou, Chenhang Cui, Jaehong Yoon, Linjun Zhang, Zhun Deng, Chelsea Finn, Mohit Bansal, and Huaxiu Yao. Analyzing and mitigating object hallucination in large vision-language models. arXiv preprint arXiv:2310.00754 ,2023. 7 [36] Deyao Zhu, Jun Chen, Xiaoqian Shen, Xiang Li, and Mo-hamed Elhoseiny. Minigpt-4: Enhancing vision-language understanding with advanced large language models. arXiv preprint arXiv:2304.10592 , 2023. 1 4177
