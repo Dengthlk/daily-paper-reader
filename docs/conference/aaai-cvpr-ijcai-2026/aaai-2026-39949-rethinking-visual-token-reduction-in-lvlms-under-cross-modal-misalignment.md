@@ -1,6 +1,6 @@
 ---
 title: Rethinking Visual Token Reduction in LVLMs Under Cross-Modal Misalignment
-title_zh: 重新审视跨模态错位下的LVLM视觉Token削减
+title_zh: 重新审视跨模态错位下的LVLM视觉token缩减
 authors: "Rui Xu, Yunke Wang, Yong Luo, Bo Du"
 date: 2026
 publication_date: 2026
@@ -9,15 +9,15 @@ publication_date_source: conference year only; exact release date unverified
 publication_date_kind: unknown
 pdf: "https://ojs.aaai.org/index.php/AAAI/article/download/39949/43910"
 tags: ["query:mllm-percept"]
-score: 8.0
-evidence: 从跨模态错位角度重新审视视觉Token削减
-tldr: 该文针对LVLM中视觉Token数量远超文本Token带来的计算开销，指出现有模型内削减方法依赖文本条件交互、隐含假设文本能可靠反映视觉重要性。作者揭示因果、语义与空间三类跨模态错位现象，说明这些错位会削弱文本引导的Token筛选效果。基于此提出改进的视觉Token削减策略，在多项基准上兼顾效率与细粒度理解，为大视觉语言模型的可扩展推理提供了修正性方案。
+score: 7.0
+evidence: 跨模态错位下的视觉token缩减
+tldr: 大型视觉语言模型以稠密patch级视觉token编码图像，视觉token数量远超文本造成巨大计算开销，而现有缩减方法多依赖文本条件交互判断视觉token重要性。本文重新审视这一假设，揭示出因果、语义与空间三种跨模态错位形式，说明文本并不能可靠反映视觉token的重要性。作者据此提出对错位更鲁棒的视觉token缩减策略，在降低计算量的同时保持性能。该工作为高效LVLM的视觉token压缩与跨模态路由提供了新视角。
 source: AAAI-2026-Accepted
 selection_source: conference_retrieval
-motivation: 现有视觉Token削减方法假设文本能可靠指示视觉重要性，忽视跨模态错位问题。
-method: 揭示因果、语义与空间三类跨模态错位，并据此设计更稳健的视觉Token削减策略。
-result: 实验表明修正后的削减方式在保持效率的同时缓解了细粒度信息损失。
-conclusion: 该研究提示跨模态对齐质量是视觉Token压缩能否奏效的关键前提。
+motivation: 视觉token数量远超文本带来巨大开销，而文本条件式的缩减方法隐含假设文本能可靠反映视觉token重要性。
+method: 揭示因果、语义与空间三种跨模态错位形式，并据此设计对错位更鲁棒的视觉token缩减策略。
+result: 分析表明这些错位削弱了文本引导的重要性估计，改进后的缩减方法在降计算的同时保持性能。
+conclusion: 强调跨模态对齐对视觉token压缩的关键作用，为高效LVLM与跨模态路由提供新设计准则。
 ---
 
 ## Abstract
@@ -28,10 +28,10 @@ Large Vision-Language Models (LVLMs) encode visual inputs as dense sequences of 
 ## 论文详细总结（自动生成）
 
 ### 1. 检索相关性
-从跨模态错位角度重新审视视觉Token削减。
+跨模态错位下的视觉token缩减。
 
 ### 2. 核心内容
-该文针对LVLM中视觉Token数量远超文本Token带来的计算开销，指出现有模型内削减方法依赖文本条件交互、隐含假设文本能可靠反映视觉重要性。作者揭示因果、语义与空间三类跨模态错位现象，说明这些错位会削弱文本引导的Token筛选效果。基于此提出改进的视觉Token削减策略，在多项基准上兼顾效率与细粒度理解，为大视觉语言模型的可扩展推理提供了修正性方案。
+大型视觉语言模型以稠密patch级视觉token编码图像，视觉token数量远超文本造成巨大计算开销，而现有缩减方法多依赖文本条件交互判断视觉token重要性。本文重新审视这一假设，揭示出因果、语义与空间三种跨模态错位形式，说明文本并不能可靠反映视觉token的重要性。作者据此提出对错位更鲁棒的视觉token缩减策略，在降低计算量的同时保持性能。该工作为高效LVLM的视觉token压缩与跨模态路由提供了新视角。
 
 ### 3. 对应检索需求
 How do image resolution, dynamic tiling, and visual token pruning affect OCR, scene text recognition, and document understanding in multimodal large language models?

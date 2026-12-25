@@ -1,6 +1,6 @@
 ---
 title: Instruction-Guided Cross-Modal Clustering for Training-Free Visual Token Pruning in Vision-Language Models
-title_zh: 指令引导的跨模态聚类：面向视觉语言模型的免训练视觉Token剪枝
+title_zh: 指令引导的跨模态聚类：面向视觉语言模型的免训练视觉 token 剪枝
 authors: "Yunqian Yu, Biao Chen, Yunya Zhang, Tonglan Xie, Mengmeng Jing, Lin Zuo"
 date: 2026
 publication_date: 2026
@@ -9,15 +9,15 @@ publication_date_source: conference year only; exact release date unverified
 publication_date_kind: unknown
 pdf: "https://ojs.aaai.org/index.php/AAAI/article/download/38212/42174"
 tags: ["query:mllm-percept"]
-score: 7.0
-evidence: 指令引导的跨模态聚类实现免训练视觉Token剪枝
-tldr: 大视觉语言模型中视觉Token数量远超文本Token，带来显著冗余与推理开销，而现有剪枝方法或忽略指令与视觉表示的语义对齐，或受跨模态注意力漂移与分散影响，在高剪枝率下性能明显下降。本文提出一种免训练的指令引导跨模态聚类剪枝方法，将视觉Token按与指令语义的对齐关系进行聚类并保留代表性Token。实验表明该方法在高剪枝比例下仍能维持较强的多模态理解性能并降低推理成本，为视觉Token压缩提供了一种无需额外训练的新思路。
+score: 8.0
+evidence: 基于指令引导跨模态聚类的免训练视觉 token 剪枝，直接影响视觉 token 压缩效率
+tldr: 大型视觉语言模型中视觉 token 数量远超文本 token，带来冗余与高推理成本；现有剪枝方法依赖单模态信息或跨模态注意力，前者忽视指令与视觉的语义对齐，后者易出现注意力漂移。本文提出指令引导的跨模态聚类方法，在免训练条件下利用文本引导对视觉 token 聚类与剪枝。实验表明该方法在高剪枝率下仍能保持性能，同时显著降低推理开销，为视觉 token 压缩提供了有效方案。
 source: AAAI-2026-Accepted
 selection_source: conference_retrieval
-motivation: 视觉语言模型中视觉Token数量庞大导致冗余与高推理成本，现有剪枝方法缺乏有效的指令文本引导。
-method: 提出免训练的指令引导跨模态聚类方法，在跨模态语义空间中聚类并筛选代表性视觉Token。
-result: 实验表明该方法在高剪枝率下仍保持较好的多模态理解性能，并显著降低推理开销。
-conclusion: 通过指令引导的跨模态聚类可缓解注意力漂移问题，实现高效且有效的视觉Token压缩。
+motivation: LVLM 视觉 token 数量远超文本 token 造成冗余，现有剪枝方法忽视指令语义或易发生注意力漂移。
+method: 提出指令引导的跨模态聚类方法，在免训练条件下利用文本引导对视觉 token 聚类并剪枝。
+result: 实验表明该方法在高剪枝率下仍保持性能，同时显著降低推理开销。
+conclusion: 为视觉 token 压缩提供了一种兼顾指令语义的高效剪枝方案。
 ---
 
 ## Abstract
@@ -28,13 +28,13 @@ Large vision-language models (LVLMs) have demonstrated remarkable capabilities i
 ## 论文详细总结（自动生成）
 
 ### 1. 检索相关性
-指令引导的跨模态聚类实现免训练视觉Token剪枝。
+基于指令引导跨模态聚类的免训练视觉 token 剪枝，直接影响视觉 token 压缩效率。
 
 ### 2. 核心内容
-大视觉语言模型中视觉Token数量远超文本Token，带来显著冗余与推理开销，而现有剪枝方法或忽略指令与视觉表示的语义对齐，或受跨模态注意力漂移与分散影响，在高剪枝率下性能明显下降。本文提出一种免训练的指令引导跨模态聚类剪枝方法，将视觉Token按与指令语义的对齐关系进行聚类并保留代表性Token。实验表明该方法在高剪枝比例下仍能维持较强的多模态理解性能并降低推理成本，为视觉Token压缩提供了一种无需额外训练的新思路。
+大型视觉语言模型中视觉 token 数量远超文本 token，带来冗余与高推理成本；现有剪枝方法依赖单模态信息或跨模态注意力，前者忽视指令与视觉的语义对齐，后者易出现注意力漂移。本文提出指令引导的跨模态聚类方法，在免训练条件下利用文本引导对视觉 token 聚类与剪枝。实验表明该方法在高剪枝率下仍能保持性能，同时显著降低推理开销，为视觉 token 压缩提供了有效方案。
 
 ### 3. 对应检索需求
-Papers central to 关注多模态大模型（MLLM/VLM）的细粒度视觉感知、多图对比与细微视觉差异检测、主动视觉搜索与局部裁剪放大，以及截图与文档布局理解；同时覆盖图像分辨率缩放、动态切块、原生分辨率视觉编码、多尺度融合、视觉 Token 压缩与剪枝对 OCR 与文档理解的影响，并关注机制可解释性、因果干预、注意力汇聚、跨模态信息路由及视觉编码器归纳偏置导致的感知缺陷与幻觉。, especially work that connects or combines: native-resolution visual encoding with 2D rotary position embeddings and window attention; fine-grained layout and element understanding of GUI and webpage screenshots; impact of image resolution and visual tokenization on scene text recognition; activation patching and causal tracing for interpreting multimodal model behavior; cross-modal information routing and fusion inside vision-language models; inductive bias of vision encoders and train-test distribution mismatch causing visual perception failures and hallucination; How do vision language models fail at fine grained visual perception and how can crop and zoom visual prompting improve detail recognition?; How do image resolution, dynamic tiling, and visual token pruning affect OCR, scene text recognition, and document understanding in multimodal large language models?; What do causal interpretability methods such as activation patching and attention sink analysis reveal about cross modal routing and hallucination in vision language models?; Detecting subtle differences between multiple images and understanding GUI or webpage screenshot layouts with multimodal models..
+How do image resolution, dynamic tiling, and visual token pruning affect OCR, scene text recognition, and document understanding in multimodal large language models?
 
 ### 4. 来源与原文
 - Source：AAAI-2026-Accepted

@@ -1,6 +1,6 @@
 ---
 title: "FAM: Fine-Grained Alignment Matters in Multimodal Embedding Learning with Large Vision-Language Models"
-title_zh: FAM：大视觉语言模型多模态嵌入学习中细粒度对齐至关重要
+title_zh: FAM：细粒度对齐在多模态嵌入学习中的重要性
 authors: "Tianhang Xiang, Yirui Li, Lizhao Liu, Hongyan Zhi, Chuanshen Chen, Qing Du, Mingkui Tan"
 date: 2026
 publication_date: 2026
@@ -9,15 +9,15 @@ publication_date_source: conference year only; exact release date unverified
 publication_date_kind: unknown
 pdf: "https://ojs.aaai.org/index.php/AAAI/article/download/39918/43879"
 tags: ["query:mllm-percept"]
-score: 5.0
-evidence: LVLM嵌入存在视觉表征不足与跨模态对齐粗糙问题
-tldr: 现有CLIP式双塔难以建模模态间复杂交互，而直接改造大视觉语言模型做嵌入又面临视觉表征不足与跨模态对齐粗糙的问题。本文提出FAM，在嵌入学习中引入细粒度视觉与语义对齐。实验在多模态检索等任务上取得提升，说明细粒度对齐是释放LVLM表征能力的关键。
+score: 6.0
+evidence: 利用LVLM进行多模态嵌入的细粒度视觉-文本对齐
+tldr: 该文针对将大视觉语言模型直接适配为多模态嵌入模型时视觉表示不足、跨模态对齐粗糙的问题，提出细粒度对齐方法FAM，以增强视觉Token表示并建立更精细的视觉-文本对应关系。实验在视觉-文本检索等任务上验证了该方法相对分离编码器和直接适配LVLM的改进。其核心贡献在于细粒度跨模态表示学习，可为VLM内部跨模态融合提供方法借鉴。
 source: AAAI-2026-Accepted
 selection_source: conference_retrieval
-motivation: 直接将大视觉语言模型改造为嵌入模型会导致视觉表征不足和跨模态对齐粗糙。
-method: 提出FAM细粒度对齐方法，强化视觉细节表征与视觉-文本的细粒度匹配。
-result: 在视觉-文本检索等任务上，FAM优于基于分离编码器与朴素LVLM适配的基线。
-conclusion: 强调细粒度视觉对齐对高质量多模态表示学习的重要作用。
+motivation: 直接适配LVLM做嵌入时视觉表示不足且多模态对齐粗糙。
+method: 提出FAM，通过增强视觉表示与细粒度对齐改进多模态嵌入学习。
+result: 在视觉-文本检索等任务上取得优于分离编码器和直接适配LVLM的效果。
+conclusion: 表明细粒度对齐是多模态嵌入质量的关键，并具跨模态融合借鉴意义。
 ---
 
 ## Abstract
@@ -28,13 +28,13 @@ Learning multimodal representation is a fundamental task that supports a wide ra
 ## 论文详细总结（自动生成）
 
 ### 1. 检索相关性
-LVLM嵌入存在视觉表征不足与跨模态对齐粗糙问题。
+利用LVLM进行多模态嵌入的细粒度视觉-文本对齐。
 
 ### 2. 核心内容
-现有CLIP式双塔难以建模模态间复杂交互，而直接改造大视觉语言模型做嵌入又面临视觉表征不足与跨模态对齐粗糙的问题。本文提出FAM，在嵌入学习中引入细粒度视觉与语义对齐。实验在多模态检索等任务上取得提升，说明细粒度对齐是释放LVLM表征能力的关键。
+该文针对将大视觉语言模型直接适配为多模态嵌入模型时视觉表示不足、跨模态对齐粗糙的问题，提出细粒度对齐方法FAM，以增强视觉Token表示并建立更精细的视觉-文本对应关系。实验在视觉-文本检索等任务上验证了该方法相对分离编码器和直接适配LVLM的改进。其核心贡献在于细粒度跨模态表示学习，可为VLM内部跨模态融合提供方法借鉴。
 
 ### 3. 对应检索需求
-inductive bias of vision encoders and train-test distribution mismatch causing visual perception failures and hallucination。
+cross-modal information routing and fusion inside vision-language models。
 
 ### 4. 来源与原文
 - Source：AAAI-2026-Accepted

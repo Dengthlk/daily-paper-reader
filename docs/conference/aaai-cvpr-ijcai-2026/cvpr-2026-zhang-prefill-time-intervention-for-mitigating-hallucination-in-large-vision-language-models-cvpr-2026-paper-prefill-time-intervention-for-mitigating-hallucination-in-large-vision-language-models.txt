@@ -1,0 +1,588 @@
+Title: Prefill-Time Intervention for Mitigating Hallucination in Large Vision-Language Models
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Zhang_Prefill-Time_Intervention_for_Mitigating_Hallucination_in_Large_Vision-Language_Models_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:50:31 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Prefill-Time Intervention for Mitigating Hallucination in Large Vision-Language Models 
+
+## Chengsheng Zhang 1, Chenghao Sun 1, Xinyan Jiang 2,3 , Wei Li 1, Xinmei Tian 1* ,
+
+1University of Science and Technology of China 
+
+2Shanghai Advanced Research Institute, Chinese Academy of Sciences, Shanghai, China 
+
+3University of Chinese Academy of Sciences, Beijing, China 
+
+{zhangcs66, chsun, lwzkd }@mail.ustc.edu.cn , xinmei@ustc.edu.cn 
+
+## Abstract 
+
+Large Vision-Language Models (LVLMs) have achieved re-markable progress in visual-textual understanding, yet their reliability is critically undermined by hallucinations, i.e., the generation of factually incorrect or inconsistent re-sponses. While recent studies using steering vectors demon-strated promise in reducing hallucinations, a notable chal-lenge remains: they inadvertently amplify the severity of residual hallucinations. We attribute this to their exclusive focus on the decoding stage, where errors accumulate au-toregressively and progressively worsen subsequent hallu-cinatory outputs. To address this, we propose Prefill-Time 
+
+Intervention ( PTI ), a novel steering paradigm that inter-venes only once during the prefill stage, enhancing the ini-tial Key-Value (KV) cache before error accumulation oc-curs. Specifically, PTI is modality-aware, deriving distinct directions for visual and textual representations. This inter-vention is decoupled to steer keys toward visually-grounded objects and values to filter background noise, correcting hallucination-prone representations at their source. Ex-tensive experiments demonstrate PTI’s significant perfor-mance in mitigating hallucinations and its generalizabil-ity across diverse decoding strategies, LVLMs, and bench-marks. Moreover, PTI is orthogonal to existing decoding-stage methods, enabling plug-and-play integration and fur-ther boosting performance. 
+
+## 1. Introduction 
+
+Remarkable advances in large language models (LLMs) [2, 9, 14, 39, 53] have driven the emergence of large vision-language models (LVLMs) [4, 18, 26, 27, 31, 38], which aim to integrate visual perception with linguistic under-standing. Despite their impressive capabilities, LVLMs re-main prone to hallucinations [3, 36, 51, 55, 56], generat-
+
+> *
+
+Corresponding author. LVLM   
+
+> FFN
+> Image Text
+> VKQ
+> MHSA
+> Decoder Layer ×L
+
+... 
+
+> Steering Layer
+
+...     
+
+> LVLM
+> (b) Prefill-Time Intervention (Ours)
+> FFN
+> Image Text
+> VKQ
+> Hidden Space
+> (a) Inference-Time Intervention
+> KV Cache
+> ...
+> MHSA
+> ...
+> Intervene Intervene
+> Prefill Token Generation Prefill Token Generation
+> Decoder Layer ×L
+
+...    
+
+> : Visual/Textual KV Cache Visual Hidden State Textual Hidden State Textual Direction Visual KV Textual KV Visual KV Direction Textual KV Direction
+> Steering Layer
+
+...        
+
+> (b) Prefill-Time Intervention (Ours)
+> Hidden Space
+> (a) Decoding-Time Intervention
+> KV Cache
+> ...
+> Intervene
+> Generation Prefill Token Generation
+> Visual Hidden State Textual Hidden State Textual Direction Visual KV Textual KV Visual KV Direction Textual KV Direction
+> ... ...
+> Intervene
+> ... ... ...
+> Prefill Token Generation
+
+Figure 1. Comparative analysis. (a): Decoding-Time Intervention methods continuously intervene in the hidden states of the prefill and generated token. (b): Our method applies modal-specific in-terventions to the KV cache only once in the prefill phase. 
+
+ing factually inconsistent outputs that contradict the visual input. Common manifestations include imaginary entities [21, 33], incorrect attributes [35, 57], and nonexistent rela-tionships [46]. These failures in factual grounding signifi-cantly undermine user trust and impede the safe deployment of LVLMs in real-world interactive applications [8, 25, 58]. To mitigate these issues, recent approaches adopt the Decoding-Time Intervention (DTI) paradigm [7, 23, 29, 54, 55], demonstrating strong potential for steering LVLM be-havior without parameter modification. These methods typ-ically apply uniform steering vectors to model representa-tions ( e.g. hidden states) during decoding (Figure 1(a)). However, a notable challenge remains: although DTI meth-ods such as VISTA [23] reduce the frequency of hallucina-tions, they inadvertently exacerbate the severity of residual hallucinations. This exacerbation manifests as “snowball hallucinations” [37, 60]: as Figure 2 illustrates, once an ini-This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 25293 Figure 2. Quantitative analysis of LLAVA-1.5 on CHAIR Bench-mark [33]. We report CHAIR S /CHAIR I to measure hallucination frequency at sentence/instance levels, and PSH [37] (the propor-tion of snowball hallucination, i.e. , Snowball Hallucinations Overall Hallucinations × 100% ) to quantify the severity of cascading hallucinations. 
+
+tial error is generated, the continuous intervention struggles to halt its propagation, leading to a cascade of progressively degrading inaccuracies. We attribute this exacerbation to inherent limitations within the DTI paradigm, rooted in how, what, and when it intervenes. First, DTI typically employs a uniform steer-ing vector derived solely from the textual state [23, 29, 55]. This modality-agnostic manner ignores the distinct sensitiv-ity of the text decoder to visual representations, potentially worsening the modality misalignment [29] that seeds the initial error. Furthermore, the intervention targets coarse-grained representation ( e.g. , high-level hidden states) pri-marily. This lack of precision makes it ill-equipped to cor-rect the fine-grained visual perception errors [7, 20]. Fi-nally, and most critically, the intervention is applied con-tinuously and reactively during the decoding stage. This timing means that it acts after an initial poorly-grounded representation has already been computed, permitting initial errors to accumulate [6, 22, 43] and snowball [37] autore-gressively. The solution, therefore, lies not in the decoding stage, but in specific improvements at the source—during the prefill stage when initial representations are formed. This motivates shifting the focus from continuous decoding-time correction to shaping the model’s initial states, which, in Transformer-based LVLMs, are material-ized as the key-value (KV) cache during the prefill stage [40, 47]. Critically, the KV cache is not merely a storage module—it actively shapes every subsequent decoding step by providing contextual information to the attention mech-anism [42]. This pivotal role makes it a natural intervention point: recent studies demonstrate that manipulating the KV cache can significantly improve model performance in rea-soning [5, 11, 34], inference acceleration [40, 45, 50], and long-context handling [44, 49]. Crucially, these gains stem from the pivotal role of the KV cache in shaping the entire subsequent generation process. We therefore hypothesize that a targeted intervention on the initial KV cache can ef-fectively mitigate hallucinations in LVLMs. Based on this hypothesis, we propose Prefill-Time 
+
+Intervention ( PTI ), illustrated in Figure 1 (b). Specifically, PTI is structured to directly address the inherent limitations of DTI, adhering to three core principles: when to inter-vene, how to intervene, and what to target. First, to rec-tify DTI’s reactive timing, PTI is proactive: it intervenes only once during the prefill stage, before error accumula-tion can begin. Second, to address DTI’s modality-agnostic failure, PTI is modality-aware, treating visual and textual inputs distinctly (Figure 3) to precisely counter the modal-ity misalignment that seeds the initial error. Finally, to solve DTI’s lack of precision, PTI targets the fine-grained 
+
+KV cache rather than coarse-grained hidden states. This en-ables direct intervention within the attention mechanism it-self [42], which naturally acts as a decoupled control mech-anism grounded in the distinct roles of keys (where to at-tend) and values (what to aggregate). We leverage this prop-erty by using object-vs-background contrasts to derive vec-tors that steer keys toward visually grounded objects and values to filter background noise. The enhanced cache then serves as a well-grounded initial state for decoding. We experimentally validate PTI on three representative and architecture-distinct LVLMs: LLaVA-1.5 [27], Qwen-VL-Chat [4], and DeepSeek-VL-Chat [31]. PTI achieves superior performance on widely adopted object hallucina-tion and comprehensive benchmarks, outperforming exist-ing decoding-time studies. In addition, PTI is orthogonal to existing decoding-time methods, enabling seamless plug-and-play integration to further boost their performance. Our contributions can be summarized as follows. • We propose Prefill-Time Intervention ( PTI ), a novel, plug-and-play, and multi-modal steering paradigm for mitigating hallucinations in LVLMs. • Distinct from existing DTI methods, PTI derives dis-tinct directions from the multi-modal cache and decou-ples them to simultaneously enhance object-centric atten-tion and improve the robustness to background noise. • Extensive experiments demonstrate that PTI provides a general and robust solution to the existing dilemma of 
+
+how , what , and when to intervene. 
+
+## 2. Related Work 
+
+2.1. Large Vision-Language Models 
+
+The predominant architecture for modern LVLMs integrates an open-source LLM backbone ( e.g. , LLAMA [39]) with a visual encoder using a connector module that projects vi-sual tokens into the LLM’s embedding space. Most repre-sentatively, LLaVA [26] utilizes a minimal architecture that connects a standard CLIP [32] to its LLM via a simple MLP. 25294 Recent models introduce more sophisticated visual process-ing. Qwen-VL-Chat [4] employs a cross-attention resam-pler to condense variable-length features from its ViT [10] into a fixed-length sequence for the LLM, while DeepSeek-VL-Chat [31] instead uses a hybrid vision encoder, fus-ing features from parallel high- and low-resolution en-coders [16, 59] to enhance detail-oriented understanding. Through subsequent modality alignment and instruction tuning, these models exhibit remarkable capabilities on a wide array of visual-language tasks [21, 33, 46]. Despite their remarkable capabilities, the increased complexity and deployment of LVLMs have also exposed them to various security threats and vulnerabilities, motivating the explo-ration of robust mitigation strategies. 
+
+2.2. Mitigating Hallucination in LVLMs 
+
+Existing studies for mitigating hallucination in LVLMs can be broadly categorized into two types: 1) Visual con-trastive decoding [17, 36, 37, 48, 56]. These methods contrast model logits derived from original and distorted visual inputs across decoding time steps. However, the multi-round decoding significantly increases the inference latency. Moreover, recent works [7, 36, 37, 56] have argued that they might discard beneficial language priors and com-promise the coherence of generated content. 2) Decoding-time Intervention (DTI) [7, 19, 23, 29]. These methods leverage contrastive input samples to extract steering vec-tors, which are then applied to guide the model’s behavior toward specific directions. A key limitation is that they use a fixed steering vector across all token positions during the overall generation phase, which may exacerbate initial er-rors and worsen subsequent hallucinatory output. Although VTI [29] attempts an additional intervention in the visual encoder, its intervention on the linguistically-dominant de-coder remains undifferentiated, failing to distinguish be-tween modalities and intervention timing. In contrast, our method directly enhances the initial multi-modal KV cache to improve the fidelity of subsequent decoding. There are two concurrent studies [5, 28] mostly related to ours. [28] trains a differentiable “coprocessor” for pre-generation augmentation, while [5] utilized GPT4o [15] to transfer controllable reasoning styles to small LLMs. In contrast, our method is systematically designed around the intervention’s modalities and positions to mitigate halluci-nation in LVLMs. Moreover, our method is more general without re-training or powerful auxiliary models. 
+
+## 3. Methodology 
+
+3.1. Preliminaries: Inference with KV Cache 
+
+The standard generative inference process in LVLMs in-volves two primary stages: 1) prefilling with multi-modal input and 2) decoding with initial KV cache. 
+
+Prefilling with Multi-modal Input. During the prefill phase, the model processes the input prompt, which con-tains sequential visual and textual tokens. Specifically, this input sequence is represented as a sequence of embeddings 
+
+X ∈ RNx×D , where Nx is the total sequence length and D
+
+is the hidden dimension of the model. To construct the initial KV cache, this input is processed by each decoder layer l ∈ [1 , L ]. At layer l, the input em-beddings Xl ∈ RNx×D are projected via key and value projection matrices WlK , WlV ∈ RD×D as follows: 
+
+Kl = XlWlK , Vl = XlWlV . (1) The resulting tensors Kl, Vl ∈ RNx×D are then reshaped to RNh×Nx×dh to accommodate Nh attention heads, each with dimension dh. For clarity, we refer to these reshaped tensors as Kl and V l in subsequent steps. We denote the structured initial cache as the key set K = {Kl}Ll=1 and value set V = {V l}Ll=1 across L decoder layers. This initial cache stores the layer- and head-level token information, fa-cilitating subsequent token generation. 
+
+Decoding with Initial KV Cache. In the decoding phase, the model generates the output sequence autoregressively, leveraging and updating the KV cache at each step. At a given time step t in layer l, the new key kt,l  
+
+> txt
+
+and value vt,l  
+
+> txt
+
+vectors are computed only for the current input token embeddings xt,l  
+
+> txt
+
+∈ RD . Simultaneously, the query tensor qt,l is computed using the query projection matrix 
+
+WlQ ∈ RD×D. These new tensors are also reshaped into multi-head format kt,l  
+
+> txt
+
+, v t,l  
+
+> txt
+
+, q t,l  
+
+> txt
+
+∈ RNh×1×dh . The cache at layer l is then updated by concatenating the new key and value vectors. Denoting concatenation by [·, ·], the updating process is defined as: 
+
+Kl ← [Kl, k t,l  
+
+> txt
+
+], V l ← [V l, v t,l  
+
+> txt
+
+]. (2) The model then performs self-attention at layer l using the query and the updated layer cache. The output token 
+
+ot,l  
+
+> txt
+
+= Softmax 
+
+ qt,l  
+
+> txt (Kl)T
+> √dh
+
+
+
+V l ∈ RNh×1×dh is then re-shaped back to RD and processed by subsequent sub-layers. Finally, the output of the final decoder layer is then used to predict the next token xt
+
+> out
+
+. Our PTI operates on the ini-tial layer-wise caches ( Kl, V l) computed during the prefill stage, before the decoding process begins. 
+
+3.2. Object Directions Extraction 
+
+To extract the distinct visual and textual directions, we con-struct contrastive visual and textual inputs designed to iso-late the object signal from the background context. Since MSCOCO [24] provides high-quality image-caption pairs and object segments, we utilize this resource to derive task-agnostic directions. Notably, the extractions for different modalities in Figure 3 (Stage I) operate independently. 25295 Task-agnostic Dataset 
+
+Stage I: Object Directions Extraction Stage II: Downstream Intervention 
+
+> KV Cache
+> Prefill Token
+
+... 
+
+> Intervene
+
+Visual Direction Extraction Textual Direction Extraction 
+
+Please help me describe this image in detail.     
+
+> Vanilla: The image features a half of a chili cheese dog sitting on a plate, placed on a dining table.
+
+LVLM Decoder   
+
+> Vanilla w/ PTI :
+> The image features a tempting and thick hamburger
+> in between a bun.
+
+LVLM  
+
+> e.g., LLAVA-1.5
+
+A cat is sitting on top of a vehicle.  
+
+> Postive Caption: 𝐀 pos 𝐀
+
+A cat is sitting on top of a vehicle .   
+
+> Negative Caption: 𝐀 𝐀𝐀𝐀 𝐀
+> Negative Image: 𝐀 neg 𝐀 Postive Image: 𝐀 pos 𝐀
+
+... ... 
+
+> layer: l +1
+> layer: l -1
+> FFN
+> VKQ
+> MHSA
+> layer: l
+> Visual Contrast Prompt
+
+Contrastive Pair Constructions 
+
+> Textual Contrast Prompt
+
+Multi-modal Intervention       
+
+> Visual KV Cache Negative Sample Positive Sample Textual KV Cache Visual KV Direction Textual KV Direction Token Index
+> e.g., MSCOCO
+> KV Cache
+> Postive Prefill Token
+
+... ... 
+
+> Subtract Index & AP (·) Index & AP (·)
+> Negative Prefill Token
+> KV Cache
+> Postive Prefill Token
+
+... ... 
+
+> Negative Prefill Token
+> Subtract Index Index
+
+... ... AVG AVG 
+
+... Figure 3. Pipeline overview of our PTI. PTI consists of two stages. Stage I : we separately extracted the object signals from the visual and textual contrastive KV caches to extract the directions. Stage II : these directions are applied as multi-modal interventions to the initial KV cache of downstream input. The modified cache is then passed back to the decoder to generate responses. 
+
+Visual Direction Extraction. Given an image Ii and its target object segmentation label M i
+
+obj from MSCOCO [24], we define the object-only signal Ii
+
+pos = Ii ⊙ M i
+
+obj as a positive sample. Conversely, the background-only context 
+
+Ii
+
+neg = Ii ⊙ (1 − M i
+
+obj ) is defined as the negative sample. Let Iimg denote the indices for all the visual tokens. Using a fixed textual prompt T to maintain the unifor-mity of Iimg , we perform two separate prefill-time forward passes through the LVLM. We obtain the positive cache 
+
+(Ki,l 
+
+pos , V i,l 
+
+pos ) and the negative cache (Ki,l 
+
+neg , V i,l 
+
+neg ) at layer l
+
+respectively. Then, we compute the steering vectors from the visual tokens, denoted as: 
+
+∆Ci,l 
+
+img = AP (Ci,l 
+
+pos − Ci,l 
+
+neg )[ Iimg ], C ∈ { K, V } (3) where AP (·) denotes the average pooling operation across the visual token dimension [10, 52]. Si,l 
+
+k,img = ∆ Ki,l 
+
+img and 
+
+Si,l 
+
+v,img = ∆ V i,l 
+
+img represent the visual steering vectors of key and value, respectively. Notably, we obtain the final visual directions, Sl
+
+k,img and Sl
+
+v,img , through averaging over N sam-ples as follows: 
+
+Sl
+
+k,img = 1
+
+N
+
+NX
+
+i=1 
+
+Si,l 
+
+k,img , Sl
+
+v,img = 1
+
+N
+
+NX
+
+i=1 
+
+Si,l 
+
+v,img . (4) In addition, we apply PCA [1] via singular value decompo-sition to remove extra noise following [23, 29, 55]. These directions capture the target shift in representation associ-ated with focusing on object signals rather than background context within visual tokens. 
+
+Textual Direction Extraction. Inspired by [12], we use a natural language processing tool [41] to construct con-trastive textual inputs. Specifically, we focus on the visual concept ( e.g. , “entity”) associated with target object men-tions within the caption. Consider the corresponding cap-tion T i from MSCOCO [24] of the given image Ii (e.g. , “A cat is sitting on top of a vehicle.”), we define T i
+
+pos as the an-chor words that comprise the mentioned objects ( e.g. , “cat” and “vehicle”). Conversely, T i
+
+neg represents the control set comprising non-anchor words from T i (i.e. , the remaining context after masking the anchor words). Similar to the visual extraction process, we perform two separate prefill-time forward passes, while keeping the im-age constant. Subsequently, we obtain the positive cache 
+
+( ˆKi,l 
+
+pos , ˆV i,l 
+
+pos ) and the negative cache ( ˆKi,l 
+
+neg , ˆV i,l 
+
+neg ) at layer l.Following prior work [29], we focus on the last textual to-ken in the input sequence, denoting its index as Nx − 1. We compute the steering vectors at this token index as, 
+
+∆ ˆCi,l 
+
+txt = ( ˆCi,l 
+
+pos − ˆCi,l 
+
+neg )[ Nx − 1] , ˆC ∈ { ˆK, ˆV } (5) where Si,l 
+
+k,txt = ∆ ˆKi,l 
+
+txt and Si,l 
+
+v,txt = ∆ ˆV i,l 
+
+txt represent the tex-tual steering vectors of key and value, respectively. We fur-ther calculate the averaging textual directions as: 
+
+Sl
+
+k,txt = 1
+
+N
+
+NX
+
+i=1 
+
+Si,l 
+
+k,txt , Sl
+
+v,txt = 1
+
+N
+
+NX
+
+i=1 
+
+Si,l 
+
+v,txt  (6) and subsequently apply PCA similarly. These vectors cap-ture the linguistic shift associated with explicitly grounding the text in the object concepts. 25296 3.3. Downstream Intervention 
+
+During inference on a downstream task, the standard prefill computation yields the initial KV cache for input samples. As shown in Figure 3 (Stage II), we inject the extracted vi-sual and textual directions into the corresponding token po-sition of the KV cache of all layers. 
+
+Multi-modal Intervention. It is important to clarify that the visual and textual interventions are order-invariant and applied independently. For clarity of presentation, we first detail the intervention on the visual part. The KV cache ( ˜Kl, ˜V l) in layer l at the visual token positions Iimg is shifted as follows: 
+
+˜Kl[Iimg ] += λk,img Sl
+
+> k,img
+
+, ˜V l[Iimg ] += λv,img Sl 
+
+> v,img
+
+(7) where λk,img and λv,img denote the scalar coefficients con-trolling the intervention strength for the keys and values, respectively. Following [23], we further apply normaliza-tion to maintain stability. This intervention adjusts the ini-tial state of the visual tokens based on the contrast between the object and its background. Apart from visual cache intervention, we refine the grounding of its linguistic initial state. Specifically, we ap-ply these textual directions only to the cache entry corre-sponding to the textual token position Itxt as follows: 
+
+˜Kl[Itxt ] += λk,txt Sl
+
+> k,txt
+
+, ˜V l[Itxt ] += λv,txt Sl 
+
+> v,txt
+
+(8) where λk,txt and λv,txt control the intervention strength, fol-lowed by a similar normalization step. This adjustment steers the textual representation toward the object-grounded concepts before generation starts. 
+
+Model Response Generation. The enhanced initial KV cache serves as the starting state for the autoregressive de-coding phase. The model then proceeds with the standard decoding process, as detailed in Section 3.1. Notably, PTI operates only on the initial cache and introduces negligi-ble computational overhead and no modifications during the subsequent decoding steps. 
+
+## 4. Experiments 
+
+4.1. Experimental Setup 
+
+Model Architectures. We evaluate PTI on three represen-tative LVLMs with distinct architectures: LLaVA-1.5 [27], Qwen-VL-Chat [4], and DeepSeek-VL-Chat [31]. 
+
+Decoding strategies. To demonstrate the sustained bene-fits of PTI, we verify it across three widely used decoding strategies: 1) Greedy, which deterministically selects the most probable token at each step. 2) Beam Search with a beam size of 5. 3) Nucleus Sampling with top-p= 1.0. The temperature is fixed at 1.0 for all scenarios. 
+
+Baselines. We compared PTI with several state-of-the-art (SOTA) training-free hallucination mitigation methods. For baselines optimizing decoding strategy, we adopt VCD [17] and OPERA [13]. For the other decoding-time solutions: we adopt PAI [30], VTI [29], and VISTA [23]. We repro-duce all baseline results using identical evaluation data and settings ( e.g. , prompt, temperature). To prevent implemen-tation bias, we omitted methods lacking official support for code implementation and specific decoding strategies. 
+
+4.2. Implementation Details 
+
+We extract multi-modal directions on a holdout training set containing 100 randomly selected VQA pairs from the MSCOCO [24]. To assess the effectiveness and robustness of PTI, we evaluated it on Object Hallucination Bench-marks containing CHAIR [33], POPE [21], and AMBER [46], as well as the comprehensive benchmarks including MMHAL [35] and MME [57] with significant distributional differences. In the experiment, we set λk,img = λk,txt and 
+
+λv,img = λv,txt , and determine the optimal values through a grid search. Detailed hyperparameter configurations are provided in Appendix B. 
+
+4.3. Results on Object Hallucination Benchmarks 
+
+CHAIR Evaluation. CHAIR [33] is a standard metric that quantifies object hallucinations by comparing objects men-tioned in generated descriptions against the ground-truth object annotations. Following [23], We randomly select 500 
+
+images from the MSCOCO validation set with the prompt “Please help me describe this image in detail. ”. CHAIR comprises two evaluation dimensions: instance-level CHAIR I = |{ hallucinated object }| |{ object }| and sentence-level CHAIR S = |{ caption w/ hallucinated objects }| |{ caption }| . As shown in Table 1, distinct from VCD [17] and OPERA [13], which support specific decoding strategies with minor im-provements, PTI demonstrates strong generalization across various decoding strategies. Moreover, PTI outperforms both VTI [29] and VISTA [23] in most decoding strategies and LVLMs. We attribute this robust performance to the modality-specific and one-time intervention design, which brings fine-grained enhancement to the initial representa-tion at the very onset of the decoding phase. Furthermore, we provide specific case studies in Appendix C. 
+
+POPE Evaluation. POPE [21] quantitatively assesses ob-ject hallucination by posing targeted, closed-ended ques-tions of the form “ Is there a <object> in the image? ”. The benchmark comprises three distinct splits of increasing difficulty designed to probe model robustness: 
+
+Random , Popular , and Adversarial . Each split comprises 
+
+3000 VQA pairs drawing from the MSCOCO validation set and is framed as a binary classification task (“ Yes ”/“ No ”). We report the accuracy (ACC) and F1-score (F1) metrics. The results in Table 2 demonstrate PTI’s consistent superi-ority across LVLMs. Notably, while VTI [29] employs an additional visual intervention to the encoder, its improve-25297 Table 1. CHAIR hallucination evaluation results across different decoding strategies and LVLMs. PTI is compared against SOTA training-free methods that operate during decoding, where “Vanilla” stands for the original model. The maximum new token is set to 512 . The best result is highlighted in bold , while the second-best is marked with an underline. We provide the latency comparison in Appendix B. 
+
+Decoding Method LLAVA-1.5 Qwen-VL-Chat DeepSeek-VL-Chat CHAIR S ↓ CHAIR I ↓ CHAIR S ↓ CHAIR I ↓ CHAIR S ↓ CHAIR I ↓
+
+Greedy Vanilla 47 .4 13 .7 39 .6 12 .0 25 .8 8.2
+
+PAI [30] 22 .8 7.0 41 .6 12 .0 25 .6 6.5
+
+VTI [29] 35 .4 11 .8 29 .2 8.8 24 .0 8.4
+
+VISTA [23] 20 .4 6.9 39 .0 16 .8 22 .2 7.0
+
+PTI (Ours) 15 .4 ( ↓ 32 .0) 5.4 (↓ 8.3) 20 .6 (↓ 19 .0) 7.0 (↓ 5.0) 19 .2 (↓ 6.6) 6.7 (↓ 1.5)Beam Search Vanilla 47 .8 14 .2 43 .6 11 .8 27 .0 7.5
+
+PAI [30] 22 .3 6.8 39 .4 10 .6 27 .8 6.5
+
+OPERA [13] 45 .2 12 .4 39 .6 11 .7 24 .0 7.8
+
+VTI [29] 35 .8 11 .1 32 .2 8.2 26 .2 7.2
+
+VISTA [23] 17 .4 6.3 30 .0 12 .0 24 .0 6.3
+
+PTI (Ours) 13 .2 (↓ 34 .6) 5.5 (↓ 8.7) 18 .8 (↓ 24 .8) 6.3 (↓ 5.5) 15 .6 (↓ 11 .4) 4.8 (↓ 2.7)Nucleus Sampling Vanilla 50 .2 16 .2 42 .0 14 .9 34 .0 11 .4
+
+PAI [30] 43 .4 14 .7 41 .6 12 .4 32 .2 8.2
+
+VCD [17] 51 .6 15 .3 42 .8 13 .3 28 .0 8.2
+
+VTI [29] 42 .6 14 .5 30 .4 10 .0 28 .6 10 .0
+
+VISTA [23] 29 .8 10 .6 42 .8 17 .6 22 .2 10 .2
+
+PTI (Ours) 25 .8 (↓ 24 .4) 9.2 (↓ 7.0) 18 .2 (↓ 23 .8) 9.1 (↓ 5.8) 27 .0 (↓ 7.0) 8.0 (↓ 3.4)
+
+> Table 2. Experiment results on POPE Benchmark. We report the average accuracy and F1-score computed across three object splits, as well as the specific results on the most challenging adversarial split. We set the maximum new token to 32 and use the nucleus sampling strategy. The complete table can be found in Appendix B.
+
+Method LLAVA-1.5 Qwen-VL-Chat DeepSeek-VL-Chat Adversarial Average Adversarial Average Adversarial Average Acc ↑ F1 ↑ Acc ↑ F1 ↑ Acc ↑ F1 ↑ Acc ↑ F1 ↑ Acc ↑ F1 ↑ Acc ↑ F1 ↑
+
+Vanilla 75 .40 77 .67 79 .88 81 .23 80 .26 79 .76 83 .69 82 .92 82 .73 81 .97 83 .89 83 .06 
+
+PAI [30] 76 .93 79 .13 81 .73 82 .95 81 .63 81 .12 84 .91 84 .15 84 .03 83 .23 85 .57 84 .82 
+
+VCD [17] 76 .63 79 .01 81 .53 82 .80 83 .10 82 .04 85 .06 83 .72 83 .86 82 .89 85 .45 84 .47 
+
+VTI [29] 76 .33 78 .47 80 .41 81 .64 80 .17 79 .29 83 .27 82 .19 83 .46 83 .48 84 .81 84 .65 
+
+VISTA [23] 75 .53 78 .61 80 .08 81 .98 80 .80 79 .46 83 .54 82 .12 84 .80 83 .39 85 .88 84 .51 
+
+PTI (Ours) 77 .40 78 .75 82 .21 82 .85 83 .37 82 .41 85 .69 84 .62 83 .77 83 .63 85 .14 85 .01 
+
+ments are marginal. For Qwen-VL-Chat, it even led to a de-crease from 82 .92% to 82 .19% (−0.73% ) in F1-score. This degradation is also observed with VISTA ( −0.80% ), which indicates the necessity of modality-specific differentiation within the dominant decoder.                                      
+
+> Table 3. Experiment results on AMBER Benchmark. The gener-ative task’s parameters and metrics follow CHAIR, while the dis-criminative task’s align with POPE.
+> Model Method Greedy Sampling CI↓Acc ↑CI↓Acc ↑
+> LLAVA-1.5 Vanilla 6.181 .59.973 .5
+> PTI 3.882 .07.374 .6
+> Qwen-VL-Chat Vanilla 6.584 .08.079 .9
+> PTI 5.784 .67.480 .9
+> DeepSeek-VL-Chat Vanilla 6.085 .28.183 .7
+> PTI 4.085 .47.084 .1
+
+AMBER Evaluation. AMBER [46] is a human-annotated benchmark collected from the MSCOCO test set and “Un-Splash” website. The benchmark comprises a generative task with 1, 004 questions and a discriminative task with 
+
+14 , 216 questions, evaluated by CHAIR I (C I ) and accuracy (ACC), respectively. All these questions are designed to as-sess three categories of hallucination: existence, attributes, and relations. As shown in Table 3, PTI outperforms the vanilla decoding strategies across all LVLMs consistently. These results demonstrate the effectiveness of PTI in miti-gating object hallucinations and enhancing the model’s dis-criminative understanding ability. 
+
+4.4. Results on Comprehensive Benchmarks 
+
+MMHAL Evaluation. MMHal-Bench [35] is a special-ized benchmark that assesses LVLM hallucinations using 
+
+96 meticulously crafted image-question pairs spanning 825298 Figure 4. Performance comparison on MMHal-Bench, with results disaggregated by its eight question categories: attributes (ATTR), adversarial objects (ADV), comparisons (COMP), counting (COUNT), spatial relations (SPAT), environmental inference (ENV), holistic descriptions (HOL), and others (OTHER). All the model responses are evaluated using GPT-5 for alignment with ground-truth answers. 
+
+distinct categories. It emphasizes logical reasoning and complex visual understanding, and uses GPT-assistance to rate the model’s responses. Figure 4 presents the experi-mental results comparing PTI with PAI [30] and VTI [29] based on greedy decoding. Evidently, PTI delivers sig-nificant gains in average scores while concurrently achiev-ing substantial reductions in hallucination rates. These im-provements are particularly pronounced for the LLaVA-1.5 and Qwen-VL-Chat. Furthermore, we observe that PTI ex-ceptionally excels in challenging tasks, such as counting (COUNT), spatial relations (SPAT), and attributes (ATTR). This is attributed to the fact that these categories fundamen-tally require a fine-grained capture of object details, which is essential for accurate responses. In summary, these re-sults demonstrate the effectiveness of PTI in mitigating a broader range of hallucination challenges. 
+
+Table 4. Evaluation of MME Benchmark. “LLAVA.”: LLAVA-1.5, “Qwen.”: Qwen-VL-Chat, “DeepSeek.”: DeepSeek-VL-Chat.                                                      
+
+> Method LLAVA. Qwen. DeepSeek. Acc ↑∆Acc ↑∆Acc ↑∆
+> Vanilla 611 .6−598 .3−651 .6−
+> PAI [30] 625 .0↑13 .4605 .0↑6.7656 .6↑5.0
+> VTI [29] 633 .3↑21 .7626 .6↑28 .3661 .6↑10 .0
+> VISTA [23] 615 .0↑3.4611 .6↑13 .3646 .6↓5.0
+> PTI (ours) 651 .6↑40 .0638 .3↑40 .0671 .6↑20 .0
+
+MME Evaluation. The MME benchmark [57] is designed to assess LVLM performance across multiple dimensions comprehensively. We mainly focus on its cognition-related subsets, which specifically address two types of hallucina-tions: object-level (existence and count) and attribute-level (position and color). As shown in Table 4, we report the per-formance across all tasks is measured using accuracy, based on greedy decoding. Obviously, PTI achieved the best to-tal performance, while VTI [29] also demonstrated compet-itive results. This significant performance gap relative to other methods underscores the critical role of enhancing vi-sual signals in boosting the model’s perceptual capabilities. The complete table is detailed in Appendix B. 
+
+## 5. Analysis and Discussions 
+
+5.1. Ablation Study and Error Analysis 
+
+To validate our modality-specific intervention design, we conduct ablation studies both on the intervention modali-ties and positions. The results in Table 5 reveal a clear, modality-dependent dichotomy: Textual intervention is more effective when precise, steering the final generative state, while visual intervention yields optimal results when applied globally to enhance the entire visual initial state. Specifically, the Visual intervention is the most crucial com-ponent for hallucination reduction, driving significant per-formance improvements. However, it also induced a drop in the F1 score. This suggests that an overemphasis on the vi-sual modality may bias the model towards fine-grained de-tails, potentially at the expense of degraded generation qual-ity. In summary, our final PTI method pursues this trade-off. The additional precise textual intervention not only complements the visual concepts but also recovers the F1 score. This confirms that PTI successfully combines these two strategies, achieving the best overall performance. 
+
+Table 5. Ablation study for intervention modality and position on LLAVA-1.5. “C S ”: CHAIR S , “C I ”: CHAIR I , “F1”: F1-score.                                            
+
+> Modality Position CS↓CI↓F1 ↑
+> Textual Visual Last token All tokens
+> ××××47 .413 .775 .3
+> ✓×✓×40 .812 .076 .5
+> ✓××✓45 .214 .375 .6
+> ×✓✓×41 .212 .476 .4
+> ×✓×✓16 .86.270 .3
+> PTI: Last textual token & All visual tokens 15 .45.472 .7
+
+5.2. Internal Interpretability Analysis 
+
+Given the critical role of visual intervention shown in Sec-tion 5.1, we further conduct an internal interpretability anal-ysis. Specifically, we decouple the interventions on the key and value caches to analyze their respective contributions. 
+
+Value Cache Intervention. As shown in the left panel of Figure 5 (a), directly perturbing the original images via ran-25299 (a) Visual Value Cache Intervention (b) Visual Key Cache Intervention 
+
+Figure 5. Internal interpretability analysis of visual cache intervention on LLAVA-1.5 across 300 randomly selected images from MSCOCO. (a): Ablation study on value intervention strategies, validating that the maximal contrast (object vs. background) yields the largest hallucination reduction. (b): Analysis of the key cache intervention, demonstrating its dual effect: mitigating global visual attention decay during generation (left) and enhancing local, object-centric attention (right). The change rate formula is detailed in Appendix A. 
+
+dom masking leads to a severe exacerbation of hallucina-tions. We attribute these results to the fact that random masking increases the risk of losing object signals. There-fore, a straightforward strategy is to leverage the contrastive directions derived from the original and perturbed images to enhance model robustness. However, the efficacy of this strategy appears saturated with no clear differences between masking ratios. These results motivated us to search for a more principled and potent contrast. Our intuition is that the contrast between the isolated object and its background yield the maximal object-centric signal. The right panel of the Figure 5 (a) validates this point of view, and achieves a maximal hallucination reduction ( −9.7% of CHAIR I ), sig-nificantly outperforming all random-mask-based contrast and confirming our methodological choice. 
+
+Key Cache Intervention. We further analyzed the impact of our visual key cache intervention in Figure 5 (b). The left part shows that LVLMs’ attention proportion allocated to the overall visual tokens progressively decays during gen-eration. In contrast, our intervention consistently mitigates this decay. Critically, the relative change rate demonstrates that the positive impact of our intervention becomes in-creasingly pronounced as the inference phase progresses. Beyond this global improvement, we verified that this en-hanced visual attention is meaningfully focused. The right part visualizes a targeted shift in attention toward object-level details across layers and heads (attention maps are vi-sualized in Appendix C). Overall, these results validate that our intervention not only preserves global visual grounding but also effectively guides attention toward local details. 
+
+5.3. Generalizability Analysis 
+
+Generalizability between Different LVLMs. We first evaluate the cross-model generalizability of our PTI to de-termine if the extracted steering vectors capture model-agnostic mechanisms for mitigating hallucinations. As shown in Table 6, applying PTI derived from one to another yields accuracy improvements compared to the vanilla. 
+
+Table 6. Cross-models and Comb-methods generalization study. Performance on POPE Adversarial subset. “ L ⇐⇒ Q ”: We re-strict our cross-model generalization analysis to LLaVA-1.5 and Qwen-VL-Chat, as they share identical KV cache dimensions.                                                             
+
+> Setting Method LLAVA. Qwen. DeepSeek. Acc. ↑∆Acc. ↑∆Acc. ↑∆
+> Cross LVLMs Vanilla 75 .40 −80 .26 −82 .73 −
+> PTI ( L ⇐⇒ Q )75 .53 ↑0.13 81 .47 ↑1.21 −−
+> Integrated Methods PAI [30] 76 .93 −81 .63 −84 .03 −
+> PAI w/ PTI 78 .76 ↑1.83 82 .30 ↑0.67 84 .60 ↑0.57
+> VISTA [23] 75 .53 −80 .80 −84 .80 −
+> VISTA w/ PTI 76 .33 ↑0.80 80 .96 ↑0.16 85 .56 ↑0.76
+
+This positive transfer suggests that PTI captures representa-tional properties related to objects that possess a degree of universality. This finding underscores the potential applica-bility of PTI beyond the architecture of the source model. 
+
+Generalizability integrated with other methods. Further-more, we investigate the complementarity of PTI by inte-grating it with other methods operating at different stages. Table 6 shows consistent and additive performance gains across all three diverse LVLMs. These synergistic im-provements indicate that PTI operates through an orthogo-nal mechanism distinct from existing methods, highlighting PTI’s value not only as a standalone technique but also as a computationally efficient and effective module. 
+
+## 6. Conclusion 
+
+In this paper, we propose a novel multi-modal steering paradigm, PTI, to mitigate hallucination in LVLMs. Unlike existing decoding-stage methods, PTI shifts the interven-tion to the prefill stage to overcome potential progressive error cascades. PTI precisely targets the initial KV cache with modality-aware and position-sensitive corrections, en-abling decoupled Key and Value interventions to simulta-neously enhance object-centric attention and robustness to background noise. Extensive experiments demonstrate that PTI not only achieves state-of-the-art performance across diverse benchmarks and LVLMs, but also is orthogonal to existing methods. 25300 Acknowledgements 
+
+This work was supported by the Natural Science Foundation of China under Grant 62571507. 
+
+## References 
+
+[1] Herv´ e Abdi and Lynne J Williams. Principal component analysis. Wiley interdisciplinary reviews: computational statistics , 2(4):433–459, 2010. 4 [2] Josh Achiam, Steven Adler, Sandhini Agarwal, Lama Ah-mad, Ilge Akkaya, Florencia Leoni Aleman, Diogo Almeida, Janko Altenschmidt, Sam Altman, Shyamal Anadkat, et al. Gpt-4 technical report. arXiv preprint arXiv:2303.08774 ,2023. 1 [3] Wenbin An, Feng Tian, Sicong Leng, Jiahao Nie, Haonan Lin, QianYing Wang, Ping Chen, Xiaoqin Zhang, and Shi-jian Lu. Mitigating object hallucinations in large vision-language models with assembly of global and local attention. In Proceedings of the Computer Vision and Pattern Recogni-tion Conference , pages 29915–29926, 2025. 1 [4] Jinze Bai, Shuai Bai, Shusheng Yang, Shijie Wang, Sinan Tan, Peng Wang, Junyang Lin, Chang Zhou, and Jingren Zhou. Qwen-vl: A versatile vision-language model for un-derstanding, localization, text reading, and beyond, 2023. 1, 2, 3, 5 [5] Max Belitsky, Dawid J Kopiczko, Michael Dorkenwald, M Jehanzeb Mirza, Cees GM Snoek, and Yuki M Asano. Kv cache steering for inducing reasoning in small language models. arXiv e-prints , pages arXiv–2507, 2025. 2, 3 [6] Jinhe Bi, Yujun Wang, Haokun Chen, Xun Xiao, Artur Hecker, Volker Tresp, and Yunpu Ma. Llava steering: Vi-sual instruction tuning with 500x fewer parameters through modality linear representation-steering. In Proceedings of the 63rd Annual Meeting of the Association for Computa-tional Linguistics (Volume 1: Long Papers) , pages 15230– 15250, 2025. 2 [7] Junzhe Chen, Tianshu Zhang, Shiyu Huang, Yuwei Niu, Lin-feng Zhang, Lijie Wen, and Xuming Hu. Ict: Image-object cross-level trusted intervention for mitigating object halluci-nation in large vision-language models. In Proceedings of the Computer Vision and Pattern Recognition Conference ,pages 4209–4221, 2025. 1, 2, 3 [8] Long Chen, Oleg Sinavski, Jan H¨ unermann, Alice Karnsund, Andrew James Willmott, Danny Birch, Daniel Maund, and Jamie Shotton. Driving with llms: Fusing object-level vec-tor modality for explainable autonomous driving. In 2024 IEEE International Conference on Robotics and Automation (ICRA) , pages 14093–14100. IEEE, 2024. 1 [9] Wei-Lin Chiang, Zhuohan Li, Ziqing Lin, Ying Sheng, Zhanghao Wu, Hao Zhang, Lianmin Zheng, Siyuan Zhuang, Yonghao Zhuang, Joseph E Gonzalez, et al. Vicuna: An open-source chatbot impressing gpt-4 with 90%* chatgpt quality. See https://vicuna. lmsys. org (accessed 14 April 2023) , 2(3):6, 2023. 1 [10] Alexey Dosovitskiy. An image is worth 16x16 words: Transformers for image recognition at scale. arXiv preprint arXiv:2010.11929 , 2020. 3, 4 [11] Yu Fu, Zefan Cai, Abedelkadir Asi, Wayne Xiong, Yue Dong, and Wen Xiao. Not all heads matter: A head-level KV cache compression method with integrated retrieval and reasoning. In The Thirteenth International Conference on Learning Representations , 2025. 2 [12] Woody Haosheng Gan, Deqing Fu, Julian Asilis, Ollie Liu, Dani Yogatama, Vatsal Sharan, Robin Jia, and Willie Neiswanger. Textual steering vectors can improve visual understanding in multimodal large language models. arXiv preprint arXiv:2505.14071 , 2025. 4 [13] Qidong Huang, Xiaoyi Dong, Pan Zhang, Bin Wang, Con-ghui He, Jiaqi Wang, Dahua Lin, Weiming Zhang, and Nenghai Yu. Opera: Alleviating hallucination in multi-modal large language models via over-trust penalty and retrospection-allocation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 13418–13427, 2024. 5, 6 [14] Wei Huang, Xudong Ma, Haotong Qin, Xingyu Zheng, Chengtao Lv, Hong Chen, Jie Luo, Xiaojuan Qi, Xianglong Liu, and Michele Magno. How good are low-bit quantized llama3 models? an empirical study. CoRR , 2024. 1 [15] Aaron Hurst, Adam Lerer, Adam P Goucher, Adam Perel-man, Aditya Ramesh, Aidan Clark, AJ Ostrow, Akila Weli-hinda, Alan Hayes, Alec Radford, et al. Gpt-4o system card. 
+
+arXiv preprint arXiv:2410.21276 , 2024. 3 [16] Alexander Kirillov, Eric Mintun, Nikhila Ravi, Hanzi Mao, Chloe Rolland, Laura Gustafson, Tete Xiao, Spencer White-head, Alexander C Berg, Wan-Yen Lo, et al. Segment any-thing. In Proceedings of the IEEE/CVF international confer-ence on computer vision , pages 4015–4026, 2023. 3 [17] Sicong Leng, Hang Zhang, Guanzheng Chen, Xin Li, Shijian Lu, Chunyan Miao, and Lidong Bing. Mitigating object hal-lucinations in large vision-language models through visual contrastive decoding. In Proceedings of the IEEE/CVF Con-ference on Computer Vision and Pattern Recognition , pages 13872–13882, 2024. 3, 5, 6 [18] Bo Li, Yuanhan Zhang, Liangyu Chen, Jinghao Wang, Fanyi Pu, Joshua Adrian Cahyono, Jingkang Yang, Chunyuan Li, and Ziwei Liu. Otter: A multi-modal model with in-context instruction tuning. IEEE Transactions on Pattern Analysis and Machine Intelligence , 2025. 1 [19] Kenneth Li, Oam Patel, Fernanda Vi´ egas, Hanspeter Pfister, and Martin Wattenberg. Inference-time intervention: Elicit-ing truthful answers from a language model. Advances in Neural Information Processing Systems , 36:41451–41530, 2023. 3 [20] Qiming Li, Zekai Ye, Xiaocheng Feng, Weihong Zhong, Libo Qin, Ruihan Chen, Baohang Li, Kui Jiang, Yaowei Wang, Ting Liu, et al. Cai: Caption-sensitive attention in-tervention for mitigating object hallucination in large vision-language models. arXiv preprint arXiv:2506.23590 , 2025. 2[21] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucina-tion in large vision-language models. arXiv preprint arXiv:2305.10355 , 2023. 1, 3, 5 [22] Yichen Li, Zhiting Fan, Ruizhe Chen, Xiaotang Gai, Luqi Gong, Yan Zhang, and Zuozhu Liu. FairSteer: Inference 25301 time debiasing for LLMs with dynamic activation steering. In Findings of the Association for Computational Linguis-tics: ACL 2025 , pages 11293–11312, Vienna, Austria, 2025. Association for Computational Linguistics. 2 [23] Zhuowei Li, Haizhou Shi, Yunhe Gao, Di Liu, Zhenting Wang, Yuxiao Chen, Ting Liu, Long Zhao, Hao Wang, and Dimitris N Metaxas. The hidden life of tokens: Reducing hallucination of large vision-language models via visual in-formation steering. arXiv preprint arXiv:2502.03628 , 2025. 1, 2, 3, 4, 5, 6, 7, 8 [24] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ ar, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In 
+
+European conference on computer vision , pages 740–755. Springer, 2014. 3, 4, 5 [25] Fuxiao Liu, Kevin Lin, Linjie Li, Jianfeng Wang, Yaser Ya-coob, and Lijuan Wang. Mitigating hallucination in large multi-modal models via robust instruction tuning. arXiv preprint arXiv:2306.14565 , 2023. 1 [26] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. Advances in neural information processing systems , 36:34892–34916, 2023. 1, 2 [27] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In Pro-ceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 26296–26306, 2024. 1, 2, 5 [28] Luyang Liu, Jonas Pfeiffer, Jiaxing Wu, Jun Xie, and Arthur Szlam. Deliberation in latent space via differentiable cache augmentation. arXiv preprint arXiv:2412.17747 , 2024. 3 [29] Sheng Liu, Haotian Ye, Lei Xing, and James Zou. Reduc-ing hallucinations in vision-language models via latent space steering. arXiv preprint arXiv:2410.15778 , 2024. 1, 2, 3, 4, 5, 6, 7 [30] Shi Liu, Kecheng Zheng, and Wei Chen. Paying more at-tention to image: A training-free method for alleviating hal-lucination in lvlms. In European Conference on Computer Vision , pages 125–140. Springer, 2024. 5, 6, 7, 8 [31] Haoyu Lu, Wen Liu, Bo Zhang, Bingxuan Wang, Kai Dong, Bo Liu, Jingxiang Sun, Tongzheng Ren, Zhuoshu Li, Hao Yang, et al. Deepseek-vl: towards real-world vision-language understanding. arXiv preprint arXiv:2403.05525 ,2024. 1, 2, 3, 5 [32] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from natural language supervi-sion. In International conference on machine learning , pages 8748–8763. PmLR, 2021. 2 [33] Anna Rohrbach, Lisa Anne Hendricks, Kaylee Burns, Trevor Darrell, and Kate Saenko. Object hallucination in image cap-tioning. arXiv preprint arXiv:1809.02156 , 2018. 1, 2, 3, 5 [34] Deepak Sridhar, Kartikeya Bhardwaj, Jeya Pradha Je-yaraj, Nuno Vasconcelos, Ankita Nayak, and Harris Teague. Video reasoning without training. arXiv preprint arXiv:2510.17045 , 2025. 2 [35] Zhiqing Sun, Sheng Shen, Shengcao Cao, Haotian Liu, Chunyuan Li, Yikang Shen, Chuang Gan, Liang-Yan Gui, Yu-Xiong Wang, Yiming Yang, et al. Aligning large multi-modal models with factually augmented rlhf. arXiv preprint arXiv:2309.14525 , 2023. 1, 5, 6 [36] Wei Suo, Lijun Zhang, Mengyang Sun, Lin Yuanbo Wu, Peng Wang, and Yanning Zhang. Octopus: Alleviating hal-lucination via dynamic contrastive decoding. In Proceedings of the Computer Vision and Pattern Recognition Conference ,pages 29904–29914, 2025. 1, 3 [37] Feilong Tang, Chengzhi Liu, Zhongxing Xu, Ming Hu, Zile Huang, Haochen Xue, Ziyang Chen, Zelin Peng, Zhiwei Yang, Sijin Zhou, et al. Seeing far and clearly: Mitigating hallucinations in mllms with attention causal decoding. In 
+
+Proceedings of the Computer Vision and Pattern Recognition Conference , pages 26147–26159, 2025. 1, 2, 3 [38] Gemma Team, Aishwarya Kamath, Johan Ferret, Shreya Pathak, Nino Vieillard, Ramona Merhej, Sarah Perrin, Ta-tiana Matejovicova, Alexandre Ram´ e, Morgane Rivi` ere, et al. Gemma 3 technical report. arXiv preprint arXiv:2503.19786 , 2025. 1 [39] Hugo Touvron, Louis Martin, Kevin Stone, Peter Albert, Amjad Almahairi, Yasmine Babaei, Nikolay Bashlykov, Soumya Batra, Prajjwal Bhargava, Shruti Bhosale, et al. Llama 2: Open foundation and fine-tuned chat models. arXiv preprint arXiv:2307.09288 , 2023. 1, 2 [40] Dezhan Tu, Danylo Vashchilenko, Yuzhe Lu, and Panpan Xu. Vl-cache: Sparsity and modality-aware kv cache com-pression for vision-language model inference acceleration. 
+
+arXiv preprint arXiv:2410.23317 , 2024. 2 [41] Yuli Vasiliev. Natural language processing with Python and spaCy: A practical introduction . No Starch Press, 2020. 4 [42] Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszko-reit, Llion Jones, Aidan N Gomez, Łukasz Kaiser, and Illia Polosukhin. Attention is all you need. Advances in neural information processing systems , 30, 2017. 2 [43] Arthur Vogels, Benjamin Wong, Yann Choho, Annabelle Blangero, and Milan Bhan. In-distribution steering: Bal-ancing control and coherence in language model generation. 
+
+arXiv preprint arXiv:2510.13285 , 2025. 2 [44] Zhongwei Wan, Ziang Wu, Che Liu, Jinfa Huang, Zhihong Zhu, Peng Jin, Longyue Wang, and Li Yuan. Look-m: Look-once optimization in kv cache for efficient multimodal long-context inference. arXiv preprint arXiv:2406.18139 , 2024. 2[45] Zhongwei Wan, Hui Shen, Xin Wang, Che Liu, Zheda Mai, and Mi Zhang. Meda: Dynamic kv cache allocation for ef-ficient multimodal long-context inference. arXiv preprint arXiv:2502.17599 , 2025. 2 [46] Junyang Wang, Yuhang Wang, Guohai Xu, Jing Zhang, Yukai Gu, Haitao Jia, Jiaqi Wang, Haiyang Xu, Ming Yan, Ji Zhang, and Jitao Sang. Amber: An llm-free multi-dimensional benchmark for mllms hallucination evaluation, 2024. 1, 3, 5, 6 [47] Mengyue Wang, Shuo Chen, Kristian Kersting, Volker Tresp, and Yunpu Ma. METok: Multi-stage event-based token compression for efficient long video understanding. In Proceedings of the 2025 Conference on Empirical Meth-ods in Natural Language Processing , pages 18881–18895, 25302 Suzhou, China, 2025. Association for Computational Lin-guistics. 2 [48] Xintong Wang, Jingheng Pan, Liang Ding, and Chris Bie-mann. Mitigating hallucinations in large vision-language models with instruction contrastive decoding. arXiv preprint arXiv:2403.18715 , 2024. 3 [49] Zheng Wang, Boxiao Jin, Zhongzhi Yu, and Minjia Zhang. Model tells you where to merge: Adaptive kv cache merging for llms on long-context tasks. arXiv preprint arXiv:2407.08454 , 2024. 2 [50] Chengyue Wu, Hao Zhang, Shuchen Xue, Zhijian Liu, Shizhe Diao, Ligeng Zhu, Ping Luo, Song Han, and Enze Xie. Fast-dllm: Training-free acceleration of diffusion llm by enabling kv cache and parallel decoding. arXiv preprint arXiv:2505.22618 , 2025. 2 [51] Yuanchen Wu, Lu Zhang, Hang Yao, Junlong Du, Ke Yan, Shouhong Ding, Yunsheng Wu, and Xiaoqiang Li. Anti-dote: A unified framework for mitigating lvlm hallucinations in counterfactual presupposition and object perception. In 
+
+Proceedings of the Computer Vision and Pattern Recognition Conference , pages 14646–14656, 2025. 1 [52] Jianjun Xu, Yuxin Wang, Hongtao Xie, and Yongdong Zhang. Ote: Exploring accurate scene text recognition us-ing one token. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 28327– 28336, 2024. 4 [53] An Yang, Anfeng Li, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu, Chang Gao, Chengen Huang, Chenxu Lv, et al. Qwen3 technical report. arXiv preprint arXiv:2505.09388 , 2025. 1 [54] Dingkang Yang, Dongling Xiao, Jinjie Wei, Mingcheng Li, Zhaoyu Chen, Ke Li, and Lihua Zhang. Improving factual-ity in large language models via decoding-time hallucinatory and truthful comparators. In Proceedings of the AAAI Con-ference on Artificial Intelligence , pages 25606–25614, 2025. 1[55] Le Yang, Ziwei Zheng, Boxu Chen, Zhengyu Zhao, Chenhao Lin, and Chao Shen. Nullu: Mitigating object hallucinations in large vision-language models via halluspace projection. In 
+
+Proceedings of the Computer Vision and Pattern Recognition Conference , pages 14635–14645, 2025. 1, 2, 4 [56] Hao Yin, Guangzong Si, and Zilei Wang. Clearsight: Vi-sual signal enhancement for object hallucination mitigation in multimodal large language models. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 14625–14634, 2025. 1, 3 [57] Shukang Yin, Chaoyou Fu, Sirui Zhao, Ke Li, Xing Sun, Tong Xu, and Enhong Chen. A survey on multimodal large language models. National Science Review , 11(12): nwae403, 2024. 1, 5, 7 [58] Qifan Yu, Juncheng Li, Longhui Wei, Liang Pang, Wen-tao Ye, Bosheng Qin, Siliang Tang, Qi Tian, and Yueting Zhuang. Hallucidoctor: Mitigating hallucinatory toxicity in visual instruction data. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 12944–12953, 2024. 1 [59] Xiaohua Zhai, Basil Mustafa, Alexander Kolesnikov, and Lucas Beyer. Sigmoid loss for language image pre-training. In Proceedings of the IEEE/CVF international conference on computer vision , pages 11975–11986, 2023. 3 [60] Muru Zhang, Ofir Press, William Merrill, Alisa Liu, and Noah A. Smith. How language model hallucinations can snowball. In Forty-first International Conference on Ma-chine Learning , 2024. 1 25303

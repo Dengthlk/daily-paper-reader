@@ -9,16 +9,16 @@ publication_date_source: conference year only; exact release date unverified
 publication_date_kind: unknown
 pdf: "https://openaccess.thecvf.com/content/CVPR2026/papers/Wang_Mitigating_Multimodal_Hallucinations_via_Gradient-based_Self-Reflection_CVPR_2026_paper.pdf"
 tags: ["query:mllm-percept"]
-score: 7.0
-evidence: 基于梯度的令牌贡献估计用于缓解幻觉
-tldr: 该文针对多模态大模型因过度依赖文本先验和共现偏差而产生幻觉的问题，提出基于梯度的影响感知约束解码方法 GACD。方法利用一阶泰勒梯度估计视觉特征与文本令牌对生成内容的贡献，在推理阶段同时抑制文本视觉偏差和共现偏差，无需辅助模型或微调。实验表明该方法能有效减少多模态幻觉并提升输出对视觉输入的忠实度，为可解释归因驱动的解码约束提供思路。
+score: 6.0
+evidence: 将幻觉归因于文本-视觉偏置与共现偏置，并用梯度估计视觉与文本token的贡献
+tldr: 多模态大模型常出现与视觉输入不符的幻觉，其根源在于过度依赖提示与既有输出的文本-视觉偏置，以及频繁共现造成的共现偏置。作者提出GACD，一种推理阶段的约束解码方法，利用一阶泰勒梯度估计视觉特征与文本token对输出的影响以完成偏置估计，从而同时抑制两类偏置。该方法无需辅助模型与微调，可直接应用于现有模型，实验显示其能有效降低幻觉并保持生成质量。该工作为免训练幻觉缓解提供了可迁移的token级影响力分析思路。
 source: CVPR-2026-Accepted
 selection_source: conference_retrieval
 figures_json: "[{\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-wang-mitigating-multimodal-hallucinations-via-gradient-based-self-reflection-cvpr-2026-paper/fig-001.webp\", \"caption\": \"\", \"page\": 1, \"index\": 1, \"width\": 2666, \"height\": 1264}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-wang-mitigating-multimodal-hallucinations-via-gradient-based-self-reflection-cvpr-2026-paper/fig-002.webp\", \"caption\": \"\", \"page\": 4, \"index\": 2, \"width\": 1798, \"height\": 606}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-wang-mitigating-multimodal-hallucinations-via-gradient-based-self-reflection-cvpr-2026-paper/fig-003.webp\", \"caption\": \"\", \"page\": 7, \"index\": 3, \"width\": 1200, \"height\": 714}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-wang-mitigating-multimodal-hallucinations-via-gradient-based-self-reflection-cvpr-2026-paper/fig-004.webp\", \"caption\": \"\", \"page\": 7, \"index\": 4, \"width\": 640, \"height\": 443}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-wang-mitigating-multimodal-hallucinations-via-gradient-based-self-reflection-cvpr-2026-paper/fig-005.webp\", \"caption\": \"\", \"page\": 7, \"index\": 5, \"width\": 1200, \"height\": 715}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-wang-mitigating-multimodal-hallucinations-via-gradient-based-self-reflection-cvpr-2026-paper/fig-006.webp\", \"caption\": \"\", \"page\": 8, \"index\": 6, \"width\": 500, \"height\": 375}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-wang-mitigating-multimodal-hallucinations-via-gradient-based-self-reflection-cvpr-2026-paper/fig-007.webp\", \"caption\": \"\", \"page\": 8, \"index\": 7, \"width\": 1538, \"height\": 934}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-wang-mitigating-multimodal-hallucinations-via-gradient-based-self-reflection-cvpr-2026-paper/fig-008.webp\", \"caption\": \"\", \"page\": 8, \"index\": 8, \"width\": 978, \"height\": 796}]"
-motivation: 多模态大模型幻觉源于过度依赖提示与先验输出的文本视觉偏差，以及频繁共现导致的共现偏差。
-method: 提出 GACD，用一阶泰勒梯度估计视觉与文本令牌贡献，并在解码中施加影响感知约束。
-result: 无需微调或辅助模型即可同时抑制两类偏差，减少幻觉并增强视觉忠实度。
-conclusion: 表明梯度归因可转化为推理期约束信号，为幻觉缓解提供轻量可解释方案。
+motivation: 多模态大模型易产生幻觉，源于过度依赖提示与历史输出的文本-视觉偏置，以及频繁共现导致的共现偏置。
+method: 提出GACD推理时约束解码方法，用一阶泰勒梯度估计视觉与文本token对输出的贡献，同时抑制两类偏置且无需微调。
+result: 实验表明该方法在不引入辅助模型的情况下有效降低多模态幻觉并保持生成质量。
+conclusion: 说明基于梯度的影响力估计可作为免训练、易迁移的幻觉缓解与偏置诊断手段。
 ---
 
 ## Abstract
@@ -30,121 +30,104 @@ Multimodal large language models (MLLMs) achieve strong performance across diver
 
 # 论文总结：Mitigating Multimodal Hallucinations via Gradient-based Self-Reflection
 
-## 1. 核心问题与整体含义（研究动机与背景）
+## 1. 核心问题与研究动机
 
-- **核心问题**：多模态大语言模型（MLLM）虽在多类任务上表现强劲，但存在“幻觉”——生成内容与视觉输入不 grounded（不忠实）。
-- **问题归因**：作者将幻觉归结为两种偏差：
-  - **文本-视觉偏差（text-visual bias）**：过度依赖输入提示和已生成的历史文本，忽视视觉模态；在长序列生成中尤为严重（视觉“遗忘”）。
-  - **共现偏差（co-occurrence bias）**：训练数据中对象间的虚假统计关联导致模型基于常见共现对象“脑补”不存在的对象。
-- **现有方法的不足**：
-  - 训练类方法代价高，需数据、统计分析或额外反馈（人工/辅助模型）。
-  - 推理期方法虽轻量，但常依赖辅助模型（分割、检测、额外 MLLM），引入额外误差源与任务相关监督。
-  - 多数方法采用启发式静态先验，缺乏样本级、token 级的细粒度调整能力，难以应对共现偏差。
-  - 常存在“准确性 vs 信息量”的隐性权衡（靠减少细节降低幻觉）。
-- **整体含义**：提出一种推理期、无辅助模型、无需微调的通用方法，能同时定量估计并抑制两类偏差，且对现有 MLLM 即插即用。
+- **问题**：多模态大语言模型（MLLM）虽在多任务上表现强劲，但仍频繁产生"幻觉"——输出内容与视觉输入不一致，削弱了模型可信度。
+- **两类根源性偏置**：
+  - **文本-视觉偏置（text-visual bias）**：生成时过度依赖提示词与已生成的历史输出，忽视视觉证据；序列越长该偏置越严重（"视觉遗忘"）。
+  - **共现偏置（co-occurrence bias）**：训练数据中的虚假统计相关（如"椅子"与"桌子"常共现）导致模型基于共现而非真实视觉证据预测不存在的物体。
+- **现有方法不足**：
+  - 训练类方法（RLHF、微调、偏好优化）成本高，需数据与统计先验。
+  - 推理类方法虽轻量，但常依赖辅助模型（分割、检测、额外 MLLM）引入额外误差；多采用启发式、跨数据集难泛化的先验；且多对全部视觉特征均匀加权，缺乏 token 级粒度，难以处理共现偏置。
+- **目标**：提出一种**无需辅助模型、无需微调、无外部监督**的推理阶段方法，同时缓解两类偏置，并提供样本级、token 级的偏置量化。
 
-## 2. 方法论：GACD（Gradient-based Influence-Aware Constrained Decoding）
+## 2. 方法论（GACD）
 
 ### 核心思想
-- 用**一阶泰勒展开的梯度**估计每个输入 token（视觉特征与文本 token）对当前输出 logits 的贡献，据此进行样本级、token 级的偏差量化与解码干预。
-- 两个互补模块：**(i) 对象感知的视觉 token 分组**（应对共现偏差）；**(ii) 锚点特定的影响加权解码**（应对文本-视觉偏差）。
+通过**一阶泰勒展开的梯度**量化每个视觉 token 与文本 token 对当前输出 logit 的贡献（影响力），据此在解码时对 token 影响进行**重加权**，实现"自我反思"式的偏置修正。
 
 ### 关键技术细节
-- **Token 影响估计**：
-  - 对 logits 做一阶泰勒展开：z*_m ≈ Σ_s g^v_ms·t^v_s + Σ_n g^p_mn·t^p_n + Σ_i g^y_mi·y_i + Const。
-  - 用梯度的 **L1 范数**（Manhattan）度量各 token 重要性：I = ‖g‖₁；分别得到视觉 I^v、提示 I^p、历史输出 I^y 的 token 级与组级影响。
-- **对象感知视觉 token 分组**：
-  - 用 spaCy 检测 y_<m 中的名词（对象提及），对每个名词选**影响最大的单个视觉 token** 形成 mask M_i,s。
-  - 累积对象 mask M_m，把视觉 token 划分为对象相关（t_o）与对象无关（t_u）：t_o = t_v ⊙ M_m，t_u = t_v ⊙ (1−M_m)。
-  - 分组**仅在预测名词时启用**；非名词步骤令 M=0，t_o 为空，此时 t_u = t_v（强调全部视觉 token）。
-- **锚点特定影响加权解码**：
-  - 构造负引导 logits：z^o_m = π_θ(t_o, t_p, y_<m)。
-  - 调整 logits：**ẑ_m = (1+α_m)·z*_m − α_m·z^o_m**，α_m ≥ 0。
-  - 原理：沿 z*−z^o 方向增大 KL 散度，强调与已提及对象无关的视觉 token t_u 的贡献。
-  - **α_m 由影响匹配决定**：使 t_u 的影响对齐主导文本影响 I^t_m := max(I^p_m, I^y_m)，即 α_m = (I^t_m − I^v_m)/(I^v_m − Ĩ^o_m + Ĩ^t_m − I^t_m)。
-  - 施加**非负上界约束**：0 ≤ α_m ≤ min{ I^o_m/(Ĩ^o_m−I^o_m), I^p_m/(Ĩ^p_m−I^p_m) }，避免过度修正。
-- **样本依赖的早停（ES）**：
-  - 定义视觉影响比率 r^v_m = I^v_m/(I^v_m+I^p_m+I^y_m)；若 EOS 后下一个 token 的 r^v_m < ε 且 y_{m−1}=EOS，则触发早停，防止低视觉 grounded 的续写。
+
+1. **Token 影响力估计**
+   - 对 step-m 的 logits 做一阶泰勒展开，将输出 logit 分解为视觉 token、提示 token、历史输出 token 的雅可比梯度贡献之和。
+   - 用梯度的 **L1（Manhattan）范数**近似每个 token 的重要性：`I = ||∂z/∂t||₁`。
+   - 按组聚合得到视觉组影响 `Ivm`、提示组影响 `Ipm`、历史输出组影响 `Iym`，从而在**样本级**分解各模态的贡献，诊断偏置严重程度。
+
+2. **组件一：对象感知的视觉 token 分组（Object-aware Visual Token Grouping）**
+   - 用 spaCy 检测历史输出 `y<m` 中的名词作为"对象提及"。
+   - 对每个名词 `yi`，取对其影响最大的视觉 token（`argmax`）构成掩码，累积得到 `Mm`。
+   - 用 Hadamard 积将视觉 token 划分为**对象相关集 `to`** 与**对象无关集 `tu`**；仅名词预测时启用（共现偏置发生在对象对之间），非名词步骤 `to=∅`。
+
+3. **组件二：锚定特定的影响力加权解码（Anchor-specific Influence-weighted Decoding）**
+   - 以 `{to, tp, y<m}` 构造"负向引导 logits" `zom`，原始 logits 为 `z*m`。
+   - 调整公式：`ẑm = (1 + αm) z*m − αm zom`，`αm ≥ 0`；该调整等价于增大 `KL(σ(z*m) || σ(zom))`，从而强调与已提及对象无关的视觉 token `tu` 的贡献。
+   - `αm` 由影响力量级**解析求解**：使 `tu` 影响对齐主导文本影响 `Itm = max(Ipm, Iym)`（与提示对齐保证视觉落地，与历史输出对齐防止视觉遗忘），并施加非负性与上界约束（保证对象相关视觉与提示影响不被反向压制）。
+   - 与依赖置信度阈值、需经验调参的 VCD/M3ID 等自适应合理性约束形成对比。
+
+4. **样本依赖早停（Sample-dependent Early Stopping）**
+   - 若 EOS 后 token 的**视觉影响比** `rvm = Ivm/(Ivm+Ipm+Iym)` 低于阈值 `ε`，则提前终止生成，防止长序列中的低视觉落地输出。
 
 ## 3. 实验设计
 
-### 数据集与场景
-- **生成任务**：AMBER、MSCOCO（captioning，CHAIR 指标）、LLaVA-QA90（开放式 VQA，GPT-4V 打分）。
-- **判别任务**：AMBER（判别式 VQA）、POPE（MSCOCO adversarial 设定）。
-- 覆盖 captioning 与 VQA 两类场景，兼具生成式与判别式评估。
-
-### Benchmark 指标
-- CHAIR：CS（句子级幻觉率↓）、CI（实例级幻觉率↓）、R（召回↑）、Len（长度↑）。
-- AMBER：cha↓、cov↑、hal↓、cog↓（共现幻觉）、acc↑、PRF1↑、综合 score↑。
-- LLaVA-QA90：GPT-4V 打分 Acc↑ 与 Det（细节度）↑。
-- POPE：Accuracy 与 F1。
-
-### 对比方法
-- 对齐类：RLAIF-V。
-- 对比解码类：VCD、M3ID、AVISC。
-- 判别类：Woodpecker。
-- **基线模型**：LLaVA-v1.5、InstructBLIP、mPLUG-Owl2、LLaVA-v1.6、Qwen2-VL、InternVL2。
-
-### 消融与分析
-- 组件消融（VA / CR / ES）。
-- 梯度计算方法：Integrated Gradients（IG/SIG）vs 直接梯度。
-- 范数选择：L1 / L2 / L∞。
-- 问题类别分析（existence、attribute、state 等）。
-- 模型间差异与视觉影响比率分析（图 3）。
-- 运行时/计算开销对比（表 8）。
-- 共现偏差的定量统计（100 张 chair-only 与 100 张 table-only 图像）。
+- **数据集 / 场景**：
+  - 生成式图像描述：**AMBER**、**MSCOCO** 子集（CHAIR 指标）。
+  - 生成式 VQA：**LLaVA-QA90**（GPT-4V 打分 Accuracy 与 Detailedness）。
+  - 判别式任务：**AMBER**（判别式 VQA）、**POPE**（MSCOCO 对抗设置，存在性 VQA）。
+- **评价指标**：CHAIR 的句子级/实例级幻觉率（CS/CI）、召回（R/cov）、长度（Len）、共现幻觉（cog）、AMBER 总体分、判别任务的 Acc 与 F1、GPT-4V 的 Acc/Det。
+- **对比方法**：
+  - 对齐类：**RLAIF-V**。
+  - 对比解码类：**VCD**、**M3ID**、**AVISC**。
+  - 检测/校正类：**Woodpecker**（POPE）。
+- **测试模型**：LLaVA-v1.5、InstructBLIP、mPLUG-Owl2、LLaVA-v1.6、Qwen2-VL、InternVL2。
+- **消融与额外分析**：
+  - 组件消融（Visual Amplification / Co-occurrence Reduction / Early Stopping）。
+  - 梯度计算方式对比（Integrated Gradients / SIG vs 直接梯度）。
+  - 范数选择（L1 / L2 / L∞）。
+  - 运行时与计算开销（TFLOPs、ms）。
+  - 视觉影响比与 Text-Visual GAP 分析、共现偏置统计（100 张仅椅子 + 100 张仅桌子图像）、按问题类别与按模型的分项分析。
 
 ## 4. 资源与算力
 
-- **硬件**：NVIDIA A40 GPU，**batch size = 1**。
-- **训练**：本文为纯推理期方法，**无模型训练/微调**，因此无训练时长与训练算力开销。
-- **推理开销**：POPE 上平均运行时从 191 ms 增至 385 ms（约 **+101.44%**），TFLOPs 从 9.68 增至 19.49，与 VCD 等需额外引导计算的方法相当。
-- **未明确说明**：GPU 数量未明确交代（从 batch size=1 与表述看应为单卡实验）；未提及具体推理总时长。
-- **效率对比**：直接梯度法 385 ms，而 IG 方法 20335 ms，效率提升显著。
+- **GPU**：NVIDIA **A40**，**batch size = 1**。
+- **训练**：方法为纯推理阶段后处理，**无需训练**，因此未报告训练时长或 GPU 数量。
+- **推理开销**：视觉编码器仅运行一次，第二遍作用于少量 token；POPE 上 TFLOPs 与运行时间相对基线约 **+101.44%**（与 VCD 的 +100.10% 相当）。文中未明确报告 A40 的具体数量与总实验耗时。
 
-## 5. 实验数量与充分性
+## 5. 实验数量与充分性评估
 
-- **规模**：4 个数据集（AMBER、MSCOCO、LLaVA-QA90、POPE），6 个基线模型，5 类以上对比方法；主结果表 4 个（表 1–4）。
-- **消融**：组件分析（表 5）、梯度计算方法（表 6）、范数选择（表 7）、问题类别分析、模型差异分析、运行时对比（表 8）、共现统计（图 5c）。
-- **充分性评价**：
-  - 覆盖生成与判别、多种模型架构与规模（从 LLaVA-v1.5 到 Qwen2-VL/InternVL2），较为全面。
-  - 消融较系统，验证了每个组件的独立贡献，且说明 VA/CR 无信息量权衡。
-  - 对偏差来源有定量分析（视觉影响比率、Text-Visual GAP、共现共享最高影响 token 现象）。
-- **公平性**：
-  - 对比方法在相同基线与设置下复现（如 VCD、M3ID、AVISC 使用相同默认参数）。
-  - 但部分超参数（α 上限、ε 阈值）**按模型手动设定**，可能引入调参偏向；基线方法的超参来源未完全详述，存在一定公平性隐忧。
+- **规模**：覆盖 3 类任务、4 个主要 benchmark、6 个 MLLM 基线，对比 4–5 个 SOTA 方法；另有 3 组组件消融、2 组梯度方法对比、3 种范数对比、运行时分析、2 组统计性偏置分析、按类别与按模型的分项分析，整体约十余组实验。
+- **充分性**：较为充分——横跨生成与判别任务、多个模型架构、多种对照方法，并补充了机制层面的可视化与统计分析，能支撑"两类偏置分别被缓解"的论点。
+- **客观性与公平性**：
+  - 与主流方法在统一基线和同一评测协议下比较，模型默认参数保持不变，仅设置最大输出长度 256，基本公平。
+  - 存在需注意之处：早停阈值 `ε` 与 `αm` 上限是**按模型经验设定**的（如 LLaVA-v1.5 为 7%、InstructBLIP 为 25%、mPLUG-Owl2 为 2.5%、InternVL2 为 10%；α 上限判别任务 5、生成任务 3），其他方法是否享有同等的逐模型调参不完全对等。
+  - 部分表格在提取文本中出现数值重复或错位（如 LLaVA-v1.6 基线行与某 Ours 行数值相同），可能影响逐项复核，但不改变整体趋势。
 
 ## 6. 主要结论与发现
 
-- GACD 在多数基线与数据集上优于对比方法，**AMBER 综合分数最高提升约 8%**，**POPE F1 最高提升约 8%**，**LLaVA-QA90 细节度最高提升 45%、准确率提升 92%**。
-- 幻觉显著降低：句子级最多降 **33%**，实例级最多降 **32%**，共现幻觉（cog）最多降 **57%**。
-- **信息保留良好**：召回平均仅降 1.1%（其他方法平均降 3.2%），个别情况（mPLUG-Owl2 on AMBER）反而上升 3.1%。
-- **偏差分析发现**：多数 MLLM（除 InternVL2 外）视觉影响比率低于 50%，文本占主导；GACD 能有效提升视觉影响比率并缓解长序列中的下降趋势。
-- **共现偏差机制发现**：100 张单对象图像中，共现对象幻觉率 23.5%，其中 31.9% 共享同一最高影响视觉 token，说明“共享最高影响 token”是共现幻觉的常见特征。
-- **模型差异规律**：基线视觉影响比率越低，GACD 提升越明显（LLaVA-v1.5、mPLUG-Owl2 提升大；InternVL2 原视觉比率已超 50%，提升小）。
+- **幻觉显著下降**：AMBER 上句子级幻觉最高降 **33%**，实例级降 **32%**，共现幻觉 `cog` 最高降 **57%**；AMBER 总体分最高提升 **8%**。
+- **判别任务提升**：POPE 上 F1 最高提升 **8%**；AMBER 判别准确率与 F1 同步改善，且在 InternVL2 上不出现其他方法导致的性能退化。
+- **信息保留更好**：召回平均仅下降 **1.1%**（其他方法平均下降 3.2%），mPLUG-Owl2 在 AMBER 上甚至提升 **3.1%**；LLaVA-QA90 上细节度提升最高 **45%**、准确率提升最高 **92%**。
+- **机制验证**：
+  - 多数 MLLM（除 InternVL2 外）基线视觉影响比低于 50%，文本主导明显；GACD 能有效提升视觉影响比并缓解随序列增长的下降。
+  - 共现幻觉中"共享同一最具影响力视觉 token"的现象普遍（仅含单一对象时，另一对象被幻觉比例 23.5%，其中 31.9% 共享同一最具影响力 token），支持对象感知分组的动机。
+  - 性能提升幅度与基线视觉影响比相关：基线视觉贡献越低（如 LLaVA-v1.5、mPLUG-Owl2），改进越明显；InternVL2 原本视觉影响比 >50%，提升有限——反向验证方法动机。
+- **效率**：直接梯度与 Integrated Gradients 精度相当，但速度显著更快（385 ms vs 20335 ms）；L1 范数表现最佳。
 
 ## 7. 优点
 
-- **方法亮点**：
-  - 推理期、**无需辅助模型、无需微调、无需外部数据/统计**，即插即用，轻量通用。
-  - 有理论基础：一阶泰勒展开 + 梯度 L1 范数，将偏差量化为**样本级、token 级**可解释指标。
-  - **对象感知分组**可解耦共现对象，针对性缓解共现偏差；非名词步骤自动退化为全局视觉增强，统一处理两类偏差。
-  - α_m 通过**影响匹配自动求解**并施加非负上界，减少人工阈值调参依赖（优于依赖置信度阈值的现有方法）。
-  - 样本依赖早停机制，缓解长序列视觉遗忘。
-- **实验亮点**：
-  - 多模型、多数据集、生成+判别全覆盖。
-  - 系统消融 + 梯度方法/范数/运行时多维度分析。
-  - 对偏差机制有可视化与统计分析（影响 token 热图、共享最高影响 token 现象）。
-  - 兼顾幻觉降低与信息量保持，缓解了传统方法的 trade-off。
+- **无需辅助资源**：不依赖分割/检测模型、额外 MLLM、训练数据统计或微调，可直接挂接现有 MLLM，工程可迁移性强。
+- **原理清晰、可解释**：用一阶泰勒梯度给出样本级、token 级偏置的数学量化，而非启发式先验，并提供可视化证据（视觉影响比、Text-Visual GAP）。
+- **双偏置统一框架**：对象感知分组处理共现偏置，跨模态重平衡处理文本-视觉偏置，且通过 `αm` 解析式与上界约束避免"过度校正"。
+- **粒度与自适应性**：token 级、样本依赖、名词/非名词区别对待；`αm` 自动求解而非固定阈值调参。
+- **信息-准确性平衡**：在降幻觉同时较好保持召回与细节度，缓解了对比解码常见的"以遗漏换准确"的权衡。
+- **样本依赖早停**：以视觉影响比为准则，为长序列视觉遗忘提供轻量解决方案。
 
 ## 8. 不足与局限
 
-- **白盒依赖**：需访问梯度，无法用于黑盒 API 模型（作者明确承认）。
-- **效果依赖基线**：提升幅度取决于基线视觉影响比率与视觉信息重要性；对原本视觉影响已高（如 InternVL2）或关系推理类问题提升有限。
-- **超参数需手动设定**：早停阈值 ε（LLaVA 7%、InstructBLIP 25%、mPLUG-Owl2 2.5%、InternVL2 10%）与 α 上限（判别 5、生成 3）需按模型/任务经验设定，泛化到新模型需调参。
-- **依赖外部 NLP 工具**：名词识别依赖 spaCy，可能影响对象分组的鲁棒性。
-- **计算开销翻倍**：约 +100% 运行时/TFLOPs，对实时应用有压力。
-- **机制近似**：一阶泰勒展开为局部线性近似，梯度范数作为影响度量是启发式的，理论最优性未严格证明。
-- **实验覆盖局限**：主要评测对象存在性/属性类幻觉，对复杂推理、长视频、多轮对话等场景覆盖不足；GPT-4V 作为 VQA 评分器本身可能引入评估偏差；α 上限等超参数的选择依据未做充分敏感性分析（部分放在补充材料）。
+- **白盒依赖**：需访问模型梯度，无法用于 API-only 闭源模型；对超大规模模型计算梯度仍有开销。
+- **效果依赖基线**：改进幅度取决于基线视觉影响比与任务对视觉信息的依赖程度；对原本视觉落地良好的模型（如 InternVL2）增益有限；关系类问题提升相对较小。
+- **超参经验性**：早停阈值 `ε` 与 `αm` 上限需按模型/任务手工设定，存在跨模型调参成本，一定程度上削弱了"完全免调参"的宣称。
+- **推理开销翻倍**：需要额外前向/梯度计算，运行时间与计算量约增加 100%，接近 VCD，实际部署时延需权衡。
+- **实验覆盖局限**：主要在图像级任务上验证，未涉及视频或多图等更复杂场景；对象分组仅覆盖名词预测，对非对象类幻觉（属性、关系、计数）的针对性有限；早停机制在缩短输出的同时存在轻微召回损失。
+- **方法定位**：作为后处理技术不改变模型参数，无法从根本上消除训练数据带来的偏置，作者也指出未来需探索用 GACD 洞见指导训练策略。
 
 （完）

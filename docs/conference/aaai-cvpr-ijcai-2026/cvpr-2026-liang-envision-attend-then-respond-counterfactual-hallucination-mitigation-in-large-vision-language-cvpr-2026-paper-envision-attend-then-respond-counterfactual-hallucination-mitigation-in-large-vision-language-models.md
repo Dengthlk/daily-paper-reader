@@ -1,6 +1,6 @@
 ---
 title: "Envision, Attend, Then Respond: Counterfactual Hallucination Mitigation in Large Vision-Language Models"
-title_zh: 先想象、再注意、后回答：大视觉语言模型的反事实幻觉缓解
+title_zh: 先构想、再关注、后回答：大视觉语言模型中的反事实幻觉缓解
 authors: "Liang, Yuxuan, Shi, Fan, Zhu, Rui, Li, Xu, Chen, Xiaolei, Liu, Zhe, Li, Bin, Xue, Xiangyang"
 date: 2026
 publication_date: 2026
@@ -9,16 +9,16 @@ publication_date_source: conference year only; exact release date unverified
 publication_date_kind: unknown
 pdf: "https://openaccess.thecvf.com/content/CVPR2026/papers/Liang_Envision_Attend_Then_Respond_Counterfactual_Hallucination_Mitigation_in_Large_Vision-Language_CVPR_2026_paper.pdf"
 tags: ["query:mllm-percept"]
-score: 7.0
-evidence: 利用视觉先验引导注意力并对比解码缓解反事实幻觉
-tldr: 该文关注大视觉语言模型在视觉证据与世界知识冲突的反事实场景下容易产生幻觉的问题。作者提出无需训练的EnAR框架，先借助扩散先验对输入做潜在扰动生成视觉印象，再经视觉编码器比对定位反事实元素并构造填充输入，最后在原始与反事实输入间进行对比解码。实验表明该框架能有效抑制反事实幻觉，为注意力层面的幻觉机制与干预提供了实用方案。
+score: 6.0
+evidence: 借助视觉先验引导注意力指向反事实元素并用对比解码抑制幻觉
+tldr: 当图像中的视觉证据与世界知识相冲突时，大视觉语言模型往往忽略图像而产生反事实幻觉。作者提出免训练框架EnAR，先用扩散先验对输入图像做潜在扰动生成视觉印象，再经模型视觉编码器比较原图与印象以定位反事实元素并构造填充输入，最后在回答阶段进行对比解码。实验表明该流程能有效引导注意力回到反事实视觉证据，降低幻觉并提升描述的视觉忠实度。该工作说明视觉先验可作为一种无需训练的注意力干预信号。
 source: CVPR-2026-Accepted
 selection_source: conference_retrieval
 figures_json: "[{\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-001.webp\", \"caption\": \"\", \"page\": 1, \"index\": 1, \"width\": 3013, \"height\": 1736}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-002.webp\", \"caption\": \"\", \"page\": 3, \"index\": 2, \"width\": 633, \"height\": 636}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-003.webp\", \"caption\": \"\", \"page\": 3, \"index\": 3, \"width\": 768, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-004.webp\", \"caption\": \"\", \"page\": 3, \"index\": 4, \"width\": 436, \"height\": 301}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-005.webp\", \"caption\": \"\", \"page\": 3, \"index\": 5, \"width\": 1032, \"height\": 578}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-006.webp\", \"caption\": \"\", \"page\": 3, \"index\": 6, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-007.webp\", \"caption\": \"\", \"page\": 3, \"index\": 7, \"width\": 867, \"height\": 289}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-008.webp\", \"caption\": \"\", \"page\": 3, \"index\": 8, \"width\": 427, \"height\": 425}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-009.webp\", \"caption\": \"\", \"page\": 3, \"index\": 9, \"width\": 688, \"height\": 695}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-010.webp\", \"caption\": \"\", \"page\": 3, \"index\": 10, \"width\": 684, \"height\": 683}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-011.webp\", \"caption\": \"\", \"page\": 3, \"index\": 11, \"width\": 272, \"height\": 2148}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-012.webp\", \"caption\": \"\", \"page\": 3, \"index\": 12, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-013.webp\", \"caption\": \"\", \"page\": 3, \"index\": 13, \"width\": 1000, \"height\": 1000}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-014.webp\", \"caption\": \"\", \"page\": 3, \"index\": 14, \"width\": 1000, \"height\": 1000}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-015.webp\", \"caption\": \"\", \"page\": 4, \"index\": 15, \"width\": 1536, \"height\": 1236}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-016.webp\", \"caption\": \"\", \"page\": 4, \"index\": 16, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-017.webp\", \"caption\": \"\", \"page\": 4, \"index\": 17, \"width\": 528, \"height\": 526}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-018.webp\", \"caption\": \"\", \"page\": 4, \"index\": 18, \"width\": 657, \"height\": 401}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-019.webp\", \"caption\": \"\", \"page\": 8, \"index\": 19, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-020.webp\", \"caption\": \"\", \"page\": 8, \"index\": 20, \"width\": 768, \"height\": 766}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-021.webp\", \"caption\": \"\", \"page\": 8, \"index\": 21, \"width\": 768, \"height\": 766}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-022.webp\", \"caption\": \"\", \"page\": 8, \"index\": 22, \"width\": 1000, \"height\": 1000}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-023.webp\", \"caption\": \"\", \"page\": 8, \"index\": 23, \"width\": 792, \"height\": 790}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-024.webp\", \"caption\": \"\", \"page\": 8, \"index\": 24, \"width\": 1152, \"height\": 794}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-025.webp\", \"caption\": \"\", \"page\": 8, \"index\": 25, \"width\": 1152, \"height\": 794}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-026.webp\", \"caption\": \"\", \"page\": 8, \"index\": 26, \"width\": 1000, \"height\": 1000}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-027.webp\", \"caption\": \"\", \"page\": 8, \"index\": 27, \"width\": 989, \"height\": 688}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-liang-envision-attend-then-respond-counterfactual-hallucination-mitigation-in-large-vision-language-cvpr-2026-paper/fig-028.webp\", \"caption\": \"\", \"page\": 8, \"index\": 28, \"width\": 512, \"height\": 512}]"
-motivation: 当图像证据与世界知识冲突时，大视觉语言模型容易生成反事实幻觉内容。
-method: 用扩散先验构造视觉印象定位反事实元素，引导注意力并做对比解码，无需训练。
-result: 实验显示该框架能有效定位反事实区域并显著降低相应幻觉输出。
-conclusion: 该工作提供了免训练的注意力引导与对比解码幻觉缓解路径。
+motivation: 当视觉证据与世界知识冲突时，大视觉语言模型常忽略图像证据而产生反事实幻觉。
+method: 提出免训练EnAR框架，用扩散先验构造视觉印象以定位反事实元素并构造填充输入，再进行对比解码。
+result: 实验显示该方法能有效引导注意力回到反事实视觉元素，降低幻觉并提升视觉忠实度。
+conclusion: 表明借助视觉先验引导注意力是对抗反事实幻觉的可行免训练方案。
 ---
 
 ## Abstract
@@ -28,126 +28,185 @@ Large Vision-Language Models (LVLMs) often hallucinate when visual evidence conf
 
 ## 论文详细总结（自动生成）
 
+# 论文总结：Envision, Attend, Then Respond: Counterfactual Hallucination Mitigation in Large Vision-Language Models
+
 ## 1. 核心问题与整体含义
 
-- **研究问题**：大视觉语言模型（LVLM）在图像内容与世界知识冲突的“反事实场景”下容易产生幻觉。例如图像中是一只五条腿的羊驼，模型却因语言先验回答“四条腿”。
-- **问题本质**：LLM 在网页规模预训练中积累了大量世界知识，生成时语言先验可能压过视觉证据，导致模型“按常识回答”而非“按图像回答”。
-- **背景与动机**：现有幻觉缓解方法多针对一般幻觉，包括数据增强、多视觉编码器、强化学习、对比解码等，但对“视觉证据违背常识”的反事实幻觉缺乏专门处理；即使是先进 LVLM 在该场景下也显著退化。
-- **整体含义**：论文提出受人类认知启发的 **Envision-Attend-Respond（EnAR）** 框架，通过“先想象视觉印象—再注意反事实元素—最后对比解码回答”的流程，在不额外训练的情况下缓解反事实幻觉，并兼顾一般幻觉。
+- **研究问题**：大视觉语言模型（LVLMs）在**反事实场景**中容易产生幻觉，即当图像中的视觉证据与模型内部的世界知识/常识先验相冲突时，模型倾向于依赖语言先验而忽略真实视觉内容。
+- **典型例子**：图像中是一只五条腿的羊驼，但模型回答“羊驼有四条腿”，因为语言先验压倒了视觉证据。
+- **背景与动机**：
+  - LVLMs 通过视觉编码器与 LLM 对齐，在图像描述、VQA、多模态对话等任务上表现突出，但仍频繁出现与视觉内容不一致的幻觉。
+  - 反事实幻觉尤其危险：在自动驾驶、医学图像分析等安全关键场景中会严重损害可靠性。
+  - 现有幻觉缓解方法多针对一般幻觉，如数据增强、多视觉编码器、强化学习、对比解码等，但**很少专门定位并处理反事实元素**。
+  - 作者受人类认知启发：人类会基于长期视觉经验形成“视觉印象”，当实际场景与印象冲突时，会将注意力转向异常/反事实区域，并进行对比性推理。
+- **整体含义**：论文提出一种**免训练**框架 EnAR，利用扩散模型内化的视觉先验构造“视觉印象”，再通过注意力差异和不确定性定位反事实元素，最后用对比解码抑制幻觉。其意义在于提供了一种不额外训练 LVLM、可跨模型架构使用的反事实幻觉治理思路。
 
-## 2. 方法论
+## 2. 方法论：核心思想、关键技术细节与流程
 
 ### 2.1 核心思想
 
-- 模仿人类面对异常场景时的“认知冲突”机制：先根据视觉先验形成“应该是什么样”的视觉印象，再与真实图像对比，定位不一致的反事实元素，最后在解码时抑制先验偏差、强化视觉证据。
-- 框架分为三阶段：**Envision（想象）→ Attend（注意）→ Respond（回答）**，全程 **training-free**。
+EnAR（Envision-Attend-Respond）包含三个阶段：
+
+1. **Envision（构想）**：利用扩散模型的视觉先验，对输入图像进行潜在空间扰动，生成一个“更符合常识先验”的视觉印象，同时估计像素级不确定性图。
+2. **Attend（关注）**：将原图与视觉印象分别送入 LVLM 的视觉编码器，比较注意力分布差异，并结合不确定性图定位反事实 token。
+3. **Respond（回答）**：用 `<pad>` 替换反事实 token 构造“填充输入”，再对原始输入与填充输入进行对比解码，抑制先验偏差、增强视觉证据。
 
 ### 2.2 Envision：视觉印象生成
 
-- 使用预训练扩散模型 **Stable Diffusion v1.5** 作为真实世界视觉先验。
-- 对输入图像 \(V\) 经 VAE 编码为 \(z_0\)，用确定性 **DDIM Forward** 反演到中间扩散步 \(z_T\)，文中设置 \(T=30\)（总步数 \(T_{\max}=50\)）。
-- 在 \(z_T\) 上做 **退火 Langevin 动力学** 潜在扰动：
-  - 利用 Tweedie 估计的梯度场 \(G=\nabla_{z_T}\log p(z_T)\)，近似由噪声预测网络给出；
-  - 更新形式为 \(z_T \leftarrow z_T + \eta G + \sqrt{2\eta\tau}\varepsilon\)，其中步长 \(\eta\) 从 \(10^{-2}\) 退火到 \(10^{-4}\)，温度 \(\tau=0.1\)，迭代 \(M=10\) 次。
-- 扰动后经 DDIM Reverse 和 VAE 解码得到视觉印象 \(\hat V\)，即在保留正常结构的同时把不合理区域拉向先验更可能的样子。
-- 通过 \(K\) 次扰动生成多个印象，计算逐像素方差得到 **不确定性图 \(U\)**；并选择与输入图像偏差最大的印象作为最终视觉印象。
+- 使用预训练扩散模型（实验中为 **Stable Diffusion v1.5**）作为视觉先验来源。
+- 通过 VAE 将输入图像 \(V\) 编码为潜在表示 \(z_0\)，再用 **DDIM 前向过程**反演到扩散步 \(T\)。
+- 在潜在空间进行**退火 Langevin 动力学扰动**：
+  - 使用 Tweedie 估计器近似梯度场 \(\nabla_{z_T}\log p(z_T)\)；
+  - 迭代更新潜在变量，使其向更高视觉先验概率区域移动；
+  - 实验设置：总步数 \(T_{\max}=50\)，在 \(T=30\) 处扰动，Langevin 迭代 \(M=10\)，步长退火，温度 \(\rho=0.1\)。
+- 扰动后通过 DDIM 反向过程解码，得到视觉印象 \(\hat V\)。
+- **不确定性估计**：
+  - 对同一潜在表示进行 \(K\) 次扰动，生成 \(K\) 个视觉印象；
+  - 计算每个像素位置跨样本的方差，形成不确定性图 \(U\)；
+  - 选择与输入图像偏差最大的印象作为最终视觉印象。
+- 目的：保留正常区域结构，同时将不合常理区域推向更符合视觉先验的形态。
 
 ### 2.3 Attend：反事实元素定位
 
-- 将原始图像 \(V\) 与视觉印象 \(\hat V\) 分别送入 LVLM 的视觉编码器，提取第 \(L\) 层注意力图：
-  - 有 CLS token 的模型：取 CLS 对 patch token 的注意力；
-  - 无 CLS token 的模型（如 Qwen-VL 系列）：对各 token 的 incoming attention 求和并按 head 平均。
-- 计算对比注意力图：
+- 从 LVLM 视觉编码器的第 \(L\) 层提取注意力：
+  - 对含 `cls` token 的模型，提取 `cls` 对 patch token 的注意力；
+  - 对 Qwen-VL 等无 `cls` token 的模型，对各 token 的 incoming attention 求和并按头平均。
+- 计算原图与视觉印象的注意力绝对差：
   \[
-  \Delta A = |\mathrm{Attn}^{(L)}(V) - \mathrm{Attn}^{(L)}(\hat V)|
+  \Delta A = |\text{Attn}^{(L)}(V) - \text{Attn}^{(L)}(\hat V)|
   \]
-  差异大的 token 被认为更可能对应反事实元素。
-- 选取 \(\Delta A\) 最高的 top-\(K\%\) token 构成 \(H_{\text{attn}}\)；同时将不确定性图 \(U\) 中 top 5% 的位置映射到 token 构成 \(H_{\text{unc}}\)；两者取并集得到反事实 token 集合 \(H\)。
-- 将原始视觉 embedding 序列中 \(H\) 对应 token 替换为模型内置 `<pad>` token，形成 padded 视觉输入 \(v'\)。文中统一采用第 6 层视觉编码器、10% padding token 比例。
+  差异大的 token 被视为可能对应反事实元素。
+- 选择注意力差异 top-\(K\%\) token 构成集合 \(H_{\text{attn}}\)；同时将不确定性图 top 5% 位置映射到 token 构成 \(H_{\text{unc}}\)。
+- 最终反事实 token 集合为二者并集：
+  \[
+  H = H_{\text{attn}} \cup H_{\text{unc}}
+  \]
+- 将原始视觉 embedding 中索引属于 \(H\) 的 token 替换为模型内置 `<pad>` token，得到填充输入 \(v'\)。
+- 实验固定：使用视觉编码器第 6 层，padding token 比例为 10%。
 
 ### 2.4 Respond：对比解码
 
-- 对原始视觉输入 \(v\) 与 padded 输入 \(v'\)，分别计算下一 token 概率，采用 VCD 风格对比解码：
+- 对原始视觉输入 \(v\) 和填充输入 \(v'\)，分别计算下一 token 的 logits。
+- 采用与 VCD 类似的对比解码：
   \[
-  p(y|x,v,v')=(1+\varepsilon)p(y|x,v)-\varepsilon p(y|x,v')
+  p(y|x,v,v') = (1+\alpha)p(y|x,v) - \alpha p(y|x,v')
   \]
-- 通过对比抑制由语言先验或反事实区域引发的错误 token，增强对真实视觉证据的依赖；\(\varepsilon\) 等超参跟随 VCD 配置。
+  其中 \(\alpha\) 控制对比抑制强度。
+- 直观理解：填充输入中反事实区域被遮蔽，模型对其预测更依赖先验；通过对比可削弱先验驱动的 token，突出原始视觉证据支持的 token。
 
 ## 3. 实验设计
 
-- **评估模型**：3 个异构 LVLM 骨干：
-  - InternVL3.5-8B
-  - Qwen2.5VL-7B
-  - LLaVA-v1.5-7B
-- **基准数据集**：
-  - **VLMBias**：反事实视觉幻觉基准，包含 Animals、Chess Pieces、Flags、Game Boards、Logos、Optical Illusion、Patterned Grid 七类，报告准确率。
-  - **PhD**：选用 Counting 子集，更贴近反事实计数场景。
-  - **WHOOPS**：26 类反常识/组合图像，归为 Social、Natural、Symbolic 三类，报告准确率。
-  - **HallusionBench**：评估语言幻觉与视觉错觉，报告 aAcc、fAcc、qAcc。
-  - **POPE**：一般对象幻觉基准，含 Random、Popular、Adversarial 三种设置，报告 Accuracy、Precision、Recall、F1。
-- **对比方法**：Regular（原始解码）、VCD、M3ID、RITUAL、DeGF、AGLA，共 6 种 decoding-level 幻觉缓解方法。
-- **实验类型**：
-  - 主实验：3 骨干 × 5 基准；
-  - 消融：去掉不确定性图、去掉视觉印象、完整 EnAR；
-  - 超参分析：视觉编码器层选择、padding token 比例；
-  - 机制分析：用 HKU-IS 显著目标检测数据集计算 top-K% 注意力 token 与显著区域的 IoU；
-  - 定性案例：五条腿羊驼、车标星形点数等。
+### 3.1 基线模型
+
+在三个异构 LVLM 上验证：
+
+- **InternVL3.5-8B**
+- **Qwen2.5VL-7B**
+- **LLaVA-v1.5-7B**
+
+### 3.2 数据集 / Benchmark
+
+共使用五个基准：
+
+1. **VLMBias**：专门测试反事实视觉幻觉，包含动物、棋子、旗帜、游戏棋盘、Logo、视错觉、图案网格等类别。
+2. **PhD**：使用其中的 Counting 子集，适合反事实计数场景。
+3. **WHOOPS**：反常识/组合图像基准，论文将 26 类归为 Social、Natural、Symbolic 三类。
+4. **HallusionBench**：评估语言幻觉与视觉错觉，报告 aAcc、fAcc、qAcc。
+5. **POPE**：基于 MSCOCO 的通用对象幻觉基准，包含 Random、Popular、Adversarial 三种设置。
+
+### 3.3 对比方法
+
+与以下解码级幻觉缓解方法比较：
+
+- Regular（原始解码）
+- VCD
+- M3ID
+- RITUAL
+- DeGF
+- AGLA
+- EnAR（本文方法）
+
+作者称按各方法论文中的最佳配置复现，并基于公开代码和文档实现，以保证公平比较。
+
+### 3.4 主要实验类型
+
+- 主实验：3 个模型 × 5 个基准 × 多种对比方法。
+- 消融实验：
+  - 去掉不确定性图；
+  - 去掉视觉印象；
+  - 完整 EnAR。
+- 超参数/机制分析：
+  - 视觉编码器层选择；
+  - padding token 比例；
+  - 使用 HKU-IS 显著目标检测数据集分析不同层注意力与显著区域的 IoU。
+- 定性案例研究：展示五腿羊驼、Logo 点数等反事实案例。
 
 ## 4. 资源与算力
 
-- 论文正文 **未明确说明** GPU 型号、数量、训练时长或推理时延。
-- 方法为 **training-free**，不需要额外训练 LVLM；但推理阶段需调用 Stable Diffusion v1.5 进行 DDIM 反演、多次 Langevin 扰动和 \(K\) 次印象生成，并需对原始与 padded 输入做两次 LVLM 前向/对比解码。
-- 正文提到附录 E 讨论效率与降低推理成本的潜在方案，但提取文本未包含具体算力数字，因此无法量化实际资源消耗。
+- 论文正文**未明确说明**使用的 GPU 型号、数量、训练时长或总计算量。
+- 方法本身是**免训练**的，不需要对 LVLM 进行额外训练；但推理阶段需要：
+  - 运行 Stable Diffusion v1.5 进行 DDIM 反演、多次潜在扰动和反向解码；
+  - 对原图和视觉印象分别提取视觉编码器注意力；
+  - 进行两次前向/对比解码。
+- 因此其额外推理成本主要来自扩散模型和多次扰动采样。正文提到附录 E 有效率分析及降低推理成本的潜在方案，但提供的文本中未给出具体算力数据。
 
 ## 5. 实验数量与充分性
 
-- **实验规模**：主实验覆盖 3 个骨干、5 个基准、6 个对比方法；另有三模型消融、层选择与 padding 比例扫描、HKU-IS 上 4,447 样本的 IoU 分析及案例可视化，整体较充分。
-- **充分性**：
-  - 覆盖反事实基准（VLMBias、PhD、WHOOPS）、视觉错觉/语言幻觉基准（HallusionBench）和一般对象幻觉基准（POPE），场景较全面。
-  - 跨三种异构架构验证，支持模型无关性。
-  - 消融能说明视觉印象与不确定性图的互补作用。
-- **公平性**：
-  - 作者称所有对比方法采用论文最佳配置，并基于公开代码/文档复现，EnAR 与 VCD 解码超参保持一致，比较相对公平。
-  - 但正文未报告多次运行的均值/方差或显著性检验；部分基线复现细节在附录，主文无法完全核查；超参（第 6 层、10% padding、top 5% 不确定性）统一固定，未逐模型精细调优。
-- **覆盖限制**：Chess Pieces 类别所有方法均为 0，说明基准子任务可能超出当前模型能力；部分提升在强模型或 HallusionBench 上较小。
+- **实验规模**：
+  - 主实验覆盖 3 个模型、5 个基准、6 个对比方法 + 本文方法，规模较充分。
+  - 消融实验在 3 个模型上分别考察不确定性图和视觉印象的贡献，并同时报告 VLMBias 与 POPE 指标。
+  - 额外分析了编码器层、padding 比例，并在 4,447 个 HKU-IS 样本上计算注意力与显著区域的 IoU。
+  - 提供定性案例可视化。
+- **充分性评价**：
+  - 多模型、多基准、多对比方法，且包含反事实与通用幻觉场景，整体较充分。
+  - 消融实验能够支持“视觉印象”和“不确定性图”均有贡献的结论。
+  - 对比方法覆盖主流免训练解码方法，复现方式说明较清楚。
+- **客观性与公平性注意点**：
+  - 作者声称按原论文最佳配置复现，但不同方法的超参数、扩散模型开销和实现细节可能仍存在差异。
+  - 部分结果提升幅度较小，且未报告统计显著性检验或多次运行方差。
+  - VLMBias 中 Chess Pieces 类别所有方法均为 0，说明该类别对当前模型几乎不可解，可能影响总体结论的细分解释。
+  - 缺少与闭源大模型或更大规模 LVLM 的对比。
 
 ## 6. 主要结论与发现
 
-- EnAR 在 VLMBias 上取得一致提升：InternVL3.5-8B 从 19.83% 升至 31.36%，Qwen2.5VL-7B 从 22.63% 升至 28.02%，LLaVA-v1.5-7B 从 16.92% 升至 22.20%；摘要报告 VLMBias 提升 10.82%，表中各骨干提升约 5.28–11.53 个百分点。
-- 在 PhD 和 WHOOPS 上均优于对比方法，WHOOPS 提升尤其明显，例如 InternVL3.5-8B 从 62.45% 升至 74.15%。
-- 在 HallusionBench 上取得小幅但一致的提升，说明对语言幻觉和视觉错觉也有缓解作用。
-- 在 POPE 三种设置下均提升，LLaVA-v1.5-7B 的 F1 分别提升 8.1%、8.0%、6.9%，摘要称平均提升约 6.9%。
-- 消融表明视觉印象和不确定性图均重要；去掉任一组件性能下降，完整 EnAR 最佳。
-- 视觉编码器浅层（约第 6 层）更适合定位反事实元素；padding 比例约 10% 最优。
-- 定性案例显示 EnAR 能将五条腿羊驼修正为“5 条腿”，并突出车标星形点数等反事实区域。
+- EnAR 在三个异构 LVLM 上均能稳定缓解反事实幻觉和通用幻觉。
+- 在 **VLMBias** 上：
+  - InternVL3.5-8B：19.83% → 31.36%，提升约 11.53 个百分点；
+  - Qwen2.5VL-7B：22.63% → 28.02%；
+  - LLaVA-v1.5-7B：16.92% → 22.20%。
+  - 摘要报告总体约 **10.82%** 的增益。
+- 在 **POPE** 上平均提升约 **6.9%**，在 Random/Popular/Adversarial 三种设置下均优于对比方法，尤其在 LLaVA 上 F1 提升明显。
+- 在 **WHOOPS** 上提升显著，例如 InternVL3.5-8B 从 62.45% 提升到 74.15%，Qwen2.5VL-7B 从 49.34% 提升到 61.32%。
+- 在 **HallusionBench** 上也有稳定提升，说明方法对语言幻觉和视觉错觉均有一定帮助。
+- 在 **PhD Counting** 上提升相对有限，但总体仍保持正向。
+- 消融表明：
+  - 视觉印象是定位反事实元素的关键；
+  - 不确定性图提供补充定位信号；
+  - 两者结合效果最佳。
+- 层选择分析表明：较浅层（约第 6 层）注意力更集中于具体物体特征，更适合定位反事实元素；中深层注意力容易漂移。
+- Padding 比例分析表明 10% 左右效果最佳：过少无法覆盖反事实区域，过多会造成信息分散。
+- 案例显示 EnAR 能识别额外腿、Logo 点数等异常，并将回答纠正为符合图像证据的内容。
 
 ## 7. 优点
 
-- **认知启发明确**：将人类“视觉印象—认知冲突—注意重定向”机制转化为可执行的三阶段流程。
-- **无需训练**：可直接作为解码阶段插件，模型无关，便于部署到不同 LVLM。
-- **定位机制较精细**：结合扩散先验生成视觉印象、对比视觉编码器注意力、像素级不确定性图，并以 token 级 padding 构造反事实对照输入。
-- **实验覆盖较广**：同时验证反事实幻觉、视觉错觉和一般对象幻觉，跨三种异构模型。
-- **消融与机制分析较完整**：对关键组件、编码器层、padding 比例和注意力显著性均有分析。
-- **工程可复现性较好**：使用 Stable Diffusion v1.5 和公开代码，方法流程清晰。
+- **免训练、模型无关**：不需要修改或微调 LVLM，可直接用于不同架构的模型。
+- **仿人认知的三阶段设计**：Envision–Attend–Respond 逻辑清晰，将“先验印象—注意力冲突—对比回答”串联起来。
+- **视觉先验利用方式新颖**：不是简单加噪或裁剪图像，而是通过扩散模型潜在扰动生成“先验一致的视觉印象”，并利用多次扰动估计不确定性。
+- **定位机制较精细**：结合视觉编码器注意力差异和像素级不确定性，形成 token 级反事实定位，并用 `<pad>` 构造精确对比输入。
+- **实验覆盖较广**：同时评估反事实幻觉（VLMBias、PhD、WHOOPS）、视觉错觉/语言幻觉（HallusionBench）和通用对象幻觉（POPE），并在三个模型族上验证。
+- **消融与机制分析较完整**：对视觉印象、不确定性图、编码器层和 padding 比例均做了分析。
+- **定性可视化直观**：能够展示反事实区域定位和回答纠正过程。
 
 ## 8. 不足与局限
 
-- **依赖扩散先验的“常识”**：若反事实内容超出扩散模型先验能力，或先验本身有偏，视觉印象可能无法正确纠正异常区域，甚至引入伪影。
-- **推理成本较高**：需 DDIM 反演、多次 Langevin 扰动、\(K\) 次印象生成及双输入对比解码；论文未给出具体时延/显存数据，实际部署成本存疑。
-- **超参启发式较强**：第 6 层、top
-
-5% 不确定性比例、10% padding 比例及扰动步数等均以固定值应用于全部模型；虽然文中对编码器层和 padding 比例做了扫描，但未针对不同骨干、数据集或图像类型自适应调整，超参选择的泛化性仍需验证。
-- **反事实定位失败会放大误差**：EnAR 的效果依赖注意力差异图与不确定性图能覆盖真正的反事实元素。若反事实区域较小、与背景纹理混杂，或视觉编码器注意力本身不可靠，padding 可能误删正常视觉信息，使对比解码获得错误对照信号。
-- **扩散视觉印象可能引入结构漂移**：DDIM 反演与 Langevin 扰动在拉近“常识合理外观”的同时，也可能改变非反事实区域的结构、纹理或语义细节；在复杂场景、细粒度对象或文字/符号类图像中，这种漂移可能削弱视觉印象作为“正常参照”的可靠性。
-- **对扩散模型先验的依赖较强**：方法以 Stable Diffusion v1.5 作为世界视觉先验，若目标域超出其训练分布，或先验本身带有文化、物种、物体形态偏差，视觉印象可能无法正确纠正异常区域，甚至把合理但少见的视觉内容误判为反事实。
-- **基准覆盖与统计严谨性有限**：VLMBias 中 Chess Pieces 类别所有方法均接近或等于 0，说明该子任务可能超出当前模型能力，也可能受标注/评价方式影响；部分基准仅使用子集，类别规模和难度不均衡。正文未报告多次运行的均值、方差或显著性检验，提升的稳定性仍不充分。
-- **对比基线类型较单一**：主要与 decoding-level 幻觉缓解方法比较，未充分纳入需要训练/微调的反事实幻觉方法、更强推理时干预方法或专门的反事实数据增强方法；因此 EnAR 相对“训练型方案”的优势边界不清晰。
-- **一般幻觉提升的归因不够细**：POPE 等一般对象幻觉基准上的提升，可能部分来自 VCD 风格对比解码的通用效应，而非 Envision/Attend 组件的特定贡献；需要更细粒度的组件归因或与“随机 padding + 对比解码”等强对照比较。
-- **推理效率与部署成本缺少量化**：论文未给出 GPU 型号、显存占用、单样本时延或吞吐量；扩散反演、多次扰动、多次印象生成和双输入前向在实际服务场景中的成本可能限制可用性。虽然附录提及效率优化，但主文无法核查其实际开销。
-- **潜在误用风险**：方法目标是在“图像证据违背常识”时增强视觉证据，但若视觉印象或不确定性估计有误，可能压制模型正确的常识判断；在真实异常图像、医学/工业检测等高风险场景中，需要额外校准与人工复核机制。
-
-## 9. 总体评价
-
-EnAR 的核心贡献在于把“反事实视觉幻觉”从一般幻觉中单独提出，并用“视觉印象—注意定位—对比解码”的 training-free 流程将人类认知冲突机制转化为可操作的推理时干预。其在 VLMBias、PhD、WHOOPS 等反事实基准上取得一致提升，并在 HallusionBench、POPE 上表现出一定泛化性；跨三种异构 LVLM 的实验和组件消融也增强了结论可信度。与此同时，方法对扩散先验、反事实定位准确性和固定超参的依赖，以及推理成本和统计严谨性方面的不足，意味着其更适合作为推理阶段插件进行进一步验证与工程优化，而非已完全解决反事实幻觉问题的通用方案。
+- **推理开销较高**：虽然免训练，但需要额外运行扩散模型、多次潜在扰动和多次视觉编码，实际部署成本可能显著高于普通解码；正文未给出具体 GPU 资源和延迟数据。
+- **依赖扩散先验的质量**：视觉印象由 Stable Diffusion v1.5 生成，若扩散模型先验本身有偏差、生成质量不足或对某些领域不适用，可能影响反事实定位。
+- **超参数固定**：第 6 层和 10% padding 比例在所有模型上固定，虽做了分析，但不同架构、分辨率或任务下可能需要重新调整。
+- **实验模型规模有限**：仅评估 7B–8B 开源模型，未覆盖更大规模模型或闭源模型，结论的外推性有限。
+- **部分基准提升有限**：PhD Counting 提升较小，Chess Pieces 类别所有方法均为 0；在强基线 Qwen/InternVL 的 POPE 上提升幅度也较温和。
+- **缺少统计显著性与多次运行报告**：未说明随机种子、方差或置信区间，部分小幅度提升的稳健性仍需验证。
+- **对比公平性仍有潜在差异**：不同对比解码方法的最佳超参数和实现细节不同，复现结果可能受实现影响。
+- **反事实定义与覆盖范围有限**：基准主要覆盖特定类型反事实（计数、Logo、常识异常等），对真实开放场景中的复杂反事实推理覆盖仍有限。
+- **可能引入副作用**：用 `<pad>` 遮蔽 token 和对比解码可能在某些正常场景中过度抑制先验，导致回答不自然或信息丢失；论文缺少失败案例和人工评估。
 
 （完）

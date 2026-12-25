@@ -1,6 +1,6 @@
 ---
 title: "Widget2Code: From Visual Widgets to UI Code via Multimodal LLMs"
-title_zh: Widget2Code：通过多模态大模型将视觉组件转换为界面代码
+title_zh: Widget2Code：通过多模态大模型从视觉组件到UI代码
 authors: "Zhang, Houston H., Zhang, Tao, Lin, Baoze, Xue, Yuanqi, Zhu, Yincheng, Liu, Huan, Gu, Li, Ye, Linfeng, Wang, Ziqiang, Zuo, Xinxin, Wang, Yang, Yu, Yuanhao, Chi, Zhixiang"
 date: 2026
 publication_date: 2026
@@ -9,16 +9,16 @@ publication_date_source: conference year only; exact release date unverified
 publication_date_kind: unknown
 pdf: "https://openaccess.thecvf.com/content/CVPR2026/papers/Zhang_Widget2Code_From_Visual_Widgets_to_UI_Code_via_Multimodal_LLMs_CVPR_2026_paper.pdf"
 tags: ["query:mllm-percept"]
-score: 9.0
-evidence: 面向视觉组件到代码的细粒度布局与图标理解
-tldr: 该文针对界面到代码研究多集中于网页和移动屏幕、应用组件因布局紧凑且缺少标记而未被充分探索的问题，形式化提出 Widget-to-Code 任务。作者构建仅含图像的组件基准，设计细粒度、多维度的布局与元素评估指标，并系统评测多模态大模型在密集组件理解与代码生成上的表现。结果表明通用模型在组件级细粒度界面理解上仍存在明显不足，为 GUI 布局理解与代码重建研究提供新基准。
+score: 7.0
+evidence: 对紧凑组件式UI截图进行细粒度布局与图标理解以生成代码
+tldr: 现有界面到代码研究主要集中于网页与移动端界面，应用内小组件因布局紧凑、缺乏层次上下文与标注而鲜有涉及。论文将这一问题形式化为Widget-to-Code，构建了仅含图像的组件基准，并设计细粒度、多维度的评估指标。基准测试表明，通用多模态大模型在从密集布局与图标中还原组件代码方面仍有明显不足。该工作凸显了细粒度界面布局与元素理解的重要性，为UI感知与代码生成提供了新评测基础。
 source: CVPR-2026-Accepted
 selection_source: conference_retrieval
 figures_json: "[{\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-001.webp\", \"caption\": \"\", \"page\": 1, \"index\": 1, \"width\": 1158, \"height\": 1463}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-002.webp\", \"caption\": \"\", \"page\": 1, \"index\": 2, \"width\": 541, \"height\": 706}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-003.webp\", \"caption\": \"\", \"page\": 1, \"index\": 3, \"width\": 449, \"height\": 475}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-004.webp\", \"caption\": \"\", \"page\": 1, \"index\": 4, \"width\": 879, \"height\": 899}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-005.webp\", \"caption\": \"\", \"page\": 4, \"index\": 5, \"width\": 1432, \"height\": 712}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-006.webp\", \"caption\": \"\", \"page\": 4, \"index\": 6, \"width\": 1024, \"height\": 1020}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-007.webp\", \"caption\": \"\", \"page\": 4, \"index\": 7, \"width\": 1352, \"height\": 632}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-008.webp\", \"caption\": \"\", \"page\": 4, \"index\": 8, \"width\": 1220, \"height\": 632}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-009.webp\", \"caption\": \"\", \"page\": 4, \"index\": 9, \"width\": 1220, \"height\": 632}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-010.webp\", \"caption\": \"\", \"page\": 4, \"index\": 10, \"width\": 1220, \"height\": 632}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-011.webp\", \"caption\": \"\", \"page\": 4, \"index\": 11, \"width\": 1024, \"height\": 1020}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-012.webp\", \"caption\": \"\", \"page\": 4, \"index\": 12, \"width\": 1352, \"height\": 632}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-013.webp\", \"caption\": \"\", \"page\": 4, \"index\": 13, \"width\": 1352, \"height\": 632}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-014.webp\", \"caption\": \"\", \"page\": 4, \"index\": 14, \"width\": 700, \"height\": 708}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-015.webp\", \"caption\": \"\", \"page\": 4, \"index\": 15, \"width\": 700, \"height\": 708}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-016.webp\", \"caption\": \"\", \"page\": 4, \"index\": 16, \"width\": 700, \"height\": 708}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-017.webp\", \"caption\": \"\", \"page\": 4, \"index\": 17, \"width\": 1024, \"height\": 1020}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-018.webp\", \"caption\": \"\", \"page\": 4, \"index\": 18, \"width\": 700, \"height\": 707}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-019.webp\", \"caption\": \"\", \"page\": 4, \"index\": 19, \"width\": 700, \"height\": 707}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-020.webp\", \"caption\": \"\", \"page\": 4, \"index\": 20, \"width\": 1352, \"height\": 632}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-021.webp\", \"caption\": \"\", \"page\": 4, \"index\": 21, \"width\": 988, \"height\": 465}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-022.webp\", \"caption\": \"\", \"page\": 4, \"index\": 22, \"width\": 988, \"height\": 465}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-023.webp\", \"caption\": \"\", \"page\": 4, \"index\": 23, \"width\": 987, \"height\": 465}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-024.webp\", \"caption\": \"\", \"page\": 4, \"index\": 24, \"width\": 1024, \"height\": 1020}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-025.webp\", \"caption\": \"\", \"page\": 4, \"index\": 25, \"width\": 1100, \"height\": 520}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-026.webp\", \"caption\": \"\", \"page\": 4, \"index\": 26, \"width\": 987, \"height\": 465}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-027.webp\", \"caption\": \"\", \"page\": 4, \"index\": 27, \"width\": 428, \"height\": 322}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-028.webp\", \"caption\": \"\", \"page\": 4, \"index\": 28, \"width\": 1719, \"height\": 1176}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-029.webp\", \"caption\": \"\", \"page\": 4, \"index\": 29, \"width\": 1175, \"height\": 1176}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-030.webp\", \"caption\": \"\", \"page\": 4, \"index\": 30, \"width\": 1220, \"height\": 632}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-031.webp\", \"caption\": \"\", \"page\": 4, \"index\": 31, \"width\": 2095, \"height\": 1175}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-032.webp\", \"caption\": \"\", \"page\": 4, \"index\": 32, \"width\": 509, \"height\": 272}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-033.webp\", \"caption\": \"\", \"page\": 4, \"index\": 33, \"width\": 2095, \"height\": 1175}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-034.webp\", \"caption\": \"\", \"page\": 4, \"index\": 34, \"width\": 1066, \"height\": 610}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-035.webp\", \"caption\": \"\", \"page\": 4, \"index\": 35, \"width\": 1352, \"height\": 632}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-036.webp\", \"caption\": \"\", \"page\": 5, \"index\": 36, \"width\": 780, \"height\": 828}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-037.webp\", \"caption\": \"\", \"page\": 5, \"index\": 37, \"width\": 1220, \"height\": 1436}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-038.webp\", \"caption\": \"\", \"page\": 5, \"index\": 38, \"width\": 1352, \"height\": 1435}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-039.webp\", \"caption\": \"\", \"page\": 5, \"index\": 39, \"width\": 1352, \"height\": 1435}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-040.webp\", \"caption\": \"\", \"page\": 6, \"index\": 40, \"width\": 2430, \"height\": 1028}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-041.webp\", \"caption\": \"\", \"page\": 6, \"index\": 41, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-042.webp\", \"caption\": \"\", \"page\": 6, \"index\": 42, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-043.webp\", \"caption\": \"\", \"page\": 6, \"index\": 43, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-044.webp\", \"caption\": \"\", \"page\": 6, \"index\": 44, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-045.webp\", \"caption\": \"\", \"page\": 6, \"index\": 45, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-046.webp\", \"caption\": \"\", \"page\": 6, \"index\": 46, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-047.webp\", \"caption\": \"\", \"page\": 6, \"index\": 47, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-048.webp\", \"caption\": \"\", \"page\": 6, \"index\": 48, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-049.webp\", \"caption\": \"\", \"page\": 6, \"index\": 49, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-050.webp\", \"caption\": \"\", \"page\": 6, \"index\": 50, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-051.webp\", \"caption\": \"\", \"page\": 6, \"index\": 51, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-052.webp\", \"caption\": \"\", \"page\": 6, \"index\": 52, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-053.webp\", \"caption\": \"\", \"page\": 6, \"index\": 53, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-054.webp\", \"caption\": \"\", \"page\": 6, \"index\": 54, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-055.webp\", \"caption\": \"\", \"page\": 6, \"index\": 55, \"width\": 1200, \"height\": 900}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-056.webp\", \"caption\": \"\", \"page\": 6, \"index\": 56, \"width\": 1200, \"height\": 900}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-057.webp\", \"caption\": \"\", \"page\": 6, \"index\": 57, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-058.webp\", \"caption\": \"\", \"page\": 6, \"index\": 58, \"width\": 552, \"height\": 1200}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-059.webp\", \"caption\": \"\", \"page\": 6, \"index\": 59, \"width\": 552, \"height\": 1200}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-060.webp\", \"caption\": \"\", \"page\": 6, \"index\": 60, \"width\": 552, \"height\": 1200}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-061.webp\", \"caption\": \"\", \"page\": 6, \"index\": 61, \"width\": 552, \"height\": 1200}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-062.webp\", \"caption\": \"\", \"page\": 6, \"index\": 62, \"width\": 1200, \"height\": 1158}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-063.webp\", \"caption\": \"\", \"page\": 6, \"index\": 63, \"width\": 415, \"height\": 400}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-064.webp\", \"caption\": \"\", \"page\": 6, \"index\": 64, \"width\": 1063, \"height\": 507}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-065.webp\", \"caption\": \"\", \"page\": 6, \"index\": 65, \"width\": 1063, \"height\": 507}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-066.webp\", \"caption\": \"\", \"page\": 6, \"index\": 66, \"width\": 1069, \"height\": 1115}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-067.webp\", \"caption\": \"\", \"page\": 6, \"index\": 67, \"width\": 507, \"height\": 507}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-068.webp\", \"caption\": \"\", \"page\": 6, \"index\": 68, \"width\": 884, \"height\": 990}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-069.webp\", \"caption\": \"\", \"page\": 6, \"index\": 69, \"width\": 640, \"height\": 640}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-070.webp\", \"caption\": \"\", \"page\": 6, \"index\": 70, \"width\": 1352, \"height\": 632}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-071.webp\", \"caption\": \"\", \"page\": 6, \"index\": 71, \"width\": 987, \"height\": 465}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-072.webp\", \"caption\": \"\", \"page\": 6, \"index\": 72, \"width\": 1352, \"height\": 1416}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-073.webp\", \"caption\": \"\", \"page\": 6, \"index\": 73, \"width\": 766, \"height\": 767}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-074.webp\", \"caption\": \"\", \"page\": 6, \"index\": 74, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-075.webp\", \"caption\": \"\", \"page\": 6, \"index\": 75, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-076.webp\", \"caption\": \"\", \"page\": 6, \"index\": 76, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-077.webp\", \"caption\": \"\", \"page\": 6, \"index\": 77, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-078.webp\", \"caption\": \"\", \"page\": 6, \"index\": 78, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-079.webp\", \"caption\": \"\", \"page\": 6, \"index\": 79, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-080.webp\", \"caption\": \"\", \"page\": 6, \"index\": 80, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-081.webp\", \"caption\": \"\", \"page\": 6, \"index\": 81, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-082.webp\", \"caption\": \"\", \"page\": 6, \"index\": 82, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-083.webp\", \"caption\": \"\", \"page\": 6, \"index\": 83, \"width\": 1066, \"height\": 1019}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-084.webp\", \"caption\": \"\", \"page\": 6, \"index\": 84, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-085.webp\", \"caption\": \"\", \"page\": 6, \"index\": 85, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-086.webp\", \"caption\": \"\", \"page\": 6, \"index\": 86, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-087.webp\", \"caption\": \"\", \"page\": 6, \"index\": 87, \"width\": 828, \"height\": 775}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-088.webp\", \"caption\": \"\", \"page\": 6, \"index\": 88, \"width\": 578, \"height\": 540}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-089.webp\", \"caption\": \"\", \"page\": 6, \"index\": 89, \"width\": 1078, \"height\": 1008}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-090.webp\", \"caption\": \"\", \"page\": 7, \"index\": 90, \"width\": 878, \"height\": 412}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-091.webp\", \"caption\": \"\", \"page\": 7, \"index\": 91, \"width\": 628, \"height\": 294}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-092.webp\", \"caption\": \"\", \"page\": 7, \"index\": 92, \"width\": 1256, \"height\": 588}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-093.webp\", \"caption\": \"\", \"page\": 7, \"index\": 93, \"width\": 784, \"height\": 366}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-094.webp\", \"caption\": \"\", \"page\": 8, \"index\": 94, \"width\": 756, \"height\": 792}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-095.webp\", \"caption\": \"\", \"page\": 8, \"index\": 95, \"width\": 704, \"height\": 738}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-096.webp\", \"caption\": \"\", \"page\": 8, \"index\": 96, \"width\": 656, \"height\": 686}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-097.webp\", \"caption\": \"\", \"page\": 8, \"index\": 97, \"width\": 1352, \"height\": 1416}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-098.webp\", \"caption\": \"\", \"page\": 8, \"index\": 98, \"width\": 1352, \"height\": 1416}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-099.webp\", \"caption\": \"\", \"page\": 8, \"index\": 99, \"width\": 1008, \"height\": 1056}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-zhang-widget2code-from-visual-widgets-to-ui-code-via-multimodal-llms-cvpr-2026-paper/fig-100.webp\", \"caption\": \"\", \"page\": 8, \"index\": 100, \"width\": 1008, \"height\": 1056}]"
-motivation: 应用组件布局紧凑、图标密集且缺少可访问标记，现有界面到代码研究对其关注不足。
-method: 形式化 Widget-to-Code 任务，构建纯图像组件基准和细粒度多维布局评估指标。
-result: 基准评测显示通用多模态大模型在组件级布局理解和代码生成上仍有明显局限。
-conclusion: 为细粒度 GUI 组件理解与界面代码重建提供新任务、基准和评测依据。
+motivation: 界面到代码研究多聚焦网页与移动端界面，布局紧凑、缺乏标注的应用内小组件尚缺少图像到代码的建模与评测。
+method: 论文形式化Widget-to-Code任务，构建纯图像的组件基准与细粒度多维评估指标，并测试多模态大模型从截图还原UI代码的能力。
+result: 基准评测显示，即便是通用多模态大模型，在密集布局与图标构成的组件界面上仍难以忠实重建可执行代码。
+conclusion: 该工作为细粒度界面布局理解与UI代码生成建立了新的任务设定与评测基础。
 ---
 
 ## Abstract
@@ -32,112 +32,99 @@ User interface to code (UI2Code) aims to generate executable code that can faith
 
 ## 1. 核心问题与整体含义
 
-- **任务定义**：论文形式化提出 **Widget-to-Code (Widget2Code)** 任务，即从一张组件（widget）图像生成可执行前端代码，使其能够忠实重建该组件。
-- **研究空白**：已有 UI2Code 工作主要聚焦**网页**与**移动端屏幕**，这些场景通常带有丰富层级结构或可访问标记（如 HTML/CSS 对、Android Accessibility API 的视图层级）；而 **App 组件是紧凑、无上下文的微界面**，靠密集布局与图标在严格空间约束下传达关键信息，长期缺乏关注。
-- **数据困境**：网页/移动端存在大量 (image, code) 配对，但组件设计多为**专有资产**，既无公开源码/标记，也缺少干净组件图像，导致组件级重建困难且几乎无人研究。
-- **问题本质**：组件将**密集图标、内嵌数据可视化（柱状图、折线图、饼图）与艺术化配色**压缩在极小画布中，直接视觉→代码转换易出现**图标缺失、图形畸变、风格失真、内容溢出（遮挡）、宽高比错误**等失败模式。
-- **整体含义**：论文不仅提出新任务与新基准，还指出当前通用多模态大模型在**像素级感知与几何可控、可解释代码生成之间存在鸿沟**，并给出统一框架作为后续研究基线。
+- **研究背景**：UI2Code（界面到代码）旨在从视觉界面自动生成可执行代码以忠实重建 UI。既有工作主要集中于**网页**和**移动端屏幕**，这些场景通常具备丰富的层级上下文、可访问的视图树或现成的 (图像, 代码) 配对数据。
+- **被忽视的对象**：**App 小组件（widget）** 是紧凑、无上下文的微型界面，依靠密集布局与图标在严格空间约束下传达关键信息；其设计为专有资产，**缺乏可访问的标记、布局元数据和公开的 (图像, 代码) 配对**，甚至干净的小组件图像也很稀缺。
+- **任务形式化**：论文首次将这一问题正式定义为 **Widget-to-Code（Widget2Code）**，并指出其比网页/移动端 UI2Code 更具挑战性：需要在极小画布上同时还原图标、微型图表（柱状图、折线图、饼图）、文字、配色与紧凑几何。
+- **整体含义**：通过构建首个纯图像 widget 基准、细粒度视觉评估指标以及端到端基线系统，为“细粒度界面感知 + 结构化代码生成”建立新的任务设定与评测基础。
 
 ## 2. 方法论
 
-### 2.1 总体思想
-- 双层协同：**感知层（Perceptual Agent）** 负责把输入拆成原子组件并提取视觉/语义/风格线索；**系统层（WidgetFactory）** 负责以紧凑 DSL 表达组件、编译成多前端代码并自适应渲染。
-- 核心思路：**避免让 MLLM 直接输出冗长 HTML**，改为先做结构化分解（图标检索、模板复用、颜色聚类、布局约束），再生成受约束的 DSL，最后通过确定性编译与浏览器反馈渲染保证几何一致性。
+### 2.1 核心思想
+- 采用“**感知理解 + 结构化生成**”双线并进的模块化框架：
+  - **感知层（Perceptual Agent）**：遵循 widget 设计原则，将输入图像分解为原子组件，再逐步组装为完整布局，并引入图标检索、可复用可视化模板与颜色分析。
+  - **系统层（WidgetFactory）**：以框架无关的 **WidgetDSL** 作为中间表示，经编译器转换为 React/HTML/CSS 等多前端实现，并通过**自适应渲染**修正空间尺寸，保证紧凑性与不溢出。
 
-### 2.2 感知层：Perceptual Agent
-- **组件提取**：由 MLLM 检测并分类组件（图标、按钮、复选框、文本、柱状/折线图等），元素表示为 `e = [r, b, t, c]`，其中 r 为裁剪区域、b 为边界框、t 为文本描述、c 为类别。
-- **图标检索**（替代直接生成图标，避免语义幻觉与细小抽象图形失败）：
-  - 构建 **5 万个 SVG 图标库**，每个图标离线渲染为图像并由 VLM 生成描述；
-  - 用 **SigLIP** 的视觉编码器与文本编码器提取嵌入，图标表示为 `{SVG_n, f_v^n, f_t^n}`；
-  - 两阶段检索：先视觉余弦相似度粗筛 **Top-K=50**，再用文本相似度重排，保留 **Top-5** 候选供模型选择与集成。
-- **可复用组件模板**：对非图标组件（按钮、图表、文本块等）定义 DSL 模板库，模板包含结构/功能逻辑与可配置样式、数据绑定参数；系统根据 `{r, t, T_c}` 提示 MLLM 生成定制化 DSL 实例 `T_c*`，从而规范图表数据与样式、抑制幻觉。
-- **颜色提取**：将图像转为感知均匀色彩空间，过滤透明色后用 **K-means** 聚类得到主色及其占比 `P = {(μ_k, w_k)}`，用于指导 DSL 生成以保持配色/明暗关系一致。
-
-### 2.3 系统层：WidgetFactory
-- **WidgetDSL**：面向组件的框架无关领域特定语言，以参数化组件树描述布局、样式与层级（节点含 geometry、color、style 等属性），语法极简以便 MLLM 生成，同时具备足够表达力。
-- **约束组合式 DSL 生成**：在基础提示上**增量注入**五类结构化线索——(1) 布局约束（边界框、文本描述、类别）；(2) 颜色调色板及占比；(3) 组件规格 `T_c*`；(4) 图标候选集；(5) 动态推断的其他组件类型。通过提示链将生成组织为受约束的推理过程，减少数据编造与布局不一致。
-- **编译器**：两阶段 `WidgetDSL → AST → 目标代码`（HTML/CSS/JS、React 等），包含 schema 校验与自动纠错，递归遍历 AST 输出具体实现，保持层级关系与样式参数语义等价，支持跨平台可复现编译。
-- **自适应渲染**：固定输入宽高比 `r = w/h`，搜索最小可行宽度 `w*`：
-  - 目标：`w* = arg min_w [Ψ(w) ≤ 0]，h* = w*/r`；
-  - 违规函数 `Ψ(w)` 综合渲染内容宽度/高度相对视口越界，以及各子元素相对容器内边距的边界溢出，`Ψ(w) ≤ 0` 表示完全容纳；
-  - 采用**渲染引擎反馈引导的二分搜索**迭代更新 w，直至 `|Ψ(w_t)| < ε`（`ε = 1/V_w`，约 1 像素级容差）；最后做简单缩放匹配原始组件尺寸，不改变结构与样式。
+### 2.2 关键技术细节
+- **组件提取**：由 MLLM 检测并分类视觉组件（图标、按钮、复选框、文本、图表等），每个元素表示为 \(e=[r,b,t,c]\)，即裁剪区域、边界框、文本描述、类别。
+- **图标检索（以检索替代生成）**：
+  - 构建 **5 万 SVG 图标库**，离线用 SigLIP 视觉编码器与文本编码器提取视觉/文本嵌入 \(\{SVG_n, f_v^n, f_t^n\}\)。
+  - 先按视觉余弦相似度粗检索 Top-K（K=50），再用文本描述相似度重排，保留 Top-5 候选供模型选用。
+  - 目的：避免 MLLM 直接生成图标造成的语义幻觉、细线条/抽象形状失败。
+- **可复用组件模板**：为非图标组件（按钮、图表、文本块等）定义 DSL 模板库，模板暴露样式、数据绑定等可配置参数；给定组件区域与描述，提示 MLLM 在模板基础上实例化出定制 DSL（如将同一柱状图模板渲染为多种图型与配色）。
+- **颜色提取**：预处理后转换到感知均匀色彩空间，用 **K-means** 聚类得到主色及权重 \(P=\{(\mu_k, w_k)\}_{k=1}^K\)，用于约束 DSL 生成、保持色调与对比度一致。
+- **WidgetDSL 设计**：以参数化组件树描述布局、样式与层级；语法尽量精简以便 MLLM 生成，同时具备足够表达力。
+- **DSL 生成**：多阶段约束组合的提示链，逐步注入：布局约束（边界框/描述/类别）、调色板及占比、组件模板规格、图标候选集、动态推断的组件类型；以此减少代码冗余、数据臆造与布局不一致。
+- **编译器**：两阶段 `WidgetDSL → AST → 目标代码`；先做 schema 校验与自动纠错构建 AST，再递归遍历生成具体实现（HTML/CSS/JS 或 React），保证跨框架语义等价与可复现性。
+- **自适应渲染**：
+  - 给定输入宽高比 \(r=w/h\)，令 \(h=w/r\)，寻找满足无溢出约束的最小可行宽度：
+    \[
+    w^*=\arg\min_w [\Psi(w)\le 0],\quad h^*=w^*/r
+    \]
+  - 违反函数 \(\Psi(w)=\max(C_w/V_w-1,\ C_h/V_h-1,\ \max_i \Delta_i(w))\)，其中 \(C,V\) 为内容与视口范围，\(\Delta_i\) 为子元素越界量。
+  - 通过浏览器反馈引导的**二分搜索**迭代更新 \(w\)，直到 \(|\Psi(w)|<\varepsilon\)（约 1 像素相对容器宽度），最后做简单缩放以匹配原图尺寸。
 
 ## 3. 实验设计
 
 - **数据集**：
-  - 爬取 Figma、Dribbble、Refero 等平台的组件图像，并补充不同设备/操作系统/UI 版本截图；
-  - 经图像处理流水线检测并裁剪出单个组件，共获得 **12,218 原始样本**；
-  - 用 **CLIP 特征去重 + 人工验证** 后得到 **2,825 个高质量组件**，其中 **1,000 个用于测试**，其余用于开发。
-- **评测指标**（受 Apple Widget 设计原则启发的细粒度纯视觉指标）：
+  - 爬虫采集 Figma、Dribbble、Refero 等平台图像，并补充多设备/多系统截图；经检测裁剪、CLIP 特征去重与人工核验。
+  - 原始 12,218 条 → 清洗后 **2,825 个高质量 widget**，其中 **1,000 个用于测试**，其余用于开发。
+- **评估指标（纯视觉、细粒度、多维度）**：
   - **Layout**：Margin Symmetry、Content Aspect Ratio Similarity、Area Ratio Similarity；
   - **Legibility**：Text Jaccard（OCR 词重叠）、Contrast Similarity、Local Contrast Similarity；
   - **Style**：Palette Distance、Vibrancy Consistency、Polarity Consistency；
-  - **Perceptual**：SSIM、LPIPS、CLIP Score（用于与既有基准对比）；
+  - **Perceptual**：SSIM、LPIPS、CLIP Score（参考性指标）；
   - **Geometry**：整体宽高比与归一化尺寸一致性。
+  - 指标设计参考 Apple Human Interface Guidelines for Widgets。
 - **对比方法**：
   - **通用 MLLM**：Seed1.6-Thinking、Gemini2.5-Pro、GPT-4o、Qwen3-VL、Qwen3-VL-235b；
   - **专用 UI2Code 方法**：Design2Code、DCGen、LatCoder、UICopilot、WebSight-VLM-8B、ScreenCoder、UI-UG。
-- **消融实验**：在 Qwen3-VL 基线上逐步加入 **WidgetFactory、Components、Color analysis、Layout、Icon（Full）** 五个模块。
+  - 通用模型统一使用系统提示要求返回 HTML 重建代码；基线以 Qwen3-VL 为底座、通过 API 调用。
+- **实验类型**：
+  - 主基准对比（Table 1，覆盖 12 个对比方法 + 本文方法）；
+  - 模块消融（Table 2，逐步加入 WidgetFactory、Components、Color analysis、Layout、Icon）；
+  - 定性对比（Fig. 3 与 GT 的并排比较；Fig. 4 困难案例；Fig. 8 消融可视化）。
 
 ## 4. 资源与算力
 
-- 论文**未明确报告**训练所用 GPU 型号、数量或训练时长。
-- 方法本身以 **Qwen3-VL 作为基座模型并通过 API 调用**，全流程未涉及大规模模型训练；
-- 涉及的离线资源包括 **5 万 SVG 图标库**、SigLIP 视觉/文本编码器嵌入提取、VLM 图标描述生成、渲染引擎反馈等，但未给出具体硬件配置与耗时。
-- 因此，**算力开销细节无法从文中确认**，属于信息缺失项。
+- **论文未明确报告** GPU 型号、数量、训练时长或显存开销。
+- 仅可知：基线全程通过 **Qwen3-VL 的 API** 调用，属于**无训练的提示/系统级方案**；图标库嵌入、颜色聚类等为离线处理，但未给出具体硬件与耗时。
+- 因此无法从文中判断该方法的计算成本与可复现性细节，这是信息缺失点。
 
 ## 5. 实验数量与充分性
 
-- **实验规模**：
-  - 1 组主基准对比（表 1，约 12 个方法 × 约 13 项指标）；
-  - 1 组模块消融（表 2，6 个配置：基线 + 5 次增量）；
-  - 定性对比（图 3、图 4、图 8）；
-  - 另有图 6（模板多样性）、图 7（自适应渲染过程）等示意性验证。
-- **充分性评估**：
-  - 对比覆盖了通用 MLLM 与专用 UI2Code 两类方法，**分组对照较清晰**；指标覆盖布局、可读性、风格、感知、几何五个维度，**细粒度较好**；
-  - 消融实验按模块逐一累加，能定位各组件贡献，**设计合理**；
-  - 但实验规模整体偏小：仅 1,000 测试样本、单一基座模型（Qwen3-VL），未做跨基座模型（如 GPT-4o/Gemini）的系统迁移验证；消融中部分组合出现轻微指标冲突（如 Palette/Vibrancy 在 +WidgetFactory 阶段下降），文中未深入分析原因；
-  - **客观性**：指标为纯视觉渲染级度量，避免了对源码的依赖，较为公平；但 OCR 与渲染工具本身可能引入噪声，且未报告多次运行方差或显著性检验，统计严谨性有限。
+- **实验规模**：约 2 组核心定量实验（1 组主对比、1 组逐模块消融）+ 多组定性展示；消融包含 5 个增量配置。
+- **充分性**：
+  - 优点：对比方法覆盖通用与专用两大类，数量较多；消融逐模块验证贡献；指标维度较全面（Layout/Legibility/Style/Perceptual/Geometry）。
+  - 局限：测试集仅 1,000 个 widget，且未报告多次运行方差或置信区间；消融仅基于单一底座（Qwen3-VL），未验证方法在其他 MLLM 上的可迁移性；缺少人工主观评估与用户研究。
+- **客观/公平性**：
+  - 统一 prompt 与 API 调用方式提升了可比性；但专用 UI2Code 方法原本针对网页/移动端优化，直接迁移到 widget 可能并非其最佳配置，存在一定“非原生场景”的不公平风险。
+  - **Geometry 分数为 100%** 主要来自最终缩放后处理（resize 匹配原图尺寸），该后处理不改变结构但会掩盖渲染阶段的原始几何偏差，解读时需注意。
+  - 组件类别列表仅用开发集定义以避免测试泄漏，这一点较严谨。
 
 ## 6. 主要结论与发现
 
-- **专用 UI2Code 方法在组件上严重退化**：Design2Code、DCGen、UICopilot、ScreenCoder、UI-UG 等为网页/移动端优化，在组件密集结构上表现差（如 ScreenCoder 的 Margin 仅 22.19、Polarity 3.99）。
-- **通用 MLLM 显著优于专用方法**：Gemini2.5-Pro、Qwen3-VL-235b 等在多数指标上领先，说明其视觉感知适应性更强；但仍存在**内容溢出/遮挡、布局错位、配色不一致、缺组件**等问题。
-- **所有现有方法均无法精确还原组件尺寸**，即使显式提示匹配输入大小亦然；本文方法在 Geometry 指标上取得 **100.00**，证明自适应渲染有效。
-- **本文基线整体最优**：Margin 72.15、Content 66.08、Area 82.24、Text 70.60、Contrast 66.20、LocCon 64.06、Palette 58.09、Vibrancy 51.38、Polarity 63.28、SSIM 0.721、LPIPS 0.335、CLIP 0.838，均优于或持平对比方法。
-- **消融结论**：各模块均有正向贡献；其中 **WidgetFactory 与颜色分析** 对 Layout/Style 类指标提升最明显，**图标模块** 对最终完整性能贡献最大，组件模板对图表类重建尤为关键。
-- **根因洞察**：组件重建的瓶颈在于**异构元素（图标、微型可视化、装饰性风格）难以从纯视觉直接翻译为代码**，且模型倾向生成冗长冗余代码，缺乏几何可控性。
+- **专用 UI2Code 方法在 widget 上显著退化**：如 Design2Code、ScreenCoder 等多项指标远低于通用 MLLM，说明为网页/移动端设计的归纳偏置不适用于紧凑 widget。
+- **通用 MLLM 更强但仍不可靠**：GPT-4o、Gemini2.5-Pro、Qwen3-VL 等在视觉保真度上更好，但普遍存在**内容溢出/遮挡、布局错位、组件缺失、配色不一致、尺寸不匹配**等问题；即使明确提示匹配输入尺寸，所有方法仍无法复现精确尺寸。
+- **本文基线全面领先**：在 Table 1 中，Widget2Code（Ours）在 Margin(72.15)、Content(66.08)、Area(82.24)、Text(70.60)、Contrast(66.20)、LocCon(64.06)、Palette(58.09)、Vibrancy(51.38)、Polarity(63.28)、SSIM(0.721)、LPIPS(0.335)、CLIP(0.838) 等指标上均为最佳，Geometry 达 100.00。
+- **消融结论**：各模块均带来可测提升；其中 Color analysis 对 Palette/Vibrancy 提升明显，Icon 与 Components 对内容与图元还原帮助较大；个别组合存在轻微冲突，但完整集成一致最优。
+- **根因分析**：widget 同时包含多样图标、紧凑数据可视化与艺术化样式，是“像素级感知”与“几何感知、可解释代码生成”之间存在鸿沟的典型场景。
 
 ## 7. 优点
 
-- **任务与基准首创
+- **任务与基准的开创性**：首次系统定义 Widget2Code，构建首个纯图像 widget 基准，填补网页/移动端之外的空白。
+- **评估指标设计贴合领域**：受 Apple widget 设计规范启发，从 Layout、Legibility、Style、Perceptual、Geometry 五方面构建纯视觉细粒度指标，避免依赖 ground-truth HTML 或代码解析。
+- **“检索替代生成”的务实策略**：图标用 5 万 SVG 库 + SigLIP 视觉粗检索 + 文本重排，有效缓解小图标语义幻觉；组件用可复用 DSL 模板约束图表数据与结构。
+- **系统级基础设施**：WidgetDSL + 确定性编译器（AST 跨框架）+ 浏览器反馈自适应渲染，形成生成—编译—渲染闭环，可扩展为数据引擎。
+- **几何一致性保障**：自适应渲染用违反函数与二分搜索显式处理溢出与紧凑约束，Geometry 指标达到满分。
+- **消融与定性分析较完整**：逐模块增量验证并配可视化案例，结论清晰。
 
-，填补了组件级 UI2Code 的空白，并构建了 2,825 个高质量组件的评测基准，对社区有明确的基线价值。
-- **方法论设计克制而有效**：核心创新在于用结构化中间表示替代端到端长代码生成，即先用感知层分解组件，再编译为 DSL；这样把难以约束的生成问题转化为“检索 + 模板填充 + 确定性编译”，显著降低 MLLM 幻觉与几何失控风险。
-- **图标检索机制针对性强**：针对“小尺寸抽象图形直接生成几乎必错”这一实际情况，论文使用 5 万 SVG 库、视觉粗筛和文本重排进行检索，既保留了语义准确性，也避免了渲染失真；这比让模型生成 SVG path 更可靠。
-- **自适应渲染是该文最具工程价值的贡献**：通过违规函数 Ψ(w) 与渲染反馈二分搜索，在保持结构/样式不变的前提下自动求解最小可行画布，直接解决“内容溢出/遮挡”这一所有对比方法共有的严重问题，并在 Geometry 指标上达到 100.00。
-- **评测指标设计贴合组件特性**：避开对源码或 DOM 的依赖，采用纯视觉细粒度指标，覆盖 Margin Symmetry、Contrast、Palette、Vibrancy、Polarity 等设计原则，使跨方法对比公平且可复现；同时保留 SSIM、LPIPS、CLIP 以便与既有 UI2Code 文献对接。
-- **提示工程具有可解释性**：将布局、颜色、组件规格、图标候选等线索显式、增量注入提示链，使模型的推理过程受到约束且便于追踪；相比一次性堆叠提示，这种做法更接近结构化工作流。
-- **跨框架编译能力**：DSL 与渲染分离，使同一 DSL 可编译为 HTML/CSS/JS、React 等目标；这种架构具备向设计工具插件、自动化 UI 迁移等下游场景扩展的潜力。
+## 8. 不足与局限
 
-## 8. 局限与待改进之处
-
-- **对比实验对基座模型的依赖**：主方法以 Qwen3-VL 为唯一基座，未验证更换为 GPT-4o、Gemini2.5-Pro 等更强模型后性能是否继续提升；因此无法判断性能上限来自方法本身，还是来自基座能力。
-- **消融缺少“全模块但移除单一模块”的反向实验**：现有消融只做累加式（additive），无法精确量化各模块在完整系统下的边际贡献，也无法评估模块之间的替代性（如颜色分析是否可被更强 MLLM 隐式替代）。
-- **部分指标出现反向变化但未分析**：在加入 WidgetFactory 的阶段，Palette Distance 与 Vibrancy 出现下降，说明 DSL 约束可能在某些维度上过度规范化配色；论文未给出定量诊断。
-- **图标检索存在覆盖偏差**：5 万 SVG 库无法覆盖专有或品牌图标，Top-5 候选可能缺少正确项，此时模型只能退而求其次；论文未报告检索命中率或候选覆盖率的定量结果。
-- **数据集构建过程存在潜在偏差**：样本来自 Figma、Dribbble 等设计平台，偏向“精美设计稿”风格；真实生产环境中粗糙、边缘或深色主题组件占比更高。去重和人工筛选虽提升了质量，但也可能引入选择偏差。
-- **评测指标的可靠性边界**：OCR 的 Text Jaccard 对字体、旋转文本、多语言和抗锯齿敏感；渲染引擎在不同分辨率下的子像素差异会影响 Margin/Area 类指标；论文未报告指标的方差、置信区间或显著性检验。
-- **成本与延迟未讨论**：流程包含多轮 MLLM 调用（元素检测、模板定制、图标描述、DSL 生成）、K-means、SigLIP 编码、渲染反馈二分搜索，实际推理成本可能远高于端到端方案，但论文未给出时间/费用对比。
-- **自适应渲染的收敛性论证不足**：二分搜索假设 Ψ(w) 随 w 单调变化，但真实渲染中文本换行、flex 换行等会引入非单调行为；论文未讨论失败情形或退化处理策略。
-- **可访问性与语义质量未评估**：生成的代码在语义标签、可访问属性、可维护性、是否使用冗余 div 等方面未作度量，评价仅限视觉层面，与“可执行前端代码”的工程可用性仍有差距。
-
-## 9. 总体评价与启示
-
-- **定位**：这是一篇**问题定义型 + 基准构建型**的论文，主要贡献在于提出 Widget2Code 任务、构建组件级数据集、设计纯视觉细粒度评测体系，并给出一个“感知分解 + 受约束 DSL + 自适应渲染”的强基线，而不是在单一模型结构上做创新。
-- **核心方法论启示**：论文验证了“**不要让多模态模型做像素级几何与美术资产决策**”这一工程原则：几何由渲染反馈求解，图标由检索获取，配色由聚类量化，模型只负责结构与语义层面的组装，因此可显著提升可控性。
-- **任务难度洞察**：组件是信息密度最高的 UI 单元，图标、微型图表、装饰风格三者耦合在同一小画布内，使得“视觉保真”与“代码简洁”形成张力；这也解释了为何通用 MLLM 在感知指标上占优，却仍无法满足布局与尺寸的严格要求。
-- **适用场景与价值**：该框架适合设计稿还原、UI 组件库自动生成、低代码平台素材生产、跨框架迁移等场景；在需要严格还原尺寸与配色的场景中，自适应渲染与颜色分析尤为关键。
-- **未来可延伸方向**：① 把自适应渲染引入端到端模型的训练/推理闭环；② 构建图标检索的开放词汇与生成式补齐混合方案；③ 引入代码级指标（可访问性、语义结构、可维护性）形成双维度评价；④ 扩展到多组件组合的页面级布局，检验方法在层级结构上的可扩展性；⑤ 报告成本-质量权衡曲线，使工程可用性可评估。
+- **数据规模与偏差风险**：测试集仅 1,000 个 widget；数据来自 Figma/Dribbble/Refero 及设备截图，可能偏向特定设计风格与平台，真实生产环境中的 widget 分布覆盖未知；清洗依赖 CLIP 去重与人工核验，标注质量与一致性未量化。
+- **算力与可复现信息缺失**：未报告 GPU 型号/数量/时长，也未给出各模块推理时延与成本；闭源 API 依赖影响复现与部署。
+- **方法依赖外部工具链**：组件提取、OCR、SigLIP 检索、浏览器渲染等环节的错误会逐级累积；图标与模板库的覆盖范围构成性能上限。
+- **评价指标局限**：指标多为图像级相似度，缺乏对代码质量（可读性、可维护性、语义正确性）的评估；未做人工偏好/可用性评测；Geometry 满分部分源于后处理缩放。
+- **实验公平性细节**：专用方法未针对 widget 微调，直接比较可能低估其潜力；仅用单一底座验证消融，未测试方法在其他 MLLM 上的泛化；无方差/显著性报告。
+- **应用限制**：仅覆盖静态视觉重建，未涉及交互行为、动态数据绑定、响应式多尺寸适配与真实生产代码规范；DSL 与编译器对复杂或非常规 widget 的表达能力有待检验。
 
 （完）

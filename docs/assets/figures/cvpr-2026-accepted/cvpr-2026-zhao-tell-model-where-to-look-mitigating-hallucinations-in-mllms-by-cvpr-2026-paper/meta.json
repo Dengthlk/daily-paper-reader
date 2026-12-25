@@ -1,0 +1,62 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhao-tell-model-where-to-look-mitigating-hallucinations-in-mllms-by-cvpr-2026-paper/fig-001.webp",
+      "caption": "",
+      "page": 1,
+      "index": 1,
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhao-tell-model-where-to-look-mitigating-hallucinations-in-mllms-by-cvpr-2026-paper/fig-002.webp",
+      "caption": "",
+      "page": 3,
+      "index": 2,
+      "width": 2176,
+      "height": 1620
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhao-tell-model-where-to-look-mitigating-hallucinations-in-mllms-by-cvpr-2026-paper/fig-003.webp",
+      "caption": "",
+      "page": 3,
+      "index": 3,
+      "width": 1496,
+      "height": 1299
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhao-tell-model-where-to-look-mitigating-hallucinations-in-mllms-by-cvpr-2026-paper/fig-004.webp",
+      "caption": "",
+      "page": 3,
+      "index": 4,
+      "width": 406,
+      "height": 406
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhao-tell-model-where-to-look-mitigating-hallucinations-in-mllms-by-cvpr-2026-paper/fig-005.webp",
+      "caption": "",
+      "page": 4,
+      "index": 5,
+      "width": 347,
+      "height": 682
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhao-tell-model-where-to-look-mitigating-hallucinations-in-mllms-by-cvpr-2026-paper/fig-006.webp",
+      "caption": "",
+      "page": 4,
+      "index": 6,
+      "width": 965,
+      "height": 763
+    },
+    {
+      "url": "assets/figures/cvpr-2026-accepted/cvpr-2026-zhao-tell-model-where-to-look-mitigating-hallucinations-in-mllms-by-cvpr-2026-paper/fig-007.webp",
+      "caption": "",
+      "page": 7,
+      "index": 7,
+      "width": 1509,
+      "height": 1056
+    }
+  ]
+}

@@ -1,0 +1,307 @@
+Title: Tell Model Where to Look: Mitigating Hallucinations in MLLMs by Vision-Guided Attention
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Zhao_Tell_Model_Where_to_Look_Mitigating_Hallucinations_in_MLLMs_by_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:52:16 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# Tell Model Where to Look: Mitigating Hallucinations in MLLMs by Vision-Guided Attention 
+
+## Jianfei Zhao 1,2 , Feng Zhang 1, Xin Sun 1,* , Chong Feng 1,3,* , Zhixing Tan 4,* 1School of Computer Science and Technology, Beijing Institute of Technology 
+
+> 2
+
+## Zhongguancun Academy 
+
+> 3
+
+## Southeast Academy of Information Technology, Beijing Institute of Technology 
+
+> 4
+
+## Zhongguancun Laboratory 
+
+{ zhqingan, bit zhangfeng, sunxin, fengchong }@bit.edu.cn, zxtan@zgclab.edu.cn 
+
+## Abstract 
+
+Visual attention serves as the primary mechanism through which MLLMs interpret visual information; however, its limited localization capability often leads to hallucinations. We observe that although MLLMs can accurately extract visual semantics from visual tokens, they fail to fully lever-age this advantage during subsequent inference. To address this limitation, we propose Vision-Guided Attention (VGA), a training-free method that first constructs precise visual grounding by exploiting the semantic content of visual to-kens, and then uses this grounding to guide the model’s fo-cus toward relevant visual regions. In image captioning, VGA further refines this guidance dynamically during gen-eration by suppressing regions that have already been de-scribed. In VGA, each token undergoes only a single for-ward pass, introducing a negligible latency overhead. In addition, VGA is fully compatible with efficient attention implementations such as FlashAttention. Extensive exper-iments across diverse MLLMs and multiple hallucination benchmarks demonstrate that VGA achieves state-of-the-art dehallucination performance. Further analysis confirms that explicit visual guidance plays a crucial role in enhanc-ing the visual understanding capabilities of MLLMs. 1
+
+## 1. Introduction 
+
+Multimodal Large Language Models (MLLMs) extend the capabilities of large language models (LLMs) into the vi-sual domain, enabling tasks such as visual question answer-ing and image captioning. However, their visual under-standing remains limited, as they often exhibit hallucina-tions—producing outputs that contradict the actual visual           
+
+> *Corresponding Authors.
+> 1The code is available at: https://github.com/beta-nlp/ VGA .Is there a cup in the imge?
+> KV Cache
+> MLLM
+> Yes
+> Logits Logits Logits Logits
+> Vision-Guided Attention
+> Grounding
+> ②④③①
+> ②
+> ④③
+> ①
+> Tokenize
+> p(cup )
+> ①②③④
+
+Figure 1. A diagram of vision-guided attention. We first leverage the semantic features embedded in visual tokens to establish visual grounding, and then guide the model’s visual attention toward the relevant image regions. 
+
+content. This hallucination issue significantly affects the usability and reliability of MLLMs. Various approaches have been proposed to mitigate hal-lucinations, such as constructing targeted datasets [23] or designing specialized loss functions [19, 27]. However, the rapid iteration of model architectures has led to diminishing returns for training-based methods. In contrast, training-free hallucination mitigation techniques offer greater prac-tical value due to their plug-and-play nature and strong generalization capability. In particular, a line of research focuses on optimizing visual attention—a mechanism that serves as the primary conduit through which multimodal large language models (MLLMs) interpret visual informa-tion [31, 35]—providing one of the most direct pathways to reducing hallucinations. Previous studies [18, 28, 30, 37] have underscored the essential role of visual attention in MLLMs and shown that strengthening visual attention can substantially miti-This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 32582 gate hallucination. However, these approaches depend on the inherent quality of visual attention itself, which is fun-damentally limited in its ability to accurately localize crit-ical visual regions [7, 10], ultimately resulting in subopti-mal performance. While employing external tools [39] or performing additional forward passes [3] is feasible, these approaches introduce extra computational overhead and re-duce practical usability. Furthermore, because they rely on optimization based on attention distributions, they are in-compatible with FlashAttention [4], which does not expose explicit attention weights, thereby restricting their applica-bility. Consequently, optimizing visual attention remains a significant challenge. To our surprise, we found that the model can accurately extract semantic features from visual tokens and instantiate them as conditional probabilities within the visual logits. This probability distribution over the image enables token-level visual grounding. We term this mechanism Visual Se-mantic Confidence (VSC). Based on this observation, we propose Vision-Guided Attention (VGA), a novel strategy illustrated in Figure 1 that leverages VSC-derived ground-ing to identify the most informative visual tokens and di-rect greater attention toward them. More importantly, VGA does not require computing attention weights for individual tokens, making it fully compatible with FlashAttention. In short, our main contributions are: • We introduce Visual Semantic Confidence (VSC), which leverages the semantic features of visual tokens to achieve precise visual grounding. • We propose Vision-Guided Attention (VGA), a training-free and FlashAttention-compatible method that uses the visual grounding produced by VSC to guide visual atten-tion, enabling the MLLM to focus on the most relevant visual tokens. • Experiments and analyses demonstrate that VSC provides accurate visual grounding and that VGA effectively miti-gates hallucinations in MLLMs. 
+
+## 2. Related Work 
+
+Constructing high-quality datasets [2, 23] or designing hallucination-targeted optimization objectives [19, 27] can directly improve model reliability, but the substantial train-ing cost makes these approaches less cost-effective. As a result, training-free dehallucination methods have gained increasing attention. Integrating well-established external tools can effectively enhance the reliability of MLLMs [32, 39], but this also increases the overall system cost. Conse-quently, optimizing the model’s internal representations has become a more appealing alternative. Such methods miti-gate hallucinations by adjusting internal components—such as attention weights, logits, or hidden states—to suppress hallucinatory signals. A line of contrastive decoding–based approaches [11, 14, 33, 38] directly reduces hallucinations in MLLMs by attenuating hallucinatory features in the log-its. However, these methods generally require an additional forward pass to activate or expose such features. Other stud-ies [12, 26, 41] edit semantic features in the embedding space to enhance vision-related representations; yet the high dimensionality and complexity of this space make such vec-tor manipulations prone to introducing noise. Attention mechanisms serve as the primary means by which MLLMs interpret visual features, and the distribution of attention weights offers an intuitive, interpretable reflec-tion of the model’s visual behavior. Several studies [18, 40] have directly increased the model’s attention to visual con-tent, thereby empirically validating the critical role of vi-sual attention in MLLMs. Other works [6, 29, 36] have in-vestigated functional heterogeneity among attention heads and sought to coordinate their roles accordingly. Addition-ally, some approaches [10, 30] attribute hallucinations to anomalous attention patterns and propose targeted refine-ments to address them. While these methods effectively mitigate hallucinations by optimizing visual attention, they largely overlook the inherent variability among visual to-kens—specifically, which tokens are most worthy of the model’s attention. Some approaches [28, 37] leverage his-torical attention distributions to assess the importance of vi-sual tokens and use this information to refine the current attention distribution. However, these methods rely entirely on the model’s inherent visual behavior, which exhibits sig-nificant limitations. Unlike previous works that exploit the limited potential of visual attention itself, we introduce a novel visual prior for visual attention. This prior is derived internally from the model and operates without reliance on external signals. Specifically, we first leverage the semantic features of visual tokens to locate informative ones, and then construct visual guidance based on these locations to modulate the model’s attention. 
+
+## 3. Visual Semantic Confidence 
+
+In MLLMs, an input image is first divided into patches, pro-ducing visual tokens v1, · · · , v m. After encoding by the visual encoder and projector, these visual tokens are con-catenated with text embeddings to form a single sequence, which is then fed into the base LLM. The final hidden states are passed through an unembedding matrix to generate log-its over the vocabulary. Applying a softmax to the logit at the last position yields the conditional probability for the current generation context, which the model uses to predict the next token: p(ti | t<i ) ∝ softmax(logit t−1).Logits provide a concrete representation of semantic in-formation [9], where the score associated with each token reflects the model’s confidence in the semantic consistency between that token and the current context. Analogously, visual logits capture the underlying visual semantics of each 32583 cap , hat                      
+
+> gray ,sky ,
+> grey
+> hair lines ,power
+> lights
+> lights ,lamp looking
+> roof thumb
+> trees ,tree
+> park ,cars leaves ,logo
+> road ,street
+> door ,doors
+> head ,light
+> t(ires) ,black ,
+> rub(ber)
+> bus ,red
+> wheel red ,door ,back
+> white ,letters
+> driver ,driving
+> front ,bus ,window
+> buildings
+> double ,
+> bus
+> standing
+
+Figure 2. Top-3 tokens (excluding punctuation) in visual logits from LLaVA-1.5-7B. 
+
+Figure 3. Analysis of visual semantic confidence. 
+
+visual token; specifically, the score of a word within the vi-sual logits quantifies the semantic correlation between that word and the corresponding visual context, as illustrated in Figure 2. We term this phenomenon in MLLMs Visual Semantic Confidence (VSC). By aggregating these seman-tic confidence scores across all visual tokens for a given word, we derive the word’s overall semantic confidence rel-ative to the entire image. Intuitively, the VSC mechanism can enable token-level visual grounding . We discuss the VSC mechanism in two scenarios: Section 3.1 details visual grounding with direct visual demands ( e.g. , VQA), while Section 3.2 addresses cases without explicit visual demands (e.g. , image captioning). 
+
+3.1. Object-Directed Grounding 
+
+The VSC of a visual token vi with respect to an object O
+
+is defined as cvi (O) = softmax[logit vi (O)] . Given the au-toregressive nature of MLLMs, we approximate this confi-dence using the first token o0 of the tokenized object O (i.e. ,
+
+cvi (O) ≈ cvi (o0)). We employ an existence-type VQA task to analyze the relationship between the VSC and the object. We represent 59.06%  20.42% 
+
+11.94%  8.57%  
+
+> Res.
+> VSC
+> Win Loss
+> Win
+> Loss
+
+Figure 4. Accuracy comparison of LLaVA-1.5-7B’s response (Res. ) and its VSC on the POPE benchmark. The threshold of VSC for determining the presence of an object is set to log[ c(O)] >
+
+−2.5, a value obtained via grid search optimizing the F1 score on the Random subset of the COCO dataset. 
+
+the semantic confidence of the entire input image with re-spect to object O by applying max pooling over all visual tokens: 
+
+c(O) = max cvi (o0). (1) The analysis results are shown in Figure 3. As observed, VSC exhibits a strong correlation with object presence: ob-jects appearing in the image consistently produce higher se-mantic confidence scores. This finding indicates that VSC effectively captures the visual semantics encoded in the vi-sual tokens. VSC serves as an intuitive indicator of an MLLM’s ca-pacity to interpret visual information. We further examine the consistency between VSC and the model’s responses, with results presented in Figure 4. Although object-level judgments derived from VSC are less accurate than the model’s own responses, they still demonstrate a correct preference, significantly exceeding 50% accuracy. In ad-dition, we observe that the understanding reflected by VSC does not always fully align with the model’s responses, re-vealing a certain degree of preference discrepancy. These findings suggest that an MLLM’s visual understanding is not yet fully exploited, and that the VSC mechanism may be used to enhance the model’s visual perception. Visual tokens associated with an object exhibit higher VSC values with respect to that object. Leveraging this property, we obtain the visual grounding of the object as: 
+
+GO = Norm[ {cvi (o0)}mi=1 ] ∈ Rm, (2) where m denotes the number of visual tokens, and Norm( ·)
+
+represents sum normalization. To quantify the grounding performance of VSC, we employ the Dice Coefficient [20]: 
+
+D = 2 Pmi cigi
+
+Pmi ci + Pmi gi
+
+, (3) where gi ∈ [0 , 1] denotes the overlap coefficient between visual token vi and the object’s mask annotation. We ran-domly select 500 images from MSCOCO to evaluate the 32584 Small   
+
+> Objects
+> (Area < 1%)
+> Middle
+> Objects
+> (1% ~ 5%)
+> Large
+> Objects
+> (Area > 5%)
+> Visual Attntion Visual Semantic Confidence
+> Win or Loss Dice Coefficient
+> 65.24%
+> 70.21 %
+> 67.02 %
+
+Figure 5. Comparison of visual grounding performance between VSC and the visual attention mechanism of LLaVA-1.5-7B. The visual attention maps are extracted from layer 14, following the prior work [34]. r = 0.436  r = 0.359  r = 0.555  r = 0.402  r = 0.513 
+
+Figure 6. Point-biserial correlation between visual semantic salience and object masks. 
+
+grounding capability of VSC and compare it with visual at-tention. The results are presented in Figure 5. We observe that VSC demonstrates superior grounding capability com-pared to visual attention. Visual attention suffers from the “sink” phenomenon [10], which limits its grounding abil-ity—particularly for large objects, where it tends to focus only on local regions. In contrast, VSC demonstrates sub-stantially stronger visual grounding performance, exhibit-ing consistent behavior across objects of different scales. This token-level grounding capability of VSC also provides an indicator of the most informative visual tokens. 
+
+3.2. Object-Agnostic Grounding 
+
+In VQA tasks, a specific object is often explicitly refer-enced, enabling the use of VSC for precise object ground-ing. However, this strategy is not applicable to image cap-tioning, which is inherently object-agnostic. Moreover, in image captioning, the model should not concentrate on a single object; instead, it must attend to all visual informa-tion in the image—particularly to visual tokens that encode richer visual content. We assume that visual tokens rich in visual information should exhibit more definite visual semantics. We employ output uncertainty [37, 41] to measure the semantic salience in visual tokens: 
+
+cvi = − X
+
+> k
+
+log cvi (wk)/ log K,  (4) where {wk} are Top-K tokens in logit vi . To distinguish this approach from VSC, we refer to it as Visual Semantic Salience (VSS). The cases in Figure 6 demonstrate the effectiveness of VSS. We observe that tokens corresponding to distinct ob-jects exhibit higher VSS values, whereas semantically in-significant background regions yield lower VSS. Leverag-ing this property, we construct visual grounding for all ob-jects present in the image. 
+
+## 4. Method 
+
+We attribute hallucinations in MLLMs to two primary fac-tors: (1) Underutilization of extracted visual features : The model may fail to generate a correct response even when it successfully captures object features with high VSC. (2) 
+
+Suboptimal visual attention : Although visual attention is the main pathway through which the model interprets an input image, it often struggles to accurately focus on the most relevant visual regions. Motivated by these observa-tions, we propose Vision-Guided Attention (VGA), which leverages VSC-derived grounding to direct visual attention toward the most informative tokens. 
+
+4.1. Vision-Guided Attention 
+
+Due to the autoregressive nature of MLLMs, we can pre-process the visual tokens to compute the VSC and then leverage the caching mechanism to continue generating the response, ensuring that each token undergoes only a sin-gle forward pass. We first use NLP tools to extract the ob-jects mentioned in the question and then construct visual grounding through the VSC mechanism. When multiple ob-jects appear in the question, we apply max pooling over the grounding corresponding to all extracted objects: 
+
+G = max  
+
+> j
+
+GOj ∈ Rm, (5) where GOj is defined in Equation (2), and m is the number of visual tokens, satisfying m = e − s. We use G to guide the model’s visual attention: 
+
+ˆαh, −1,s :e = αh, −1,s :e + β · G, (6) where β is a hyperparameter, and α ∈ RH×L×L de-notes the attention weights, with H representing the num-ber of attention heads and L the sequence length. The model then applies the guided attention weights to compute self-attention: 
+
+ˆz = ˆ αV , (7) 32585 where V denotes the value embeddings, and ˆz represents the self-attention output embeddings. Attention acceleration techniques such as FlashAtten-tion provide high computational efficiency, making them the preferred choice in most MLLM applications. However, these methods do not explicitly output attention weights (i.e. α), rendering various attention-based optimization ap-proaches incompatible. In contrast, VGA optimizes atten-tion using visual grounding derived from VSC; since it does not require the computation of attention weights, it remains fully compatible with FlashAttention. VGA can be optimized using the associative property of addition: 
+
+ˆz = ( α + β · G)V = z + β · ∆z, (8) where z denotes the output embeddings of vanilla self-attention 
+
+4.2. Attention Heads Balancing 
+
+The multi-head attention mechanism inherently promotes spontaneous specialization among attention heads, resulting in certain heads naturally developing visual functionalities. To prevent disruption to the model’s intrinsic visual capa-bilities, we balance the guidance strength across attention heads: weaker guidance is applied to visually specialized heads, while stronger guidance is employed for non-visual heads. The update for the attention mechanism is formu-lated as follows: 
+
+ˆz = z + β · γ · ∆z, (9) where γ ∈ RH represents the balancing coefficients across the attention heads. To approximate the discrepancy in vi-sual functionality across all attention heads, we utilize the similarity between z and ∆z:
+
+γ′ = Norm(sim( z, ∆z)) ∈ RH , (10) where Norm( ·) is the sum normalization and sim( ·, ·) ∈
+
+[0 , 1] is the cosine similarity. A higher similarity value for a particular head signifies a more pronounced visual function-ality. Finally, we scale this discrepancy to have a mean of 1
+
+and then invert it to obtain the final balancing coefficient 
+
+γ = ReLU(2 − H · γ′), (11) where H is the number of attention heads. 
+
+4.3. Programmed Vision-Guidance 
+
+In VQA tasks, visual demands are typically static and re-main unchanged throughout the inference process. In con-trast, image captioning involves dynamically evolving vi-sual demands as the description is being generated. Conse-quently, a constant vision grounding mechanism is insuffi-cient to adequately meet the varying visual requirements of image captioning tasks. To enable visual grounding that dynamically adapts to these changing visual demands during the generation pro-cess, we propose the Programmed Visual Grounding (PVG) mechanism. Specifically, during text generation, we dy-namically adjust the visual grounding by suppressing re-gions associated with content that has already been gener-ated. The adjustment of the visual grounding is performed as follows: 
+
+Gt+1 = (1 + λ)Gt − λGw, (12) where w is the token generated at the current step and λ is a hyperparameter controlling the change intensity. This ad-justment mechanism effectively shifts the vision grounding of guidance away from regions associated with already gen-erated content Gw and toward regions relevant to the yet-to-be-generated content. Subsequently, the visual grounding is sum-normalized as follows: 
+
+G′ 
+
+> t+1
+
+= Norm(ReLU( Gt+1 )) . (13) In image captioning tasks, as more content is gener-ated, the guidance shifts toward less informative regions via the PVG mechanism, and the model’s dependency on visual information gradually decreases [28]. Accordingly, the vision-guidance should be progressively weakened. The attention update mechanism presented in Equation (9) is therefore modified to incorporate this decay: 
+
+ˆz = z + || G|| 0 · γ · β · ∆z, (14) where || G|| 0 is the L0 norm of G.
+
+## 5. Experiments 
+
+5.1. Experimental Setup 
+
+Benchmarks & Baselines. Our method is evaluated on three hallucination benchmarks: POPE [13] (VQA), CHAIR [22] (image captioning), and AMBER [25] (hy-brid). We select three recent visual attention-based de-hallucination methods for comparative analysis: PAI [18], VAF [30], TARAC [28]. We denote the variants of PAI with and without contrastive decoding as PAI CD and PAI, respectively. 
+
+Implementation Details. Following the established prac-tice of PAI, we determine the starting layer for VGA based on the BOS attention. Specifically, the starting layers are set as follows (with layers numbered from 0): layer 2 for LLaVA-1.5, layer 0 for LLaVA-Next, and layer 4 for Qwen2.5-VL. We apply VGA up to an intermediate layer of the model: specifically, layer 24 for LLaVA-1.5-13B and layer 16 for all other models. We adopt the default settings of β = 0 .2 and λ = 0 .02 . For the larger model (LLaVA-1.5-13B) and visually simpler tasks (POPE), we increase γ32586 Table 1. Results on POPE. The results are reported as the average performance across the MSCOCO, A-OKVQA, and GQA datasets.    
+
+> Bolded values indicates the best results and underlined values indicates the second-best results. Acc. stands for Accuracy.
+
+Method LLaVA-7B LLaVA-13B LLaVA-Next Qwen2.5-VL Acc. ↑ F1 ↑ Acc. ↑ F1 ↑ Acc. ↑ F1 ↑ Acc. ↑ F1 ↑
+
+Random Vanilla 87.12 87.94 84.31 85.96 87.36 85.90 89.88 89.10 PAI 86.20 87.20 85.36 86.71 87.71 86.34 90.85 90.31 PAI CD 87.27 87.98 86.10 87.24 - - - -VAF 84.88 86.34 82.42 84.62 89.31 88.45 90.57 89.87 TARAC 86.99 87.80 87.02 87.80 86.13 84.26 89.79 89.01 VGA 89.28 89.41 88.58 89.07 89.91 89.21 91.08 90.57 
+
+Popular Vanilla 79.38 82.14 78.64 81.87 85.45 84.14 87.88 87.24 PAI 78.45 81.56 79.72 82.56 85.95 84.70 87.93 87.65 PAI CD 80.03 82.51 80.86 83.31 - - - -VAF 77.13 80.82 77.10 80.91 86.58 85.95 87.90 87.41 TARAC 79.37 82.10 79.40 82.10 83.94 82.25 87.88 87.22 VGA 83.51 84.73 84.15 85.50 86.62 86.24 88.06 87.81 
+
+Adversarial Vanilla 71.85 77.04 71.58 77.23 82.31 81.40 84.82 84.57 PAI 70.83 76.46 72.38 77.64 82.64 81.82 84.60 84.82 PAI CD 72.61 77.38 73.44 78.26 - - - -VAF 69.59 75.94 70.08 76.41 83.14 83.00 84.80 84.74 TARAC 71.92 77.03 71.95 77.03 81.04 79.73 84.72 84.47 VGA 77.02 79.88 77.01 80.28 83.06 83.22 84.86 85.09 
+
+> Table 2. Results on CHAIR. Ci and Cs represent the CHAIRi and CHAIRs metric, respectively.
+
+Method LLaVA-7B LLaVA-13B LLaVA-Next Qwen2.5-VL Cs ↓ Ci ↓ F1 ↑ Cs ↓ Ci ↓ F1 ↑ Cs ↓ Ci ↓ F1 ↑ Cs ↓ Ci ↓ F1 ↑
+
+Vanilla 52.2 13.9 76.1 52.6 14.1 76.4 34.2 9.3 72.2 39.2 9.7 75.0 PAI 33.6 9.0 77.1 40.2 10.8 76.9 34.0 8.9 73.7 36.0 10.3 71.9 PAI CD 30.8 8.1 76.3 37.0 9.9 77.3 - - - - - -VAF 52.4 14.6 75.3 49.6 13.6 76.5 32.8 8.8 72.6 38.2 9.8 74.8 TARAC 43.0 11.2 75.1 43.0 11.2 75.1 29.8 8.0 71.5 39.8 9.8 74.6 VGA 29.8 8.2 76.3 30.0 8.2 77.1 28.6 8.0 71.6 35.4 9.4 75.1 
+
+to 0.25 to apply stronger vision guidance. Stanza [21] is utilized to extract objects mentioned in the question. We employ greedy decoding for next token prediction and set the maximum generation length to 512. Detailed experimental setups are provided in the Ap-pendix A. 
+
+5.2. Main Results 
+
+POPE results are presented in Table 1. Our proposed method, VGA, achieves significant improvements, clearly demonstrating its advantage in mitigating object hallucina-tions. The results on CHAIR, shown in Table 2, demon-strate that VGA also performs well on the image captioning task, achieving the lowest overall hallucination rate across all evaluated MLLMs while maintaining a comparable F1 score. Table 3 presents the results on AMBER, where VGA achieves the best overall performance, further validating the effectiveness of VGA. We provide a more comprehensive discussion of the ex-perimental results in the Appendix B. 
+
+5.3. Programmed Vision-Guidance for Image Cap-tioning 
+
+For the image captioning task, we first construct visual grounding based on VSS. Subsequently, we dynamically adjust this guidance during generation by suppressing already-described visual regions—a process we term pro-grammed vision-guidance. As illustrated in Figure 7, the precise grounding capability enabled by VSC facilitates the accurate editing of vision-guidance. This mechanism 32587 Table 3. Results on AMBER. The AMBER metric is calculated as (1 − CHAIR + F1 )/2.
+
+MLLM Method CHAIR ↓ Cover ↑ Hal ↓ Cog ↓ Acc. ↑ Prec. ↑ Rec. ↑ F1 ↑ AMBER ↑
+
+LLaVA-7B Vanilla 7.1 50.7 32.5 3.8 72.1 92.2 63.0 74.8 34.35 PAI 5.8 48.8 27.5 2.5 70.3 94.4 58.8 72.5 33.85 PAI CD 5.1 48.4 25.7 2.1 73.7 93.1 65.2 76.7 36.30 VAF 6.9 50.7 33.0 3.5 68.7 92.6 57.4 70.9 32.50 TARAC 5.8 49.3 28.5 2.9 72.0 92.8 62.6 74.8 35.00 VGA 4.5 48.8 21.6 1.9 76.2 93.1 69.3 79.5 38.00 
+
+LLaVA-Next Vanilla 7.8 63.1 46.1 3.9 85.9 86.5 93.4 89.8 41.50 PAI 7.1 64.2 42.2 3.2 86.4 87.4 93.0 90.1 42.00 VAF 7.8 63.2 45.4 3.9 86.0 87.7 91.9 89.7 41.45 TARAC 6.7 60.3 37.5 3.4 85.8 86.3 93.5 89.8 42.05 
+
+VGA 7.1 62.2 41.4 3.1 86.6 88.4 92.0 90.2 42.05 
+
+Qwen2.5-VL Vanilla 4.8 64.8 25.9 1.5 86.5 87.3 93.2 90.1 43.15 PAI 7.1 60.3 34.7 1.6 86.0 88.1 91.2 89.6 41.75 VAF 4.7 64.2 25.1 1.4 85.7 87.1 92.1 89.5 42.90 TARAC 4.8 65.2 26.5 1.5 86.6 87.8 92.7 90.2 43.20 VGA 4.7 61.8 24.2 1.3 87.1 88.5 92.5 90.5 43.40 Describe this  image .  The image captures a  tennis  match in progress, with a  man  in a blue  shirt  and black  shorts  playing tennis.    
+
+> Updates Updates Updates Updates
+
+Figure 7. Programmed Vision-Guidance. We set γ to 0.1 in this case to better illustrate the dynamic process. Table 4. PVG represents Programmed Vision-Guidance. Reversed VSS denotes initial vision guidance by 1 − G in Eq. (2). 
+
+Setting Cs Ci R F1 VGA 29.8 8.2 70.4 76.3 
+
+Reversed VSS 30.6 8.6 69.5 75.9 
+
+w/o PVG 22.2 5.6 65.0 74.5 effectively steers the model to focus more on previously undescribed regions, promoting comprehensive and non-redundant caption generation. We conduct an ablation study comparing PVG with static VSS-based grounding, with the results presented in Table 4. First, guiding the model to focus on semantically rich re-gions effectively improves image captioning quality by en-couraging the generation of more meaningful and infor-mative content. Conversely, increasing attention to low-
+
+Figure 8. Accuracy on positive and negative samples in POPE with different vision-guidance. Even denotes uniform attention allocation across all visual tokens, while GT refers to the use of ground-truth grounding. 
+
+semantic regions not only leads to a rise in hallucinations but also results in a decline in recall, as the model generates less relevant or redundant descriptions. Moreover, mod-els operating without dynamic adjustment of visual guid-ance tend to produce more concise descriptions. While this static approach may reduce hallucination rates, it concur-rently leads to the omission of important visual details. In summary, PVG significantly enhances MLLM performance in image captioning. It achieves this by balancing detail preservation and hallucination suppression through adap-tive visual grounding, thereby mitigating the trade-off in-herent in static grounding methods. 
+
+5.4. Vision-Guidance Enhancing MLLM’s Visual Perception 
+
+VGA employs VSC grounding to guide visual attention, leading to significant performance gains on the POPE 32588 Cat  TV  Cart  Bag  Road     
+
+> Present
+> Object
+> Absent
+> Object
+> Bowl Orange Dog Ball TV Figure 9. VSC grounding for absent and present objects.
+
+benchmark. To better understand the role of grounding, we further investigate two critical questions: (1) Why does grounding for absent objects still effectively improve the model’s object perception? (2) What will happen when VSC grounding is unreliable? 
+
+5.4.1. Analysis of Negative Samples 
+
+Figure 8 illustrates the effects of different visual grounding strategies on both positive and negative samples. First, in positive samples—where the queried object is present—the model’s object perception consistently improves as the visual grounding becomes more precise. This demon-strates that providing precise visual grounding effectively enhances MLLM’s overall visual understanding. Moreover, in negative samples—queries about objects absent from the image—the application of VSC still significantly improves the model’s ability to correctly reject the presence of such objects. Figure 9 presents the VSC-based grounding maps for both present and absent objects. We find that VSC en-hances the model’s perception for absent objects by redi-recting attention toward low-semantic regions ( i.e. , back-ground or uninformative areas), allowing the model to eas-ily infer the object’s absence. In contrast, when guided by VSS-based grounding—which directs attention toward vi-sually richer regions—the model is more prone to misinter-pretation, leading to hallucinatory responses. To quantitatively analyze VSC grounding of negative samples, we define high-semantic regions (above-mean) based on the VSS distribution. We introduce the Informa-tive Coefficient (IC), defined as the sum of VSC weights (sum-normalized) over these high-semantic regions. The average IC is 0.64 for positive samples and 0.42 for negative samples, indicating that visual guidance in negative sam-ples concentrates on low-semantic regions. Moreover, false positives (FPs) exhibit an average IC of 0.57, whereas true negatives (TNs) show an average of 0.41. After randomly sampling TNs to match the FP count, we analyze their cor-relation; the average Pearson correlation between IC and FP is r = 0 .414 ± 0.019 . These results demonstrate that VSC effectively shifts attention away from high-semantic regions in negative contexts, thereby reducing FPs. 
+
+5.4.2. Spurious VSC Grounding 
+
+We analyze the performance of VGA under conditions of imprecise visual grounding. On positive samples, VGA employing spurious VSC grounding with a low Dice Co-efficient (DICE < 0.01) achieves an accuracy of 88.5%, compared to 87.1% for VGA with uniform guidance. We attribute the beneficial effect of spurious grounding to in-formation flow: final visual hidden states inherently in-corporate features from preceding visual tokens, resulting in a misalignment between vision grounding and feature grounding. Therefore, although VSC localization may be visually suboptimal in some cases, it still provides correct positional preferences. We further analyze the failure cases of VGA. We ob-serve that true positives exhibit significantly higher average DICE scores (0.0475) compared to false negatives (0.0006). In these failure cases, the visual grounding constructed by VSC exhibits extremely low precision. This is attributed to the model’s inability to effectively extract visual features, which renders the VSC derived from degraded visual log-its ineffective. In the absence of external cues, failures in visual feature extraction inevitably lead to erroneous un-derstanding. Nevertheless, the consistent performance im-provements across various baselines indicate that the VSC mechanism possesses robust visual localization capabilities. In short, precise vision guidance is crucial for the model’s visual understanding, and the VSC mechanism pro-vides reliable guidance. 
+
+5.5. The Evaluation of Latency 
+
+Both the construction of VSC grounding and the update of vision guidance via PVG utilize pre-computed visual log-its (fixed during inference), requiring no additional forward passes. We evaluate Time to First Token (TTFT) using LLaVA-1.5-7B on the AMBER benchmark, where VGA incurs only a 4.36% increase. Additionally, we evaluate Time Per Output Token (TPOT) on CHAIR, where VGA introduces a 6.01% overhead. In short, our method is well-compatible with the model’s autoregressive nature, incur-ring only minimal latency overhead. 
+
+## 6. Conclusion 
+
+In this work, we propose a Visual Semantic Confidence mechanism to construct accurate visual grounding without relying on external tools. Building upon this, we introduce Vision-Guided Attention, a novel mechanism that leverages the derived visual grounding to steer the model’s visual at-tention toward the most informative regions, thereby effec-tively mitigating hallucinations in MLLMs. Moreover, it requires only a single forward pass per token, incurs neg-ligible additional inference cost, and is compatible with FlashAttention. 32589 Acknowledgments 
+
+We thank all reviewers for their detailed reviews and valu-able comments. This work is supported by Zhongguancun Academy Project No.20240103. 
+
+## References 
+
+[1] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2.5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 1 [2] Cong Chen, Mingyu Liu, Chenchen Jing, Yizhou Zhou, Fengyun Rao, Hao Chen, Bo Zhang, and Chunhua Shen. Per-turbollava: Reducing multimodal hallucinations with pertur-bative visual training. In ICLR , 2025. 2 [3] Shiqi Chen, Tongyao Zhu, Ruochen Zhou, Jinghan Zhang, Siyang Gao, Juan Carlos Niebles, Mor Geva, Junxian He, Jiajun Wu, and Manling Li. Why is spatial reasoning hard for vlms? an attention mechanism perspective on focus areas. In 
+
+ICML , 2025. 2 [4] Tri Dao, Dan Fu, Stefano Ermon, Atri Rudra, and Christo-pher R´ e. Flashattention: Fast and memory-efficient exact at-tention with io-awareness. In NeurIPS , pages 16344–16359, 2022. 2 [5] Chaoyou Fu, Peixian Chen, Yunhang Shen, Yulei Qin, Mengdan Zhang, Xu Lin, Jinrui Yang, Xiawu Zheng, Ke Li, Xing Sun, Yunsheng Wu, and Rongrong Ji. Mme: A compre-hensive evaluation benchmark for multimodal large language models. arXiv preprint arXiv:2306.13394 , 2024. 4 [6] Jinghan He, Kuan Zhu, Haiyun Guo, Junfeng Fang, Zhenglin Hua, Yuheng Jia, Ming Tang, Tat-Seng Chua, and Jinqiao Wang. Cracking the code of hallucination in lvlms with vision-aware head divergence. In ACL , 2025. 2 [7] Qidong Huang, Xiaoyi Dong, Pan Zhang, Bin Wang, Con-ghui He, Jiaqi Wang, Dahua Lin, Weiming Zhang, and Nenghai Yu. Opera: Alleviating hallucination in multi-modal large language models via over-trust penalty and retrospection-allocation. In CVPR , pages 13418–13427, 2024. 2 [8] Drew A Hudson and Christopher D Manning. Gqa: A new dataset for real-world visual reasoning and compositional question answering. In CVPR , pages 6700–6709, 2019. 1 [9] Nicholas Jiang, Anish Kachinthaya, Suzanne Petryk, and Yossi Gandelsman. Interpreting and editing vision-language representations to mitigate hallucinations. In ICLR , 2025. 2 [10] Seil Kang, Jinyeong Kim, Junhyeok Kim, and Seong Jae Hwang. See what you are told: Visual attention sink in large multimodal models. In ICLR , 2025. 2, 4, 3 [11] Sicong Leng, Hang Zhang, Guanzheng Chen, Xin Li, Shijian Lu, Chunyan Miao, and Lidong Bing. Mitigating object hal-lucinations in large vision-language models through visual contrastive decoding. In CVPR , pages 13872–13882, 2024. 2[12] Li Li, Jiashu Qu, Linxin Song, Yuxiao Zhou, Yuehan Qin, Tiankai Yang, and Yue Zhao. Treble counterfactual vlms: A causal approach to hallucination. In Findings of EMNLP ,pages 18423–18434, 2025. 2 [13] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin Zhao, and Ji-Rong Wen. Evaluating object hallucination in large vision-language models. In EMNLP , pages 292–305, 2023. 5, 1 [14] Zhuowei Li, Haizhou Shi, Yunhe Gao, Di Liu, Zhenting Wang, Yuxiao Chen, Ting Liu, Long Zhao, Hao Wang, and Dimitris N Metaxas. The hidden life of tokens: Reducing hallucination of large vision-language models via visual in-formation steering. In ICML , 2025. 2 [15] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ ar, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In 
+
+ECCV , pages 740–755, 2014. 1 [16] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In CVPR ,pages 26296–26306, 2024. 1 [17] Haotian Liu, Chunyuan Li, Yuheng Li, Bo Li, Yuanhan Zhang, Sheng Shen, and Yong Jae Lee. Llava-next: Im-proved reasoning, ocr, and world knowledge, 2024. 1 [18] Shi Liu, Kecheng Zheng, and Wei Chen. Paying more atten-tion to image: A training-free method for alleviating hallu-cination in lvlms. In ECCV , pages 125–140, 2024. 1, 2, 5, 3[19] Wenqi Liu, Xuemeng Song, Jiaxi Li, Yinwei Wei, Na Zheng, Jianhua Yin, and Liqiang Nie. Mitigating hallucination through theory-consistent symmetric multimodal preference optimization. In NeurIPS , 2025. 1, 2 [20] Woohyeon Park, Woojin Kim, Jaeik Kim, and Jaeyoung Do. Second: Mitigating perceptual hallucination in vision-language models via selective and contrastive decoding. In 
+
+ICML , 2025. 3 [21] Peng Qi, Yuhao Zhang, Yuhui Zhang, Jason Bolton, and Christopher D Manning. Stanza: A python natural language processing toolkit for many human languages. In ACL , pages 101–108, 2020. 6, 2 [22] Anna Rohrbach, Lisa Anne Hendricks, Kaylee Burns, Trevor Darrell, and Kate Saenko. Object hallucination in image cap-tioning. In EMNLP , pages 4035–4045, 2018. 5, 1 [23] Pritam Sarkar, Sayna Ebrahimi, Ali Etemad, Ahmad Beirami, Sercan O Arik, and Tomas Pfister. Mitigating ob-ject hallucination in mllms via data-augmented phrase-level alignment. In ICLR , 2025. 1, 2 [24] Dustin Schwenk, Apoorv Khandelwal, Christopher Clark, Kenneth Marino, and Roozbeh Mottaghi. A-okvqa: Abenchmark for visual question answering using world knowl-edge. In ECCV , pages 146–162, 2022. 1 [25] Junyang Wang, Yuhang Wang, Guohai Xu, Jing Zhang, Yukai Gu, Haitao Jia, Jiaqi Wang, Haiyang Xu, Ming Yan, Ji Zhang, et al. Amber: An llm-free multi-dimensional bench-mark for mllms hallucination evaluation. arXiv preprint arXiv:2311.07397 , 2023. 5, 1 [26] Kaishen Wang, Hengrui Gu, Meijun Gao, and Kaixiong Zhou. Damo: Decoding by accumulating activations mo-mentum for mitigating hallucinations in vision-language models. In ICLR , 2025. 2 [27] Wenyi Xiao, Ziwei Huang, Leilei Gan, Wanggui He, Haoyuan Li, Zhelun Yu, Fangxun Shu, Hao Jiang, and Lin-32590 chao Zhu. Detecting and mitigating hallucination in large vi-sion language models via fine-grained ai feedback. In AAAI ,pages 25543–25551, 2025. 1, 2 [28] Chunzhao Xie, Tongxuan Liu, Lei Jiang, Yuting Zeng, Yun-heng Shen, Weizhe Huang, Jing Li, Xiaohua Xu, et al. Tarac: Mitigating hallucination in lvlms via temporal at-tention real-time accumulative connection. arXiv preprint arXiv:2504.04099 , 2025. 1, 2, 5 [29] Tianyun Yang, Ziniu Li, Juan Cao, and Chang Xu. Un-derstanding and mitigating hallucination in large vision-language models via modular attribution and intervention. In 
+
+ICLR , 2025. 2 [30] Hao Yin, Guangzong Si, and Zilei Wang. Clearsight: visual signal enhancement for object hallucination mitigation in multimodal large language models. In CVPR , pages 14625– 14634, 2025. 1, 2, 5 [31] Hao Yin, Guangzong Si, and Zilei Wang. Lifting the veil on visual information flow in mllms: Unlocking pathways to faster inference. In CVPR , pages 9382–9391, 2025. 1 [32] Shukang Yin, Chaoyou Fu, Sirui Zhao, Tong Xu, Hao Wang, Dianbo Sui, Yunhang Shen, Ke Li, Xing Sun, and Enhong Chen. Woodpecker: Hallucination correction for multimodal large language models. Science China Information Sciences ,67(12):220105, 2024. 2 [33] Ce Zhang, Zifu Wan, Zhehan Kan, Martin Q Ma, Si-mon Stepputtis, Deva Ramanan, Russ Salakhutdinov, Louis-Philippe Morency, Katia Sycara, and Yaqi Xie. Self-correcting decoding with generative feedback for mitigating hallucinations in large vision-language models. In ICLR ,2025. 2 [34] Jiarui Zhang, Mahyar Khayatkhoei, Prateek Chhikara, and Filip Ilievski. Mllms know where to look: Training-free perception of small visual details with multimodal llms. In 
+
+ICLR , 2025. 4 [35] Zhi Zhang, Srishti Yadav, Fengze Han, and Ekaterina Shutova. Cross-modal information flow in multimodal large language models. In CVPR , pages 19781–19791, 2025. 1 [36] Jianfei Zhao, Feng Zhang, Xin Sun, and Chong Feng. Miti-gating hallucination in large vision-language models through aligning attention distribution to information flow. In Find-ings of EMNLP , pages 24849–24863, 2025. 2, 3 [37] Jianfei Zhao, Feng Zhang, Xin Sun, Chong Feng, and Zhix-ing Tan. Cross-layer vision smoothing: Enhancing visual understanding via sustained focus on key objects in large vision-language models. arXiv preprint arXiv:2509.12897 ,2025. 1, 2, 4 [38] Jianfei Zhao, Feng Zhang, Xin Sun, Lingxing Kong, Zhix-ing Tan, and Chong Feng. Cross-image contrastive decod-ing: Precise, lossless suppression of language priors in large vision-language models. arXiv preprint arXiv:2505.10634 ,2025. 2 [39] Linxi Zhao, Yihe Deng, Weitong Zhang, and Quanquan Gu. Mitigating object hallucination in large vision-language models via image-grounded guidance. In ICML , 2025. 2 [40] Lanyun Zhu, Deyi Ji, Tianrun Chen, Peng Xu, Jieping Ye, and Jun Liu. Ibd: Alleviating hallucinations in large vision-language models via image-biased decoding. In CVPR ,pages 1624–1633, 2025. 2 [41] Xin Zou, Yizhou Wang, Yibo Yan, Yuanhuiyi Lyu, Ken-ing Zheng, Sirui Huang, Junkai Chen, Peijie Jiang, Jia Liu, Chang Tang, et al. Look twice before you answer: Memory-space visual retracing for hallucination mitigation in multi-modal large language models. In ICML , 2025. 2, 4 32591

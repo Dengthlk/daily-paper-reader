@@ -1,6 +1,6 @@
 ---
 title: Leveraging Image as Compressed Visual Prompt and Hierarchical Visual Knowledge for Effective Image Utilization in MLLMs
-title_zh: 利用图像作为压缩视觉提示与层级视觉知识以提升多模态大模型中的图像利用
+title_zh: 以压缩视觉提示与分层视觉知识实现MLLM中的高效图像利用
 authors: "Shezheng Song, Kangcheng Ding, Shan Zhao, Shasha Li, Xiaopeng Li, Chengyu Wang, Qian Wan, Bin Ji, Jie Yu"
 date: 2026
 publication_date: 2026
@@ -9,15 +9,15 @@ publication_date_source: conference year only; exact release date unverified
 publication_date_kind: unknown
 pdf: "https://ojs.aaai.org/index.php/AAAI/article/download/39751/43712"
 tags: ["query:mllm-percept"]
-score: 5.0
-evidence: 将图像压缩为视觉提示与层级视觉知识，减少冗余视觉Token
-tldr: 该文针对多模态大模型中整图特征作为视觉提示导致Token过多、干扰文本表达，而纯视觉知识检索又难以激活图像相关知识的问题，提出图像压缩视觉提示与层级视觉知识相结合的方案。方法强调视觉感知的层级性，在压缩视觉信息的同时保留由粗到细的细节。实验表明该方案能在控制视觉Token数量的同时更有效地利用图像信息，为视觉Token压缩与知识融合提供了新的设计思路。
+score: 7.0
+evidence: 以压缩视觉提示与分层视觉知识减少冗余视觉token
+tldr: 多模态大模型中整图视觉特征会带来大量冗余token并干扰文本表达，而把图像完全转为视觉知识存储又会削弱图像相关知识的激活。本文提出将图像作为压缩视觉提示，并结合分层视觉知识建模视觉感知的层次过程，从而在保留细粒度细节的同时控制视觉token开销。实验显示该方法在多种多模态任务上兼顾了效率与图像利用效果，为视觉token压缩与视觉知识融合提供了新思路。
 source: AAAI-2026-Accepted
 selection_source: conference_retrieval
-motivation: 整图视觉提示带来过多冗余Token，而纯视觉知识检索又难以激活图像相关信息。
-method: 提出压缩视觉提示与层级视觉知识相结合的图像利用框架，体现由粗到细的感知过程。
-result: 在减少视觉Token冗余的同时更有效激活图像知识并提升推理表现。
-conclusion: 为MLLM中视觉Token压缩与层级视觉知识融合提供了可行路径。
+motivation: 整图视觉特征带来冗余token干扰文本，而纯视觉知识存储又会阻碍图像相关知识激活。
+method: 将图像处理为压缩视觉提示，并构建体现视觉感知层次性的分层视觉知识用于按需检索。
+result: 在控制视觉token数量的同时提升图像信息利用率，在多项多模态任务上取得更优效果。
+conclusion: 压缩提示与分层知识的结合为MLLM高效利用图像提供了兼顾效率与感知细节的路径。
 ---
 
 ## Abstract
@@ -34,13 +34,13 @@ Experiments show that our method achieves state-of-the-art performance.
 ## 论文详细总结（自动生成）
 
 ### 1. 检索相关性
-将图像压缩为视觉提示与层级视觉知识，减少冗余视觉Token。
+以压缩视觉提示与分层视觉知识减少冗余视觉token。
 
 ### 2. 核心内容
-该文针对多模态大模型中整图特征作为视觉提示导致Token过多、干扰文本表达，而纯视觉知识检索又难以激活图像相关知识的问题，提出图像压缩视觉提示与层级视觉知识相结合的方案。方法强调视觉感知的层级性，在压缩视觉信息的同时保留由粗到细的细节。实验表明该方案能在控制视觉Token数量的同时更有效地利用图像信息，为视觉Token压缩与知识融合提供了新的设计思路。
+多模态大模型中整图视觉特征会带来大量冗余token并干扰文本表达，而把图像完全转为视觉知识存储又会削弱图像相关知识的激活。本文提出将图像作为压缩视觉提示，并结合分层视觉知识建模视觉感知的层次过程，从而在保留细粒度细节的同时控制视觉token开销。实验显示该方法在多种多模态任务上兼顾了效率与图像利用效果，为视觉token压缩与视觉知识融合提供了新思路。
 
 ### 3. 对应检索需求
-Papers central to 关注多模态大模型（MLLM/VLM）的细粒度视觉感知、多图对比与细微视觉差异检测、主动视觉搜索与局部裁剪放大，以及截图与文档布局理解；同时覆盖图像分辨率缩放、动态切块、原生分辨率视觉编码、多尺度融合、视觉 Token 压缩与剪枝对 OCR 与文档理解的影响，并关注机制可解释性、因果干预、注意力汇聚、跨模态信息路由及视觉编码器归纳偏置导致的感知缺陷与幻觉。, especially work that connects or combines: native-resolution visual encoding with 2D rotary position embeddings and window attention; fine-grained layout and element understanding of GUI and webpage screenshots; impact of image resolution and visual tokenization on scene text recognition; activation patching and causal tracing for interpreting multimodal model behavior; cross-modal information routing and fusion inside vision-language models; inductive bias of vision encoders and train-test distribution mismatch causing visual perception failures and hallucination; How do vision language models fail at fine grained visual perception and how can crop and zoom visual prompting improve detail recognition?; How do image resolution, dynamic tiling, and visual token pruning affect OCR, scene text recognition, and document understanding in multimodal large language models?; What do causal interpretability methods such as activation patching and attention sink analysis reveal about cross modal routing and hallucination in vision language models?; Detecting subtle differences between multiple images and understanding GUI or webpage screenshot layouts with multimodal models..
+How do image resolution, dynamic tiling, and visual token pruning affect OCR, scene text recognition, and document understanding in multimodal large language models?
 
 ### 4. 来源与原文
 - Source：AAAI-2026-Accepted

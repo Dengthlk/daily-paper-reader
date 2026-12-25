@@ -1,6 +1,6 @@
 ---
 title: "Not All Tokens and Heads Are Equally Important: Dual-Level Attention Intervention for Hallucination Mitigation"
-title_zh: 并非所有Token和注意力头都同等重要：用于幻觉缓解的双层次注意力干预
+title_zh: 并非所有token与注意力头都同等重要：用于幻觉缓解的双层注意力干预
 authors: "Lexiang Tang, Xianwei Zhuang, Bang Yang, Zhiyuan Hu, Hongxiang Li, Lu Ma, Jinghan Ru, Yuexian Zou"
 date: 2026
 publication_date: 2026
@@ -9,15 +9,15 @@ publication_date_source: conference year only; exact release date unverified
 publication_date_kind: unknown
 pdf: "https://ojs.aaai.org/index.php/AAAI/article/download/37904/41866"
 tags: ["query:mllm-percept"]
-score: 8.0
-evidence: Token与注意力头双层次干预缓解幻觉
-tldr: 针对大型视觉语言模型易产生视觉幻觉的问题，本文发现不同视觉Token和注意力头对幻觉的贡献并不均衡，并识别出视觉注意力不足与语言先验主导等异常注意力行为。为此提出VisFlow，一种无需训练的推理期双层次注意力干预框架，直接调制Token与注意力头模式。实验表明该方法能有效缓解幻觉且保持通用能力，为从注意力路由角度理解和干预VLM幻觉提供了轻量方案。
+score: 7.0
+evidence: 分析LVLM中异常的注意力行为与注意力头，以干预视觉幻觉
+tldr: 大视觉语言模型虽在多模态任务上表现出色，却常生成与视觉内容不符的自信幻觉，根源在于视觉注意力不足与语言先验主导。作者提出VisFlow，一个轻量免训练框架，发现token与注意力头对幻觉的贡献并不均等，并识别出三类异常注意力行为，进而在token与注意力头双层级直接调制注意力分配。实验显示该干预显著缓解视觉幻觉并保持模型通用多模态能力。该工作表明细粒度注意力模式分析是理解与改善LVLM幻觉的有效途径。
 source: AAAI-2026-Accepted
 selection_source: conference_retrieval
-motivation: 大型视觉语言模型虽具备强多模态能力，但仍易产生视觉幻觉，且不同Token和注意力头对幻觉的贡献并不均衡。
-method: 提出VisFlow训练无关框架，在推理期识别并调制异常Token与注意力头模式，以纠正视觉注意力不足和语言先验主导。
-result: 实验表明该双层次注意力干预能有效降低视觉幻觉，同时保持模型通用多模态性能。
-conclusion: 说明从Token和注意力头层面干预注意力路由是缓解LVLM幻觉的轻量有效途径。
+motivation: 大视觉语言模型易产生视觉幻觉，主要源于视觉注意力不足与语言先验主导等注意力分配失衡问题。
+method: 提出免训练框架VisFlow，识别三类异常注意力行为，并在token与注意力头两个层级直接调制注意力模式。
+result: 实验显示该注意力干预显著降低视觉幻觉，同时保持模型的通用多模态性能。
+conclusion: 证明精细的注意力分配干预是缓解LVLM幻觉的轻量且有效手段。
 ---
 
 ## Abstract
@@ -28,10 +28,10 @@ Large vision-language models (LVLMs) have demonstrated impressive capabilities a
 ## 论文详细总结（自动生成）
 
 ### 1. 检索相关性
-Token与注意力头双层次干预缓解幻觉。
+分析LVLM中异常的注意力行为与注意力头，以干预视觉幻觉。
 
 ### 2. 核心内容
-针对大型视觉语言模型易产生视觉幻觉的问题，本文发现不同视觉Token和注意力头对幻觉的贡献并不均衡，并识别出视觉注意力不足与语言先验主导等异常注意力行为。为此提出VisFlow，一种无需训练的推理期双层次注意力干预框架，直接调制Token与注意力头模式。实验表明该方法能有效缓解幻觉且保持通用能力，为从注意力路由角度理解和干预VLM幻觉提供了轻量方案。
+大视觉语言模型虽在多模态任务上表现出色，却常生成与视觉内容不符的自信幻觉，根源在于视觉注意力不足与语言先验主导。作者提出VisFlow，一个轻量免训练框架，发现token与注意力头对幻觉的贡献并不均等，并识别出三类异常注意力行为，进而在token与注意力头双层级直接调制注意力分配。实验显示该干预显著缓解视觉幻觉并保持模型通用多模态能力。该工作表明细粒度注意力模式分析是理解与改善LVLM幻觉的有效途径。
 
 ### 3. 对应检索需求
 What do causal interpretability methods such as activation patching and attention sink analysis reveal about cross modal routing and hallucination in vision language models?

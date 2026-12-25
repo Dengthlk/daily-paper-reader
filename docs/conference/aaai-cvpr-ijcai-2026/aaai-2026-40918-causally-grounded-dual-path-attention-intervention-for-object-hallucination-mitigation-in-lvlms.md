@@ -1,6 +1,6 @@
 ---
 title: Causally-Grounded Dual-Path Attention Intervention for Object Hallucination Mitigation in LVLMs
-title_zh: 因果驱动的双路径注意力干预：缓解LVLM中的物体幻觉
+title_zh: 面向LVLM物体幻觉的因果双路注意力干预
 authors: "Liu Yu, Zhonghao Chen, Ping Kuang, Zhikun Feng, Fan Zhou, Lan Wang, Gillian Dobbie"
 date: 2026
 publication_date: 2026
@@ -10,14 +10,14 @@ publication_date_kind: unknown
 pdf: "https://ojs.aaai.org/index.php/AAAI/article/download/40918/44879"
 tags: ["query:mllm-percept"]
 score: 8.0
-evidence: 以视觉与文本注意力为中介的因果图用于幻觉缓解
-tldr: 该文针对大视觉语言模型中的物体幻觉，指出现有方法分别调节视觉或文本注意力、忽视二者的交互作用。作者提出Owl框架，用结构因果图刻画幻觉过程，将分解后的视觉与文本注意力视为中介变量，并提出视觉到文本注意力贡献比指标以量化模态失衡。方法在解码阶段进行分层双模态注意力重加权，实验显示幻觉显著减少，为因果干预式幻觉分析提供可复用路径。
+evidence: 基于视觉与文本注意力的因果图干预幻觉
+tldr: 大型视觉语言模型的物体幻觉仍然严重，而现有基于语言解码器的缓解方法往往分别调控视觉或文本注意力，忽略二者交互这一关键因果因素。本文提出Owl框架，用结构因果图建模幻觉生成过程，将分解的视觉与文本注意力视为中介变量，并引入视觉到文本注意力贡献比VTACR量化模态贡献失衡。据此进行逐层双路注意力重加权。实验表明该方法能有效抑制物体幻觉，并从因果角度给出可解释的干预机制。
 source: AAAI-2026-Accepted
 selection_source: conference_retrieval
-motivation: 现有幻觉缓解方法孤立调节视觉或文本注意力，忽视二者交互这一关键因果因素。
-method: 用结构因果图建模幻觉过程，以视觉与文本注意力为中介，提出双模态注意力重加权框架与贡献比指标。
-result: 在解码阶段分层干预双模态注意力，量化模态失衡并有效降低物体幻觉。
-conclusion: 该工作提供了因果干预视角的注意力级幻觉分析与缓解方案。
+motivation: 现有缓解物体幻觉的方法往往分别调控视觉或文本注意力，忽视二者交互这一关键因果因素。
+method: 用结构因果图刻画幻觉过程，将分解的视觉与文本注意力视为中介，并提出量化模态贡献失衡的VTACR指标。
+result: 基于因果框架的双路注意力重加权在多个幻觉评测上有效抑制物体幻觉，同时保持生成质量。
+conclusion: 从因果视角统一了视觉与文本注意力的交互调控，为幻觉缓解提供可解释的干预方案。
 ---
 
 ## Abstract
@@ -29,10 +29,10 @@ Finally, we propose a dual-path contrastive decoding strategy: one path emphasiz
 ## 论文详细总结（自动生成）
 
 ### 1. 检索相关性
-以视觉与文本注意力为中介的因果图用于幻觉缓解。
+基于视觉与文本注意力的因果图干预幻觉。
 
 ### 2. 核心内容
-该文针对大视觉语言模型中的物体幻觉，指出现有方法分别调节视觉或文本注意力、忽视二者的交互作用。作者提出Owl框架，用结构因果图刻画幻觉过程，将分解后的视觉与文本注意力视为中介变量，并提出视觉到文本注意力贡献比指标以量化模态失衡。方法在解码阶段进行分层双模态注意力重加权，实验显示幻觉显著减少，为因果干预式幻觉分析提供可复用路径。
+大型视觉语言模型的物体幻觉仍然严重，而现有基于语言解码器的缓解方法往往分别调控视觉或文本注意力，忽略二者交互这一关键因果因素。本文提出Owl框架，用结构因果图建模幻觉生成过程，将分解的视觉与文本注意力视为中介变量，并引入视觉到文本注意力贡献比VTACR量化模态贡献失衡。据此进行逐层双路注意力重加权。实验表明该方法能有效抑制物体幻觉，并从因果角度给出可解释的干预机制。
 
 ### 3. 对应检索需求
 What do causal interpretability methods such as activation patching and attention sink analysis reveal about cross modal routing and hallucination in vision language models?

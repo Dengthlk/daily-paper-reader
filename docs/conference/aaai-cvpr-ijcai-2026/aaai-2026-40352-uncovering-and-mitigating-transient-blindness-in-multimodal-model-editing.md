@@ -1,6 +1,6 @@
 ---
 title: Uncovering and Mitigating Transient Blindness in Multimodal Model Editing
-title_zh: 揭示并缓解多模态模型编辑中的瞬时失明现象
+title_zh: 揭示并缓解多模态模型编辑中的瞬态失明
 authors: "XiaoQi Han, Ru Li, Ran Yi, Hongye Tan, Zhuomin Liang, Victor Gutierrez Basulto, Jeff Z. Pan"
 date: 2026
 publication_date: 2026
@@ -10,14 +10,14 @@ publication_date_kind: unknown
 pdf: "https://ojs.aaai.org/index.php/AAAI/article/download/40352/44313"
 tags: ["query:mllm-percept"]
 score: 4.0
-evidence: 模型过拟合编辑文本而忽视视觉输入
-tldr: 现有多模态模型编辑评测沿用文本方法，依靠低相似或随机输入，掩盖了过拟合问题。本文构建覆盖随机图像、无图像与一致图像三类局部性的评测框架，并提出动态VQA评测De-VQA。分析发现模型会过拟合编辑文本而忽略视觉信息，即瞬时失明现象，为多模态知识编辑的可靠评估提供了新视角。
+evidence: 瞬态失明现象表明编辑偏向文本而忽略视觉输入，并给出词元层面分析
+tldr: 现有多模态模型编辑评测沿用文本编辑设定，依赖低相似度或随机输入，掩盖了过拟合问题并高估编辑成功率。论文提出涵盖随机图像、无图像与一致图像三个维度的局部性评测框架，并构造动态视觉问答评测De-VQA。实验揭示了名为瞬态失明的现象：模型过拟合于与编辑相似的文本而忽略视觉信息，词元分析显示编辑不成比例地影响文本相关表示。该工作为多模态模型的知识修正与跨模态信息路由提供了新的诊断工具。
 source: AAAI-2026-Accepted
 selection_source: conference_retrieval
-motivation: 多模态模型编辑的现有评测高估成功率，无法暴露模型对文本过拟合的问题。
-method: 提出含七类数据的三维局部性评测框架，并设计动态视觉问答评测De-VQA。
-result: 实验揭示模型编辑后出现忽视图像的瞬时失明现象，Token分析显示编辑影响不均。
-conclusion: 指出多模态编辑需重视视觉依赖，并提供了更严格的评测工具。
+motivation: 现有多模态模型编辑评测沿用文本设定，使用低相似度或随机输入掩盖过拟合，导致编辑成功率被高估。
+method: 论文构建覆盖随机图像、无图像与一致图像三个维度的局部性评测框架，并提出动态视觉问答评测De-VQA与词元层面的分析。
+result: 实验揭示了瞬态失明现象，即编辑过拟合于相似文本而忽略视觉信息，词元分析显示编辑不成比例地影响文本表示。
+conclusion: 该工作暴露了多模态模型编辑中视觉被忽视的问题，为更可靠的多模态知识修正评测提供了框架。
 ---
 
 ## Abstract
@@ -28,13 +28,13 @@ Multimodal Model Editing (MMED) aims to correct erroneous knowledge in multimoda
 ## 论文详细总结（自动生成）
 
 ### 1. 检索相关性
-模型过拟合编辑文本而忽视视觉输入。
+瞬态失明现象表明编辑偏向文本而忽略视觉输入，并给出词元层面分析。
 
 ### 2. 核心内容
-现有多模态模型编辑评测沿用文本方法，依靠低相似或随机输入，掩盖了过拟合问题。本文构建覆盖随机图像、无图像与一致图像三类局部性的评测框架，并提出动态VQA评测De-VQA。分析发现模型会过拟合编辑文本而忽略视觉信息，即瞬时失明现象，为多模态知识编辑的可靠评估提供了新视角。
+现有多模态模型编辑评测沿用文本编辑设定，依赖低相似度或随机输入，掩盖了过拟合问题并高估编辑成功率。论文提出涵盖随机图像、无图像与一致图像三个维度的局部性评测框架，并构造动态视觉问答评测De-VQA。实验揭示了名为瞬态失明的现象：模型过拟合于与编辑相似的文本而忽略视觉信息，词元分析显示编辑不成比例地影响文本相关表示。该工作为多模态模型的知识修正与跨模态信息路由提供了新的诊断工具。
 
 ### 3. 对应检索需求
-inductive bias of vision encoders and train-test distribution mismatch causing visual perception failures and hallucination。
+cross-modal information routing and fusion inside vision-language models。
 
 ### 4. 来源与原文
 - Source：AAAI-2026-Accepted

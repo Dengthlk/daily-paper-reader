@@ -1,0 +1,339 @@
+Title: Machine Mental Imagery: Empower Multimodal Reasoning with Latent Visual Tokens
+
+URL Source: https://openaccess.thecvf.com/content/CVPR2026/papers/Yang_Machine_Mental_Imagery_Empower_Multimodal_Reasoning_with_Latent_Visual_Tokens_CVPR_2026_paper.pdf
+
+Published Time: Sat, 16 May 2026 16:52:32 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Machine Mental Imagery: Empower Multimodal Reasoning with Latent Visual Tokens 
+
+# Zeyuan Yang 1∗ Xueyang Yu 1∗ Delin Chen 1 Maohao Shen 2 Chuang Gan 1,31University of Massachusetts Amherst 2MIT 3MIT-IBM Watson AI Lab 
+
+# Abstract 
+
+Vision-language models (VLMs) excel at multimodal under-standing, yet their text-only decoding forces them to ver-balize visual reasoning, limiting performance on tasks that demand visual imagination. Recent attempts train VLMs to render explicit images, but the heavy image-generation pre-training often hinders the reasoning ability. Inspired by the way humans reason with mental imagery—the internal con-struction and manipulation of visual cues—we investigate whether VLMs can reason through interleaved multimodal trajectories without producing explicit images. To this end, we present a Machine Mental Imagery framework, dubbed as Mirage , which augments VLM decoding with latent visual tokens alongside ordinary text. Concretely, whenever the model chooses to “think visually”, it recasts its hidden states as next tokens, thereby continuing a multimodal trajectory without generating pixel-level images. Begin by supervising the latent tokens through distillation from ground-truth im-age embeddings, we then switch to text-only supervision to make the latent trajectory align tightly with the task objective. A subsequent reinforcement learning stage further enhances the multimodal reasoning capability. Experiments on di-verse benchmarks demonstrate that Mirage unlocks stronger multimodal reasoning without explicit image generation. 
+
+# 1. Introduction 
+
+Vision–language models (VLMs) jointly encode images and text and attain impressive results on visual-understanding benchmarks through text-only decoding [47]. Techniques such as chain-of-thought prompting and reinforcement-learning fine-tuning can lengthen these textual reasoning traces and yield extra gains. Nonetheless, VLMs still stum-ble on multimodal reasoning tasks such as spatial reasoning, which demand more than passive perception; they require a coherent understanding and manipulation of visual elements. Consider the jigsaw puzzle in Fig. 1. Instead of textualiz-ing every candidate piece, people picture how the two frag-
+
+> *Equal Contribution.
+
+ments might align and decide on the correct match. This rea-soning unfolds in a native multimodal fashion, not through language alone. Recent studies [5, 10, 43, 45] have pre-trained VLMs for large-scale image generation so a single model can produce both words and pictures. Yet the cogni-tive demands of logical reasoning differ sharply from the task of synthesizing pixels, and asking one model to master both goals often degrades its reasoning quality [46]. In addition, the image decoders cannot produce interleaved trajectories pertinent to input images. Consequently, fully exploiting the dormant multimodal reasoning capacity of VLMs remains an open challenge. According to imagery theory, humans do not summon photorealistic pictures while thinking. We instead construct and manipulate mental images, simplified sketches that cap-ture only task-relevant information, a process known as men-tal imagery [15, 23, 37]. In the jigsaw example, we examine fragment contours to decide whether two pieces fit. Likewise, when searching for misplaced keys, we recall the outline of the shelf edge rather than the full room. Inspired by this behavior, we ask whether VLMs can reason directly in their latent visual embedding space, weaving compact visual em-beddings into the text stream and dispensing with the need for explicit image generation. To this end, we present Mirage , a decoding mechanism that interleaves latent visual representations among text to-kens. Prior studies have shown that LLMs can reason directly within the latent space. Building upon this insight, in our Mi-rage framework, when the model chooses to reason visually by producing a special token, it then reuses its current hidden state as a compact visual embedding and appends it to the context, skipping the language projection. These internal embeddings furnish focused visual cues for later reasoning steps. As shown in Fig. 1, Mirage yields a chain-of-thought trajectory without any external image decoder. As illustrated in Fig. 3, we adopt a two-stage fine-tuning paradigm to equip the model with interleaved reasoning. In the first stage, with annotated interleaving trajectories, we supervise both modalities: the model predicts the next word while reconstructing a compact latent visual vector obtained from compressed image embeddings. This dual objective This CVPR paper is the Open Access version, provided by the Computer Vision Foundation. Except for this watermark, it is identical to the accepted version; the final published version of the proceedings is available on IEEE Xplore. 33510 Devise an action plan that enables a player to reach the goal. I started by moving upward to avoid the obstacles directly in front.                                                                              
+
+> <latent> <latent> <latent> <latent>
+> Then, …, until Ireached the treasure.
+> {U, R, U, R, R, R, D, D} {R, D, R, R, U, R}
+> Which image is the missing part in the first image? The missing part completes the coffee beans. Imagine the second image.
+> <latent> <latent> <latent> <latent> {The third image}
+> It aligns well with the STARBUCKS banner above.
+> {The second image}
+> From someone at the xmarked point and facing 90 degrees to the left, Imagine facing 90 degrees to the left from the marked point.
+> <latent> <latent> <latent> <latent> {Left}
+> The surfer will be to their right. {Right}
+> GPT-4o GPT-4o GPT-4o Ours Latent Reasoning Ours Latent Reasoning Ours Latent Reasoning
+
+Spatial Planning Jigsaw SAT     
+
+> will the surfer be to the left or right?
+
+Figure 1. Multimodal Reasoning Examples. Mirage interleaves latent visual tokens , which represent compact imagery visual features, with explicit text tokens to solve diverse spatial reasoning multimodal tasks, boosting the reasoning performance without the full pixel-level image generation. 
+
+anchors the latent tokens in the visual subspace and teaches the model to weave visual cues into its output. The second stage removes direct supervision on the latent vectors and optimizes only the text tokens, letting the model treat its autoregressively generated latent embeddings as pri-ors that guide subsequent word generation. This relaxation yields a more flexible interleave reasoning trajectory with-out forcing the latent channel to match any predetermined embedding. After these two stages, we apply reinforcement learning to further boost the reasoning performance. Extensive experiments and superior performance across multiple benchmarks demonstrate that our proposed Mirage significantly enhances the reasoning ability of VLMs com-pared with text-only decoding. More concretely, our contri-butions are threefold, • We introduce Mirage, which enables VLMs to generate interleaved reasoning trajectories that mix latent visual to-kens with ordinary text, without relying on external visual decoders. • Our two-stage training paradigm empowers VLMs to pro-duce stable yet flexible interleaved reasoning and shows that reinforcement learning can further boost performance. • Mirage achieves consistent gains across diverse multi-modal reasoning benchmarks. Further analysis reveals that the latent tokens embody meaningful visual cues, un-derscoring the potential to unlock deeper multimodal rea-soning capabilities in VLMs. 
+
+# 2. Related Work 
+
+2.1. Multimodal Chain-of-Thought 
+
+Chain-of-Thought (CoT) prompting was first shown to elicit step-by-step reasoning in LLMs by supplying a few worked examples that include intermediate rationales [16, 50, 64]. Recent extensions of CoT to multimodal settings embed vi-sual evidence directly into the reasoning trajectory. ICoT [67] interleaves attention-selected image crops with text to-kens, yielding significant VQA gains, while Visual CoT [32] supplies 438 k bounding-box-grounded rationales to train VLMs that emit explicit visual tokens and improve spatial grounding. Beyond static VQA, several works [61, 63, 68] extend visual thoughts to embodied domains, demonstrating their effectiveness in planning and action execution. In VLM areas, recent works [8, 11, 14, 18, 22, 40, 51, 58, 70] fur-ther leverage external tools to supply visual cues that enrich multimodal CoT reasoning.. Recent works [5, 46] like Chameleon [10, 44] trains a unified token-based model that can emit arbitrary se-quences of text and image tokens, but at the cost of large-scale pixel-level supervision and heavier decoding. In the VLM domain, multi-modal reasoning is a promising direc-tion [7, 24, 28, 31, 49, 54, 62, 65, 69]. Multimodal-CoT [66] 33511 Query 𝒙       
+
+> Answer 𝒚
+> Input Images 𝑰 𝒊𝒏𝒑𝒖𝒕
+> Arrow Annotation …Video Generation
+> Task-specific Tools
+> Helper Image 𝑰
+> VLM 𝑴 𝒓
+> Textual Thoughts
+> 𝑶 = 𝑶 𝒑𝒓𝒆 ⨁𝑶 𝒑𝒐𝒔𝒕
+> Synthesized Trajectory
+> 𝒙, 𝑰 𝒊𝒏𝒑𝒖𝒕 , 𝑶 𝒑𝒓𝒆 , 𝑰, 𝑶 𝒑𝒐𝒔𝒕 , 𝒚 Figure 2. Data-generation Pipeline. For each question–answer pair, we first create a helper image with task-specific tools (here, annotate the map with arrows), then prompt a VLM to produce textual reasoning that embeds this image. The text and helper image together form the synthetic multimodal trajectory used for training.
+
+aligns text and image features to generate auxiliary images that enhance reasoning. MVoT [25] further trains a unified model to directly produce image and text interleaving tra-jectories, but is absent of reasoning thoughts. Aurora [2] introduces an image de-tokenizer to explicitly generate per-ception tokens, thereby supporting multimodal perception. MMaDA [55] adopts a diffusion-based VLM to enable coher-ent reasoning and generation across modalities. In contrast, our Mirage framework differs by emitting compact latent vi-sual tokens rather than real image patches or pixels, avoiding heavy image generation while still allowing fully interleaved visual–text reasoning. 
+
+2.2. Latent Reasoning in LLMs 
+
+Much recent work has highlighted the importance of inter-mediate hidden representations in Large Language Models (LLMs) [3, 56]. To better guide the latent reasoning process, several approaches introduce specialized tokens into the in-put sequence. [48] incorporate discrete <plan> tokens to control reasoning stages, while [20] propose inserting a 
+
+<pause> token during pretraining to stabilize multi-step reasoning. Another line of work [19, 30, 35, 38, 39, 41, 42, 71] seeks to internalize reasoning behavior by distilling chain-of-thought rationales into latent representations. [12] trains models to mimic CoT-style reasoning implicitly through hid-den states, and [13] further improves inference efficiency by removing explicit intermediate steps altogether. [60] proposes to distill latent reasoning capabilities into a model by supervising it with data generated for complex reasoning. More recently, [21] go further by replacing CoT tokens with continuous latent embeddings, enabling unconstrained reasoning in the latent space to explore on complex tasks, including math and logical reasoning. While prior work primarily focuses on enhancing efficiency or structural plan-ning within the LLM’s latent space, our approach takes a different perspective: we treat latent tokens as a bridge for exploring visual information into the model. 
+
+# 3. Multimodal Reasoning with Latent Visual Tokens 
+
+Inspired by the cognitive process of mental imagery, we introduce Mirage, a framework that lets VLMs reason in in-terleaved multimodal trajectories. In contrast to prior unified models that integrate an external image decoder and pre-train on large-scale image generation, our method generates compact latent embeddings that serve as visual tokens. By sidestepping image generation, the model can devote its ca-pacity to reasoning, producing only the essential visual cues and thereby echoing the concise, sketch-like representations humans employ during reasoning. In this section, we first explain how we synthesize in-formative multimodal reasoning data (Sec. 3.1). Next, we introduce our first joint supervision training stage in Sec. 3.2. Finally, we explain the second stage, which applies text-only supervision while relaxing the latent constraints (Sec. 3.3). 
+
+3.1. Data Generation 
+
+Consider the multimodal reasoning task where the VLMs need to generate responses y to the input that consists of one or more images and a textual query. For simplicity, we denote the input that contains both image and text as x.Given VLMs naturally generating text tokens only, they require additional supervised fine-tuning to learn an inter-leaved reasoning pattern. We therefore begin by synthesizing a training corpus that pairs each input x with a task-specific helper image I (See Fig. 2). For example, in the navigation task, the helper image can be generated by taking the ground truth action list and manually drawing the corresponding path on the starting map with red arrows. Similarly, for the jigsaw task, we can concatenate the candidate fragments to form a composite image that captures the relationship among pieces. More details on the image generation procedures for different tasks can be found in the supplementary materials. In general, we obtain a help image that delivers precisely the visual cues needed to supervise latent reasoning. With the helper image I prepared, we next synthesize 33512 -       
+
+> Vision Language Models
+> [Question] [Image] [Thoughts] [Image] [Answer]
+> <text> <text> <latent>
+> text token image embedding latent embedding
+
+Stage 1  [Thoughts]  [Answer] [latent]     
+
+> Vision Language Models
+> [Question] [Image] [Thoughts] [latent] [Answer]
+
+Stage 2  [Thoughts]  [Answer] [latent]  
+
+> CE loss generate L2 loss
+
+Figure 3. Pipeline of Mirage Framework. Stage 1 jointly supervises text and latent visual tokens, grounding the latter in the visual subspace; Stage 2 drops the latent supervision, anchoring the grounded latent tokens for subsequent text generation. 
+
+a reasoning chain where the LLM incorporates the helper image to generate the final solution. Specifically, we first feed a large reasoning VLM M with the original input 
+
+x, the ground-truth answer y, and the helper image I
+
+and prompt it to generate a step-by-step reasoning that incorporates the helper image. For example, the prompt can be Generate a step-by-step reasoning that leads to the ground-truth answer while properly incorporating the helper image in reasoning . Denote the model response as 
+
+o = M (x, y, I ) .
+
+Here o is a step-by-step reasoning with the helper image embedded in the reasoning process. Since the helper im-age is embedded in the reasoning chain, it splits the rea-soning chain into two parts. Without loss of generality, we represent o = opre ⊕ I ⊕ opost , where ⊕ is the con-catenation operation, opre is the reasoning chain before the helper image while opost is the reasoning chain after the helper image. By prompt the large reasoning VLM with different inputs, we can thus collect a training dataset 
+
+D = {x(i), I (i), o(i), y(i)}Ni=1 , where each o(i) is a synthe-sized reasoning chain with text and image interleaved. 
+
+3.2. Joint Supervision for Latent Grounding 
+
+To teach the model an interleaved style of reasoning, one naive solution is to directly train a VLM on the data col-lected above. However, the effectiveness can be negatively affected by the model’s limited capability of synthesizing helper images. Therefore, we propose a novel training strat-egy: pass the helper images to the VLM first to convert the helper images in the synthetic training data into patch-level features; then fine-tune the VLM to output such features as latent reasoning tokens, thus eliminating the need to generate helper images by the VLM. Specifically, for each training example (x, I, o, y) ∈ D ,we pass the helper image I through the VLM fθ (·) with pa-rameter θ to obtain its patch-level features {e1, . . . , en} =
+
+fθ (I). Rather than asking the model to reproduce ev-ery patch, we mimic human mental imagery by compress-ing these features into k salient vectors, {ˆe1, . . . , ˆek} =Compress  {e1, . . . , en}, that retain only task-critical vi-sual cues. In this work, we realize Compress( ·) with simple average pooling over the original patch features, a lightweight yet surprisingly effective strategy that supplies a concise visual summary for supervision. We then train our model to (1) generate the response opre conditioned on the input x, (2) generate the latent tokens {ˆe1, . . . , ˆek} condi-tioned on x and opre , where the last layer hidden states at corresponding positions will be regarded as the generated la-tent tokens, and (3) generate the response opost conditioned on the proceeding content. For the training objective for latent token generation, we adopt the cosine similarity between the last layer hidden states of the model and the target latent tokens: 
+
+Lvisual = ℓcos 
+
+
+
+ˆej , g θ
+
+ opre , ˆe1: j−1
+
+
+
+, (1) where gθ
+
+ opre , ˆe1: j−1
+
+ denotes the model’s prediction for the j-th latent token conditioned on the preceding context. This loss grounds the latent tokens firmly in the visual repre-sentation space. Meanwhile, we train the surrounding textual tokens using the standard cross-entropy loss for next token prediction. For the left segment opre the model conditions only on earlier words, whereas for the right segment opost it also attends to the k compressed visual embeddings. 
+
+Ltext =
+
+> |opre |
+
+X
+
+> i=1
+
+ℓCE 
+
+ opre ,i , f θ (x, opre ,<i )
+
++
+
+> |opost |
+
+X
+
+> i=1
+
+ℓCE 
+
+ opost ,i , f θ (x, opre , {ˆej }k 
+
+> 1
+
+, opost ,<i 
+
+.
+
+(2) Here fθ (x) denotes the next token prediction probability conditioned on the input and {ˆej }k 
+
+> 1
+
+is the set of the ground-truth latent tokens. The overall training objective in this stage combines this term with the visual-alignment loss L1 =
+
+Lvisual + γLtext , where the γ is the loss coefficient, thereby anchoring the latent tokens in visual space while teaching the model to weave them naturally into its textual thoughts. 33513 VSP Spatial Reasoning Spatial Planning                                                                                                                        
+
+> Level 3 Level 4 Level 5 Level 6 Avg. Level 3 Level 4 Level 5 Level 6 Avg. Zero-Shot 0.32 0.23 0.40 0.32 0.32 0.10 0.08 0.05 0.01 0.06 Direct SFT 0.83 0.81 0.85 0.86 0.83 0.88 0.81 0.73 0.47 0.72 CoT SFT 0.88 0.86 0.80 0.83 0.84 0.68 0.53 0.35 0.31 0.47 GRPO 0.54 0.49 0.76 0.67 0.62 0.42 0.35 0.26 0.08 0.28 CoT SFT + GRPO 0.89 0.85 0.84 0.80 0.85 0.65 0.58 0.43 0.38 0.51 Anole 0.46 0.51 0.49 0.63 0.52 0.02 0.01 0.00 0.00 0.01 MVoT 0.53 0.64 0.67 0.59 0.61 0.21 0.11 0.08 0.03 0.11 Aurora 0.64 0.78 0.71 0.71 0.71 0.26 0.11 0.11 0.04 0.13 Ours (Direct) 0.86 0.84 0.88 0.87 0.86 0.93 0.83 0.76 0.51 0.76
+> Ours (CoT) 0.87 0.92 0.86 0.84 0.87 0.75 0.63 0.53 0.39 0.58 + w/ GRPO 0.92 0.90 0.86 0.88 0.89 0.78 0.65 0.52 0.43 0.60
+
+Table 1. Results on Visual-Spatial Planning (VSP) tasks. Mirage outperforms text-only baselines and achieves superior performance compared to interleave reasoning models. 
+
+3.3. Text-Only Supervision with Latent Relaxation 
+
+The first stage grounds the latent tokens by forcing the model to reconstruct the compressed image embeddings. Although effective for visual alignment, this can over-constrain the model, diverting capacity from its primary goal of answering the question correctly, degrading the reasoning performance. Therefore, in the second stage, we remove the cosine loss altogether and keep only the cross-entropy loss over text tokens. Although the latent tokens no longer carry an explicit loss, we still anchor them so that they meaningfully guide the following thoughts. For each training instance, the model au-toregressively produces its own latent tokens {ei}ki=1 , with 
+
+ej = fθ
+
+ x, opre , e<j 
+
+. (3) These self-generated embeddings replace the compressed image vectors used in Stage 1 and serve as priors for the tokens that follow the image placeholder. Therefore, the training objective becomes 
+
+Ltext =
+
+> |opre |
+
+X
+
+> i=1
+
+ℓCE 
+
+ opre ,i , f θ (x, opre ,<i )
+
++
+
+> |opost |
+
+X
+
+> i=1
+
+ℓCE 
+
+ opost ,i , f θ (x, opre , {ej }k 
+
+> 1
+
+, opost ,<i 
+
+.
+
+(4) Due to the continuous property of {ei}ki=1 , these self-generated latent tokens are fully differentiable. Since the next token prediction of opost is a function of the latent to-kens, the gradient can be propagated to these latent tokens when minimizing the above loss on the textual tokens. This allows us to optimize the generation of the latent tokens within the learned visual subspace, acting as flexible pri-ors that guide subsequent text generation and yield a more adaptive, task-focused reasoning. The overall framework of our two-stage pipeline is pro-vided in Fig. 3. These two stages jointly endow VLMs with the ability to generate interleaved multimodal reasoning with latent visual tokens. Empirical results in Sec. 4.2 further val-idate the effectiveness of our latent reasoning over naive text-only decoding. 
+
+3.4. Reinforcement Learning 
+
+After the two supervised fine-tuning stages, the model has already learned to reason using both interleaved text and latent tokens. Here, we further explore whether the model’s performance can be improved using reinforcement learning (RL), inspired by recent long-CoT language models [34, 53]. Specifically, we adopt group relative policy optimization (GRPO) [33] for RL training. For each input query in the training set, we sample multiple responses from the model. During RL, we explicitly optimize the probabilities of textual tokens while allowing gradients to flow through the latent tokens. Following LMM-R1 [27], we adopt two types of re-wards: accuracy and format. We consider both accuracy and format rewards. For accuracy reward, we set racc (o, x) = 1 
+
+if the final answer is correct, and 0 otherwise. For the format reward, we check whether the thinking process is enclosed between “<think>” and “</think>” tags and whether the final answer format is formatted as “ \boxed{} ” in the out-put response o. If the format is correct, the reward is 0.1; otherwise, it is 0. 
+
+# 4. Experiments 
+
+4.1. Experimental Settings 
+
+Benchmarks. We evaluate our approach on four different benchmarks. VSP [52] measures spatial planning in a simu-lated maze-navigation environment. In addition to its main task, we adopt its spatial reasoning subtask, which asks the model to predict the outcome of a prescribed action sequence. 
+
+BLINK-Jigsaw [17] systematically evaluates the capacity of multimodal large language models to extrapolate global structural and semantic information from incomplete visual 33514 inputs, thereby assessing their reasoning about spatial orga-nization and maintaining perceptual coherence. SAT [29] evaluates both static and dynamic spatial relations. Addi-tionally, we include the Mathematical Geometry subset of the recent COMT-Geometry [9] to assess formal spatial reasoning in mathematical contexts. Details are provided in Appx B. 
+
+Data Synthesis. For each task, we sample 1k training instances for fine-tuning and 1k instances for reinforcement learning. COMT provides interleaved multimodal reasoning trajectories, which we directly use as both helper images and reasoning supervision. For the other benchmarks, we synthesize data following the procedure outlined in Sec. 3.1. For VSP, the helper image is either the start map annotated with the red-arrow path or the agent’s current state snapshot. In Jigsaw, we concatenate one candidate patch beside the reference image. For SAT, following MindJourney [57], we prompt fine-tuned CogVideoX-5B [59] to render a scene that matches the textual description. Full synthesis details are provided in Appx B. 
+
+Baseline Models. First, we fine-tune the model directly with answer labels and evaluate zero-shot reinforcement learning without any supervised warm-up. Next, using syn-thetic data, we perform CoT fine-tuning (CoT SFT) and then add reinforcement learning. In addition, we benchmark against a unified model Anole [10] and a reasoning model 
+
+MVoT [25], both capable of generating textual actions and state images, with same multimodal supervision used for our method. We also compare against reasoning models that interleave either generated or processed images into reason-ing trajectories, including Aurora [2] with implicit visual output, ViGoRL [31] and MindJourney [57] designed for spatial reasoning tasks, and MINT-CoT [6] specifically fine-tuned model for math geometry problems. For more baseline details, please refer to Appx C.2. To ensure fair comparison, we report baselin results with the best performance across zero-shot and fine-tuning setting. 
+
+Implementation Details. Unless stated otherwise, we use 
+
+Qwen2.5-VL 7B as the base model, and we use a latent token size of k = 4 and a loss coefficient of γ = 0 .1. The random seed is fixed at 42 to ensure reproducibility. For more implementation details, please refer to Appx C.1. 
+
+4.2. Experimental Results 
+
+We first evaluate the effectiveness of our method on the VSP benchmark. The results are shown in Tab. 1. First, adding latent visual tokens to the reasoning process significantly improves the reasoning capability of VLMs compared to text-only baselines. Compared to directly fine-tuning the VLM with the synthesized data, our method achieves 3% Method Jigsaw SAT Synthetic SAT Real GoalAim ObjM Avg. Zero-Shot 0.45 0.50 0.38 0.44 0.51 Direct SFT 0.80 0.82 0.83 0.83 0.55 CoT SFT 0.59 0.73 0.88 0.71 0.54 GRPO 0.54 0.78 0.80 0.79 0.54 SFT + GRPO 0.72 0.82 0.85 0.84 0.52 ViGoRL 0.56 0.75 0.58 0.67 0.59 MindJourney - 0.84 0.62 0.73 0.57 Ours 0.85 0.85 0.93 0.89 0.64   
+
+> Table 2. Experimental Results with Qwen2.5-VL 3B on Jigsaw and SAT tasks. For each baseline, we report the best performance across zero-shot and fine-tuning settings, with and without CoT. Baseline implementations are described in Sec. C.2, and detailed results are provided in Sec. D.1.
+
+higher accuracy on the spatial reasoning task and 11% on the spatial planning task. Also, Mirage improves the CoT SFT + GRPO, by 2% and 7%, respectively, demonstrating the effectiveness of our two-stage training method. Moreover, reinforcement learning can further improve the performance of our method. By weaving latent visual tokens within the text trajectories, our model can naturally explore diverse sequences. After optimizing with GRPO, Mirage achieves extra gains (+2% accuracy) on VSP tasks. These results fur-ther confirm that interleaved latent cues provide informative guidance with flexible reasoning, highlighting the potential of our framework. Additionally, baselines such as Aurora and Anole, despite explicitly generating image tokens, perform poorly on inter-leaved text–image reasoning. After fine-tuning on the same data, they reach only 71% accuracy on the spatial reasoning task and 13% on the spatial planning task. We attribute this to the overhead of explicit image generation. Our reproduced MVoT [25] results are lower than those reported in their pa-per, likely due to training data differences. To ensure a fair comparison, we reproduce MVoT results using same data as used in our framework. Nonetheless, our model still outper-forms their reported results, highlighting the advantage of our latent design. Method COMT Zero-Shot 0.63 Direct SFT 0.71 CoT SFT 0.74 GRPO 0.69 SFT + GRPO 0.72 R1-VL 0.69 MINT-CoT 0.72 Ours 0.77  
+
+> Table 3. Results on COMT.
+
+We also evaluate our model on COMT tasks in Tab. 3. Mirage sft model achieves about 5% accu-racy than best baselines. Furthermore, we report results on Jigsaw and SAT tasks in Tab. 2 using the 
+
+Qwen2.5-VL 3B , show-ing that Mirage transfers effectively to smaller models, with performance improve-ments consistent with 7B models. Across both benchmarks, 33515 VSP Spatial Planning                         
+
+> Method 3456Avg. Ours 0.75 0.63 0.53 0.39 0.58
+> −w/o Stage 1 0.69 0.58 0.46 0.36 0.52
+> −w/o Stage 2 0.38 0.19 0.16 0.09 0.21
+> Table 4. Ablation study of training stages on VSP Spatial Plan-ning. Both stages jointly improve reasoning performance.
+
+our sft model outperforms all relevant text and image interleaved reasoning baselines, including MINT-CoT, which is explicitly trained on large-scale math data, and ViGoRL, which is trained on large-scale spatial reasoning data. Consistent improvements underscore that interleaving compact visual cues consistently strengthens reasoning ability. More detailed results are provided in Appx D.1. We notice that on VSP spatial planning task, fine-tuning with synthesized reasoning thoughts performs significantly worse than training directly on answer labels, both with and without our latent design. Two factors likely contribute to this outcome. First, as noted in prior work [26], certain visual tasks that rely heavily on perception may not bene-fit from explicit reasoning during fine-tuning. Second, the synthesized thoughts are generated by Qwen2.5-VL-32B ;although generally sound, they are not flawless, and any im-perfections propagate into the base model. Likely, in SAT, the helper images are produced by a video generation model without ground-truth annotations, which can introduce fur-ther noise to the latent prior. Despite these challenges, our latent reasoning pipeline still closes much of the performance gap, highlighting its practical robustness. 
+
+4.3. Ablation Study 
+
+Effectiveness of Two Stage Design Tab. 4 reports the ef-fect of removing each phase. Training with only the first phase, which jointly supervises text and latent tokens, an-chors the latent embeddings but leaves them constrained and lowers performance, similar to the plight of unified models. Training with only the second stage, which relies on text loss alone while letting latent tokens evolve freely, performs slightly better than text-only baseline. Without the grounding supplied by the first stage, the latent vectors drift into regions of the multimodal embedding space that do not aid reasoning. This outcome contrasts with findings on LLMs [21], where unsupervised latent vectors can benefit subsequent reasoning. The difference indicates that visual and textual subspaces in VLMs remain heterogeneous enough that a grounding phase is effective. This confirms that the first stage aligns latent tokens with visual features, the second stage allows them to adapt, and both steps are necessary. 
+
+Visual Latent Size and Hyper-parameters To delve deeper into the robustness of our framework, we investi-gate the influence of hyperparameters: latent token size kk γ VSP Spatial Reasoning                                             
+
+> 3456Avg. 20.1 0.85 0.86 0.89 0.93 0.86 40.1 0.87 0.92 0.86 0.84 0.87 60.1 0.85 0.90 0.91 0.87 0.88
+> 80.1 0.77 0.77 0.74 0.70 0.75 40.5 0.84 0.91 0.84 0.78 0.84 41.0 0.77 0.85 0.85 0.87 0.83
+> Table 5. Ablation study of latent size kand loss coefficient γ.
+> The pipeline remains robust across hyperparameters.
+
+and the multimodal loss coefficient γ. As Tab. 5 shows, ad-justing the loss coefficient γ has a moderate effect. A larger 
+
+γ weights the latent-alignment loss less in the first stage. When γ approaches infinity, the first stage becomes equiva-lent to skipping visual supervision entirely, in other words, the second stage. This gives a poor initialization for subse-quent training. Even so, after the second stage, each γ tested still obtains over 80% accuracy, which attests to the over-all robustness of the framework. Additionally, we observe that varying the latent size k from 2 to 6 yields consistently strong performance, with k = 6 showing a slight improve-ment—highlighting the resilience of our latent design. How-ever, increasing k to 8 results in a significant performance drop around 13%, likely due to error accumulation in longer latent sequences under autoregressive non-decoding genera-tion. These observations are consistent with prior findings that optimal latent reasoning performance in LLMs typically occurs with fewer than 6 latent tokens [21]. 
+
+# 5. Analysis 
+
+Synthesized Data Quality. Data quality plays a critical role in model performance. In this section, we investigate whether the helper images generated by various tools are genuinely informative for VLM reasoning. For the two VSP tasks, we supply the helper image as prior input and eval-uate model performance in both zero-shot and fine-tuned settings. As shown in Fig. 4, providing the helper image leads both models to achieve nearly 100% accuracy on both tasks. Even in the zero-shot setting, we observe substantial performance gains on the spatial reasoning task. However, improvements on the spatial planning task are limited to sim-pler map layouts in the zero-shot setting. We attribute this to the inherent difficulty of extracting and leveraging spa-tial information from the helper image without task-specific fine-tuning. These results suggest that the synthesized helper images do indeed enhance VLM reasoning. Moreover, if the model’s latent thoughts can fully internalize the infor-mation encoded in these images, it would represent a strong performance upper bound for our Mirage. 
+
+Latent Behavior Analysis. The model learns to reproduce compressed image embeddings in the first stage, anchoring 33516 Level 3  Level 4  Level 5  Level 6  Level 3  Level 4  Level 5  Level 6  
+
+> Qwen2.5-VL-3B-Instruct Qwen2.5-VL-7B-Instruct
+> 1.0
+> 0.8
+> 0.6
+> 0.4
+> 0.2
+> 1.0
+> 0.8
+> 0.6
+> 0.4
+> 0.2
+
+(a) VSP Spatial Reasoning         
+
+> Qwen2.5-VL-3B-Instruct Qwen2.5-VL-7B-Instruct
+> 1.0
+> 0.8
+> 0.6
+> 0.4
+> 0.2
+> 1.0
+> 0.8
+> 0.6
+> 0.4
+> 0.2
+> Level 3 Level 4 Level 5 Level 6 Level 3 Level 4 Level 5 Level 6
+
+(b) VSP Spatial Planning   
+
+> Zero-shot results SFT results Results w/ helper images Results w/o helper images
+
+Figure 4. Performance with Helper Images as Input Priors. We evaluate model accuracy using synthesized helper images under both zero-shot and fine-tuned settings. The results highlight the informativeness of the generated images and confirm their high data quality. VSP Spatial Reasoning  VSP Spatial Planning  SAT Synthetic  BLINK-Jigsaw 
+
+Figure 5. Visualization of Latent Embeddings. We visualize our latent tokens along with text and image embeddings with t-SNE. Latent tokens cluster near, yet just outside, the visual representation subspace, consistent with the two-stage training design. 
+
+its latent tokens in the visual subspace. However, after the second stage, these latent tokens receive no direct supervi-sion. Therefore, it is unclear whether they still encode visual representations. By sampling 100 examples, we obtain the corresponding latent token vectors alongside the text and visual embeddings. We use t-SNE to embed all vectors into two dimensions for better visualization with a perplexity of 30, and initialize the embeddings via PCA. As shown in Fig. 5, the text embeddings (blue dots) fill the entire plot in a radial scattering pattern, while the visual token embeddings (yellow dots) cluster tightly inside a distinct visual subspace, consistent with previous findings. Our latent embeddings (red dots) form a compact cloud that sits just outside that visual cluster, shifted by the second training stage, which tailors the latent embeddings to answer generation. However, we notice that our latent tokens remain clearly separated from the text distribution and closer to the visual embedding across diverse tasks. This pattern shows that even without an explicit decoder, the latent tokens stay close to the visual manifold while retaining the flexibility introduced in the sec-ond stage, echoing the way mental imagery abstracts rather than reproduces visual input. 
+
+Multiple Latent Reasoning Steps. Beyond using a single helper image, we investigate the case where multiple steps of latent tokens appear in the reasoning trajectory. Interest-ingly, models trained with only one helper image naturally produce multiple latent visual reasoning steps occasionally during inference on structured, multi-step tasks such as VSP, reflecting the flexibility of our framework. We further extend experiments by explicitly using two helper images. Results in Appx. D.2 demonstrate that 3B models achieve an av-erage 7% improvement on the VSP spatial reasoning task, suggesting that additional visual support can further benefit. 
+
+# 6. Conclusion 
+
+In this work, mimicking human mental imagery, we propose Mirage, a lightweight framework that interleaves compact latent visual tokens with text so a vision–language model can reason multimodally without ever generating pixel-level images. Specifically, our framework is trained in two stages: a joint supervision stage that anchors latent tokens to visual embeddings while learning the surrounding text, followed by a text-only supervision stage that lets those tokens adapt freely to support answer generation. A brief reinforcement-learning refinement further aligns the entire trajectory with task goals. Across four spatial-reasoning benchmarks, Mi-rage consistently outperforms text-only baselines, underscor-ing the effectiveness and potential of latent visual reasoning for multimodal models. 33517 Acknowledgments. The authors gratefully acknowledge the support of the MIT-IBM Watson AI Lab. We also would like to thank Haoyu Zhen, Bairu Hou, Guangtao Zeng, Yun-cong Yang, Jiaben Chen, Ziwei Liu, Zonghan Yang, Sunli Chen, Lixing Fang and many other frieds for their helpful feedback and insightful discussions. 
+
+# References 
+
+[1] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2. 5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 14 [2] Mahtab Bigverdi, Zelun Luo, Cheng-Yu Hsieh, Ethan Shen, Dongping Chen, Linda G Shapiro, and Ranjay Krishna. Per-ception tokens enhance visual reasoning in multimodal lan-guage models. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 3836–3845, 2025. 3, 6[3] Eden Biran, Daniela Gottesman, Sohee Yang, Mor Geva, and Amir Globerson. Hopping too late: Exploring the limitations of large language models on multi-hop queries. arXiv preprint arXiv:2406.12775 , 2024. 3 [4] Greg Brockman, Vicki Cheung, Ludwig Pettersson, Jonas Schneider, John Schulman, Jie Tang, and Wojciech Zaremba. Openai gym. arXiv preprint arXiv:1606.01540 , 2016. 12 [5] Jiuhai Chen, Zhiyang Xu, Xichen Pan, Yushi Hu, Can Qin, Tom Goldstein, Lifu Huang, Tianyi Zhou, Saining Xie, Silvio Savarese, et al. Blip3-o: A family of fully open unified multimodal models-architecture, training and dataset. arXiv preprint arXiv:2505.09568 , 2025. 1, 2 [6] Xinyan Chen, Renrui Zhang, Dongzhi Jiang, Aojun Zhou, Shilin Yan, Weifeng Lin, and Hongsheng Li. Mint-cot: En-abling interleaved visual tokens in mathematical chain-of-thought reasoning. arXiv preprint arXiv:2506.05331 , 2025. 6[7] Zhangquan Chen, Xufang Luo, and Dongsheng Li. Visrl: Intention-driven visual perception via reinforced reasoning. 
+
+arXiv preprint arXiv:2503.07523 , 2025. 2 [8] Zihui Cheng, Qiguang Chen, Xiao Xu, Jiaqi Wang, Weiyun Wang, Hao Fei, Yidong Wang, Alex Jinpeng Wang, Zhi Chen, Wanxiang Che, et al. Visual thoughts: A unified perspective of understanding multimodal chain-of-thought. arXiv preprint arXiv:2505.15510 , 2025. 2 [9] Zihui Cheng, Qiguang Chen, Jin Zhang, Hao Fei, Xiaocheng Feng, Wanxiang Che, Min Li, and Libo Qin. Comt: A novel benchmark for chain of multi-modal thought on large vision-language models. In Proceedings of the AAAI Conference on Artificial Intelligence , pages 23678–23686, 2025. 6 [10] Ethan Chern, Jiadi Su, Yan Ma, and Pengfei Liu. Anole: An open, autoregressive, native large multimodal mod-els for interleaved image-text generation. arXiv preprint arXiv:2407.06135 , 2024. 1, 2, 6 [11] Ethan Chern, Zhulin Hu, Steffi Chern, Siqi Kou, Jiadi Su, Yan Ma, Zhijie Deng, and Pengfei Liu. Thinking with generated images. arXiv preprint arXiv:2505.22525 , 2025. 2 [12] Yuntian Deng, Kiran Prasad, Roland Fernandez, Paul Smolen-sky, Vishrav Chaudhary, and Stuart Shieber. Implicit chain of thought reasoning via knowledge distillation. arXiv preprint arXiv:2311.01460 , 2023. 3 [13] Yuntian Deng, Yejin Choi, and Stuart Shieber. From explicit cot to implicit cot: Learning to internalize cot step by step. 
+
+arXiv preprint arXiv:2405.14838 , 2024. 3 [14] Irving Fang, Juexiao Zhang, Shengbang Tong, and Chen Feng. From intention to execution: Probing the generalization boundaries of vision-language-action models. arXiv preprint arXiv:2506.09930 , 2025. 2 [15] Martha J Farah. Psychophysical evidence for a shared repre-sentational medium for mental images and percepts. Journal of Experimental Psychology: General , 114(1):91, 1985. 1 [16] Guhao Feng, Bohang Zhang, Yuntian Gu, Haotian Ye, Di He, and Liwei Wang. Towards revealing the mystery behind chain of thought: a theoretical perspective. Advances in Neural Information Processing Systems , 36:70757–70798, 2023. 2 [17] Xingyu Fu, Yushi Hu, Bangzheng Li, Yu Feng, Haoyu Wang, Xudong Lin, Dan Roth, Noah A Smith, Wei-Chiu Ma, and Ranjay Krishna. Blink: Multimodal large language mod-els can see but not perceive. In European Conference on Computer Vision , pages 148–166. Springer, 2024. 5 [18] Timin Gao, Peixian Chen, Mengdan Zhang, Chaoyou Fu, Yunhang Shen, Yan Zhang, Shengchuan Zhang, Xiawu Zheng, Xing Sun, Liujuan Cao, et al. Cantor: Inspiring multimodal chain-of-thought of mllm. In Proceedings of the 32nd ACM International Conference on Multimedia , pages 9096–9105, 2024. 2 [19] Jonas Geiping, Sean McLeish, Neel Jain, John Kirchenbauer, Siddharth Singh, Brian R Bartoldson, Bhavya Kailkhura, Ab-hinav Bhatele, and Tom Goldstein. Scaling up test-time com-pute with latent reasoning: A recurrent depth approach. arXiv preprint arXiv:2502.05171 , 2025. 3 [20] Sachin Goyal, Ziwei Ji, Ankit Singh Rawat, Aditya Krishna Menon, Sanjiv Kumar, and Vaishnavh Nagarajan. Think be-fore you speak: Training language models with pause tokens. 
+
+arXiv preprint arXiv:2310.02226 , 2023. 3 [21] Shibo Hao, Sainbayar Sukhbaatar, DiJia Su, Xian Li, Zhiting Hu, Jason Weston, and Yuandong Tian. Training large lan-guage models to reason in a continuous latent space. arXiv preprint arXiv:2412.06769 , 2024. 3, 7 [22] Yushi Hu, Weijia Shi, Xingyu Fu, Dan Roth, Mari Ostendorf, Luke Zettlemoyer, Noah A Smith, and Ranjay Krishna. Visual sketchpad: Sketching as a visual chain of thought for multi-modal language models. arXiv preprint arXiv:2406.09403 ,2024. 2 [23] Stephen M Kosslyn. Image and brain: The resolution of the imagery debate . MIT press, 1996. 1 [24] Jason Lee, Jiafei Duan, Haoquan Fang, Yuquan Deng, Shuo Liu, Boyang Li, Bohan Fang, Jieyu Zhang, Yi Ru Wang, Sangho Lee, et al. Molmoact: Action reasoning models that can reason in space. arXiv preprint arXiv:2508.07917 , 2025. 2[25] Chengzu Li, Wenshan Wu, Huanyu Zhang, Yan Xia, Shaoguang Mao, Li Dong, Ivan Vuli´ c, and Furu Wei. Imag-ine while reasoning in space: Multimodal visualization-of-thought. arXiv preprint arXiv:2501.07542 , 2025. 3, 6, 15 [26] Ming Li, Jike Zhong, Shitian Zhao, Yuxiang Lai, and Kaipeng Zhang. Think or not think: A study of explicit thinking in 33518 rule-based visual reinforcement fine-tuning. arXiv preprint arXiv:2503.16188 , 2025. 7 [27] Yingzhe Peng, Gongrui Zhang, Miaosen Zhang, Zhiyuan You, Jie Liu, Qipeng Zhu, Kai Yang, Xingzhong Xu, Xin Geng, and Xu Yang. Lmm-r1: Empowering 3b lmms with strong reasoning abilities through two-stage rule-based rl. arXiv preprint arXiv:2503.07536 , 2025. 5 [28] Tan-Hanh Pham and Chris Ngo. Multimodal chain of contin-uous thought for latent-space reasoning in vision-language models. arXiv preprint arXiv:2508.12587 , 2025. 2 [29] Arijit Ray, Jiafei Duan, Reuben Tan, Dina Bashkirova, Rose Hendrix, Kiana Ehsani, Aniruddha Kembhavi, Bryan A Plum-mer, Ranjay Krishna, Kuo-Hao Zeng, et al. Sat: Spatial aptitude training for multimodal language models. arXiv preprint arXiv:2412.07755 , 2024. 6 [30] Yangjun Ruan, Neil Band, Chris J Maddison, and Tatsunori Hashimoto. Reasoning to learn from latent thoughts. arXiv preprint arXiv:2503.18866 , 2025. 3 [31] Gabriel Sarch, Snigdha Saha, Naitik Khandelwal, Ayush Jain, Michael J Tarr, Aviral Kumar, and Katerina Fragkiadaki. Grounded reinforcement learning for visual reasoning. arXiv preprint arXiv:2505.23678 , 2025. 2, 6 [32] Hao Shao, Shengju Qian, Han Xiao, Guanglu Song, Zhuofan Zong, Letian Wang, Yu Liu, and Hongsheng Li. Visual cot: Advancing multi-modal language models with a comprehen-sive dataset and benchmark for chain-of-thought reasoning, 2024. 2 [33] Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan Zhang, YK Li, Y Wu, et al. Deepseekmath: Pushing the limits of mathe-matical reasoning in open language models. arXiv preprint arXiv:2402.03300 , 2024. 5, 14 [34] Maohao Shen, Guangtao Zeng, Zhenting Qi, Zhang-Wei Hong, Zhenfang Chen, Wei Lu, Gregory Wornell, Subhro Das, David Cox, and Chuang Gan. Satori: Reinforcement learning with chain-of-action-thought enhances llm reasoning via autoregressive search. arXiv preprint arXiv:2502.02508 ,2025. 5 [35] Zhenyi Shen, Hanqi Yan, Linhai Zhang, Zhanghao Hu, Yali Du, and Yulan He. Codi: Compressing chain-of-thought into continuous space via self-distillation. arXiv preprint arXiv:2502.21074 , 2025. 3 [36] Guangming Sheng, Chi Zhang, Zilingfeng Ye, Xibin Wu, Wang Zhang, Ru Zhang, Yanghua Peng, Haibin Lin, and Chuan Wu. Hybridflow: A flexible and efficient rlhf frame-work. arXiv preprint arXiv: 2409.19256 , 2024. 14 [37] Roger N Shepard and Jacqueline Metzler. Mental rotation of three-dimensional objects. Science , 171(3972):701–703, 1971. 1 [38] Teng Shi, Weicong Qin, Weijie Yu, Xiao Zhang, Ming He, Jianping Fan, and Jun Xu. Bridging search and recom-mendation through latent cross reasoning. arXiv preprint arXiv:2508.04152 , 2025. 3 [39] DiJia Su, Hanlin Zhu, Yingchen Xu, Jiantao Jiao, Yuandong Tian, and Qinqing Zheng. Token assorted: Mixing latent and text tokens for improved language model reasoning. arXiv preprint arXiv:2502.03275 , 2025. 3 [40] Zhaochen Su, Linjie Li, Mingyang Song, Yunzhuo Hao, Zhengyuan Yang, Jun Zhang, Guanjie Chen, Jiawei Gu, Jun-tao Li, Xiaoye Qu, et al. Openthinkimg: Learning to think with images via visual tool reinforcement learning. arXiv preprint arXiv:2505.08617 , 2025. 2 [41] Wenhui Tan, Jiaze Li, Jianzhong Ju, Zhenbo Luo, Jian Luan, and Ruihua Song. Think silently, think fast: Dynamic la-tent compression of llm reasoning chains. arXiv preprint arXiv:2505.16552 , 2025. 3 [42] Jiakai Tang, Sunhao Dai, Teng Shi, Jun Xu, Xu Chen, Wen Chen, Jian Wu, and Yuning Jiang. Think before recommend: Unleashing the latent reasoning power for sequential recom-mendation. arXiv preprint arXiv:2503.22675 , 2025. 3 [43] Chameleon Team. Chameleon: Mixed-modal early-fusion foundation models. arXiv preprint arXiv:2405.09818 , 2024. 1[44] Chameleon Team. Chameleon: Mixed-modal early-fusion foundation models, 2025. 2 [45] Shengbang Tong, David Fan, Jiachen Zhu, Yunyang Xiong, Xinlei Chen, Koustuv Sinha, Michael Rabbat, Yann LeCun, Saining Xie, and Zhuang Liu. Metamorph: Multimodal under-standing and generation via instruction tuning. arXiv preprint arXiv:2412.14164 , 2024. 1 [46] Dianyi Wang, Wei Song, Yikun Wang, Siyuan Wang, Kaicheng Yu, Zhongyu Wei, and Jiaqi Wang. Autoregressive semantic visual reconstruction helps vlms understand better. 
+
+arXiv preprint arXiv:2506.09040 , 2025. 1, 2 [47] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, et al. Qwen2-vl: Enhancing vision-language model’s perception of the world at any resolution. arXiv preprint arXiv:2409.12191 , 2024. 1 [48] Xinyi Wang, Lucas Caccia, Oleksiy Ostapenko, Xingdi Yuan, William Yang Wang, and Alessandro Sordoni. Guiding lan-guage model reasoning with planning tokens. arXiv preprint arXiv:2310.05707 , 2023. 3 [49] Yaoting Wang, Shengqiong Wu, Yuecheng Zhang, Shuicheng Yan, Ziwei Liu, Jiebo Luo, and Hao Fei. Multimodal chain-of-thought reasoning: A comprehensive survey. arXiv preprint arXiv:2503.12605 , 2025. 2 [50] Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten Bosma, Brian Ichter, Fei Xia, Ed Chi, Quoc Le, and Denny Zhou. Chain-of-thought prompting elicits reasoning in large lan-guage models, 2023. 2 [51] Junfei Wu, Jian Guan, Kaituo Feng, Qiang Liu, Shu Wu, Liang Wang, Wei Wu, and Tieniu Tan. Reinforcing spatial reasoning in vision-language models with interwoven think-ing and visual drawing. arXiv preprint arXiv:2506.09965 ,2025. 2 [52] Qiucheng Wu, Handong Zhao, Michael Saxon, Trung Bui, William Yang Wang, Yang Zhang, and Shiyu Chang. Vsp: As-sessing the dual challenges of perception and reasoning in spa-tial planning tasks for vlms. arXiv preprint arXiv:2407.01863 ,2024. 5 [53] Zhihui Xie, Liyu Chen, Weichao Mao, Jingjing Xu, Lingpeng Kong, et al. Teaching language models to critique via rein-forcement learning. arXiv preprint arXiv:2502.03492 , 2025. 533519 [54] Yi Xu, Chengzu Li, Han Zhou, Xingchen Wan, Caiqi Zhang, Anna Korhonen, and Ivan Vuli´ c. Visual planning: Let’s think only with images. arXiv preprint arXiv:2505.11409 , 2025. 2 [55] Ling Yang, Ye Tian, Bowen Li, Xinchen Zhang, Ke Shen, Yunhai Tong, and Mengdi Wang. Mmada: Multimodal large diffusion language models. arXiv preprint arXiv:2505.15809 ,2025. 3 [56] Sohee Yang, Elena Gribovskaya, Nora Kassner, Mor Geva, and Sebastian Riedel. Do large language models latently per-form multi-hop reasoning? arXiv preprint arXiv:2402.16837 ,2024. 3 [57] Yuncong Yang, Jiageng Liu, Zheyuan Zhang, Siyuan Zhou, Reuben Tan, Jianwei Yang, Yilun Du, and Chuang Gan. Mind-journey: Test-time scaling with world models for spatial rea-soning. arXiv preprint arXiv:2507.12508 , 2025. 6 [58] Yuncong Yang, Han Yang, Jiachen Zhou, Peihao Chen, Hongxin Zhang, Yilun Du, and Chuang Gan. 3d-mem: 3d scene memory for embodied exploration and reasoning. In 
+
+Proceedings of the Computer Vision and Pattern Recognition Conference , pages 17294–17303, 2025. 2 [59] Zhuoyi Yang, Jiayan Teng, Wendi Zheng, Ming Ding, Shiyu Huang, Jiazheng Xu, Yuanming Yang, Wenyi Hong, Xiao-han Zhang, Guanyu Feng, et al. Cogvideox: Text-to-video diffusion models with an expert transformer. arXiv preprint arXiv:2408.06072 , 2024. 6 [60] Ping Yu, Jing Xu, Jason Weston, and Ilia Kulikov. Distilling system 2 into system 1. arXiv preprint arXiv:2407.06023 ,2024. 3 [61] Shuang Zeng, Xinyuan Chang, Mengwei Xie, Xinran Liu, Yi-fan Bai, Zheng Pan, Mu Xu, and Xing Wei. Futuresightdrive: Thinking visually with spatio-temporal cot for autonomous driving. arXiv preprint arXiv:2505.17685 , 2025. 2 [62] Yufei Zhan, Ziheng Wu, Yousong Zhu, Rongkun Xue, Ruipu Luo, Zhenghao Chen, Can Zhang, Yifan Li, Zhentao He, Zheming Yang, et al. Gthinker: Towards general multi-modal reasoning via cue-guided rethinking. arXiv preprint arXiv:2506.01078 , 2025. 2 [63] Wenyao Zhang, Hongsi Liu, Zekun Qi, Yunnan Wang, Xin-qiang Yu, Jiazhao Zhang, Runpei Dong, Jiawei He, Fan Lu, He Wang, et al. Dreamvla: a vision-language-action model dreamed with comprehensive world knowledge. arXiv preprint arXiv:2507.04447 , 2025. 2 [64] Xuan Zhang, Chao Du, Tianyu Pang, Qian Liu, Wei Gao, and Min Lin. Chain of preference optimization: Improving chain-of-thought reasoning in llms. Advances in Neural Information Processing Systems , 37:333–356, 2024. 2 [65] Yizhen Zhang, Yang Ding, Shuoshuo Zhang, Xinchen Zhang, Haoling Li, Zhong-zhi Li, Peijie Wang, Jie Wu, Lei Ji, Yelong Shen, et al. Perl: Permutation-enhanced reinforcement learn-ing for interleaved vision-language reasoning. arXiv preprint arXiv:2506.14907 , 2025. 2 [66] Zhuosheng Zhang, Aston Zhang, Mu Li, Hai Zhao, George Karypis, and Alex Smola. Multimodal chain-of-thought rea-soning in language models. arXiv preprint arXiv:2302.00923 ,2023. 2 [67] Zhuosheng Zhang, Aston Zhang, Mu Li, Hai Zhao, George Karypis, and Alex Smola. Multimodal chain-of-thought rea-soning in language models, 2024. 2 [68] Qingqing Zhao, Yao Lu, Moo Jin Kim, Zipeng Fu, Zhuoyang Zhang, Yecheng Wu, Zhaoshuo Li, Qianli Ma, Song Han, Chelsea Finn, et al. Cot-vla: Visual chain-of-thought reason-ing for vision-language-action models. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 1702–1713, 2025. 2 [69] Ziwei Zheng, Michael Yang, Jack Hong, Chenxiao Zhao, Guohai Xu, Le Yang, Chao Shen, and Xing Yu. Deepeyes: In-centivizing" thinking with images" via reinforcement learning. 
+
+arXiv preprint arXiv:2505.14362 , 2025. 2 [70] Qiji Zhou, Ruochen Zhou, Zike Hu, Panzhong Lu, Siyang Gao, and Yue Zhang. Image-of-thought prompting for visual reasoning refinement in multimodal large language models. 
+
+arXiv preprint arXiv:2405.13872 , 2024. 2 [71] Rui-Jie Zhu, Tianhao Peng, Tianhao Cheng, Xingwei Qu, Jinfa Huang, Dawei Zhu, Hao Wang, Kaiwen Xue, Xuanliang Zhang, Yong Shan, et al. A survey on latent reasoning. arXiv preprint arXiv:2507.06203 , 2025. 3 33520

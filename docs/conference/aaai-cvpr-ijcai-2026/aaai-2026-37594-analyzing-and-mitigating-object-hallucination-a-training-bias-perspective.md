@@ -1,6 +1,6 @@
 ---
 title: "Analyzing and Mitigating Object Hallucination: A Training Bias Perspective"
-title_zh: 分析与缓解目标幻觉：训练偏差视角
+title_zh: 分析与缓解对象幻觉：训练偏差视角
 authors: "Yifan Li, Kun Zhou, Xin Zhao, Lei Fang, Jirong Wen"
 date: 2026
 publication_date: 2026
@@ -10,14 +10,14 @@ publication_date_kind: unknown
 pdf: "https://ojs.aaai.org/index.php/AAAI/article/download/37594/41556"
 tags: ["query:mllm-percept"]
 score: 9.0
-evidence: 训练偏差与反事实基准解释目标幻觉
-tldr: 针对大型视觉语言模型仍频繁产生与图像不符的目标幻觉问题，本文从训练数据角度系统考察其成因。作者构建POPEv2反事实基准，对训练图像中的目标进行掩蔽，并评估模型在已见图像反事实版本上的表现。结果发现模型存在训练偏差，对训练中见过的图像反而更容易幻觉，且未能充分利用训练数据。该工作揭示了训练分布偏差是幻觉的重要来源，并为分析和缓解幻觉提供了新基准。
+evidence: 训练偏差与训练-测试分布不匹配导致LVLM对象幻觉
+tldr: 大型视觉语言模型虽在多模态能力上进步显著，仍会生成与视觉输入不一致的幻觉内容。论文从训练数据视角系统研究该问题，构建POPEv2基准，用掩码对象后的反事实图像评估模型在训练见过图像上的表现。结果显示模型存在训练偏差，未能充分利用训练数据，在反事实图像上更容易产生对象幻觉。该工作揭示了训练分布与测试分布不匹配对视觉感知失败的影响，并为缓解幻觉提供数据视角的分析基础。
 source: AAAI-2026-Accepted
 selection_source: conference_retrieval
-motivation: 大型视觉语言模型即使扩大训练数据仍会出现目标幻觉，但训练数据本身如何导致幻觉尚缺乏系统分析。
-method: 构建POPEv2反事实基准，对训练图像中的目标进行掩蔽，并评估模型在已见图像反事实版本上的幻觉表现。
-result: 实验发现模型存在训练偏差，对训练中见过的图像反而更容易产生幻觉，且未充分利用训练数据。
-conclusion: 揭示训练分布偏差是目标幻觉的重要来源，并为幻觉分析提供了新基准。
+motivation: LVLM仍会产生与图像不一致的幻觉，需从训练数据角度理解其成因。
+method: 构建POPEv2反事实图像基准，掩码训练图像中的对象以系统评估训练偏差。
+result: 发现模型在训练见过的反事实图像上幻觉更频繁，表明其未充分利用训练数据。
+conclusion: 揭示训练偏差与分布不匹配对幻觉的影响，为数据侧缓解提供依据。
 ---
 
 ## Abstract
@@ -28,10 +28,10 @@ As scaling up training data has significantly improved the general multimodal ca
 ## 论文详细总结（自动生成）
 
 ### 1. 检索相关性
-训练偏差与反事实基准解释目标幻觉。
+训练偏差与训练-测试分布不匹配导致LVLM对象幻觉。
 
 ### 2. 核心内容
-针对大型视觉语言模型仍频繁产生与图像不符的目标幻觉问题，本文从训练数据角度系统考察其成因。作者构建POPEv2反事实基准，对训练图像中的目标进行掩蔽，并评估模型在已见图像反事实版本上的表现。结果发现模型存在训练偏差，对训练中见过的图像反而更容易幻觉，且未能充分利用训练数据。该工作揭示了训练分布偏差是幻觉的重要来源，并为分析和缓解幻觉提供了新基准。
+大型视觉语言模型虽在多模态能力上进步显著，仍会生成与视觉输入不一致的幻觉内容。论文从训练数据视角系统研究该问题，构建POPEv2基准，用掩码对象后的反事实图像评估模型在训练见过图像上的表现。结果显示模型存在训练偏差，未能充分利用训练数据，在反事实图像上更容易产生对象幻觉。该工作揭示了训练分布与测试分布不匹配对视觉感知失败的影响，并为缓解幻觉提供数据视角的分析基础。
 
 ### 3. 对应检索需求
 inductive bias of vision encoders and train-test distribution mismatch causing visual perception failures and hallucination。

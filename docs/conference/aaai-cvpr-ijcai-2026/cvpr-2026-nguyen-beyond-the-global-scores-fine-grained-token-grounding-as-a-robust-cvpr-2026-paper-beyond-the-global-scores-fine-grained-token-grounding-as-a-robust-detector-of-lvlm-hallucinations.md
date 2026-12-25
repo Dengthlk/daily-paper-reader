@@ -1,6 +1,6 @@
 ---
 title: "Beyond the Global Scores: Fine-Grained Token Grounding as a Robust Detector of LVLM Hallucinations"
-title_zh: 超越全局分数：细粒度Token定位作为LVLM幻觉的稳健检测器
+title_zh: 超越全局打分：以细粒度token grounding 作为LVLM幻觉的鲁棒检测器
 authors: "Nguyen, Tuan Dung, Ho, Minh Khoi, Chen, Qi, Xie, Yutong, Nguyen, Cam-Tu, Nguyen, Minh Khoi, Nguyen, Dang Huy Pham, van den Hengel, Anton, Verjans, Johan, Le Nguyen, Phi, Phan, Vu Minh Hieu"
 date: 2026
 publication_date: 2026
@@ -10,15 +10,15 @@ publication_date_kind: unknown
 pdf: "https://openaccess.thecvf.com/content/CVPR2026/papers/Nguyen_Beyond_the_Global_Scores_Fine-Grained_Token_Grounding_as_a_Robust_CVPR_2026_paper.pdf"
 tags: ["query:mllm-percept"]
 score: 8.0
-evidence: 基于图像块级定位的细粒度Token grounding检测幻觉
-tldr: 现有LVLM幻觉检测依赖整图级别的全局相关性分数，而幻觉Token可能在多个局部区域呈弱相关并被聚合为虚高分数。本文指出忠实物体Token应强定位于特定图像区域，据此提出图像块级的细粒度Token定位检测框架。实验表明该方法比全局指标更稳健地识别幻觉，为细粒度视觉感知缺陷诊断提供了新工具。
+evidence: 基于图像块的细粒度token grounding揭示会绕过全局幻觉检测器的分散弱相关
+tldr: 现有LVLM幻觉检测方法多依赖整图层面的粗粒度相关性度量，但幻觉token可能在多个局部区域呈现微弱而分散的相关性，聚合后得到虚高的整体相关度从而逃过检测。作者提出一个关键观察：忠实的物体token必须在某一具体图像区域中被强 grounding，并据此设计了patch级细粒度token grounding幻觉检测框架。实验表明该框架比全局打分方法更稳健地识别幻觉token。该工作为细粒度视觉 grounding 与幻觉检测的关联提供了新证据。
 source: CVPR-2026-Accepted
 selection_source: conference_retrieval
 figures_json: "[{\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-001.webp\", \"caption\": \"\", \"page\": 2, \"index\": 1, \"width\": 706, \"height\": 532}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-002.webp\", \"caption\": \"\", \"page\": 2, \"index\": 2, \"width\": 710, \"height\": 532}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-003.webp\", \"caption\": \"\", \"page\": 2, \"index\": 3, \"width\": 640, \"height\": 479}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-004.webp\", \"caption\": \"\", \"page\": 2, \"index\": 4, \"width\": 500, \"height\": 500}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-005.webp\", \"caption\": \"\", \"page\": 2, \"index\": 5, \"width\": 500, \"height\": 500}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-006.webp\", \"caption\": \"\", \"page\": 3, \"index\": 6, \"width\": 707, \"height\": 533}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-007.webp\", \"caption\": \"\", \"page\": 3, \"index\": 7, \"width\": 670, \"height\": 532}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-008.webp\", \"caption\": \"\", \"page\": 3, \"index\": 8, \"width\": 660, \"height\": 530}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-009.webp\", \"caption\": \"\", \"page\": 3, \"index\": 9, \"width\": 512, \"height\": 512}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-010.webp\", \"caption\": \"\", \"page\": 3, \"index\": 10, \"width\": 527, \"height\": 457}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-011.webp\", \"caption\": \"\", \"page\": 3, \"index\": 11, \"width\": 712, \"height\": 531}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-012.webp\", \"caption\": \"\", \"page\": 3, \"index\": 12, \"width\": 711, \"height\": 532}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-013.webp\", \"caption\": \"\", \"page\": 3, \"index\": 13, \"width\": 639, \"height\": 479}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-014.webp\", \"caption\": \"\", \"page\": 4, \"index\": 14, \"width\": 512, \"height\": 389}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-015.webp\", \"caption\": \"\", \"page\": 4, \"index\": 15, \"width\": 512, \"height\": 389}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-016.webp\", \"caption\": \"\", \"page\": 4, \"index\": 16, \"width\": 512, \"height\": 389}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-017.webp\", \"caption\": \"\", \"page\": 4, \"index\": 17, \"width\": 643, \"height\": 636}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-018.webp\", \"caption\": \"\", \"page\": 4, \"index\": 18, \"width\": 623, \"height\": 613}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-019.webp\", \"caption\": \"\", \"page\": 4, \"index\": 19, \"width\": 656, \"height\": 642}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-020.webp\", \"caption\": \"\", \"page\": 4, \"index\": 20, \"width\": 656, \"height\": 650}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-021.webp\", \"caption\": \"\", \"page\": 4, \"index\": 21, \"width\": 677, \"height\": 650}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-022.webp\", \"caption\": \"\", \"page\": 4, \"index\": 22, \"width\": 677, \"height\": 673}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-023.webp\", \"caption\": \"\", \"page\": 4, \"index\": 23, \"width\": 677, \"height\": 667}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-024.webp\", \"caption\": \"\", \"page\": 4, \"index\": 24, \"width\": 683, \"height\": 666}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-025.webp\", \"caption\": \"\", \"page\": 4, \"index\": 25, \"width\": 422, \"height\": 328}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-026.webp\", \"caption\": \"\", \"page\": 4, \"index\": 26, \"width\": 438, \"height\": 351}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-027.webp\", \"caption\": \"\", \"page\": 4, \"index\": 27, \"width\": 439, \"height\": 336}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-028.webp\", \"caption\": \"\", \"page\": 4, \"index\": 28, \"width\": 441, \"height\": 329}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-029.webp\", \"caption\": \"\", \"page\": 4, \"index\": 29, \"width\": 509, \"height\": 548}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-030.webp\", \"caption\": \"\", \"page\": 4, \"index\": 30, \"width\": 538, \"height\": 456}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-031.webp\", \"caption\": \"\", \"page\": 4, \"index\": 31, \"width\": 551, \"height\": 222}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-032.webp\", \"caption\": \"\", \"page\": 4, \"index\": 32, \"width\": 608, \"height\": 604}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-033.webp\", \"caption\": \"\", \"page\": 4, \"index\": 33, \"width\": 608, \"height\": 612}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-034.webp\", \"caption\": \"\", \"page\": 4, \"index\": 34, \"width\": 614, \"height\": 610}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-035.webp\", \"caption\": \"\", \"page\": 4, \"index\": 35, \"width\": 608, \"height\": 616}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-036.webp\", \"caption\": \"\", \"page\": 4, \"index\": 36, \"width\": 612, \"height\": 610}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-037.webp\", \"caption\": \"\", \"page\": 4, \"index\": 37, \"width\": 608, \"height\": 606}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-038.webp\", \"caption\": \"\", \"page\": 4, \"index\": 38, \"width\": 516, \"height\": 640}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-039.webp\", \"caption\": \"\", \"page\": 7, \"index\": 39, \"width\": 618, \"height\": 620}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-040.webp\", \"caption\": \"\", \"page\": 7, \"index\": 40, \"width\": 614, \"height\": 614}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-041.webp\", \"caption\": \"\", \"page\": 7, \"index\": 41, \"width\": 612, \"height\": 616}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-042.webp\", \"caption\": \"\", \"page\": 7, \"index\": 42, \"width\": 616, \"height\": 612}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-043.webp\", \"caption\": \"\", \"page\": 7, \"index\": 43, \"width\": 614, \"height\": 614}, {\"url\": \"assets/figures/cvpr-2026-accepted/cvpr-2026-nguyen-beyond-the-global-scores-fine-grained-token-grounding-as-a-robust-cvpr-2026-paper/fig-044.webp\", \"caption\": \"\", \"page\": 7, \"index\": 44, \"width\": 602, \"height\": 612}]"
-motivation: 全局相关性分数会掩盖分散的弱相关幻觉Token，导致现有检测方法失效。
-method: 提出图像块级细粒度Token定位框架，检验物体Token是否强定位于特定区域。
-result: 在幻觉检测任务上，块级定位方法显著优于依赖全局分数的检测基线。
-conclusion: 揭示细粒度区域定位是诊断LVLM幻觉的关键信号。
+motivation: 现有幻觉检测依赖整图级粗粒度相关性度量，幻觉token在多个局部区域呈分散弱相关从而逃过检测。
+method: 基于忠实物体token必须强 grounding 于具体图像区域的观察，提出patch级细粒度token grounding幻觉检测框架。
+result: 实验显示该框架相比全局相关性打分方法能更稳健地识别LVLM的幻觉token。
+conclusion: 表明细粒度局部grounding是提升多模态幻觉检测可靠性的关键信号。
 ---
 
 ## Abstract
@@ -30,108 +30,105 @@ Large vision-language models (LVLMs) achieve strong performance on visual reason
 
 ## 1. 核心问题与整体含义
 
-- **研究背景**：大型视觉语言模型（LVLM）在图像描述、视觉问答等任务上表现强，但仍容易产生**物体幻觉**，即描述图像中不存在的物体或属性。此类错误在机器人、医疗等高风险场景中危害较大。
-- **现有方法的核心局限**：主流幻觉检测方法采用**整图级/全局统计**，例如汇总所有图像块注意力、分析前序 token 注意力、输出概率或使用外部模型计算嵌入相似度。它们衡量的是“文本 token 与整张图的相关性”，而非“是否定位于某个具体图像区域”。
-- **论文的关键观察**：幻觉 token 可能在许多局部区域呈现**弱但分散**的相关性；这些信号被全局聚合后可能形成虚高的整体相关性，从而绕过现有检测器。相反，一个真实存在的物体 token 应当与图像中某个**具体区域**强对齐。
-- **整体含义**：论文主张将幻觉检测从“全局相关性分数”推进到**图像块级、token 级的细粒度视觉定位分析**，并据此构建轻量、可解释的检测器。
+- **研究背景**：LVLM（如 LLaVA、Qwen-VL、InternVL 等）在视觉问答、图像描述等任务上表现强，但仍易产生**对象幻觉**，即描述图像中不存在的对象或属性，影响机器人与医疗等高风险场景的可信度。
+- **核心问题**：现有 token 级幻觉检测多采用**整图级/全局统计**，例如汇总所有图像 patch 的注意力、使用输出概率或外部嵌入相似度。作者指出，这种粗粒度方法存在根本缺陷：幻觉 token 可能在许多局部区域呈现**微弱但分散的相关性**，全局聚合后形成“虚高”的整体相关性，从而逃过检测；注意力 sink 等噪声也会干扰全局打分。
+- **核心观察**：一个忠实的对象 token 必须**强 grounding 于某个具体图像区域**；因此检测应超越整图统计，考察 token 与单个 patch 的细粒度对齐。
+- **整体含义**：论文将幻觉检测从“全局相关性打分”推进到“patch 级结构分析”，通过注意力空间分布与跨模态语义对齐两类内部信号，构建轻量、可解释的 token 级检测器。
 
-## 2. 方法论：核心思想与关键技术
+## 2. 方法论
 
-- **核心思想**：通过分析 LVLM 内部各层中文本 token 对图像 patch 的注意力空间结构，以及文本隐藏表示与 patch 表示的语义对齐程度，判断该 token 是否被视觉证据充分 grounding。
-- **两个核心指标**：
-  - **Attention Dispersion Score, ADS（注意力分散分数）**：
-    - 对每个生成 token、每一层，先将各注意力头在图像 patch 上的注意力图取平均。
-    - 保留 top-x% 的高响应 patch（论文经验设置 \(x=10\)）。
-    - 对保留 patch 做 **8-连通域分组**，并抑制面积小于阈值 \(\tau_{\text{ADS}}\) 的孤立小块，以过滤 attention sink/噪声。
-    - 计算有效前景连通域所捕获的注意力质量 \(m_t^{(n)}\)，并对背景 patch 的残余注意力重归一化后计算归一化 Shannon 熵 \(\hat H_t^{(n)}\)。
-    - 最终：
-      \[
-      ADS_t^{(n)}=(1-m_t^{(n)})\cdot \hat H_t^{(n)}
-      \]
-    - 直观含义：**低 ADS** 表示注意力集中在紧凑、连贯的前景区域，更像真实物体；**高 ADS** 表示注意力分散、背景噪声大，更像幻觉。
-  - **Cross-modal Grounding Consistency, CGC（跨模态定位一致性）**：
-    - 在每一层计算文本 token 隐藏表示与各图像 patch 表示的余弦相似度。
-    - 对每个 token 的 patch 相似度图取 top-k patch 的平均相似度，作为该层的 grounding 分数 \(C_t^{(n)}\)。
-    - 直观含义：真实 token 应在对应物体区域出现**局部相似度峰值**；幻觉 token 则与所有区域都缺乏强语义对齐。
-- **检测器构建**：
-  - 对每个 token，将各层的 ADS 与 CGC 分别组成向量，并拼接为 \(2L\) 维特征：
-    \[
-    f_t=[ADS_t \| C_t]
-    \]
-  - 使用轻量监督分类器判断 token 为“真实物体”或“幻觉物体”。
-  - 论文评估了 **XGBoost、Random Forest、MLP** 三类分类器，并进行超参数调优。
-- **方法特点**：不依赖外部视觉定位模型，主要利用 LVLM 内部注意力和隐藏表示；特征具有可解释性；通过连通域和 attention sink 抑制增强对全局聚合误判的鲁棒性。
+### 2.1 核心思想
+- 对每个生成的对象 token，跨 Transformer 层提取两类 patch 级特征：
+  1. **注意力是否聚焦于局部区域**；
+  2. **token 隐藏表示是否与某些视觉 patch 语义对齐**。
+- 真实 token 应表现为“紧凑、局部化注意力 + 高局部语义相似度”；幻觉 token 则表现为“分散注意力 + 弱/无局部语义对齐”。
+
+### 2.2 关键技术一：Attention Dispersion Score（ADS）
+- 对 token \(t\) 在层 \(n\)，先对多头注意力取平均，得到 patch 级注意力图 \(\bar A_t^{(n)}\)。
+- 保留注意力最高的 top-\(x\%\) patch（经验值 \(x=10\)）作为前景候选。
+- 对保留 patch 做 **8-连通分量**分组，并抑制面积小于阈值 \(\tau_{\text{ADS}}\) 的孤立小 blob，以过滤注意力 sink 等噪声。
+- 计算两个信号：
+  - **前景质量** \(m_t^{(n)}\)：有效连通分量捕获的注意力总量；
+  - **背景熵** \(\hat H_t^{(n)}\)：对前景之外的残差注意力重新归一化后计算归一化 Shannon 熵。
+- 最终：
+  \[
+  \text{ADS}_t^{(n)}=(1-m_t^{(n)})\cdot \hat H_t^{(n)}
+  \]
+- 低 ADS 表示注意力集中在连贯前景且背景安静；高 ADS 表示注意力分散、残余噪声大，更可能是幻觉。
+
+### 2.3 关键技术二：Cross-modal Grounding Consistency（CGC）
+- 在层 \(n\)，计算 token 隐藏向量 \(h_t^{(n)}\) 与每个视觉 patch 向量 \(v_p^{(n)}\) 的余弦相似度。
+- 取相似度最高的 top-\(k\) patch，平均得到 token 的局部 grounding 分数：
+  \[
+  C_t^{(n)}=\frac{1}{k}\sum_{p\in T_t^{(n)}} S_{t,p}^{(n)}
+  \]
+- 真实 token 通常在相关区域出现尖锐相似度峰值；幻觉 token 对所有 patch 的相似度都弱或分散。
+
+### 2.4 检测器
+- 对每个 token，拼接所有层的 ADS 与 CGC：
+  \[
+  f_t=[\text{ADS}_t \,\|\, C_t]\in \mathbb{R}^{2L}
+  \]
+- 使用轻量监督分类器（XGBoost、Random Forest、MLP）判断 token 是 grounded 还是 hallucinated。
+- 方法不依赖外部视觉模型，直接利用 LVLM 内部注意力和隐藏表示，具有可解释性。
 
 ## 3. 实验设计
 
-- **数据集与场景**：
-  - **MS COCO 2014 图像描述**：从验证集随机选取 4000 张图像，按 90/10 划分训练/测试；LVLM 使用固定提示 “Describe this image.”，默认贪心解码。
-  - **POPE 基准**：采用 Yes/No 问答格式；将 LVLM 正确回答视为真实样本，错误回答视为幻觉样本。ADS 使用 “Yes” token，CGC 使用问题中提到的物体 token。
-- **标签构造**：
-  - COCO 上使用 CHAIR 并结合 **GPT-4o** 进行 token/物体短语级标注；提供图像、COCO 人工描述和真实物体列表以辅助事实 grounding。
-  - 非视觉 token（如功能词）不参与训练和推理。
-  - POPE 中类别极不平衡：约 3339 个真实样本、217 个幻觉样本，幻觉类约 6.1%。
-- **评估模型**：LLaVA-1.5-7B、Qwen2.5-VL-7B、InternVL-2.5-8B；POPE 实验主要在 LLaVA-1.5-7B 上进行。
+- **数据集/场景**：
+  - **MS COCO 2014 验证集子集**：随机选取 4000 张图像，90/10 训练/测试划分；prompt 为 “Describe this image”，贪婪解码；使用 GPT-4o 结合图像、COCO 人工描述和真值对象列表进行 token 级真/幻觉标注，排除非视觉功能词。
+  - **POPE**：Yes/No 问答格式；正确回答视为真实样本，错误回答视为幻觉；用 “Yes” token 计算 ADS，用问题中提及的对象 token 计算 CGC；类别高度不平衡（3339 真 vs. 217 幻觉，约 6.1%），报告 5 折验证后的幻觉类 F1 和 AUC。
+- **模型**：LLaVA-1.5-7B、Qwen2.5-VL-7B、InternVL-2.5-8B。
 - **对比基线**：HalLoc、MetaToken（LR/GB）、SVAR、DHCP、ProjectAway。
-- **评价指标**：COCO 上报告 Precision、Recall、F1、AUC；POPE 因类别不平衡主要报告幻觉类 F1 和 AUC，并进行 5 折验证。
-- **消融与机制分析**：
-  - 分别评估 ADS、CGC 及二者组合的检测效果。
-  - 分析不同层上真实 token 与幻觉 token 的注意力熵和 patch 相似度差异。
-  - 提供注意力图/相似度图定性可视化，以及单指标线性分类器结果。
+- **评价指标**：Precision、Recall、F1、AUC；POPE 因类别不平衡主要报告 F1 和 AUC。
+- **消融**：分别使用 ADS、CGC 及二者组合，在三个 LVLM 上比较 AUC/F1；另用 ADS、CGC 单独训练线性分类器验证各自判别力。
+- **分析性实验**：跨层注意力熵和 patch 相似度的真/幻觉分布，附 p 值；可视化真实与幻觉 token 的注意力图和相似度热图。
 
 ## 4. 资源与算力
 
-- 论文正文与所给文本中**未明确报告 GPU 型号、数量、训练时长、显存占用或能耗**。
-- 仅提到研究受 Hanoi University of Science and Technology 基金资助；实现细节称在补充材料中，但所给文本未包含具体算力信息。
-- 因此无法从本文判断其实际计算成本，只能推断分类器本身较轻盈，但特征提取需要对多个 LVLM 层进行注意力与隐藏表示分析。
+- 论文正文**未明确说明**使用的 GPU 型号、数量、训练时长或总计算开销；只提到对机器学习和骨干 LVLM 做了超参数调优，并声明代码可用。
+- 因此无法从给定文本判断其实际算力消耗与训练成本；这属于报告不充分之处。
 
 ## 5. 实验数量与充分性
 
-- **实验规模概览**：
-  - 主实验覆盖 **2 个任务/数据集**：MS COCO 图像描述和 POPE。
-  - COCO 上覆盖 **3 个 LVLM 骨干**，对比 HalLoc、MetaToken、SVAR、DHCP、ProjectAway 等基线，并测试 XGB、MLP、RF 三种检测器。
-  - POPE 上对 LLaVA-1.5-7B 与多个基线比较。
-  - 消融实验覆盖 **3 个模型 × ADS/CGC/组合** 三类特征设置。
-  - 另有 ADS 单指标线性分类器、CGC 单指标线性分类器、逐层统计分析和定性可视化。
-  - 总体可视为十余组核心实验与分析。
-- **充分性评价**：
-  - **较充分之处**：跨多个主流 LVLM、跨两个任务格式、包含强基线、消融验证两个指标的互补性、提供层级机制分析，整体实验链条较完整。
-  - **仍需加强之处**：
-    - POPE 仅在一个模型上验证，跨模型鲁棒性证据不足。
-    - COCO 仅使用 4000 张图像和固定提示，未报告多随机种子方差或多次划分稳定性。
-    - 标签依赖 CHAIR + GPT-4o，缺少人工标注一致性或噪声分析。
-    - 未系统分析 top-x%、连通域阈值、top-k 等超参数敏感性。
-    - 基线复现与调参细节在正文中不充分，公平性只能部分确认。
-- **公平性**：实验在同一数据划分、同一骨干模型和同一标签体系下比较，且作者称对 ML 模型和 LVLM 进行超参数调优；但基线实现细节、计算预算是否对齐、不同方法 token 对齐方式是否完全一致，文中信息不足以完全判断。
+- **实验组数**：
+  - 主实验表 2：3 个 LVLM × 6 类方法（含本文 3 种分类器）的 token 级检测对比；
+  - POPE 表 3：LLaVA-1.5-7B 上与 5 个基线对比；
+  - 消融表 4：3 个模型 × ADS/CGC/组合；
+  - 表 1 和图 7：ADS、CGC 单独线性分类器在 3 个模型上的验证；
+  - 图 5、图 8：跨层真/幻觉特征分布与显著性分析；
+  - 图 4、图 9：注意力与相似度可视化案例。
+- **充分性判断**：
+  - **较充分之处**：覆盖 3 个代表性 LVLM、2 类任务（开放描述与 Yes/No）、多种基线和互补性消融，且报告了 AUC/F1/PR/RC，整体实验链条较完整。
+  - **仍需谨慎之处**：数据集主要限于 MS COCO 子集与 POPE；模型规模集中在 7B–8B；POPE 幻觉类样本极少，F1 绝对值仅 0.41，说明极不平衡场景下仍具挑战；未系统报告跨域、长文本、属性/关系幻觉、黑盒模型、计算延迟和超参数敏感性。基线调参公平性细节主要在补充材料，正文难以完全核验。
 
 ## 6. 主要结论与发现
 
-- **幻觉 token 的两个特征签名**：
-  - 注意力呈**扩散、非局部化**模式，跨多个无关区域分散；真实 token 则表现为紧凑、聚焦的注意力。
-  - 与任何图像区域的语义对齐都较弱；真实 token 在对应区域具有更明显的局部相似度峰值。
-- **层级规律**：早期和中间层对真实/幻觉 token 的区分最明显；更深层由于语言先验增强，差异缩小。
-- **检测性能**：组合 ADS 与 CGC 的检测器在多个 LVLM 上达到约 0.8–0.9 的 F1/AUC，最高约 90% token 级检测准确率；在 COCO 上持续优于所列基线，在 POPE 上也优于基线。
-- **指标互补性**：ADS 捕捉注意力空间结构，CGC 捕捉语义对齐；二者结合比单指标提升约 3–6%，说明单独一个信号无法覆盖所有失败模式。
-- **机制解释**：作者认为幻觉主要源于模型对**语言先验的过度依赖**，而非视觉编码器完全缺失视觉信息；这一解释与深层语言先验主导、幻觉 token 低局部对齐的现象一致，但仍属于基于观测的推断。
+- 幻觉 token 具有两个稳定特征：
+  1. **注意力分散**：在多个不相关 patch 上弥散分布，ADS 高；真实 token 注意力紧凑、局部化，ADS 低。
+  2. **跨模态 grounding 弱**：与任何视觉区域都缺乏强语义对齐，CGC 低；真实 token 在对应区域出现高相似度峰值。
+- 这些差异在**早层和中层**最明显，深层因语言先验增强而减弱；中层平均有助于跨模型稳定分离。
+- ADS 与 CGC **互补**：单独使用已有较好效果，组合后带来约 3–6% 的提升；可覆盖“注意力集中但语义不对齐”或“注意力分散但偶然匹配”的不同失败模式。
+- 检测器在 MS COCO 图像描述任务上达到约 0.8–0.9 的 F1，最高约 0.90 F1、0.94 AUC，优于 HalLoc、MetaToken、SVAR、DHCP、ProjectAway 等基线；在 POPE 上 F1=0.41、AUC=0.75，优于第二名基线。
+- 作者据此认为，许多幻觉主要源于**对语言先验的过度依赖**，而非视觉编码器完全失效；细粒度局部 grounding 是更稳健的检测信号。
 
 ## 7. 优点
 
-- **问题洞察清晰**：明确指出全局聚合会掩盖分散的弱相关信号，抓住“真实物体应定位于具体区域”这一关键判据。
-- **方法可解释且轻量**：ADS 和 CGC 均有直观物理含义；检测器为传统轻量分类器，不需要训练大型检测网络。
-- **针对 attention sink 设计**：通过 top-x% 保留、8-连通域分组和小块抑制，降低噪声区域对全局统计的干扰。
-- **跨模型与跨任务验证**：在 LLaVA、Qwen、InternVL 三类 LVLM 上验证，并覆盖图像描述与 POPE Yes/No 两种输出形式。
-- **消融较有说服力**：ADS、CGC 单独与组合结果清楚展示互补性。
-- **机制分析较丰富**：逐层注意力熵、逐层相似度、定性地展示真实与幻觉 token 的空间模式差异。
+- **视角新颖**：明确指出全局统计会被“分散弱相关”欺骗，将幻觉检测转化为 patch 级结构分析。
+- **指标可解释**：ADS 直接刻画注意力空间紧凑性，CGC 直接刻画 token-patch 语义对齐，均具有明确物理含义。
+- **抗注意力 sink 设计**：通过 top-\(x\)% 保留、连通分量分组和小 blob 抑制，降低噪声区域对检测的干扰。
+- **轻量且通用**：仅需 LVLM 内部注意力和隐藏层特征，分类器为 XGB/RF/MLP，不依赖大型外部模型。
+- **实验较扎实**：跨三个 LVLM、两个任务、多个基线和消融，验证了指标互补性与跨模型一致性。
+- **可视化与统计并重**：既有跨层定量分布和 p 值，也有真实/幻觉 token 的注意力与相似度热图，解释性较强。
 
 ## 8. 不足与局限
 
-- **数据与标签局限**：COCO 实验规模为 4000 张图像，标签依赖 CHAIR 与 GPT-4o，可能存在标注噪声或模型偏差；未报告人工一致性。
-- **任务覆盖有限**：主要针对物体 token 和图像描述/POPE Yes-No；对属性幻觉、关系幻觉、多物体复杂场景、长文本生成、多语言场景的覆盖不足。
-- **模型覆盖仍有限**：虽有三类 LVLM，但 POPE 仅验证 LLaVA-1.5-7B；未覆盖闭源模型或更大规模模型。
-- **超参数与敏感性分析不足**：top-x%、连通域面积阈值、top-k、层选择等关键参数的影响未充分展开。
-- **应用限制**：方法需要访问 LVLM 内部注意力与隐藏表示，适用于白盒模型；对仅提供 API 的黑盒模型不直接适用。逐层提取注意力/表示也可能带来额外推理与存储开销，论文未量化。
-- **POPE 性能绝对值仍较低**：在极端类别不平衡下，最佳 F1 仅约 0.41，说明在真实高不平衡场景中仍有明显提升空间。
-- **因果解释需谨慎**：将幻觉主要归因于语言先验而非视觉编码器缺陷，是合理但尚未被严格因果实验完全证明的结论。
-- **算力与复现信息不足**：未报告 GPU 资源、训练时长和完整实现细节，影响复现成本评估。
+- **监督标签依赖**：MS COCO 的 token 级标签由 GPT-4o 辅助生成，可能引入标注噪声或偏差；POPE 的幻觉标签由模型回答对错构造，未必等同于严格语义幻觉。
+- **需要模型内部访问**：方法依赖注意力权重和隐藏层表示，难以直接用于仅提供 API 的黑盒 LVLM。
+- **超参数与计算成本未充分分析**：top-\(x\)%、连通分量面积阈值、top-\(k\)、层选择等超参数的影响未系统报告；检测器训练和推理开销、延迟未量化。
+- **数据集与任务覆盖有限**：主要验证 MS COCO 图像描述和 POPE Yes/No；对长描述、多对象复杂场景、属性/关系幻觉、跨域图像、多语言及不同分辨率 patch 网格的鲁棒性仍待验证。
+- **模型规模有限**：仅覆盖 7B–8B 级开源 LVLM，未验证更大模型或不同架构的泛化性。
+- **POPE 结果绝对值偏低**：类别极度不平衡下 F1 仅 0.41，说明实际部署仍需改进；AUC 0.75 也表明区分能力有限。
+- **深层信号减弱**：CGC/ADS 在深层因语言先验主导而分离度下降，方法主要依赖早中层特征，对层选择可能敏感。
+- **因果解释需谨慎**：作者将幻觉归因于语言先验过依赖，但实验主要是相关性分析，未完全排除视觉编码器、训练数据或解码策略等因素。
 
 （完）

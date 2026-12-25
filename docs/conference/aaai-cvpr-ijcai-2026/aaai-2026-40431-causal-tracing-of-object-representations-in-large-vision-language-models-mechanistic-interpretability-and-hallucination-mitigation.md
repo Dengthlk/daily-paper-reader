@@ -1,6 +1,6 @@
 ---
 title: "Causal Tracing of Object Representations in Large Vision Language Models: Mechanistic Interpretability and Hallucination Mitigation"
-title_zh: 大型视觉语言模型中物体表征的因果追踪：机制可解释性与幻觉缓解
+title_zh: 大型视觉语言模型中物体表示的因果追踪：机制可解释性与幻觉缓解
 authors: "Qiming Li, Zekai Ye, Xiaocheng Feng, Weihong Zhong, Weitao Ma, Xiachong Feng"
 date: 2026
 publication_date: 2026
@@ -9,15 +9,15 @@ publication_date_source: conference year only; exact release date unverified
 publication_date_kind: unknown
 pdf: "https://ojs.aaai.org/index.php/AAAI/article/download/40431/44392"
 tags: ["query:mllm-percept"]
-score: 10.0
-evidence: 对视觉与文本 token、模型组件及全部层进行细粒度跨模态因果追踪
-tldr: 现有大型视觉语言模型的机制可解释性分析不够全面，往往只覆盖部分 token、组件或层，难以指导幻觉缓解。本文提出细粒度跨模态因果追踪框架 FCCT，系统量化视觉与文本 token 在全部层和模型组件上对物体感知的因果效应。分析揭示了关键的跨模态信息路由路径，并据此实现幻觉缓解，为机制可解释性与忠实输出改进提供了可操作工具。
+score: 9.0
+evidence: 对LVLM的视觉/文本词元、组件与全层进行细粒度跨模态因果追踪
+tldr: 现有针对大型视觉语言模型的机制可解释性分析不够全面，缺少对视觉与文本词元、模型组件以及全部层级的系统考察，限制了幻觉缓解等下游应用。为此论文提出细粒度跨模态因果追踪框架FCCT，系统量化各词元与组件对视觉物体感知的因果效应。实验在全层范围内定位了关键因果路径，并基于这些可操作的洞见实现了物体幻觉的有效缓解。该工作为LVLM的因果解释与忠实性提升提供了完整分析工具。
 source: AAAI-2026-Accepted
 selection_source: conference_retrieval
-motivation: 现有大型视觉语言模型的机制可解释性分析覆盖不全，难以提供可操作的改进依据。
-method: 提出细粒度跨模态因果追踪框架，系统量化视觉与文本 token 在各层各组件的因果效应。
-result: 框架揭示了物体感知的跨模态因果路径，并支持有效的幻觉缓解。
-conclusion: 该工作把机制可解释性分析转化为提升模型输出忠实性的实用手段。
+motivation: LVLM的机制可解释性研究尚不充分，缺乏覆盖视觉与文本词元、模型组件及全部层级的因果分析，难以指导幻觉缓解。
+method: 论文提出细粒度跨模态因果追踪框架FCCT，系统量化不同词元、组件与层级对视觉物体感知的因果影响。
+result: 全层范围的因果分析定位了关键的跨模态因果路径，并据此实现了对物体幻觉的有效缓解。
+conclusion: 该框架提供了可操作的机制洞见，推动了LVLM忠实性提升与因果可解释性研究。
 ---
 
 ## Abstract
@@ -28,10 +28,10 @@ Despite the remarkable advancements of Large Vision-Language Models (LVLMs), the
 ## 论文详细总结（自动生成）
 
 ### 1. 检索相关性
-对视觉与文本 token、模型组件及全部层进行细粒度跨模态因果追踪。
+对LVLM的视觉/文本词元、组件与全层进行细粒度跨模态因果追踪。
 
 ### 2. 核心内容
-现有大型视觉语言模型的机制可解释性分析不够全面，往往只覆盖部分 token、组件或层，难以指导幻觉缓解。本文提出细粒度跨模态因果追踪框架 FCCT，系统量化视觉与文本 token 在全部层和模型组件上对物体感知的因果效应。分析揭示了关键的跨模态信息路由路径，并据此实现幻觉缓解，为机制可解释性与忠实输出改进提供了可操作工具。
+现有针对大型视觉语言模型的机制可解释性分析不够全面，缺少对视觉与文本词元、模型组件以及全部层级的系统考察，限制了幻觉缓解等下游应用。为此论文提出细粒度跨模态因果追踪框架FCCT，系统量化各词元与组件对视觉物体感知的因果效应。实验在全层范围内定位了关键因果路径，并基于这些可操作的洞见实现了物体幻觉的有效缓解。该工作为LVLM的因果解释与忠实性提升提供了完整分析工具。
 
 ### 3. 对应检索需求
 activation patching and causal tracing for interpreting multimodal model behavior。

@@ -1,6 +1,6 @@
 ---
 title: "Ground What You See: Hallucination-Resistant MLLMs via Caption Feedback, Diversity-Aware Sampling, and Conflict Regularization"
-title_zh: 眼见为实：通过描述反馈、多样性感知采样与冲突正则化构建抗幻觉多模态大模型
+title_zh: 看清你所见：以描述反馈、多样性采样与冲突正则化构建抗幻觉MLLM
 authors: "Miao Pan, Wangjie Gan, Jintao Chen, Wenqi Zhang, Sun Bing, Jianwei Yin, Xuhong Zhang"
 date: 2026
 publication_date: 2026
@@ -9,15 +9,15 @@ publication_date_source: conference year only; exact release date unverified
 publication_date_kind: unknown
 pdf: "https://ojs.aaai.org/index.php/AAAI/article/download/37772/41734"
 tags: ["query:mllm-percept"]
-score: 5.0
-evidence: 分析多模态大模型幻觉成因并缓解训练中的视觉感知错误
-tldr: 该文针对强化学习训练中多模态大模型幻觉频发的问题，系统分析了链式视觉推理中的错误传播、采样多样性不足与奖励冲突三类成因。作者提出结合描述反馈、多样性感知采样与冲突正则化的训练策略，抑制不准确视觉描述对后续推理的锚定效应。实验表明该方法能有效降低幻觉并提升视觉推理可靠性，为MLLM的可靠优化提供了可复用方案。
+score: 6.0
+evidence: 分析强化学习训练中MLLM幻觉成因并提出反馈与正则化抑制方法
+tldr: 多模态大模型在强化学习优化过程中幻觉问题尤为突出，错误或不相关的视觉推理会锚定后续推断。本文系统分析RL训练下幻觉产生的三类关键因素，包括不准确的初始视觉描述与依赖链式视觉推理带来的误差累积。为此提出基于描述反馈、多样性感知采样与冲突正则化的方法，引导模型以可靠视觉证据为依据进行推理。实验表明该方案在RL训练中显著降低幻觉并提升回答的视觉忠实度。
 source: AAAI-2026-Accepted
 selection_source: conference_retrieval
-motivation: 强化学习优化过程中多模态大模型的幻觉问题尤为突出，错误视觉描述会锚定后续推理。
-method: 分析幻觉三大成因，并提出描述反馈、多样性感知采样与冲突正则化相结合的RL训练策略。
-result: 实验显示该策略显著抑制了视觉推理中的错误传播，降低了幻觉发生率并保持推理性能。
-conclusion: 为MLLM在强化学习训练中的幻觉成因分析与可靠优化提供了系统性诊断与可复用方法。
+motivation: MLLM在强化学习训练中易因错误的链式视觉推理与不准确初始描述而产生幻觉。
+method: 提出描述反馈、多样性感知采样与冲突正则化相结合的训练策略，强化可靠视觉证据的引导作用。
+result: 在强化学习训练场景下显著降低幻觉率并提升视觉推理的忠实度。
+conclusion: 从训练动态角度定位幻觉成因并给出可操作的缓解方案，为抗幻觉MLLM训练提供参考。
 ---
 
 ## Abstract
@@ -28,10 +28,10 @@ Multimodal large language models (MLLMs) have achieved significant results in va
 ## 论文详细总结（自动生成）
 
 ### 1. 检索相关性
-分析多模态大模型幻觉成因并缓解训练中的视觉感知错误。
+分析强化学习训练中MLLM幻觉成因并提出反馈与正则化抑制方法。
 
 ### 2. 核心内容
-该文针对强化学习训练中多模态大模型幻觉频发的问题，系统分析了链式视觉推理中的错误传播、采样多样性不足与奖励冲突三类成因。作者提出结合描述反馈、多样性感知采样与冲突正则化的训练策略，抑制不准确视觉描述对后续推理的锚定效应。实验表明该方法能有效降低幻觉并提升视觉推理可靠性，为MLLM的可靠优化提供了可复用方案。
+多模态大模型在强化学习优化过程中幻觉问题尤为突出，错误或不相关的视觉推理会锚定后续推断。本文系统分析RL训练下幻觉产生的三类关键因素，包括不准确的初始视觉描述与依赖链式视觉推理带来的误差累积。为此提出基于描述反馈、多样性感知采样与冲突正则化的方法，引导模型以可靠视觉证据为依据进行推理。实验表明该方案在RL训练中显著降低幻觉并提升回答的视觉忠实度。
 
 ### 3. 对应检索需求
 inductive bias of vision encoders and train-test distribution mismatch causing visual perception failures and hallucination。

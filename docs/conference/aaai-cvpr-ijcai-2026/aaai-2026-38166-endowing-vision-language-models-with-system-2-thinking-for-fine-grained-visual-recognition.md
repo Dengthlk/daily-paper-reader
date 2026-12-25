@@ -1,6 +1,6 @@
 ---
 title: Endowing Vision-Language Models with System 2 Thinking for Fine-grained Visual Recognition
-title_zh: 赋予视觉-语言模型系统2思维以进行细粒度视觉识别
+title_zh: 赋予视觉语言模型System 2思维以进行细粒度视觉识别
 authors: "Yutong Yang, Lifu Huang, Yijie Lin, Xi Peng, Mouxing Yang"
 date: 2026
 publication_date: 2026
@@ -9,15 +9,15 @@ publication_date_source: conference year only; exact release date unverified
 publication_date_kind: unknown
 pdf: "https://ojs.aaai.org/index.php/AAAI/article/download/38166/42128"
 tags: ["query:mllm-percept"]
-score: 7.0
-evidence: 针对VLM在细粒度识别中难以区分细微类别差异的问题
-tldr: 该文针对视觉-语言模型在细粒度识别中难以区分候选类别间细微差异、性能显著下降的问题，借鉴人类双系统认知理论进行分析。作者观察到模型天然类似系统1，能快速给出候选类别却难以解决易混淆项，据此提出即插即用的系统2增强识别方法SCAN，对候选类别进行深度辨别。实验表明SCAN在多个细粒度识别基准上有效提升了判别准确率，为多模态模型的细粒度视觉感知缺陷提供了可迁移的补救思路。
+score: 8.0
+evidence: VLM在细粒度场景因难以区分细微类别差异而性能下降，提出System-2式精细识别
+tldr: 视觉语言模型虽能快速提取显著视觉特征，但在细粒度场景中因难以区分候选类别间的细微差异而性能明显下降。作者受人类System 1与System 2认知理论启发，观察到VLM天然偏向System 1，能迅速锁定候选类别却难以解决易混淆类别，据此提出即插即用的System-2增强识别方法SCAN，对易混淆候选进行进一步的精细判别。实验显示该方法在多个细粒度识别基准上带来稳定提升。该工作为理解并缓解VLM细粒度感知缺陷提供了新视角。
 source: AAAI-2026-Accepted
 selection_source: conference_retrieval
-motivation: 视觉-语言模型在细粒度场景下难以区分候选类别间的细微差异，识别性能明显退化。
-method: 提出即插即用的SCAN方法，引入类似系统2的深度辨别阶段以消解易混淆候选类别。
-result: 在多个细粒度视觉识别基准上验证了SCAN能有效提升判别准确性。
-conclusion: 为弥补多模态模型细粒度视觉感知短板提供了可插拔的认知启发式方案。
+motivation: 视觉语言模型在细粒度场景中因难以区分候选类别间的细微差异而出现明显性能退化。
+method: 受System 1与System 2认知理论启发，提出即插即用的SCAN方法，对易混淆候选类别进行进一步的精细判别。
+result: 实验显示SCAN在细粒度视觉识别基准上能稳定提升模型对细微类别差异的辨别能力。
+conclusion: 表明引入慢思考式二次判别可有效缓解VLM细粒度感知不足。
 ---
 
 ## Abstract
@@ -28,10 +28,10 @@ Vision-Language Models (VLMs) excel at extracting salient visual features from q
 ## 论文详细总结（自动生成）
 
 ### 1. 检索相关性
-针对VLM在细粒度识别中难以区分细微类别差异的问题。
+VLM在细粒度场景因难以区分细微类别差异而性能下降，提出System-2式精细识别。
 
 ### 2. 核心内容
-该文针对视觉-语言模型在细粒度识别中难以区分候选类别间细微差异、性能显著下降的问题，借鉴人类双系统认知理论进行分析。作者观察到模型天然类似系统1，能快速给出候选类别却难以解决易混淆项，据此提出即插即用的系统2增强识别方法SCAN，对候选类别进行深度辨别。实验表明SCAN在多个细粒度识别基准上有效提升了判别准确率，为多模态模型的细粒度视觉感知缺陷提供了可迁移的补救思路。
+视觉语言模型虽能快速提取显著视觉特征，但在细粒度场景中因难以区分候选类别间的细微差异而性能明显下降。作者受人类System 1与System 2认知理论启发，观察到VLM天然偏向System 1，能迅速锁定候选类别却难以解决易混淆类别，据此提出即插即用的System-2增强识别方法SCAN，对易混淆候选进行进一步的精细判别。实验显示该方法在多个细粒度识别基准上带来稳定提升。该工作为理解并缓解VLM细粒度感知缺陷提供了新视角。
 
 ### 3. 对应检索需求
 How do vision language models fail at fine grained visual perception and how can crop and zoom visual prompting improve detail recognition?
